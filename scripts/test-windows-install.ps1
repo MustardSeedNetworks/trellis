@@ -17,7 +17,7 @@ $Daemon = Join-Path $InstallDir "trellisd.exe"
 $DataRoot = Join-Path $env:ProgramData "Trellis"
 $DataDir = Join-Path $DataRoot "data"
 $LogFile = Join-Path $DataRoot "logs\trellisd.log"
-$Url = "http://127.0.0.1:8446"
+$Url = "https://127.0.0.1:8446"
 
 function Assert-That([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw "ASSERTION FAILED: $Message" }
@@ -98,7 +98,9 @@ if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start exited
 $Version = $null
 for ($i = 0; $i -lt 30 -and $null -eq $Version; $i++) {
     try {
-        $Version = Invoke-RestMethod -Uri "$Url/__version" -TimeoutSec 2
+        # The service's certificate is self-signed; verifying it is not what
+        # this check is about.
+        $Version = Invoke-RestMethod -Uri "$Url/__version" -TimeoutSec 2 -SkipCertificateCheck
     } catch {
         Start-Sleep -Seconds 1
     }
@@ -107,12 +109,18 @@ if ($null -eq $Version) { Show-ServiceLog; throw "$Url/__version never answered"
 Assert-That (-not [string]::IsNullOrEmpty($Version.version)) "/__version reports a version ($($Version.version))"
 Assert-That (-not [string]::IsNullOrEmpty($Version.uiBuildHash) -and $Version.uiBuildHash -ne "unknown") "/__version reports an embedded UI hash"
 
-$Good = & curl.exe -s -o NUL -w "%{http_code}" -H "Host: 127.0.0.1:8446" "$Url/__version"
-Assert-That ($Good -eq "200") "a loopback Host header is served (got $Good)"
-$Evil = & curl.exe -s -o NUL -w "%{http_code}" -H "Host: evil.example" "$Url/__version"
-Assert-That ($Evil -eq "403") "Host: evil.example is refused with 403 (got $Evil)"
-$Rebound = & curl.exe -s -o NUL -w "%{http_code}" -H "Host: evil.example:8446" "$Url/__version"
-Assert-That ($Rebound -eq "403") "Host: evil.example:8446 is refused with 403 (got $Rebound)"
+# Every daemon asks for a session (ADR-0012): an RPC with none is refused.
+$Rpc = & curl.exe -sk -o NUL -w "%{http_code}" -X POST -H "Content-Type: application/json" -d "{}" "$Url/trellis.daemon.v1.DaemonService/GetConfig"
+Assert-That ($Rpc -eq "401") "an anonymous RPC is refused with 401 (got $Rpc)"
+
+# The fresh service is unclaimed and wrote its setup code under its data
+# directory, through securedir with the virtual account trusted. That the file
+# exists and the probe names it is the service-mode proof of the trust model.
+$Session = Invoke-RestMethod -Uri "$Url/auth/session" -TimeoutSec 5 -SkipCertificateCheck
+Assert-That (-not $Session.claimed) "the fresh service is unclaimed"
+$CodeFile = Join-Path $DataDir "setup\setup-code"
+Assert-That ($Session.setupCodePath -eq $CodeFile) "the probe names the setup code file ($($Session.setupCodePath))"
+Assert-That (Test-Path -LiteralPath $CodeFile) "the setup code file exists"
 
 # --- 6. Stop; a missing data directory makes the service refuse to start --------------
 & $Daemon service stop
