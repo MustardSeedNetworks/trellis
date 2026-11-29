@@ -152,12 +152,39 @@ $Login = Invoke-WebRequest -Uri "$Url/auth/login" -Method Post -ContentType "app
     -Body (@{ username = "ci-operator"; password = $Password } | ConvertTo-Json)
 Assert-That ($Login.StatusCode -eq 200) "the operator signs in after a restart (got $($Login.StatusCode))"
 
+# --- 5c. Upgrade in place after the service has run ----------------------------------
+# The service has now written its TLS key, credential store and setup files under
+# the data directory. install.ps1 re-verifies every owner under it on an
+# upgrade, so it must be able to read what the service wrote.
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
+$CertDir = Join-Path $DataDir "certs"
+& icacls.exe $CertDir | Out-Host
+& icacls.exe (Join-Path $CertDir "server.key") | Out-Host
+Assert-That ((Invoke-Installer @()) -eq 0) "install.ps1 upgrades in place over a data dir the service has written to"
+& $Daemon service start
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start after the upgrade exited $LASTEXITCODE" }
+$Session = $null
+for ($i = 0; $i -lt 30 -and $null -eq $Session; $i++) {
+    try {
+        $Session = Invoke-RestMethod -Uri "$Url/auth/session" -TimeoutSec 2 -SkipCertificateCheck
+    } catch {
+        Start-Sleep -Seconds 1
+    }
+}
+if ($null -eq $Session) { Show-ServiceLog; throw "$Url/auth/session never answered after the upgrade" }
+Assert-That ($Session.claimed) "the account survives the upgrade"
+
 # --- 6. Stop; a missing data directory makes the service refuse to start --------------
 & $Daemon service stop
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
 Assert-That ((Get-Service Trellis).Status -eq "Stopped") "service stopped"
 
-Remove-Item -LiteralPath $DataDir -Recurse -Force
+# A plain delete, as an administrator removing the surveys would do it. Not
+# Remove-Item -Force: that rewrites each file's attributes first, which needs a
+# right on the file itself rather than delete-child on its directory.
+& cmd.exe /c rmdir /s /q $DataDir
+Assert-That (-not (Test-Path -LiteralPath $DataDir)) "an administrator can delete the data dir the service wrote to"
 & $Daemon service start
 Assert-That ($LASTEXITCODE -ne 0) "service start fails when the data dir is missing (exit $LASTEXITCODE)"
 $Logged = (Test-Path $LogFile) -and ((Get-Content $LogFile -Raw) -match "does not exist")
