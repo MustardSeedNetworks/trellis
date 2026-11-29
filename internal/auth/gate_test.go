@@ -9,9 +9,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
+	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
@@ -382,6 +386,9 @@ func TestSetupRefusalsKeepTheCode(t *testing.T) {
 		name, code, username, password, reason string
 	}{
 		{"wrong code", "WRONG-CODE", testUsername, testPassword, "setupCode"},
+		// The code gates the policy check: a wrong code with a weak password
+		// is refused for the code, so zxcvbn never ran for it.
+		{"wrong code, weak password", "WRONG-CODE", testUsername, "password1234", "setupCode"},
 		{"short password", code, testUsername, "short", "tooShort"},
 		{"weak password", code, testUsername, "password1234", "tooWeak"},
 		{"password built from the username", code, "lanternlantern", "lanternlantern1", "tooWeak"},
@@ -430,11 +437,7 @@ func TestRecoveryResetsThePasswordAndClearsSecondFactors(t *testing.T) {
 
 	// The operator, on the host, asks for a token by creating the trigger.
 	anon := probe(t, f.mux, session{})
-	if err := os.WriteFile(anon.RecoveryTriggerPath, nil, 0o600); err != nil {
-		t.Fatalf("create the recovery trigger: %v", err)
-	}
-	probe(t, f.mux, session{})
-	token := readFile(t, anon.RecoveryTokenPath)
+	token := requestRecoveryToken(t, f)
 
 	body := `{"token":"` + token + `","password":"` + otherPassword + `"}`
 	if rec := post(t, f.mux, "/auth/recover", body, "127.0.0.1", nil); rec.Code != http.StatusNoContent {
@@ -472,5 +475,84 @@ func TestRecoveryRefusesAWrongToken(t *testing.T) {
 	}
 	if rec, _ := login(t, f.mux, testUsername, testPassword); rec.Code != http.StatusOK {
 		t.Fatalf("a refused recovery changed the password: %d", rec.Code)
+	}
+}
+
+// requestRecoveryToken creates the trigger and returns the token the daemon
+// wrote, the way the operator on the host does.
+func requestRecoveryToken(t *testing.T, f *fixture) string {
+	t.Helper()
+	anon := probe(t, f.mux, session{})
+	if err := os.WriteFile(anon.RecoveryTriggerPath, nil, 0o600); err != nil {
+		t.Fatalf("create the recovery trigger: %v", err)
+	}
+	probe(t, f.mux, session{})
+	return readFile(t, anon.RecoveryTokenPath)
+}
+
+// Without the outstanding token nothing costly runs: no zxcvbn score and no
+// Argon2 hash, so an anonymous caller cannot buy server work with requests.
+func TestRecoveryChecksTheTokenBeforeAnyHashing(t *testing.T) {
+	t.Parallel()
+	f := newClaimedFixture(t)
+	var hashed atomic.Int32
+	auth.SetHasher(f.gate, func(p string) (string, error) {
+		hashed.Add(1)
+		return password.Hash(p)
+	})
+
+	cases := []struct{ name, token, password string }{
+		{"no token outstanding", "WRONG", otherPassword},
+		{"wrong token", "WRONG", otherPassword},
+		{"wrong token, weak password", "WRONG", "password1234"},
+	}
+	for i, tc := range cases {
+		if i == 1 {
+			requestRecoveryToken(t, f)
+		}
+		body := `{"token":"` + tc.token + `","password":"` + tc.password + `"}`
+		rec := post(t, f.mux, "/auth/recover", body, fmt.Sprintf("10.3.0.%d", i), nil)
+		if rec.Code != http.StatusBadRequest || errorReason(t, rec) != "recoveryToken" {
+			t.Errorf("%s: recover = %d %q, want 400 recoveryToken", tc.name, rec.Code, rec.Body)
+		}
+	}
+	if n := hashed.Load(); n != 0 {
+		t.Fatalf("refused recoveries reached the hasher %d times, want 0", n)
+	}
+}
+
+// Even holders of the valid token hash one at a time: the token is held for
+// the whole claim, so concurrent requests queue rather than stacking 64 MiB
+// hashes.
+func TestRecoveryHashesOneAtATime(t *testing.T) {
+	t.Parallel()
+	f := newClaimedFixture(t)
+	token := requestRecoveryToken(t, f)
+
+	var running, peak atomic.Int32
+	auth.SetHasher(f.gate, func(string) (string, error) {
+		n := running.Add(1)
+		defer running.Add(-1)
+		for {
+			p := peak.Load()
+			if n <= p || peak.CompareAndSwap(p, n) {
+				break
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+		// Failing keeps the token valid, so every request reaches the hasher.
+		return "", errors.New("hash refused by the test")
+	})
+
+	var wg sync.WaitGroup
+	body := `{"token":"` + token + `","password":"` + otherPassword + `"}`
+	for i := range 6 {
+		wg.Go(func() {
+			post(t, f.mux, "/auth/recover", body, fmt.Sprintf("10.4.0.%d", i), nil)
+		})
+	}
+	wg.Wait()
+	if p := peak.Load(); p != 1 {
+		t.Fatalf("peak concurrent recovery hashes = %d, want 1", p)
 	}
 }

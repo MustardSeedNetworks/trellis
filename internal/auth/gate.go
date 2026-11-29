@@ -90,6 +90,8 @@ type Gate struct {
 	setup    *setupcode.Manager
 	recovery *recovery.Manager
 	paths    Paths
+	// hash is password.Hash; a test swaps it to count what reaches it.
+	hash func(string) (string, error)
 }
 
 // NewGate returns the gate for the account in store, keeping its setup code
@@ -150,6 +152,7 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options) (*
 		setup:    setup,
 		recovery: rec,
 		paths:    paths,
+		hash:     password.Hash,
 	}
 	claimed, err := Claimed(store)
 	if err != nil {
@@ -428,17 +431,22 @@ func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, http.StatusConflict, reasonUnavailable)
 		return
 	}
-	if err := CheckPassword(r.Context(), account.Username, body.Password); err != nil {
-		writeChoiceError(w, err)
-		return
-	}
-	hash, err := password.Hash(body.Password)
-	if err != nil {
-		writeChoiceError(w, err)
-		return
-	}
-
-	err = g.recovery.Recover(r.Context(), body.Token, hash, Recover(g.store))
+	// The token is checked before anything costly runs. Recover takes a hash
+	// computed in advance, which would let anyone without a token force a
+	// zxcvbn score and an Argon2 hash per request, outside the lockout
+	// guard's hashing caps. So the policy check and the hash run inside the
+	// claim, which Recover calls only for the outstanding token and one
+	// caller at a time; the hash argument it passes is unused.
+	err = g.recovery.Recover(r.Context(), body.Token, "", func(ctx context.Context, _ string) error {
+		if err := CheckPassword(ctx, account.Username, body.Password); err != nil {
+			return err
+		}
+		hash, err := g.hash(body.Password)
+		if err != nil {
+			return err
+		}
+		return Recover(g.store)(ctx, hash)
+	})
 	switch {
 	case err == nil, errors.Is(err, recovery.ErrLeftover):
 		if err != nil {
@@ -453,8 +461,8 @@ func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
 		writeAuthError(w, http.StatusBadRequest, reasonRecoveryToken)
 	default:
-		slog.Error("recovery failed", "error", err)
-		writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+		// A refused password leaves the token valid for another try.
+		writeChoiceError(w, err)
 	}
 }
 
