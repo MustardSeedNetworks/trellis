@@ -1,6 +1,6 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { login, recover } from '@/lib/auth';
+import { fetchSession, login, recover } from '@/lib/auth';
 import { Alert } from '@/shared/Alert';
 import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
@@ -171,11 +171,18 @@ function SignInForm({
   );
 }
 
+/** How often the open recovery form asks the daemon to look for the trigger. */
+export const RECOVERY_POLL_MS = 2_000;
+
 /**
  * Recovery needs the host: the operator creates a trigger file, the daemon
  * answers with a one-time token in a private file, and the token plus a new
  * password resets the account. It also clears every second factor and ends
  * every session.
+ *
+ * The daemon notices the trigger when the session probe asks, so the open
+ * form asks every couple of seconds; that is what makes "within a few
+ * seconds" true.
  */
 function RecoveryForm({
   triggerPath,
@@ -197,6 +204,14 @@ function RecoveryForm({
   const [confirm, setConfirm] = useState('');
   const [failure, setFailure] = useState<FormFailure | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      // Only the asking matters; an unreachable daemon is the submit's problem.
+      fetchSession().catch(() => undefined);
+    }, RECOVERY_POLL_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();

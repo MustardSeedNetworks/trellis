@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetCsrfToken } from '@/lib/auth';
-import { LoginPage } from './LoginPage';
+import { LoginPage, RECOVERY_POLL_MS } from './LoginPage';
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -177,5 +177,26 @@ describe('LoginPage', () => {
     expect(await screen.findByTestId('recovery-error')).toHaveTextContent(
       'recovery token is not valid',
     );
+  });
+
+  // The daemon only notices the trigger file when it is asked, so the open
+  // form keeps asking.
+  it('asks the daemon to look for the trigger while the recovery form is open', async () => {
+    vi.useFakeTimers();
+    try {
+      const send = vi.fn().mockResolvedValue(jsonResponse(200, { claimed: true }));
+      vi.stubGlobal('fetch', send);
+      render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+
+      fireEvent.click(screen.getByTestId('login-forgot'));
+      await act(() => vi.advanceTimersByTimeAsync(RECOVERY_POLL_MS * 2));
+      expect(send.mock.calls.filter(([url]) => url === '/auth/session')).toHaveLength(2);
+
+      fireEvent.click(screen.getByTestId('recovery-cancel'));
+      await act(() => vi.advanceTimersByTimeAsync(RECOVERY_POLL_MS * 2));
+      expect(send).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
