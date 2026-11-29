@@ -556,3 +556,31 @@ func TestRecoveryHashesOneAtATime(t *testing.T) {
 		t.Fatalf("peak concurrent recovery hashes = %d, want 1", p)
 	}
 }
+
+// The setup page is reachable by anyone before the daemon is claimed; a wrong
+// or missing code must never buy a password hash.
+func TestSetupChecksTheCodeBeforeAnyHashing(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	var hashed atomic.Int32
+	auth.SetHasher(f.gate, func(p string) (string, error) {
+		hashed.Add(1)
+		return password.Hash(p)
+	})
+	for i, code := range []string{"WRONG-CODE", ""} {
+		rec := post(t, f.mux, "/auth/setup", setupBody(code, testUsername, testPassword), fmt.Sprintf("10.8.0.%d", i), nil)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("setup with code %q = %d, want 400", code, rec.Code)
+		}
+	}
+	if n := hashed.Load(); n != 0 {
+		t.Fatalf("refused setups reached the hasher %d times, want 0", n)
+	}
+	code := readFile(t, probe(t, f.mux, session{}).SetupCodePath)
+	if rec := post(t, f.mux, "/auth/setup", setupBody(code, testUsername, testPassword), "10.8.1.1", nil); rec.Code != http.StatusOK {
+		t.Fatalf("setup with the code = %d", rec.Code)
+	}
+	if n := hashed.Load(); n != 1 {
+		t.Fatalf("a successful setup hashed %d times through the gate, want 1", n)
+	}
+}

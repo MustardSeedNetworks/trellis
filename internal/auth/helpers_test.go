@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
+	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
@@ -67,7 +68,7 @@ func newClaimedFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
-	if err := auth.Claim(t.Context(), store, testUsername, testPassword); err != nil {
+	if err := auth.Claim(t.Context(), store, testUsername, testPassword, password.Hash); err != nil {
 		t.Fatalf("Claim: %v", err)
 	}
 	return startGate(t, dataDir, store)

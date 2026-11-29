@@ -90,7 +90,8 @@ type Gate struct {
 	setup    *setupcode.Manager
 	recovery *recovery.Manager
 	paths    Paths
-	// hash is password.Hash; a test swaps it to count what reaches it.
+	// hash is password.Hash; a test swaps it to count and time what reaches
+	// it. Setup and recovery call it through cappedHash.
 	hash func(string) (string, error)
 }
 
@@ -293,7 +294,7 @@ func (g *Gate) handleSetup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err := g.setup.Redeem(r.Context(), body.Code, func(ctx context.Context) error {
-		return Claim(ctx, g.store, body.Username, body.Password)
+		return Claim(ctx, g.store, body.Username, body.Password, g.cappedHash(ctx, client))
 	})
 	switch {
 	case err == nil, errors.Is(err, setupcode.ErrLeftover):
@@ -437,21 +438,18 @@ func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, http.StatusConflict, reasonUnavailable)
 		return
 	}
-	// The token is checked before anything costly runs. Recover takes a hash
-	// computed in advance, which would let anyone without a token force a
-	// zxcvbn score and an Argon2 hash per request, outside the lockout
-	// guard's hashing caps. So the policy check and the hash run inside the
-	// claim, which Recover calls only for the outstanding token and one
-	// caller at a time; the hash argument it passes is unused.
-	err = g.recovery.Recover(r.Context(), body.Token, "", func(ctx context.Context, _ string) error {
+	// Recover checks the token first and runs this only for the outstanding
+	// one, so a caller without it never reaches zxcvbn or Argon2; the hash
+	// itself runs under the login's hashing caps.
+	err = g.recovery.Recover(r.Context(), body.Token, func(ctx context.Context) error {
 		if err := CheckPassword(ctx, account.Username, body.Password); err != nil {
 			return err
 		}
-		hash, err := g.hash(body.Password)
+		hash, err := g.cappedHash(ctx, client)(body.Password)
 		if err != nil {
 			return err
 		}
-		return Recover(g.store)(ctx, hash)
+		return resetPassword(g.store, hash)
 	})
 	switch {
 	case err == nil, errors.Is(err, recovery.ErrLeftover):
@@ -469,6 +467,20 @@ func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 	default:
 		// A refused password leaves the token valid for another try.
 		writeChoiceError(w, err)
+	}
+}
+
+// cappedHash derives a password hash under the lockout guard's per-client and
+// global caps: setup and recovery are reachable before anyone signs in, so
+// they share the login's bound on concurrent 64 MiB derivations.
+func (g *Gate) cappedHash(ctx context.Context, client string) func(string) (string, error) {
+	return func(plaintext string) (string, error) {
+		var hash string
+		err := g.guard.Hash(ctx, client, func() (err error) {
+			hash, err = g.hash(plaintext)
+			return err
+		})
+		return hash, err
 	}
 }
 

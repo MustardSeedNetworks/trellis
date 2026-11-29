@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
@@ -35,7 +36,7 @@ func TestClaimRefusesWhatThePolicyRefuses(t *testing.T) {
 			if err != nil {
 				t.Fatalf("OpenStore: %v", err)
 			}
-			if err := auth.Claim(t.Context(), store, tc.username, tc.password); !errors.Is(err, tc.want) {
+			if err := auth.Claim(t.Context(), store, tc.username, tc.password, password.Hash); !errors.Is(err, tc.want) {
 				t.Fatalf("Claim = %v, want %v", err, tc.want)
 			}
 			if claimed, _ := auth.Claimed(store); claimed {
@@ -52,10 +53,10 @@ func TestClaimDoesNotReplaceAnAccount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
-	if err := auth.Claim(t.Context(), store, testUsername, testPassword); err != nil {
+	if err := auth.Claim(t.Context(), store, testUsername, testPassword, password.Hash); err != nil {
 		t.Fatalf("first Claim: %v", err)
 	}
-	if err := auth.Claim(t.Context(), store, "intruder", otherPassword); !errors.Is(err, auth.ErrAlreadyClaimed) {
+	if err := auth.Claim(t.Context(), store, "intruder", otherPassword, password.Hash); !errors.Is(err, auth.ErrAlreadyClaimed) {
 		t.Fatalf("second Claim = %v, want ErrAlreadyClaimed", err)
 	}
 	account, err := store.Account()
@@ -73,7 +74,7 @@ func TestClaimedAccountSurvivesReopening(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
-	if err := auth.Claim(t.Context(), store, testUsername, testPassword); err != nil {
+	if err := auth.Claim(t.Context(), store, testUsername, testPassword, password.Hash); err != nil {
 		t.Fatalf("Claim: %v", err)
 	}
 	reopened, err := auth.OpenStore(dataDir, testTrust(t))
@@ -94,7 +95,7 @@ func TestACorruptStoreIsNotUnclaimed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
-	if err := auth.Claim(t.Context(), store, testUsername, testPassword); err != nil {
+	if err := auth.Claim(t.Context(), store, testUsername, testPassword, password.Hash); err != nil {
 		t.Fatalf("Claim: %v", err)
 	}
 	dir := auth.PathsFor(dataDir).Store

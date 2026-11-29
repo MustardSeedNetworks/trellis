@@ -10,6 +10,7 @@ import (
 	"io"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
+	foundationpassword "github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
@@ -105,7 +106,7 @@ func claimAccount(ctx context.Context, username, password string) error {
 	if err != nil {
 		return err
 	}
-	if err := auth.Claim(ctx, store, username, password); err != nil {
+	if err := auth.Claim(ctx, store, username, password, foundationpassword.Hash); err != nil {
 		if errors.Is(err, auth.ErrAlreadyClaimed) {
 			return fmt.Errorf("%w; to reset a forgotten password use recovery from the sign-in page", err)
 		}

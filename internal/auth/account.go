@@ -24,7 +24,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 )
@@ -114,15 +113,17 @@ func CheckPassword(ctx context.Context, username, candidate string) error {
 }
 
 // Claim creates the operator account on an unclaimed store. It is the one
-// write behind both the setup page and `trellisd setup`.
-func Claim(ctx context.Context, store *credstore.Store, username, plaintext string) error {
+// write behind both the setup page and `trellisd setup`. hash derives the
+// stored hash: password.Hash from the CLI, and the gate's capped hash from the
+// setup page, which anyone can reach before the daemon is claimed.
+func Claim(ctx context.Context, store *credstore.Store, username, plaintext string, hash func(string) (string, error)) error {
 	if err := validUsername(username); err != nil {
 		return err
 	}
 	if err := CheckPassword(ctx, username, plaintext); err != nil {
 		return err
 	}
-	hash, err := password.Hash(plaintext)
+	derived, err := hash(plaintext)
 	if err != nil {
 		return fmt.Errorf("hash the password: %w", err)
 	}
@@ -131,23 +132,21 @@ func Claim(ctx context.Context, store *credstore.Store, username, plaintext stri
 			return ErrAlreadyClaimed
 		}
 		a.Username = username
-		a.PasswordHash = hash
+		a.PasswordHash = derived
 		return nil
 	})
 }
 
-// Recover is the recovery write: the new hash and the removal of every second
-// factor in one Update, so a crash cannot leave a recovered password beside
-// the old factors. The store bumps the epoch, which ends every session.
-func Recover(store *credstore.Store) func(context.Context, string) error {
-	return func(_ context.Context, hash string) error {
-		return store.Update(func(a *credstore.Account) error {
-			a.PasswordHash = hash
-			a.TOTPSecret = ""
-			a.Passkeys = nil
-			return nil
-		})
-	}
+// resetPassword is the recovery write: the new hash and the removal of every
+// second factor in one Update, so a crash cannot leave a recovered password
+// beside the old factors. The store bumps the epoch, which ends every session.
+func resetPassword(store *credstore.Store, hash string) error {
+	return store.Update(func(a *credstore.Account) error {
+		a.PasswordHash = hash
+		a.TOTPSecret = ""
+		a.Passkeys = nil
+		return nil
+	})
 }
 
 func validUsername(name string) error {

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 )
 
@@ -29,6 +30,8 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 // reason the form words.
 func writeChoiceError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, lockout.ErrBusy):
+		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
 	case errors.Is(err, ErrInvalidUsername):
 		writeAuthError(w, http.StatusBadRequest, reasonUsername)
 	case errors.Is(err, passwordpolicy.ErrTooShort):
