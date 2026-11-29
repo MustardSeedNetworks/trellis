@@ -5,7 +5,10 @@ Status: Accepted · Date: 2026-09-14 · Accepted on the merge of
 2026-09-15) · Amends
 [ADR-0007](ADR-0007-linux-packaging-and-service-contract.md); answers the auth
 half of [#160](https://github.com/MustardSeedNetworks/trellis/issues/160) and
-[#439](https://github.com/MustardSeedNetworks/trellis/issues/439)
+[#439](https://github.com/MustardSeedNetworks/trellis/issues/439) · Decisions
+1 and 3 amended by [ADR-0012](ADR-0012-every-daemon-signs-in-over-tls.md): the
+loopback default now serves HTTPS and asks for a login, and the credential is a
+claimed credstore account rather than environment variables
 
 ## Context
 

@@ -57,8 +57,8 @@ trellisd                                            # or, to have it come back a
 systemctl --user enable --now trellisd
 ```
 
-Then open <http://127.0.0.1:8446>. Triggering a Wi-Fi scan on Linux needs one
-more opt-in step — see [docs/10-WIFI-CAPTURE.md](docs/10-WIFI-CAPTURE.md).
+Then open <https://127.0.0.1:8446> and [set it up](#first-run). Triggering a
+Wi-Fi scan on Linux needs one more opt-in step — see [docs/10-WIFI-CAPTURE.md](docs/10-WIFI-CAPTURE.md).
 
 ### macOS (Apple silicon only)
 
@@ -72,7 +72,7 @@ open -a Trellis
 
 The package installs `/Applications/Trellis.app` and nothing else: no launchd
 job, no postinstall, no open port, mirroring the Linux contract above. Start it
-with `open -a Trellis` and open <http://127.0.0.1:8446>. To have it start at
+with `open -a Trellis`; it opens <https://127.0.0.1:8446> itself. To have it start at
 login, add Trellis under System Settings > General > Login Items. Always launch
 it as the app: macOS gives Wi-Fi network names only to the signed bundle, and
 only after you allow its Location Services prompt
@@ -96,7 +96,7 @@ unit:
 
 ```powershell
 .\install.ps1                  # install, or upgrade in place
-trellisd service start         # then open http://127.0.0.1:8446
+trellisd service start         # then open https://127.0.0.1:8446
 trellisd service status        # also: stop, uninstall
 sc config Trellis start= auto  # optional: start with Windows
 .\install.ps1 -Uninstall       # surveys under %ProgramData%\Trellis are kept
@@ -107,12 +107,35 @@ Windows gates WLAN scanning on a per-user Location grant in an interactive
 session, which a service never has (#152). To survey with a live adapter, run
 `trellisd.exe` from your own session. `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`,
 `TRELLIS_CAPTURE_MODE` and `TRELLIS_TLS_*` set in the shell that runs
-`trellisd service install` are copied into the service. `TRELLIS_AUTH_*` is
-refused, not dropped: a service's environment is readable by every local user,
-so `service install` fails if a credential is set, and a routable
-`TRELLIS_ADDR` is refused with it. The service is therefore loopback-only
-without a login. It will not start if its data directory is not owned by
+`trellisd service install` are copied into the service; none of them is a
+secret, since a service's environment is readable by every local user. A
+routable `TRELLIS_ADDR` is refused at install: a fresh service is unclaimed,
+and an unclaimed daemon binds loopback only. It will not start if its data
+directory is not owned by
 SYSTEM or Administrators, grants write access to anyone else, or is a junction.
+
+### First run
+
+Every install starts with no account and no default password. On first start
+`trellisd` writes a one-time setup code to `setup/setup-code` under its data
+directory and logs the path; the setup page at `https://127.0.0.1:8446` shows
+the same path. Read the code on that machine, enter it with the username and
+password you choose, and you are signed in. The code works once and for 15
+minutes; the page renews it after that. The browser warns about the daemon's
+self-signed certificate until you trust it or set `TRELLIS_TLS_CERT` and
+`TRELLIS_TLS_KEY`.
+
+For a headless or scripted install, stop the daemon and run
+`trellisd setup --username NAME --generate-password` (prints a password once) or
+`--password-stdin`, with the same `TRELLIS_DATA_DIR` the daemon uses.
+
+Forgot the password? On the sign-in page choose "Forgot your password?". It
+names a file to create on the host (`recovery/recover` under the data
+directory); Trellis then writes a one-time token beside it. The token and a new
+password reset the account, remove any authenticator and passkeys, and sign out
+every session.
+
+`TRELLIS_ADDR` may name a non-loopback address only once the account exists.
 
 ## Docs (read in order)
 

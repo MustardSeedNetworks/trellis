@@ -107,10 +107,11 @@ nothing: LaunchServices does not start the binary again, so reopen the address
 from the log.
 
 A `TRELLIS_ADDR` given by an operator is taken literally and fails rather than
-moving. It must be a loopback address unless an operator credential is
-configured (`TRELLIS_AUTH_USERNAME` and `TRELLIS_AUTH_PASSWORD`), which puts
-authentication, CSRF and TLS in front of the API (#160); a credentialed bundle
-opens its `https` address.
+moving. It must be a loopback address until the operator account is set up
+(#160, [ADR-0012](adr/ADR-0012-every-daemon-signs-in-over-tls.md)). The bundle
+always opens its `https` address; on first launch that page asks for the setup
+code from `~/Library/Application Support/Trellis/setup/setup-code`, a path the
+page itself shows and `~/Library/Logs/Trellis/trellisd.log` records.
 
 Environment variables _do_ reach the app when it is launched with `open` from a
 shell (`TRELLIS_ADDR=… open -a Trellis.app` works), but not when it is started
