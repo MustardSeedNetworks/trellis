@@ -349,6 +349,12 @@ func (g *Gate) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	isAccount := hash != "" && sameUsername(body.Username, username)
+	// A failed login logs the name only when it is the account's: an
+	// unmatched one is whatever was typed, and people type passwords there.
+	var logged string
+	if isAccount {
+		logged = username
+	}
 
 	switch err := g.guard.CheckPassword(r.Context(), client, isAccount, hash, body.Password); {
 	case err == nil:
@@ -359,10 +365,10 @@ func (g *Gate) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
 	case errors.Is(err, lockout.ErrLocked):
 		// Answered exactly like a wrong password; only the log tells them apart.
-		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonLocked, client, body.Username)
+		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonLocked, client, logged)
 		writeAuthError(w, http.StatusUnauthorized, reasonInvalid)
 	default:
-		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, body.Username)
+		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, logged)
 		writeAuthError(w, http.StatusUnauthorized, reasonInvalid)
 	}
 }
