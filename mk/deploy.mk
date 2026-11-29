@@ -3,8 +3,8 @@
 # that path; what the build contract needs locally is the assertion that the
 # daemon answering is the release that was installed.
 #
-#   make deploy-validate EXPECT=v0.12.44 CAFILE=<data dir>/certs/cert.pem
-#   make deploy-validate EXPECT=v0.12.44 URL=https://10.44.40.40:8446 CAFILE=cert.pem
+#   make deploy-validate EXPECT=v0.12.44 CAFILE=<data dir>/certs/server.crt
+#   make deploy-validate EXPECT=v0.12.44 URL=https://<hostname>:8446 CAFILE=server.crt
 #
 # EXPECT, not VERSION: the Makefile owns VERSION as this working tree's
 # `git describe`, which is not a release. URL defaults to the loopback port

@@ -9,7 +9,6 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
@@ -26,7 +25,7 @@ func runSetup(t *testing.T, stdin string, args ...string) (code int, stdout, std
 // storedHash reopens the store under dataDir the way the daemon would.
 func storedHash(t *testing.T, dataDir string) (username, hash string) {
 	t.Helper()
-	store, err := auth.OpenStore(dataDir, securedir.Options{})
+	store, err := auth.OpenStore(dataDir, testTrust(t))
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -110,7 +109,7 @@ func TestSetupRefusesAPasswordThePolicyRefuses(t *testing.T) {
 	if code != exitFailure || stderr == "" {
 		t.Fatalf("setup with a weak password = %d, stderr %q; want %d", code, stderr, exitFailure)
 	}
-	store, err := auth.OpenStore(dataDir, securedir.Options{})
+	store, err := auth.OpenStore(dataDir, testTrust(t))
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}

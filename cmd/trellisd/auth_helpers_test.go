@@ -33,17 +33,28 @@ func mustGeneratePassword() string {
 func claimedGate(t *testing.T) *auth.Gate {
 	t.Helper()
 	dataDir := t.TempDir()
-	store, err := auth.OpenStore(dataDir, securedir.Options{})
+	store, err := auth.OpenStore(dataDir, testTrust(t))
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
 	if err := auth.Claim(t.Context(), store, testUsername, testPassword); err != nil {
 		t.Fatalf("Claim: %v", err)
 	}
-	gate, err := auth.NewGate(dataDir, store, securedir.Options{})
+	gate, err := auth.NewGate(dataDir, store, testTrust(t))
 	if err != nil {
 		t.Fatalf("NewGate: %v", err)
 	}
 	t.Cleanup(gate.Close)
 	return gate
+}
+
+// testTrust is the trust production uses, so the tests hold on a Windows
+// identity that is neither SYSTEM nor an administrator.
+func testTrust(t *testing.T) securedir.Options {
+	t.Helper()
+	trust, err := auth.Trust()
+	if err != nil {
+		t.Fatalf("Trust: %v", err)
+	}
+	return trust
 }

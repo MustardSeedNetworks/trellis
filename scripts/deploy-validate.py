@@ -7,12 +7,13 @@ binary was built outside the make pipeline and ships no proof of its UI.
 
 Trellis serves HTTPS on loopback (8446) with a self-signed certificate unless
 an operator configured one. That certificate is its own CA, so pass it with
---cafile (it is certs/cert.pem under the daemon's data directory); the check
-never turns verification off.
+--cafile (certs/server.crt under the daemon's data directory); the check never
+turns verification off. The generated certificate names loopback and the
+host's own name, so a remote check uses that name, not an IP address.
 
 Usage:
-  scripts/deploy-validate.py --expect v0.12.44 --cafile ~/.local/share/Trellis/certs/cert.pem
-  scripts/deploy-validate.py --expect 0.12.44 --url https://10.44.40.40:8446 --cafile cert.pem
+  scripts/deploy-validate.py --expect v0.12.44 --cafile ~/.local/share/trellis/certs/server.crt
+  scripts/deploy-validate.py --expect 0.12.44 --url https://<hostname>:8446 --cafile server.crt
 """
 
 from __future__ import annotations
@@ -53,7 +54,7 @@ def main() -> int:
     parser.add_argument("--expect", required=True, help="version the install should report (v prefix optional)")
     parser.add_argument("--url", default=DEFAULT_URL, help=f"daemon base URL (default {DEFAULT_URL})")
     parser.add_argument("--timeout", type=float, default=10.0, help="seconds to wait for the daemon")
-    parser.add_argument("--cafile", help="certificate to trust, e.g. the daemon's certs/cert.pem")
+    parser.add_argument("--cafile", help="certificate to trust, e.g. the daemon's certs/server.crt")
     args = parser.parse_args()
 
     try:

@@ -52,7 +52,7 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	dataDir := t.TempDir()
-	store, err := auth.OpenStore(dataDir, securedir.Options{})
+	store, err := auth.OpenStore(dataDir, testTrust(t))
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -63,7 +63,7 @@ func newFixture(t *testing.T) *fixture {
 func newClaimedFixture(t *testing.T) *fixture {
 	t.Helper()
 	dataDir := t.TempDir()
-	store, err := auth.OpenStore(dataDir, securedir.Options{})
+	store, err := auth.OpenStore(dataDir, testTrust(t))
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -75,7 +75,7 @@ func newClaimedFixture(t *testing.T) *fixture {
 
 func startGate(t *testing.T, dataDir string, store *credstore.Store) *fixture {
 	t.Helper()
-	g, err := auth.NewGate(dataDir, store, securedir.Options{})
+	g, err := auth.NewGate(dataDir, store, testTrust(t))
 	if err != nil {
 		t.Fatalf("NewGate: %v", err)
 	}
@@ -239,4 +239,15 @@ func readFile(t *testing.T, path string) string {
 		t.Fatalf("read %s: %v", path, err)
 	}
 	return strings.TrimSpace(string(b))
+}
+
+// testTrust is the trust production uses, so the tests hold on a Windows
+// identity that is neither SYSTEM nor an administrator.
+func testTrust(t *testing.T) securedir.Options {
+	t.Helper()
+	trust, err := auth.Trust()
+	if err != nil {
+		t.Fatalf("Trust: %v", err)
+	}
+	return trust
 }

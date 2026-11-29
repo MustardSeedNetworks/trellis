@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
@@ -32,7 +31,7 @@ func TestClaimRefusesWhatThePolicyRefuses(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			store, err := auth.OpenStore(t.TempDir(), securedir.Options{})
+			store, err := auth.OpenStore(t.TempDir(), testTrust(t))
 			if err != nil {
 				t.Fatalf("OpenStore: %v", err)
 			}
@@ -49,7 +48,7 @@ func TestClaimRefusesWhatThePolicyRefuses(t *testing.T) {
 // Setup creates the account; it never replaces one. That is recovery's job.
 func TestClaimDoesNotReplaceAnAccount(t *testing.T) {
 	t.Parallel()
-	store, err := auth.OpenStore(t.TempDir(), securedir.Options{})
+	store, err := auth.OpenStore(t.TempDir(), testTrust(t))
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -70,14 +69,14 @@ func TestClaimDoesNotReplaceAnAccount(t *testing.T) {
 func TestClaimedAccountSurvivesReopening(t *testing.T) {
 	t.Parallel()
 	dataDir := t.TempDir()
-	store, err := auth.OpenStore(dataDir, securedir.Options{})
+	store, err := auth.OpenStore(dataDir, testTrust(t))
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
 	if err := auth.Claim(t.Context(), store, testUsername, testPassword); err != nil {
 		t.Fatalf("Claim: %v", err)
 	}
-	reopened, err := auth.OpenStore(dataDir, securedir.Options{})
+	reopened, err := auth.OpenStore(dataDir, testTrust(t))
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
@@ -91,7 +90,7 @@ func TestClaimedAccountSurvivesReopening(t *testing.T) {
 func TestACorruptStoreIsNotUnclaimed(t *testing.T) {
 	t.Parallel()
 	dataDir := t.TempDir()
-	store, err := auth.OpenStore(dataDir, securedir.Options{})
+	store, err := auth.OpenStore(dataDir, testTrust(t))
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -115,7 +114,7 @@ func TestACorruptStoreIsNotUnclaimed(t *testing.T) {
 	if err := os.Remove(key); err != nil {
 		t.Fatalf("remove key: %v", err)
 	}
-	if _, err := auth.OpenStore(dataDir, securedir.Options{}); err == nil {
+	if _, err := auth.OpenStore(dataDir, testTrust(t)); err == nil {
 		t.Fatal("a sealed store without its key opened")
 	}
 }
