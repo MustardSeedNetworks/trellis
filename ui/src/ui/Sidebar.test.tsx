@@ -132,10 +132,12 @@ describe('Sidebar footer', () => {
     expect(screen.queryByTestId('rail-status')).not.toBeInTheDocument();
   });
 
-  it('offers no sign-out on a daemon that asked for no session', () => {
+  // Every daemon has a session now (ADR-0012), so the rail always offers to
+  // end it.
+  it('always offers sign-out', () => {
     renderSidebar();
 
-    expect(screen.queryByTestId('rail-sign-out')).not.toBeInTheDocument();
+    expect(screen.getByTestId('rail-sign-out')).toBeInTheDocument();
   });
 
   it('flips light and dark from the quick toggle, naming where a click goes', async () => {

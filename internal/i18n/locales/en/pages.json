@@ -1,4 +1,24 @@
 {
+  "auth": {
+    "confirmPassword": "Confirm password",
+    "errors": {
+      "claimed": "Trellis is already set up. Sign in instead.",
+      "empty": "Fill in every field.",
+      "invalid": "That username and password do not match.",
+      "mismatch": "The two passwords do not match.",
+      "rateLimited": "Too many attempts. Wait a few minutes and try again.",
+      "recoveryToken": "That recovery token is not valid. Create the request file again for a new one.",
+      "setupCode": "That setup code does not match the one in the file.",
+      "setupCodeExpired": "That setup code expired. A new one is in the same file.",
+      "tooLong": "That password is too long.",
+      "tooShort": "Use at least 12 characters.",
+      "tooWeak": "That password is too easy to guess. Try a longer passphrase.",
+      "unavailable": "Could not reach the daemon.",
+      "username": "Use a username of 1 to 64 characters, with no leading or trailing spaces."
+    },
+    "newPassword": "New password",
+    "passwordHint": "At least 12 characters. A long passphrase is stronger than a short mix of symbols."
+  },
   "capture": {
     "stillUsable": "Surveys still open, import, analyse and report here — only a new walk needs a radio.",
     "unavailable": "This host cannot measure Wi-Fi"
@@ -140,21 +160,26 @@
   },
   "login": {
     "checking": "Checking your session…",
-    "errors": {
-      "empty": "Enter a username and password.",
-      "invalid": "That username and password do not match.",
-      "rateLimited": "Too many attempts. Wait a few minutes and try again.",
-      "unavailable": "Could not reach the daemon."
-    },
+    "forgot": "Forgot your password?",
     "password": "Password",
     "sessionExpired": "Your session expired. Sign in again.",
     "signOut": "Sign out",
     "submit": "Sign in",
     "submitting": "Signing in…",
-    "subtitle": "This daemon serves other devices, so it asks who you are.",
+    "subtitle": "Sign in as the operator of this Trellis.",
     "tagline": "Wi-Fi survey and planning",
     "title": "Sign in",
     "username": "Username"
+  },
+  "recovery": {
+    "cancel": "Back to sign in",
+    "clearsFactors": "Resetting the password also removes any authenticator and passkeys, and signs out every session.",
+    "done": "Password reset. Sign in with the new password.",
+    "stepToken": "Within a few seconds Trellis writes a one-time token to this file. Copy it here:",
+    "stepTrigger": "On the computer running Trellis, create an empty file named:",
+    "submit": "Reset password",
+    "title": "Reset your password",
+    "token": "Recovery token"
   },
   "reports": {
     "analysis": "Findings",
@@ -175,6 +200,13 @@
     "sectionRecommendations": "Recommendations",
     "sectionRecommendationsHint": "What the analysis suggests doing about the weak areas it found.",
     "title": "Reports"
+  },
+  "setup": {
+    "code": "Setup code",
+    "submit": "Create account",
+    "submitting": "Creating account…",
+    "subtitle": "Trellis has no account yet. On the computer running it, open this file and copy the setup code. Trellis also wrote the path to its log.",
+    "title": "Set up Trellis"
   },
   "surveys": {
     "addFloor": "Add floor",

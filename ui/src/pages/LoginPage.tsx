@@ -1,62 +1,73 @@
 import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LoginError, type LoginFailure, login } from '@/lib/auth';
+import { login, recover } from '@/lib/auth';
 import { Alert } from '@/shared/Alert';
 import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
 import { Input } from '@/shared/Input';
-import { ProductMark } from '@/ui/ProductMark';
-
-type Failure = LoginFailure | 'empty';
-
-/**
- * Each failure's message comes from its own literal t() call.
- *
- * A template key — t(`login.errors.${failure}`) — reads better and is invisible
- * to extraction, which then reports the four strings as unused and deletes
- * them. A lookup table of key strings is invisible the same way: the gate scans
- * for t() calls, not for constants that happen to hold key names.
- */
-function useErrorMessage(): (failure: Failure) => string {
-  const { t } = useTranslation('pages');
-
-  return (failure) => {
-    switch (failure) {
-      case 'invalid':
-        return t('login.errors.invalid');
-      case 'rateLimited':
-        return t('login.errors.rateLimited');
-      case 'unavailable':
-        return t('login.errors.unavailable');
-      case 'empty':
-        return t('login.errors.empty');
-    }
-  };
-}
+import { AuthCard, HostPath } from './AuthCard';
+import { asFailure, type FormFailure, useFailureMessage } from './authFailure';
 
 /**
- * The login form a protected daemon shows instead of the shell.
- *
- * It is deliberately the whole viewport rather than a modal over the app: there
- * is nothing behind it to look at, and a survey tool that appeared to be
- * loading data it cannot read would be worse than one that says what it wants.
+ * The sign-in form a claimed daemon shows instead of the shell, with the
+ * recovery form behind a link for an operator who has lost the password.
  */
 export function LoginPage({
   onAuthenticated,
   sessionExpired = false,
+  recoveryTriggerPath,
+  recoveryTokenPath,
 }: {
   onAuthenticated: (username: string) => void;
   /** The daemon refused to renew a session that was live: say so before asking again. */
   sessionExpired?: boolean;
+  recoveryTriggerPath: string;
+  recoveryTokenPath: string;
+}) {
+  const [recovering, setRecovering] = useState(false);
+  const [recovered, setRecovered] = useState(false);
+
+  if (recovering) {
+    return (
+      <RecoveryForm
+        triggerPath={recoveryTriggerPath}
+        tokenPath={recoveryTokenPath}
+        onCancel={() => setRecovering(false)}
+        onRecovered={() => {
+          setRecovered(true);
+          setRecovering(false);
+        }}
+      />
+    );
+  }
+  return (
+    <SignInForm
+      onAuthenticated={onAuthenticated}
+      sessionExpired={sessionExpired}
+      recovered={recovered}
+      onForgot={() => setRecovering(true)}
+    />
+  );
+}
+
+function SignInForm({
+  onAuthenticated,
+  sessionExpired,
+  recovered,
+  onForgot,
+}: {
+  onAuthenticated: (username: string) => void;
+  sessionExpired: boolean;
+  recovered: boolean;
+  onForgot: () => void;
 }) {
   const { t } = useTranslation('pages');
-  const errorMessage = useErrorMessage();
-  const headingId = useId();
+  const message = useFailureMessage();
   const errorId = useId();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [failure, setFailure] = useState<Failure | null>(null);
+  const [failure, setFailure] = useState<FormFailure | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // Only the two failures about what was typed mark the fields invalid; a
   // daemon that is down or rate-limiting has nothing wrong with the input.
@@ -71,10 +82,9 @@ export function LoginPage({
     setSubmitting(true);
     setFailure(null);
     try {
-      const session = await login(username, password);
-      onAuthenticated(session.username ?? username);
+      onAuthenticated((await login(username, password)) || username);
     } catch (error) {
-      setFailure(error instanceof LoginError ? error.reason : 'unavailable');
+      setFailure(asFailure(error));
       // The password field is cleared on failure; the username is kept, since
       // retyping the half that was probably right is friction, not security.
       setPassword('');
@@ -84,80 +94,210 @@ export function LoginPage({
   }
 
   return (
-    <div className="flex h-screen items-center justify-center bg-surface-base px-4 text-text-primary">
-      <form
-        onSubmit={handleSubmit}
-        className="panel w-full max-w-sm p-6"
-        data-testid="login-form"
-        aria-labelledby={headingId}
+    <AuthCard
+      testId="login-form"
+      title={t('login.title')}
+      subtitle={t('login.subtitle')}
+      onSubmit={handleSubmit}
+    >
+      <div className="mt-4 flex flex-col gap-4">
+        <FormField label={t('login.username')}>
+          {(control) => (
+            <Input
+              {...control}
+              data-testid="login-username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+              aria-invalid={invalid}
+              aria-describedby={failure ? errorId : undefined}
+            />
+          )}
+        </FormField>
+
+        <FormField label={t('login.password')}>
+          {(control) => (
+            <Input
+              {...control}
+              data-testid="login-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              aria-invalid={invalid}
+              aria-describedby={failure ? errorId : undefined}
+            />
+          )}
+        </FormField>
+      </div>
+
+      {recovered && !failure ? (
+        <div className="mt-4" data-testid="login-recovered">
+          <Alert tone="success">{t('recovery.done')}</Alert>
+        </div>
+      ) : null}
+
+      {sessionExpired && !recovered && !failure ? (
+        <div className="mt-4" data-testid="login-session-expired">
+          <Alert tone="warning">{t('login.sessionExpired')}</Alert>
+        </div>
+      ) : null}
+
+      {failure && (
+        <div id={errorId} className="mt-4" data-testid="login-error">
+          <Alert tone="error">{message(failure)}</Alert>
+        </div>
+      )}
+
+      <Button
+        type="submit"
+        variant="primary"
+        loading={submitting}
+        data-testid="login-submit"
+        className="mt-6 w-full"
       >
-        <div className="flex items-center gap-3">
-          <ProductMark />
-          <div className="min-w-0">
-            {/* allow-hardcoded: product name, not copy. */}
-            <h1 className="text-xl font-extrabold tracking-tight">Trellis</h1>
-            <p className="text-sm text-text-secondary">{t('login.tagline')}</p>
-          </div>
+        {submitting ? t('login.submitting') : t('login.submit')}
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        data-testid="login-forgot"
+        className="mt-2 w-full"
+        onClick={onForgot}
+      >
+        {t('login.forgot')}
+      </Button>
+    </AuthCard>
+  );
+}
+
+/**
+ * Recovery needs the host: the operator creates a trigger file, the daemon
+ * answers with a one-time token in a private file, and the token plus a new
+ * password resets the account. It also clears every second factor and ends
+ * every session.
+ */
+function RecoveryForm({
+  triggerPath,
+  tokenPath,
+  onCancel,
+  onRecovered,
+}: {
+  triggerPath: string;
+  tokenPath: string;
+  onCancel: () => void;
+  onRecovered: () => void;
+}) {
+  const { t } = useTranslation('pages');
+  const message = useFailureMessage();
+  const errorId = useId();
+
+  const [token, setToken] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [failure, setFailure] = useState<FormFailure | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!token || !password) {
+      setFailure('empty');
+      return;
+    }
+    if (password !== confirm) {
+      setFailure('mismatch');
+      return;
+    }
+    setSubmitting(true);
+    setFailure(null);
+    try {
+      await recover(token, password);
+      onRecovered();
+    } catch (error) {
+      setFailure(asFailure(error));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <AuthCard
+      testId="recovery-form"
+      title={t('recovery.title')}
+      subtitle={
+        <>
+          <p>{t('recovery.stepTrigger')}</p>
+          <HostPath path={triggerPath} testId="recovery-trigger-path" />
+          <p className="mt-2">{t('recovery.stepToken')}</p>
+          <HostPath path={tokenPath} testId="recovery-token-path" />
+          <p className="mt-2">{t('recovery.clearsFactors')}</p>
+        </>
+      }
+      onSubmit={handleSubmit}
+    >
+      <div className="mt-4 flex flex-col gap-4">
+        <FormField label={t('recovery.token')}>
+          {(control) => (
+            <Input
+              {...control}
+              data-testid="recovery-token"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              autoComplete="one-time-code"
+              aria-describedby={failure ? errorId : undefined}
+            />
+          )}
+        </FormField>
+        <FormField label={t('auth.newPassword')} hint={t('auth.passwordHint')}>
+          {(control) => (
+            <Input
+              {...control}
+              data-testid="recovery-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+          )}
+        </FormField>
+        <FormField label={t('auth.confirmPassword')}>
+          {(control) => (
+            <Input
+              {...control}
+              data-testid="recovery-confirm"
+              type="password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              autoComplete="new-password"
+            />
+          )}
+        </FormField>
+      </div>
+
+      {failure && (
+        <div id={errorId} className="mt-4" data-testid="recovery-error">
+          <Alert tone="error">{message(failure)}</Alert>
         </div>
+      )}
 
-        <h2 id={headingId} className="mt-6 text-lg font-semibold">
-          {t('login.title')}
-        </h2>
-        <p className="mt-1 text-sm text-text-secondary">{t('login.subtitle')}</p>
-
-        <div className="mt-4 flex flex-col gap-4">
-          <FormField label={t('login.username')}>
-            {(control) => (
-              <Input
-                {...control}
-                data-testid="login-username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoComplete="username"
-                aria-invalid={invalid}
-                aria-describedby={failure ? errorId : undefined}
-              />
-            )}
-          </FormField>
-
-          <FormField label={t('login.password')}>
-            {(control) => (
-              <Input
-                {...control}
-                data-testid="login-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                aria-invalid={invalid}
-                aria-describedby={failure ? errorId : undefined}
-              />
-            )}
-          </FormField>
-        </div>
-
-        {sessionExpired && !failure ? (
-          <div className="mt-4" data-testid="login-session-expired">
-            <Alert tone="warning">{t('login.sessionExpired')}</Alert>
-          </div>
-        ) : null}
-
-        {failure && (
-          <div id={errorId} className="mt-4" data-testid="login-error">
-            <Alert tone="error">{errorMessage(failure)}</Alert>
-          </div>
-        )}
-
-        <Button
-          type="submit"
-          variant="primary"
-          loading={submitting}
-          data-testid="login-submit"
-          className="mt-6 w-full"
-        >
-          {submitting ? t('login.submitting') : t('login.submit')}
-        </Button>
-      </form>
-    </div>
+      <Button
+        type="submit"
+        variant="primary"
+        loading={submitting}
+        data-testid="recovery-submit"
+        className="mt-6 w-full"
+      >
+        {t('recovery.submit')}
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        data-testid="recovery-cancel"
+        className="mt-2 w-full"
+        onClick={onCancel}
+      >
+        {t('recovery.cancel')}
+      </Button>
+    </AuthCard>
   );
 }

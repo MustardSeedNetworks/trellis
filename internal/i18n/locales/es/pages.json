@@ -1,4 +1,24 @@
 {
+  "auth": {
+    "confirmPassword": "Confirma la contraseña",
+    "errors": {
+      "claimed": "Trellis ya está configurado. Inicia sesión.",
+      "empty": "Rellena todos los campos.",
+      "invalid": "Ese usuario y contraseña no coinciden.",
+      "mismatch": "Las dos contraseñas no coinciden.",
+      "rateLimited": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+      "recoveryToken": "Ese token de recuperación no es válido. Crea de nuevo el archivo de solicitud para obtener otro.",
+      "setupCode": "Ese código de configuración no coincide con el del archivo.",
+      "setupCodeExpired": "Ese código de configuración caducó. Hay uno nuevo en el mismo archivo.",
+      "tooLong": "Esa contraseña es demasiado larga.",
+      "tooShort": "Usa al menos 12 caracteres.",
+      "tooWeak": "Esa contraseña es demasiado fácil de adivinar. Prueba con una frase más larga.",
+      "unavailable": "No se pudo contactar con el demonio.",
+      "username": "Usa un nombre de usuario de 1 a 64 caracteres, sin espacios al principio ni al final."
+    },
+    "newPassword": "Nueva contraseña",
+    "passwordHint": "Al menos 12 caracteres. Una frase larga es más segura que una mezcla corta de símbolos."
+  },
   "capture": {
     "stillUsable": "Los estudios se abren, importan, analizan y se informan igual: solo un recorrido nuevo necesita una radio.",
     "unavailable": "Este equipo no puede medir el Wi-Fi"
@@ -140,21 +160,26 @@
   },
   "login": {
     "checking": "Comprobando tu sesión…",
-    "errors": {
-      "empty": "Introduce un usuario y una contraseña.",
-      "invalid": "Ese usuario y contraseña no coinciden.",
-      "rateLimited": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
-      "unavailable": "No se pudo contactar con el demonio."
-    },
+    "forgot": "¿Olvidaste tu contraseña?",
     "password": "Contraseña",
     "sessionExpired": "Tu sesión caducó. Inicia sesión de nuevo.",
     "signOut": "Cerrar sesión",
     "submit": "Iniciar sesión",
     "submitting": "Iniciando sesión…",
-    "subtitle": "Este demonio sirve a otros dispositivos, por eso pregunta quién eres.",
+    "subtitle": "Inicia sesión como operador de este Trellis.",
     "tagline": "Estudio y planificación de Wi-Fi",
     "title": "Iniciar sesión",
     "username": "Usuario"
+  },
+  "recovery": {
+    "cancel": "Volver a iniciar sesión",
+    "clearsFactors": "Restablecer la contraseña también elimina cualquier autenticador y llaves de acceso, y cierra todas las sesiones.",
+    "done": "Contraseña restablecida. Inicia sesión con la nueva contraseña.",
+    "stepToken": "En unos segundos Trellis escribe un token de un solo uso en este archivo. Cópialo aquí:",
+    "stepTrigger": "En el equipo donde se ejecuta Trellis, crea un archivo vacío llamado:",
+    "submit": "Restablecer contraseña",
+    "title": "Restablece tu contraseña",
+    "token": "Token de recuperación"
   },
   "reports": {
     "analysis": "Hallazgos",
@@ -175,6 +200,13 @@
     "sectionRecommendations": "Recomendaciones",
     "sectionRecommendationsHint": "Lo que el análisis sugiere hacer con las áreas débiles que encontró.",
     "title": "Informes"
+  },
+  "setup": {
+    "code": "Código de configuración",
+    "submit": "Crear cuenta",
+    "submitting": "Creando cuenta…",
+    "subtitle": "Trellis aún no tiene cuenta. En el equipo donde se ejecuta, abre este archivo y copia el código de configuración. Trellis también escribió la ruta en su registro.",
+    "title": "Configurar Trellis"
   },
   "surveys": {
     "addFloor": "Añadir planta",

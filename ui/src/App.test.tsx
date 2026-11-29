@@ -18,8 +18,6 @@ vi.mock('@/lib/client', () => ({
       listenAddr: '127.0.0.1:8446',
       dataDir: '/data',
       captureMode: 'scan',
-      tlsEnabled: false,
-      authRequired: false,
       logFile: '',
     }),
   },

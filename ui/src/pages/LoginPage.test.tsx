@@ -11,12 +11,17 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
+const paths = {
+  recoveryTriggerPath: '/data/recovery/recover',
+  recoveryTokenPath: '/data/recovery/recovery-token',
+};
+
 describe('LoginPage', () => {
   beforeEach(() => resetCsrfToken());
   afterEach(() => vi.unstubAllGlobals());
 
   it('names the product before it asks for credentials', () => {
-    render(<LoginPage onAuthenticated={vi.fn()} />);
+    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Trellis' })).toBeInTheDocument();
     expect(screen.getByText('Wi-Fi survey and planning')).toBeInTheDocument();
@@ -29,7 +34,7 @@ describe('LoginPage', () => {
       vi.fn().mockResolvedValue(jsonResponse(200, { username: 'surveyor', csrfToken: 'tok' })),
     );
     const onAuthenticated = vi.fn();
-    render(<LoginPage onAuthenticated={onAuthenticated} />);
+    render(<LoginPage onAuthenticated={onAuthenticated} {...paths} />);
 
     await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
     await userEvent.type(screen.getByTestId('login-password'), 'correct-horse-battery');
@@ -39,8 +44,8 @@ describe('LoginPage', () => {
   });
 
   it('says the credentials were wrong and clears only the password', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { error: 'no' })));
-    render(<LoginPage onAuthenticated={vi.fn()} />);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { error: 'invalid' })));
+    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
     await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
     await userEvent.type(screen.getByTestId('login-password'), 'wrong');
@@ -52,8 +57,8 @@ describe('LoginPage', () => {
   });
 
   it('links the failure to both fields so a screen reader hears why', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { error: 'no' })));
-    render(<LoginPage onAuthenticated={vi.fn()} />);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { error: 'invalid' })));
+    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
     const username = screen.getByTestId('login-username');
     const password = screen.getByTestId('login-password');
@@ -72,8 +77,8 @@ describe('LoginPage', () => {
   });
 
   it('describes a rate-limited refusal without marking the fields invalid', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(429, { error: 'slow down' })));
-    render(<LoginPage onAuthenticated={vi.fn()} />);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(429, { error: 'rateLimited' })));
+    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
     await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
     await userEvent.type(screen.getByTestId('login-password'), 'correct-horse-battery');
@@ -86,8 +91,8 @@ describe('LoginPage', () => {
   });
 
   it('words a rate-limited refusal differently from a wrong password', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(429, { error: 'slow down' })));
-    render(<LoginPage onAuthenticated={vi.fn()} />);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(429, { error: 'rateLimited' })));
+    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
     await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
     await userEvent.type(screen.getByTestId('login-password'), 'correct-horse-battery');
@@ -95,7 +100,7 @@ describe('LoginPage', () => {
 
     const rateLimited = (await screen.findByTestId('login-error')).textContent;
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { error: 'no' })));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { error: 'invalid' })));
     await userEvent.type(screen.getByTestId('login-password'), 'correct-horse-battery');
     await userEvent.click(screen.getByTestId('login-submit'));
 
@@ -107,11 +112,70 @@ describe('LoginPage', () => {
   it('does not call the daemon with an empty field', async () => {
     const send = vi.fn();
     vi.stubGlobal('fetch', send);
-    render(<LoginPage onAuthenticated={vi.fn()} />);
+    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
     await userEvent.click(screen.getByTestId('login-submit'));
 
     expect(send).not.toHaveBeenCalled();
     expect(await screen.findByTestId('login-error')).toBeInTheDocument();
+  });
+
+  // Recovery needs the host, so the form says exactly which files to use.
+  it('shows the recovery files and resets the password with the token', async () => {
+    const send = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', send);
+    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+
+    await userEvent.click(screen.getByTestId('login-forgot'));
+    expect(screen.getByTestId('recovery-trigger-path')).toHaveTextContent(
+      paths.recoveryTriggerPath,
+    );
+    expect(screen.getByTestId('recovery-token-path')).toHaveTextContent(paths.recoveryTokenPath);
+
+    await userEvent.type(screen.getByTestId('recovery-token'), 'TOKEN-1234');
+    await userEvent.type(screen.getByTestId('recovery-password'), 'a-new-long-passphrase');
+    await userEvent.type(screen.getByTestId('recovery-confirm'), 'a-new-long-passphrase');
+    await userEvent.click(screen.getByTestId('recovery-submit'));
+
+    expect(await screen.findByTestId('login-recovered')).toBeInTheDocument();
+    const [url, init] = send.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/auth/recover');
+    expect(JSON.parse(String(init.body))).toEqual({
+      token: 'TOKEN-1234',
+      password: 'a-new-long-passphrase',
+    });
+  });
+
+  it('refuses mismatched recovery passwords without calling the daemon', async () => {
+    const send = vi.fn();
+    vi.stubGlobal('fetch', send);
+    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+
+    await userEvent.click(screen.getByTestId('login-forgot'));
+    await userEvent.type(screen.getByTestId('recovery-token'), 'TOKEN');
+    await userEvent.type(screen.getByTestId('recovery-password'), 'one-long-passphrase');
+    await userEvent.type(screen.getByTestId('recovery-confirm'), 'another-passphrase');
+    await userEvent.click(screen.getByTestId('recovery-submit'));
+
+    expect(await screen.findByTestId('recovery-error')).toHaveTextContent('do not match');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('says a recovery token is wrong', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(400, { error: 'recoveryToken' })),
+    );
+    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+
+    await userEvent.click(screen.getByTestId('login-forgot'));
+    await userEvent.type(screen.getByTestId('recovery-token'), 'WRONG');
+    await userEvent.type(screen.getByTestId('recovery-password'), 'a-new-long-passphrase');
+    await userEvent.type(screen.getByTestId('recovery-confirm'), 'a-new-long-passphrase');
+    await userEvent.click(screen.getByTestId('recovery-submit'));
+
+    expect(await screen.findByTestId('recovery-error')).toHaveTextContent(
+      'recovery token is not valid',
+    );
   });
 });

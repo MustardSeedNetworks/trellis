@@ -23,8 +23,6 @@ const config = {
   listenAddr: '0.0.0.0:8446',
   dataDir: '/srv/trellis',
   captureMode: 'monitor',
-  tlsEnabled: true,
-  authRequired: true,
   logFile: '/var/log/trellis.log',
 };
 
@@ -39,22 +37,18 @@ describe('DaemonSettings', () => {
     expect(screen.getByText('/srv/trellis')).toBeInTheDocument();
     expect(screen.getByText('Monitor mode')).toBeInTheDocument();
     expect(screen.getByText('/var/log/trellis.log')).toBeInTheDocument();
-    expect(screen.getAllByText('Yes')).toHaveLength(2);
   });
 
-  it('says standard output when the daemon logs to no file, and No for TLS and sign-in off', async () => {
+  it('says standard output when the daemon logs to no file', async () => {
     getConfig.mockResolvedValue({
       ...config,
       captureMode: 'scan',
-      tlsEnabled: false,
-      authRequired: false,
       logFile: '',
     });
     renderTab();
 
     expect(await screen.findByText('Standard output')).toBeInTheDocument();
     expect(screen.getByText('OS scan')).toBeInTheDocument();
-    expect(screen.getAllByText('No')).toHaveLength(2);
   });
 
   it('says so when the daemon does not answer rather than showing nothing', async () => {

@@ -1,10 +1,10 @@
 /**
- * Operator session for a daemon that asks for one.
+ * The operator's session with trellisd.
  *
- * trellisd serves loopback without a credential — the desktop app of ADR-0007 —
- * and registers no /auth routes at all in that mode. So a 404 from the session
- * probe is the answer "this daemon wants no login", not a failure, and the UI
- * renders exactly as it always has.
+ * Every daemon asks for one (ADR-0012): there is no default credential and no
+ * unauthenticated mode. A fresh daemon is unclaimed and asks for the one-time
+ * setup code it wrote to a private file on its host; a claimed one asks the
+ * operator to sign in.
  *
  * The CSRF token lives in memory rather than in storage. It is re-fetched from
  * the session probe on every load, so keeping a copy on disk would add a way
@@ -16,17 +16,31 @@
  * on the sign-in form.
  */
 const SESSION_URL = '/auth/session';
+const SETUP_URL = '/auth/setup';
 const LOGIN_URL = '/auth/login';
 const LOGOUT_URL = '/auth/logout';
 const REFRESH_URL = '/auth/refresh';
+const RECOVER_URL = '/auth/recover';
 
-export interface Session {
-  /** False only when this daemon wants a login and we do not have one. */
-  authenticated: boolean;
-  username?: string;
-  /** True when the daemon registered no auth routes, i.e. loopback desktop mode. */
-  authDisabled?: boolean;
-}
+/**
+ * What the daemon says about the caller. The three states carry only what is
+ * true of them, so a screen cannot read a setup path off a signed-in session.
+ */
+export type Session =
+  | {
+      state: 'unclaimed';
+      /** The file on the daemon's host that holds the setup code. Never the code. */
+      setupCodePath: string;
+      setupCodeExpiresAt: string;
+    }
+  | {
+      state: 'anonymous';
+      /** The file the operator creates on the host to ask for a recovery token. */
+      recoveryTriggerPath: string;
+      /** Where the daemon then writes the token. */
+      recoveryTokenPath: string;
+    }
+  | { state: 'authenticated'; username: string };
 
 let csrfToken = '';
 
@@ -41,21 +55,21 @@ export function resetCsrfToken(): void {
 }
 
 interface SessionResponse {
+  claimed?: boolean;
   authenticated?: boolean;
   username?: string;
   csrfToken?: string;
-}
-
-async function readSession(response: Response): Promise<Session> {
-  const body = (await response.json()) as SessionResponse;
-  csrfToken = body.csrfToken ?? '';
-  return { authenticated: body.authenticated ?? false, username: body.username };
+  setupCodePath?: string;
+  setupCodeExpiresAt?: string;
+  recoveryTriggerPath?: string;
+  recoveryTokenPath?: string;
 }
 
 /**
- * DaemonUnreachableError is a probe that never got an answer: the request
- * itself failed. It is not an authentication answer, so callers must not treat
- * it as one in either direction.
+ * DaemonUnreachableError is a probe that got no session answer: the request
+ * failed, or the reply was not one the daemon sends. It is not an
+ * authentication answer, so callers must not treat it as one in either
+ * direction.
  */
 export class DaemonUnreachableError extends Error {
   constructor() {
@@ -64,24 +78,41 @@ export class DaemonUnreachableError extends Error {
   }
 }
 
+function toSession(body: SessionResponse): Session {
+  if (!body.claimed) {
+    return {
+      state: 'unclaimed',
+      setupCodePath: body.setupCodePath ?? '',
+      setupCodeExpiresAt: body.setupCodeExpiresAt ?? '',
+    };
+  }
+  if (body.authenticated && body.username) {
+    return { state: 'authenticated', username: body.username };
+  }
+  return {
+    state: 'anonymous',
+    recoveryTriggerPath: body.recoveryTriggerPath ?? '',
+    recoveryTokenPath: body.recoveryTokenPath ?? '',
+  };
+}
+
 /**
- * fetchSession asks the daemon whether we are logged in, and whether it cares.
- * It rejects with DaemonUnreachableError when the daemon cannot be reached.
+ * fetchSession asks the daemon which screen to show. It rejects with
+ * DaemonUnreachableError when there is no session answer to be had.
  */
 export async function fetchSession(): Promise<Session> {
-  let response: Response;
+  let body: SessionResponse;
   try {
-    response = await fetch(SESSION_URL, { credentials: 'same-origin' });
+    const response = await fetch(SESSION_URL, { credentials: 'same-origin' });
+    if (!response.ok) {
+      throw new DaemonUnreachableError();
+    }
+    body = (await response.json()) as SessionResponse;
   } catch {
     throw new DaemonUnreachableError();
   }
-  if (response.status === 404) {
-    return { authenticated: true, authDisabled: true };
-  }
-  if (!response.ok) {
-    return { authenticated: false };
-  }
-  return readSession(response);
+  csrfToken = body.csrfToken ?? '';
+  return toSession(body);
 }
 
 const sessionLost = new Set<() => void>();
@@ -100,9 +131,9 @@ let refreshing: Promise<boolean> | null = null;
  * refreshSession exchanges the refresh cookie for a new session and resolves
  * true once the new CSRF token is in hand.
  *
- * Callers share one attempt. The daemon rotates on every refresh, revoking the
- * session it spends, so a second refresh racing the first would revoke the
- * session the first caller is about to retry with.
+ * Callers share one attempt. The daemon rotates on every refresh and treats a
+ * spent refresh token as stolen, so a second refresh racing the first would
+ * end the session the first caller is about to retry with.
  */
 export function refreshSession(): Promise<boolean> {
   refreshing ??= renew().finally(() => {
@@ -121,7 +152,7 @@ async function renew(): Promise<boolean> {
     return false;
   }
   if (response.ok) {
-    await readSession(response);
+    await readIssued(response);
     return true;
   }
   csrfToken = '';
@@ -131,41 +162,104 @@ async function renew(): Promise<boolean> {
   return false;
 }
 
-/** LoginFailure distinguishes the two answers the form must word differently. */
-export type LoginFailure = 'invalid' | 'rateLimited' | 'unavailable';
+/**
+ * Why the daemon refused a setup, login or recovery. These are the machine
+ * reasons it sends; the forms word them.
+ */
+export type AuthFailure =
+  | 'invalid'
+  | 'rateLimited'
+  | 'unavailable'
+  | 'setupCode'
+  | 'setupCodeExpired'
+  | 'claimed'
+  | 'username'
+  | 'tooShort'
+  | 'tooLong'
+  | 'tooWeak'
+  | 'recoveryToken';
 
-export class LoginError extends Error {
+const FAILURES: ReadonlySet<string> = new Set<AuthFailure>([
+  'invalid',
+  'rateLimited',
+  'unavailable',
+  'setupCode',
+  'setupCodeExpired',
+  'claimed',
+  'username',
+  'tooShort',
+  'tooLong',
+  'tooWeak',
+  'recoveryToken',
+]);
+
+function isFailure(value: unknown): value is AuthFailure {
+  return typeof value === 'string' && FAILURES.has(value);
+}
+
+export class AuthError extends Error {
   // Declared rather than a constructor parameter property: tsconfig sets
   // erasableSyntaxOnly, which refuses syntax that emits runtime code.
-  readonly reason: LoginFailure;
+  readonly reason: AuthFailure;
 
-  constructor(reason: LoginFailure) {
+  constructor(reason: AuthFailure) {
     super(reason);
-    this.name = 'LoginError';
+    this.name = 'AuthError';
     this.reason = reason;
   }
 }
 
-export async function login(username: string, password: string): Promise<Session> {
+/** send posts body to url, throwing AuthError with the daemon's reason. */
+async function send(url: string, body: object): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(LOGIN_URL, {
+    response = await fetch(url, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify(body),
     });
   } catch {
-    throw new LoginError('unavailable');
+    throw new AuthError('unavailable');
+  }
+  if (response.ok) {
+    return response;
   }
   if (response.status === 429) {
-    throw new LoginError('rateLimited');
+    throw new AuthError('rateLimited');
   }
-  if (!response.ok) {
-    throw new LoginError('invalid');
+  let reason: unknown;
+  try {
+    reason = ((await response.json()) as { error?: unknown }).error;
+  } catch {
+    reason = undefined;
   }
-  const session = await readSession(response);
-  return { ...session, authenticated: true };
+  throw new AuthError(isFailure(reason) ? reason : 'unavailable');
+}
+
+/** readIssued keeps the CSRF token a new session came with. */
+async function readIssued(response: Response): Promise<string> {
+  const body = (await response.json()) as { username?: string; csrfToken?: string };
+  csrfToken = body.csrfToken ?? '';
+  return body.username ?? '';
+}
+
+/** login signs in and resolves the operator's username. */
+export async function login(username: string, password: string): Promise<string> {
+  return readIssued(await send(LOGIN_URL, { username, password }));
+}
+
+/** setup claims an unclaimed daemon and signs the browser in. */
+export async function setup(code: string, username: string, password: string): Promise<string> {
+  return readIssued(await send(SETUP_URL, { code, username, password }));
+}
+
+/**
+ * recover sets a new password with a token read from the daemon's host. It
+ * signs nobody in: every session ends, and the operator signs in afresh.
+ */
+export async function recover(token: string, password: string): Promise<void> {
+  await send(RECOVER_URL, { token, password });
 }
 
 export async function logout(): Promise<void> {

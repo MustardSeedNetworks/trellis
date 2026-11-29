@@ -19,6 +19,14 @@ function session(body: object): Response {
   });
 }
 
+const SIGNED_IN = { claimed: true, authenticated: true, username: 'surveyor', csrfToken: 'tok-1' };
+const ANONYMOUS = {
+  claimed: true,
+  authenticated: false,
+  recoveryTriggerPath: '/data/recovery/recover',
+  recoveryTokenPath: '/data/recovery/recovery-token',
+};
+
 describe('AuthGate', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -42,33 +50,43 @@ describe('AuthGate', () => {
     expect(screen.getByTestId('auth-checking')).toHaveTextContent('Checking your session');
     expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
 
-    await act(async () => answer(new Response(null, { status: 404 })));
+    await act(async () => answer(session(SIGNED_IN)));
     expect(screen.queryByTestId('auth-checking')).not.toBeInTheDocument();
     expect(screen.getByTestId('shell')).toBeInTheDocument();
   });
 
-  // The loopback desktop daemon registers no auth routes at all. The app must
-  // render for it exactly as before this feature existed.
-  it('renders the app when the daemon has no auth routes', async () => {
+  // There is no open mode any more (ADR-0012): a daemon answering 404 is not
+  // one that wants no login, it is not a daemon answering at all.
+  it('never renders the app for a 404', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
     render(
       <AuthGate>
         <div data-testid="shell" />
       </AuthGate>,
     );
-    expect(await screen.findByTestId('shell')).toBeInTheDocument();
+    expect(await screen.findByTestId('daemon-unreachable')).toBeInTheDocument();
+    expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
+  });
+
+  it('shows the setup form, with the code path, on an unclaimed daemon', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(session({ claimed: false, setupCodePath: '/data/setup/setup-code' })),
+    );
+    render(
+      <AuthGate>
+        <div data-testid="shell" />
+      </AuthGate>,
+    );
+    expect(await screen.findByTestId('setup-form')).toBeInTheDocument();
+    expect(screen.getByTestId('setup-code-path')).toHaveTextContent('/data/setup/setup-code');
+    expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
   });
 
   it('shows the login form when the daemon wants a session we do not have', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ authenticated: false }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      ),
-    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(session(ANONYMOUS)));
     render(
       <AuthGate>
         <div data-testid="shell" />
@@ -87,7 +105,7 @@ describe('AuthGate', () => {
       .fn()
       .mockRejectedValueOnce(new TypeError('network'))
       .mockRejectedValueOnce(new TypeError('network'))
-      .mockResolvedValue(session({ authenticated: false }));
+      .mockResolvedValue(session(ANONYMOUS));
     vi.stubGlobal('fetch', fetchMock);
     render(
       <AuthGate>
@@ -111,35 +129,21 @@ describe('AuthGate', () => {
     expect(screen.getByTestId('login-form')).toBeInTheDocument();
   });
 
-  // The Vite dev server has no daemon behind it and answers the probe with
-  // HTML. That is a reply, not silence: the app renders and says what is wrong.
-  it('renders the app when the probe is answered with something that is not a session', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(new Response('<!doctype html>', { status: 200 })),
-    );
-    render(
-      <AuthGate>
-        <div data-testid="shell" />
-      </AuthGate>,
-    );
-    expect(await screen.findByTestId('shell')).toBeInTheDocument();
-    expect(screen.queryByTestId('daemon-unreachable')).not.toBeInTheDocument();
-  });
-
   // A refresh the daemon refuses (revoked, or past its week) means the session
   // is over; the operator must see the sign-in form, not a page of errors.
   it('returns to the login form when the session cannot be renewed', async () => {
+    // The daemon has ended the session: the refresh is refused and the probe
+    // that follows finds no session.
+    let ended = false;
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) =>
-        url === '/auth/refresh'
-          ? new Response(JSON.stringify({ error: 'invalid refresh token' }), { status: 401 })
-          : new Response(
-              JSON.stringify({ authenticated: true, username: 'surveyor', csrfToken: 'tok-1' }),
-              { status: 200, headers: { 'Content-Type': 'application/json' } },
-            ),
-      ),
+      vi.fn(async (url: string) => {
+        if (url === '/auth/refresh') {
+          ended = true;
+          return new Response(JSON.stringify({ error: 'invalid' }), { status: 401 });
+        }
+        return session(ended ? ANONYMOUS : SIGNED_IN);
+      }),
     );
     render(
       <AuthGate>
@@ -151,7 +155,7 @@ describe('AuthGate', () => {
     await act(async () => {
       await refreshSession();
     });
-    expect(screen.getByTestId('login-form')).toBeInTheDocument();
+    expect(await screen.findByTestId('login-form')).toBeInTheDocument();
     expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
     expect(screen.getByTestId('login-session-expired')).toHaveTextContent(
       'Your session expired. Sign in again.',
@@ -161,9 +165,17 @@ describe('AuthGate', () => {
   // Signing out on purpose is not an expiry; telling the operator their
   // session expired after they ended it would be wrong.
   it('does not claim the session expired when the operator signed out', async () => {
+    // Signed in until the logout, anonymous after it, as the daemon answers.
+    let loggedOut = false;
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => session({ authenticated: true, username: 'surveyor', csrfToken: 'tok' })),
+      vi.fn(async (url: string) => {
+        if (url === '/auth/logout') {
+          loggedOut = true;
+          return new Response(null, { status: 204 });
+        }
+        return session(loggedOut ? ANONYMOUS : SIGNED_IN);
+      }),
     );
     render(
       <AuthGate>
