@@ -188,4 +188,30 @@ describe('AuthGate', () => {
     expect(await screen.findByTestId('login-form')).toBeInTheDocument();
     expect(screen.queryByTestId('login-session-expired')).not.toBeInTheDocument();
   });
+
+  it('keeps the app and warns when the daemon does not confirm a sign-out', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/auth/logout') {
+          return new Response(null, { status: 403 });
+        }
+        if (url === '/auth/refresh') {
+          return session({ username: 'surveyor', csrfToken: 'tok-2' });
+        }
+        return session(SIGNED_IN);
+      }),
+    );
+    render(
+      <AuthGate>
+        <SignOutProbe />
+      </AuthGate>,
+    );
+
+    fireEvent.click(await screen.findByTestId('shell'));
+
+    expect(await screen.findByTestId('sign-out-failed')).toHaveTextContent('may still be active');
+    expect(screen.getByTestId('shell')).toBeInTheDocument();
+    expect(screen.queryByTestId('login-form')).not.toBeInTheDocument();
+  });
 });

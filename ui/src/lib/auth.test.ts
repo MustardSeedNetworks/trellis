@@ -4,6 +4,7 @@ import {
   currentCsrfToken,
   DaemonUnreachableError,
   fetchSession,
+  LogoutError,
   login,
   logout,
   recover,
@@ -149,7 +150,7 @@ describe('auth', () => {
     expect(currentCsrfToken()).toBe('');
   });
 
-  it('drops the CSRF token on logout even when the call fails', async () => {
+  it('drops the CSRF token on a confirmed logout', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -162,10 +163,59 @@ describe('auth', () => {
       ),
     );
     await fetchSession();
-    expect(currentCsrfToken()).toBe('tok-3');
-
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')));
-    await expect(logout()).rejects.toBeTruthy();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    await logout();
     expect(currentCsrfToken()).toBe('');
+  });
+
+  // A stale CSRF token makes the daemon refuse the logout; one refresh renews
+  // it and the logout goes again, so the session really ends.
+  it('refreshes once and retries a refused logout', async () => {
+    const calls: string[] = [];
+    let refreshed = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        calls.push(url);
+        if (url === '/auth/refresh') {
+          refreshed = true;
+          return jsonResponse(200, { username: 's', csrfToken: 'fresh' });
+        }
+        return new Response(null, { status: refreshed ? 204 : 403 });
+      }),
+    );
+    await logout();
+    expect(calls).toEqual(['/auth/logout', '/auth/refresh', '/auth/logout']);
+    expect(currentCsrfToken()).toBe('');
+  });
+
+  // Never report signed out while the daemon may still honour the session.
+  it('rejects when the daemon never confirms the logout', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/auth/refresh'
+          ? jsonResponse(200, { username: 's', csrfToken: 'fresh' })
+          : new Response(null, { status: 403 }),
+      ),
+    );
+    await expect(logout()).rejects.toBeInstanceOf(LogoutError);
+  });
+
+  it('rejects when the daemon cannot be reached', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          claimed: true,
+          authenticated: true,
+          username: 's',
+          csrfToken: 'tok',
+        }),
+      ),
+    );
+    await fetchSession();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')));
+    await expect(logout()).rejects.toBeInstanceOf(LogoutError);
   });
 });

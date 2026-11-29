@@ -262,14 +262,49 @@ export async function recover(token: string, password: string): Promise<void> {
   await send(RECOVER_URL, { token, password });
 }
 
-export async function logout(): Promise<void> {
+/** LogoutError means the daemon did not confirm the session ended. */
+export class LogoutError extends Error {
+  constructor() {
+    super('sign-out not confirmed');
+    this.name = 'LogoutError';
+  }
+}
+
+async function postLogout(): Promise<boolean> {
   try {
-    await fetch(LOGOUT_URL, {
+    const response = await fetch(LOGOUT_URL, {
       method: 'POST',
       credentials: 'same-origin',
       headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {},
     });
-  } finally {
-    csrfToken = '';
+    return response.ok;
+  } catch {
+    return false;
   }
+}
+
+/**
+ * logout ends the session on the daemon, not only in this tab. A refusal
+ * usually means the CSRF token went stale with an access token that lapsed;
+ * one refresh renews both and the logout is sent again. It rejects with
+ * LogoutError when the daemon still has not confirmed, so the shell never
+ * shows "signed out" over a session that is still live. A refresh the daemon
+ * refuses means the session is already over, which is what was wanted.
+ */
+export async function logout(): Promise<void> {
+  if (await postLogout()) {
+    csrfToken = '';
+    return;
+  }
+  const renewed = await refreshSession();
+  if (renewed && (await postLogout())) {
+    csrfToken = '';
+    return;
+  }
+  if (!renewed && currentCsrfToken() === '') {
+    // refreshSession cleared the token because the daemon refused the
+    // refresh: there is no session left to end.
+    return;
+  }
+  throw new LogoutError();
 }

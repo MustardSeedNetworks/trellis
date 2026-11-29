@@ -208,6 +208,10 @@
     "subtitle": "Trellis has no account yet. On the computer running it, open this file and copy the setup code. Trellis also wrote the path to its log.",
     "title": "Set up Trellis"
   },
+  "signOutFailed": {
+    "message": "Sign-out did not complete, so your session may still be active. Try again, or close the browser.",
+    "dismiss": "Dismiss"
+  },
   "surveys": {
     "addFloor": "Add floor",
     "calibrate": "Calibrate",

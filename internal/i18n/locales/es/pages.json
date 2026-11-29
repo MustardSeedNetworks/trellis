@@ -208,6 +208,10 @@
     "subtitle": "Trellis aún no tiene cuenta. En el equipo donde se ejecuta, abre este archivo y copia el código de configuración. Trellis también escribió la ruta en su registro.",
     "title": "Configurar Trellis"
   },
+  "signOutFailed": {
+    "message": "No se completó el cierre de sesión, así que tu sesión puede seguir activa. Inténtalo de nuevo o cierra el navegador.",
+    "dismiss": "Descartar"
+  },
   "surveys": {
     "addFloor": "Añadir planta",
     "calibrate": "Calibrar",

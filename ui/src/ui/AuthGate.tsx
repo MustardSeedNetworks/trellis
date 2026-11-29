@@ -10,6 +10,7 @@ import {
 } from '@/lib/auth';
 import { LoginPage } from '@/pages/LoginPage';
 import { SetupPage } from '@/pages/SetupPage';
+import { Alert } from '@/shared/Alert';
 import { DaemonUnreachable } from '@/ui/DaemonUnreachable';
 
 interface AuthState {
@@ -40,16 +41,25 @@ type View = Session | { state: 'checking' } | { state: 'unreachable' };
  * probe, so each answer starts from a clean view.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
+  const { t } = useTranslation('pages');
   const [generation, setGeneration] = useState(0);
   // Set only when the daemon refused to renew a session that had been live. A
   // deliberate sign-out is not an expiry, and must not read as one.
   const [expired, setExpired] = useState(false);
 
+  // Set when the daemon did not confirm a sign-out. The session may still be
+  // live, so the app stays and says so rather than looking signed out.
+  const [signOutFailed, setSignOutFailed] = useState(false);
+
   const signOut = useCallback(() => {
-    void logout().finally(() => {
-      setExpired(false);
-      setGeneration((n) => n + 1);
-    });
+    setSignOutFailed(false);
+    logout().then(
+      () => {
+        setExpired(false);
+        setGeneration((n) => n + 1);
+      },
+      () => setSignOutFailed(true),
+    );
   }, []);
   const state = useMemo<AuthState>(() => ({ signOut }), [signOut]);
 
@@ -64,7 +74,23 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   return (
     <SessionProbe key={generation} expired={expired} onSignedIn={() => setExpired(false)}>
-      <AuthContext value={state}>{children}</AuthContext>
+      <AuthContext value={state}>
+        {signOutFailed ? (
+          <div
+            className="fixed inset-x-0 top-0 z-50 mx-auto max-w-lg p-3"
+            data-testid="sign-out-failed"
+          >
+            <Alert
+              tone="error"
+              onDismiss={() => setSignOutFailed(false)}
+              dismissLabel={t('signOutFailed.dismiss')}
+            >
+              {t('signOutFailed.message')}
+            </Alert>
+          </div>
+        ) : null}
+        {children}
+      </AuthContext>
     </SessionProbe>
   );
 }
