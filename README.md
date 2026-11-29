@@ -115,8 +115,8 @@ directory is not owned by
 SYSTEM or Administrators, grants write access to anyone else, or is a junction.
 Set the service up in the browser: its setup code is in
 `%ProgramData%\Trellis\data\setup\setup-code`. `trellisd setup` run from an
-administrator shell would write the account as that administrator, not as the
-service's virtual account, and the service refuses a store it did not write.
+administrator shell writes the account under the administrator's identity, not
+the service's virtual account, which the service may then be unable to read.
 
 ### First run
 
