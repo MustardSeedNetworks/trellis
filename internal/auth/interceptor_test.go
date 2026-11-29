@@ -27,7 +27,7 @@ func callWith(t *testing.T, g *auth.Gate, h http.Header) (reached bool, err erro
 func TestInterceptorAdmitsALiveSession(t *testing.T) {
 	t.Parallel()
 	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
+	_, s := login(t, mux, testUsername, testPassword)
 	reached, err := callWith(t, g, s.header())
 	if err != nil {
 		t.Fatalf("an authenticated RPC was refused: %v", err)
@@ -39,7 +39,7 @@ func TestInterceptorAdmitsALiveSession(t *testing.T) {
 
 func TestInterceptorRefusesAnAnonymousRPC(t *testing.T) {
 	t.Parallel()
-	g := newGate(t)
+	g, _ := newGateMux(t)
 	reached, err := callWith(t, g, http.Header{})
 	if reached {
 		t.Fatal("an anonymous RPC reached the handler")
@@ -55,7 +55,7 @@ func TestInterceptorRefusesAnAnonymousRPC(t *testing.T) {
 func TestInterceptorRefusesASessionWithoutCSRF(t *testing.T) {
 	t.Parallel()
 	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
+	_, s := login(t, mux, testUsername, testPassword)
 	bare := session{cookies: s.cookies}
 	reached, err := callWith(t, g, bare.header())
 	if reached {
@@ -69,7 +69,7 @@ func TestInterceptorRefusesASessionWithoutCSRF(t *testing.T) {
 // The refusal must not describe which half was wrong.
 func TestInterceptorRefusalIsOpaque(t *testing.T) {
 	t.Parallel()
-	g := newGate(t)
+	g, _ := newGateMux(t)
 	_, err := callWith(t, g, http.Header{})
 	if err == nil {
 		t.Fatal("anonymous RPC was not refused")
@@ -88,10 +88,10 @@ func TestInterceptorRefusalIsOpaque(t *testing.T) {
 func TestInterceptorRefusesALoggedOutSession(t *testing.T) {
 	t.Parallel()
 	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
+	_, s := login(t, mux, testUsername, testPassword)
 	logout(t, mux, s)
 
-	recovered := probeSession(t, mux, cookieByName(s, auth.CookieAccess))
+	recovered := probeSession(t, mux, cookieByName(s, cookieAccess))
 	reached, err := callWith(t, g, recovered.header())
 	if reached {
 		t.Fatal("an RPC from a logged-out session reached the handler")
@@ -164,7 +164,7 @@ func call(t *testing.T, g *auth.Gate, h http.Header, streamType connect.StreamTy
 func TestInterceptorAdmitsALiveSessionOnAStream(t *testing.T) {
 	t.Parallel()
 	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
+	_, s := login(t, mux, testUsername, testPassword)
 	reached, err := callStreamWith(t, g, s.header())
 	if err != nil {
 		t.Fatalf("an authenticated streaming RPC was refused: %v", err)
@@ -176,7 +176,7 @@ func TestInterceptorAdmitsALiveSessionOnAStream(t *testing.T) {
 
 func TestInterceptorRefusesAnAnonymousStream(t *testing.T) {
 	t.Parallel()
-	g := newGate(t)
+	g, _ := newGateMux(t)
 	reached, err := callStreamWith(t, g, http.Header{})
 	if reached {
 		t.Fatal("an anonymous streaming RPC reached the handler")
@@ -192,7 +192,7 @@ func TestInterceptorRefusesAnAnonymousStream(t *testing.T) {
 func TestInterceptorRefusesAStreamWithoutCSRF(t *testing.T) {
 	t.Parallel()
 	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
+	_, s := login(t, mux, testUsername, testPassword)
 	bare := session{cookies: s.cookies}
 	reached, err := callStreamWith(t, g, bare.header())
 	if reached {

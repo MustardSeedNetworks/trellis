@@ -21,7 +21,7 @@ import (
 //
 // exe is taken as reported, not resolved: a shell symlink into the bundle is a
 // CLI start, and resolving it would make it look like a Finder launch.
-func bundleLaunchURL(exe, scheme string, addr net.Addr) (string, bool) {
+func bundleLaunchURL(exe string, addr net.Addr) (string, bool) {
 	macOS := filepath.Dir(exe)
 	contents := filepath.Dir(macOS)
 	if filepath.Base(macOS) != "MacOS" || filepath.Base(contents) != "Contents" ||
@@ -33,12 +33,12 @@ func bundleLaunchURL(exe, scheme string, addr net.Addr) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	// A credentialed daemon may bind every interface; the browser is on this
+	// A claimed daemon may bind every interface; the browser is on this
 	// machine, and loopback is covered by the generated certificate.
 	ip := tcp.IP
 	if ip == nil || ip.IsUnspecified() {
 		ip = net.IPv4(127, 0, 0, 1)
 	}
-	u := url.URL{Scheme: scheme, Host: net.JoinHostPort(ip.String(), strconv.Itoa(tcp.Port)), Path: "/"}
+	u := url.URL{Scheme: "https", Host: net.JoinHostPort(ip.String(), strconv.Itoa(tcp.Port)), Path: "/"}
 	return u.String(), true
 }

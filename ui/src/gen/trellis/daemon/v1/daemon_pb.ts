@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file trellis/daemon/v1/daemon.proto.
  */
 export const file_trellis_daemon_v1_daemon: GenFile = /*@__PURE__*/
-  fileDesc("Ch50cmVsbGlzL2RhZW1vbi92MS9kYWVtb24ucHJvdG8SEXRyZWxsaXMuZGFlbW9uLnYxIhIKEEdldENvbmZpZ1JlcXVlc3QijgEKEUdldENvbmZpZ1Jlc3BvbnNlEhMKC2xpc3Rlbl9hZGRyGAEgASgJEhAKCGRhdGFfZGlyGAIgASgJEhQKDGNhcHR1cmVfbW9kZRgDIAEoCRITCgt0bHNfZW5hYmxlZBgEIAEoCBIVCg1hdXRoX3JlcXVpcmVkGAUgASgIEhAKCGxvZ19maWxlGAYgASgJMmcKDURhZW1vblNlcnZpY2USVgoJR2V0Q29uZmlnEiMudHJlbGxpcy5kYWVtb24udjEuR2V0Q29uZmlnUmVxdWVzdBokLnRyZWxsaXMuZGFlbW9uLnYxLkdldENvbmZpZ1Jlc3BvbnNlQkdaRWdpdGh1Yi5jb20vTXVzdGFyZFNlZWROZXR3b3Jrcy90cmVsbGlzL2dlbi90cmVsbGlzL2RhZW1vbi92MTtkYWVtb252MWIGcHJvdG8z");
+  fileDesc("Ch50cmVsbGlzL2RhZW1vbi92MS9kYWVtb24ucHJvdG8SEXRyZWxsaXMuZGFlbW9uLnYxIhIKEEdldENvbmZpZ1JlcXVlc3QiigEKEUdldENvbmZpZ1Jlc3BvbnNlEhMKC2xpc3Rlbl9hZGRyGAEgASgJEhAKCGRhdGFfZGlyGAIgASgJEhQKDGNhcHR1cmVfbW9kZRgDIAEoCRIQCghsb2dfZmlsZRgGIAEoCUoECAQQBUoECAUQBlILdGxzX2VuYWJsZWRSDWF1dGhfcmVxdWlyZWQyZwoNRGFlbW9uU2VydmljZRJWCglHZXRDb25maWcSIy50cmVsbGlzLmRhZW1vbi52MS5HZXRDb25maWdSZXF1ZXN0GiQudHJlbGxpcy5kYWVtb24udjEuR2V0Q29uZmlnUmVzcG9uc2VCR1pFZ2l0aHViLmNvbS9NdXN0YXJkU2VlZE5ldHdvcmtzL3RyZWxsaXMvZ2VuL3RyZWxsaXMvZGFlbW9uL3YxO2RhZW1vbnYxYgZwcm90bzM");
 
 /**
  * @generated from message trellis.daemon.v1.GetConfigRequest
@@ -58,21 +58,6 @@ export type GetConfigResponse = Message<"trellis.daemon.v1.GetConfigResponse"> &
    * @generated from field: string capture_mode = 3;
    */
   captureMode: string;
-
-  /**
-   * tls_enabled is true when the listener serves TLS.
-   *
-   * @generated from field: bool tls_enabled = 4;
-   */
-  tlsEnabled: boolean;
-
-  /**
-   * auth_required is true when an operator credential is configured and every
-   * RPC is authenticated.
-   *
-   * @generated from field: bool auth_required = 5;
-   */
-  authRequired: boolean;
 
   /**
    * log_file is the file the daemon logs to, or empty when it logs to stdout.

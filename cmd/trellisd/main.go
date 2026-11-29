@@ -26,9 +26,8 @@ import (
 const (
 	// defaultAddr binds loopback: the desktop app of ADR-0007, one operator's
 	// browser on the same machine. A TRELLIS_ADDR that would put the API on a
-	// network is refused by requireBindAllowed unless an operator credential
-	// is configured, which is what installs auth, CSRF and TLS in front of it
-	// (#439, the feature #160 gated).
+	// network is refused by requireBindAllowed until the operator account is
+	// set up (#439, the feature #160 gated; ADR-0012).
 	defaultAddr         = "127.0.0.1:8446"
 	shutdownGracePeriod = 10 * time.Second
 	readHeaderTimeout   = 5 * time.Second
@@ -58,7 +57,7 @@ const (
 )
 
 func main() {
-	if code, done := handleArgs(os.Args[1:], os.Stdout, os.Stderr); done {
+	if code, done := handleArgs(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); done {
 		os.Exit(code)
 	}
 
@@ -79,12 +78,9 @@ func main() {
 // service passes a context its Stop request cancels; everything else passes
 // context.Background and stops on a signal.
 func run(parent context.Context) error {
-	dataDir := os.Getenv(envDataDir)
-	if dataDir == "" {
-		var err error
-		if dataDir, err = apppaths.DataDir(); err != nil {
-			return err
-		}
+	dataDir, err := resolveDataDir()
+	if err != nil {
+		return err
 	}
 
 	addr := os.Getenv(envAddr)
@@ -92,26 +88,37 @@ func run(parent context.Context) error {
 	if !explicitAddr {
 		addr = defaultAddr
 	}
-	// The operator credential is what lifts the loopback gate. Read it before
-	// anything is opened, so an unprotected routable bind fails with no store,
-	// no radio and no listener touched.
-	credential, credErr := auth.CredentialFromEnv()
-	if credErr != nil && !errors.Is(credErr, auth.ErrMissingCredentials) {
-		return credErr
-	}
-	if err := requireBindAllowed(addr, credential.Configured()); err != nil {
-		return err
-	}
 
 	// One daemon per data directory, taken before anything under it is opened.
 	// The +1..+9 port fallback means a second trellisd does not collide on the
 	// port: it binds a neighbour and opens the same SQLite file and the same
-	// config underneath the first one (foundation#46).
+	// config underneath the first one (foundation#46). It is also what keeps
+	// `trellisd setup` from claiming the store under a running daemon.
 	lock, err := instance.Acquire(dataDir)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = lock.Release() }()
+
+	// The operator account is what lifts the loopback gate. Read it before
+	// the survey store, the radio or the listener is opened, so an
+	// unclaimed routable bind fails with none of them touched. An unreadable
+	// store is fatal, never "unclaimed".
+	trust, err := auth.Trust()
+	if err != nil {
+		return err
+	}
+	store, err := auth.OpenStore(dataDir, trust)
+	if err != nil {
+		return err
+	}
+	claimed, err := auth.Claimed(store)
+	if err != nil {
+		return err
+	}
+	if err := requireBindAllowed(addr, claimed); err != nil {
+		return err
+	}
 
 	ctx, stop := signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -155,38 +162,26 @@ func run(parent context.Context) error {
 		}()
 	}
 
-	// A credential turns the daemon from a desktop app into one serving other
-	// devices: every RPC is authenticated and CSRF-checked, and the listener
-	// gets TLS below. Without one the handler is registered bare and the bind
-	// gate has already confined it to loopback.
-	var gate *auth.Gate
-	if credential.Configured() {
-		if gate, err = auth.NewGate(credential); err != nil {
-			return err
-		}
-		defer gate.Close()
+	// Every RPC is authenticated and CSRF-checked, loopback included: there
+	// is no default credential and no unauthenticated mode (ADR-0012). An
+	// unclaimed daemon serves the setup surface and logs where its setup
+	// code is.
+	gate, err := auth.NewGate(dataDir, store, trust)
+	if err != nil {
+		return err
 	}
+	defer gate.Close()
 
-	// Serve HTTP/2 over plain-text (h2c) so local/dev clients can speak
-	// gRPC or Connect without TLS, alongside HTTP/1.1 for connect-web/JSON.
+	// HTTP/2 is negotiated over TLS by ALPN; HTTP/1.1 stays for connect-web.
 	var protocols http.Protocols
 	protocols.SetHTTP1(true)
-	protocols.SetUnencryptedHTTP2(true)
+	protocols.SetHTTP2(true)
 
-	ln, err := listen(ctx, listenConfig{
-		addr:      addr,
-		explicit:  explicitAddr,
-		protected: gate != nil,
-		dataDir:   dataDir,
-	})
+	ln, err := listen(ctx, listenConfig{addr: addr, explicit: explicitAddr, dataDir: dataDir})
 	if err != nil {
 		return err
 	}
 	boundAddr := ln.Addr().String()
-	scheme := "http"
-	if gate != nil {
-		scheme = "https"
-	}
 	uiHandler, err := api.UIHandler()
 	if err != nil {
 		return err
@@ -196,32 +191,24 @@ func run(parent context.Context) error {
 		return err
 	}
 	daemonHandler := api.NewDaemonServiceHandler(api.DaemonConfig{
-		ListenAddr:   boundAddr,
-		DataDir:      dataDir,
-		CaptureMode:  captureModeName(scannerErr),
-		TLSEnabled:   gate != nil,
-		AuthRequired: gate != nil,
-		LogFile:      logFile,
+		ListenAddr:  boundAddr,
+		DataDir:     dataDir,
+		CaptureMode: captureModeName(scannerErr),
+		LogFile:     logFile,
 	})
 	mux := newMux(muxDeps{survey: surveyHandler, daemon: daemonHandler, gate: gate, ui: uiHandler})
 
 	// Published now rather than at Acquire: the port is not known until the
 	// fallback has settled, and a second daemon can only name it once it is.
-	var handler http.Handler = mux
 	if tcp, ok := ln.Addr().(*net.TCPAddr); ok {
 		if err := lock.SetPort(tcp.Port); err != nil {
 			return err
-		}
-		// Unprotected, the API is bare plain HTTP on loopback, so a page that
-		// rebinds its DNS name to 127.0.0.1 could otherwise read it.
-		if gate == nil {
-			handler = loopbackHostGuard(mux, tcp.IP, tcp.Port)
 		}
 	}
 
 	srv := &http.Server{
 		Addr:              boundAddr,
-		Handler:           handler,
+		Handler:           mux,
 		Protocols:         &protocols,
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
@@ -231,7 +218,7 @@ func run(parent context.Context) error {
 
 	serveErr := make(chan error, 1)
 	go func() {
-		slog.Info("trellisd listening", "addr", boundAddr, "scheme", scheme, "authenticated", gate != nil)
+		slog.Info("trellisd listening", "addr", boundAddr, "scheme", "https", "claimed", claimed)
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serveErr <- err
 			return
@@ -241,7 +228,7 @@ func run(parent context.Context) error {
 
 	// After Serve has the listener, so the page the browser asks for is served.
 	if exe, err := os.Executable(); err == nil {
-		if target, ok := bundleLaunchURL(exe, scheme, ln.Addr()); ok {
+		if target, ok := bundleLaunchURL(exe, ln.Addr()); ok {
 			if err := openBrowser(ctx, target); err != nil {
 				slog.Warn("could not open the browser; open the address by hand", "url", target, "error", err)
 			}
@@ -260,4 +247,14 @@ func run(parent context.Context) error {
 	case err := <-serveErr:
 		return err
 	}
+}
+
+// resolveDataDir is TRELLIS_DATA_DIR, or the platform's per-user data
+// directory. The daemon and `trellisd setup` must agree on it, or setup would
+// claim a store the daemon never opens.
+func resolveDataDir() (string, error) {
+	if dir := os.Getenv(envDataDir); dir != "" {
+		return dir, nil
+	}
+	return apppaths.DataDir()
 }

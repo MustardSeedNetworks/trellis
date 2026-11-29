@@ -6,7 +6,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -85,89 +84,49 @@ func serve(t *testing.T, ln net.Listener) {
 
 // An operator who names a port wants that port. Silently serving a different
 // one would break whatever they pointed at it.
-//
-// Both listeners are asserted because they reach the rule by different routes:
-// the plaintext one picks BindExact itself, the TLS one passes Explicit down to
-// foundation, and either can be got wrong without the other noticing.
 func TestListenDoesNotWalkForAnExplicitAddress(t *testing.T) {
-	for _, protected := range []bool{false, true} {
-		t.Run(map[bool]string{false: "plaintext", true: "tls"}[protected], func(t *testing.T) {
-			port := freeRange(t, 2)
-			hold(t, port)
+	port := freeRange(t, 2)
+	hold(t, port)
 
-			ln, err := listen(t.Context(), listenConfig{
-				addr:      net.JoinHostPort("127.0.0.1", strconv.Itoa(port)),
-				explicit:  true,
-				protected: protected,
-				dataDir:   t.TempDir(),
-			})
-			if err == nil {
-				_ = ln.Close()
-				t.Fatal("listen walked past an explicitly requested port that was in use")
-			}
-		})
+	ln, err := listen(t.Context(), listenConfig{
+		addr:     net.JoinHostPort("127.0.0.1", strconv.Itoa(port)),
+		explicit: true,
+		dataDir:  t.TempDir(),
+	})
+	if err == nil {
+		_ = ln.Close()
+		t.Fatal("listen walked past an explicitly requested port that was in use")
 	}
 }
 
 // The built-in default walks instead: a Trellis.app launched from the Finder
 // has no terminal, so a port it cannot have reads as an app that does nothing
-// at all (#151). Both listeners again, for the same reason as above.
+// at all (#151).
 func TestListenWalksForTheDefaultAddress(t *testing.T) {
-	for _, protected := range []bool{false, true} {
-		t.Run(map[bool]string{false: "plaintext", true: "tls"}[protected], func(t *testing.T) {
-			port := freeRange(t, 2)
-			hold(t, port)
+	port := freeRange(t, 2)
+	hold(t, port)
 
-			ln, err := listen(t.Context(), listenConfig{
-				addr:      net.JoinHostPort("127.0.0.1", strconv.Itoa(port)),
-				protected: protected,
-				dataDir:   t.TempDir(),
-			})
-			if err != nil {
-				t.Fatalf("listen: %v", err)
-			}
-			defer func() { _ = ln.Close() }()
-
-			want := net.JoinHostPort("127.0.0.1", strconv.Itoa(port+1))
-			if got := ln.Addr().String(); got != want {
-				t.Errorf("bound %s, want %s", got, want)
-			}
-		})
-	}
-}
-
-// Unprotected, the daemon is the loopback desktop app of ADR-0007: plain HTTP,
-// no certificate generated and nothing to redirect to.
-func TestUnprotectedListenerServesPlaintextAndWritesNoCertificate(t *testing.T) {
-	dataDir := t.TempDir()
-
-	ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", dataDir: dataDir})
+	ln, err := listen(t.Context(), listenConfig{
+		addr:    net.JoinHostPort("127.0.0.1", strconv.Itoa(port)),
+		dataDir: t.TempDir(),
+	})
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
 	defer func() { _ = ln.Close() }()
-	serve(t, ln)
 
-	resp, err := get(t, http.DefaultClient, "http://"+ln.Addr().String()+"/")
-	if err != nil {
-		t.Fatalf("plaintext GET: %v", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		t.Errorf("status %d, want %d", resp.StatusCode, http.StatusOK)
-	}
-
-	if _, err := os.Stat(filepath.Join(dataDir, certDirName)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("stat certs dir: %v, want it never created", err)
+	want := net.JoinHostPort("127.0.0.1", strconv.Itoa(port+1))
+	if got := ln.Addr().String(); got != want {
+		t.Errorf("bound %s, want %s", got, want)
 	}
 }
 
-// A credential is what puts TLS in front of the daemon, and the certificate it
-// generates lands under the data directory rather than the working directory.
-func TestProtectedListenerServesTLSFromTheDataDir(t *testing.T) {
+// Loopback is TLS too (ADR-0012), and the certificate the daemon generates
+// lands under the data directory rather than the working directory.
+func TestListenerServesTLSFromTheDataDir(t *testing.T) {
 	dataDir := t.TempDir()
 
-	ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", protected: true, dataDir: dataDir})
+	ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", dataDir: dataDir})
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
@@ -233,8 +192,8 @@ func TestProtectedListenerServesTLSFromTheDataDir(t *testing.T) {
 // UI-TRL-11: an operator who types the address without a scheme reaches the
 // page instead of a connection refused, and nothing else is served in plain
 // text. The Location keeps the host, port and path it was asked for.
-func TestProtectedListenerRedirectsPlaintextToHTTPS(t *testing.T) {
-	ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", protected: true, dataDir: t.TempDir()})
+func TestListenerRedirectsPlaintextToHTTPS(t *testing.T) {
+	ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", dataDir: t.TempDir()})
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
@@ -275,10 +234,10 @@ func TestProtectedListenerRedirectsPlaintextToHTTPS(t *testing.T) {
 
 // A certificate without its key is a misconfiguration, not a reason to quietly
 // generate a self-signed pair the operator did not ask for.
-func TestProtectedListenRejectsACertificateWithoutItsKey(t *testing.T) {
+func TestListenRejectsACertificateWithoutItsKey(t *testing.T) {
 	t.Setenv(envTLSCert, filepath.Join(t.TempDir(), "operator.crt"))
 
-	ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", protected: true, dataDir: t.TempDir()})
+	ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", dataDir: t.TempDir()})
 	if err == nil {
 		_ = ln.Close()
 		t.Fatal("listen accepted a certificate with no key")

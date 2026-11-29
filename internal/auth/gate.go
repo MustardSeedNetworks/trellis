@@ -3,14 +3,24 @@
 package auth
 
 import (
-	"encoding/json"
+	"context"
 	"errors"
+	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
+	"path/filepath"
+	"strconv"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
+	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
+	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
+	"github.com/MustardSeedNetworks/foundation/pkg/session"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 )
 
 // HeaderCSRFToken is the header carrying the per-session CSRF token, the same
@@ -18,13 +28,33 @@ import (
 const HeaderCSRFToken = "X-CSRF-Token"
 
 // Authentication attempt budget: five tries per quarter hour per client,
-// matching the fleet's auth limiter. Login and refresh share it — they are the
-// two unauthenticated routes that validate a caller-supplied secret, and the
-// invariant covers both. A successful authentication returns the budget
-// (issueSession), so a browser refreshing on a timer never spends it.
+// matching the fleet's auth limiter. Every unauthenticated route that checks
+// a caller-supplied secret (login, refresh, setup, recovery) spends from it.
+// A success returns the budget, so a browser refreshing on a timer never
+// spends it.
 const (
 	LoginAttemptLimit  = 5
 	LoginAttemptWindow = 15 * time.Minute
+)
+
+// Session and lockout policy.
+const (
+	// SessionLifetime is how long a login lasts, however often it refreshes.
+	// It is the week the refresh token used to live.
+	SessionLifetime = 7 * 24 * time.Hour
+
+	// Five consecutive wrong passwords lock password logins for a quarter
+	// hour, the same window as the per-client budget.
+	maxFailures  = 5
+	lockDuration = 15 * time.Minute
+	// A password hash holds 64 MiB. Trellis runs on a surveyor's laptop, so
+	// the global cap is four (256 MiB worst case) and one client gets two.
+	maxVerifiesPerClient  = 2
+	maxConcurrentVerifies = 4
+	verifyWait            = 5 * time.Second
+
+	sessionIssuer = "trellis"
+	cookiePrefix  = "trellis"
 )
 
 var (
@@ -34,69 +64,257 @@ var (
 	ErrCSRF = errors.New("missing or invalid CSRF token")
 )
 
-// Gate is the daemon's authentication surface: the login routes an operator
-// reaches to get a session, and the check every RPC goes through afterwards.
-//
-// It exists only when a credential is configured. The daemon on loopback — a
-// desktop app serving its own operator's browser, which is what ADR-0007
-// describes — runs without one and installs no gate, so the local experience is
-// unchanged. A routable bind requires one.
+// Refusal reasons the UI words differently. They are machine codes, not copy.
+const (
+	reasonInvalid         = "invalid"
+	reasonRateLimited     = "rateLimited"
+	reasonSetupCode       = "setupCode"
+	reasonSetupCodeExpiry = "setupCodeExpired"
+	reasonClaimed         = "claimed"
+	reasonUsername        = "username"
+	reasonTooShort        = "tooShort"
+	reasonTooLong         = "tooLong"
+	reasonTooWeak         = "tooWeak"
+	reasonRecoveryToken   = "recoveryToken"
+	reasonUnavailable     = "unavailable"
+)
+
+// Gate is the daemon's authentication surface: setup, login, refresh,
+// logout and recovery, and the check every RPC goes through afterwards.
 type Gate struct {
-	cred     Credential
-	sessions *SessionManager
+	store    *credstore.Store
+	sessions *session.Manager
 	csrf     *csrf.Manager
 	limiter  *RateLimiter
+	guard    *lockout.Guard
+	setup    *setupcode.Manager
+	recovery *recovery.Manager
+	paths    Paths
 }
 
-// NewGate returns the gate authenticating against cred.
-func NewGate(cred Credential) (*Gate, error) {
-	if !cred.Configured() {
-		return nil, ErrMissingCredentials
+// NewGate returns the gate for the account in store, keeping its setup code
+// and recovery token under dataDir. An unclaimed store gets a setup code at
+// once, and its path is logged, so the operator starting the daemon can find
+// it.
+func NewGate(dataDir string, store *credstore.Store, trust securedir.Options) (*Gate, error) {
+	paths := PathsFor(dataDir)
+	setup, err := setupcode.New(paths.Setup, setupcode.DefaultTTL, setupcode.Options{Trust: trust})
+	if err != nil {
+		return nil, fmt.Errorf("prepare the setup code directory: %w", err)
 	}
-	sessions, err := NewSessionManager(nil)
+	rec, err := recovery.New(paths.Recovery, recovery.DefaultTTL, recovery.Options{Trust: trust})
+	if err != nil {
+		return nil, fmt.Errorf("prepare the recovery directory: %w", err)
+	}
+	guard, err := lockout.New(lockout.Config{
+		MaxFailures:           maxFailures,
+		LockDuration:          lockDuration,
+		MaxVerifiesPerClient:  maxVerifiesPerClient,
+		MaxConcurrentVerifies: maxConcurrentVerifies,
+		VerifyWait:            verifyWait,
+	})
 	if err != nil {
 		return nil, err
 	}
-	return &Gate{
-		cred:     cred,
+	key, err := session.NewKey()
+	if err != nil {
+		return nil, err
+	}
+	csrfManager := csrf.NewManager()
+	sessions, err := session.New(session.Config{
+		Key:          key,
+		Issuer:       sessionIssuer,
+		CookiePrefix: cookiePrefix,
+		Lifetime:     SessionLifetime,
+		Epoch: func() uint64 {
+			// 0 matches no token, which is what an unreadable store must mean.
+			account, err := store.Account()
+			if err != nil {
+				return 0
+			}
+			return account.Epoch
+		},
+		CSRF: csrfManager,
+	})
+	if err != nil {
+		csrfManager.Stop()
+		return nil, err
+	}
+
+	g := &Gate{
+		store:    store,
 		sessions: sessions,
-		csrf:     csrf.NewManager(),
+		csrf:     csrfManager,
 		limiter:  NewRateLimiter(LoginAttemptLimit, LoginAttemptWindow),
-	}, nil
+		guard:    guard,
+		setup:    setup,
+		recovery: rec,
+		paths:    paths,
+	}
+	claimed, err := Claimed(store)
+	if err != nil {
+		g.Close()
+		return nil, err
+	}
+	if !claimed {
+		if _, err := g.setupCode(); err != nil {
+			g.Close()
+			return nil, err
+		}
+	}
+	return g, nil
 }
 
 // Close releases the gate's background workers.
 func (g *Gate) Close() { g.csrf.Stop() }
 
-// RegisterRoutes adds the login surface to mux. These routes are the only ones
+// RegisterRoutes adds the auth surface to mux. These routes are the only ones
 // reachable without a session, along with the UI itself, /healthz and
-// /__version — the operator has to be able to load the login page and a
-// deployment check has to be able to read the version without credentials.
+// /__version: the operator has to be able to load the setup and login pages
+// and a deployment check has to be able to read the version.
 func (g *Gate) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /auth/session", g.handleSession)
+	mux.HandleFunc("POST /auth/setup", g.handleSetup)
 	mux.HandleFunc("POST /auth/login", g.handleLogin)
 	mux.HandleFunc("POST /auth/logout", g.handleLogout)
 	mux.HandleFunc("POST /auth/refresh", g.handleRefresh)
-	mux.HandleFunc("GET /auth/session", g.handleSession)
+	mux.HandleFunc("POST /auth/recover", g.handleRecover)
 }
 
 // Authenticate checks the session a request carries and returns its username.
 //
-// It takes the header and client address rather than an *http.Request so the
-// Connect interceptor, which sees only those two, can call the same code the
-// HTTP routes do.
-func (g *Gate) Authenticate(h http.Header, client string) (string, error) {
-	token := cookieValue(h, CookieAccess)
-	if token == "" {
+// It takes the header rather than an *http.Request so the Connect
+// interceptor, which sees only headers, can call the same code the HTTP routes
+// do.
+func (g *Gate) Authenticate(h http.Header) (string, error) {
+	access, ok := g.sessions.AccessToken(&http.Request{Header: h})
+	if !ok {
 		return "", ErrUnauthenticated
 	}
-	user, err := g.sessions.Validate(token, TokenAccess)
+	claims, err := g.sessions.Authenticate(access)
 	if err != nil {
-		return "", err
+		return "", ErrUnauthenticated
 	}
-	if err := g.csrf.Validate(csrf.SessionKey(token), h.Get(HeaderCSRFToken)); err != nil {
+	if err := g.csrf.Validate(csrf.SessionKey(access), h.Get(HeaderCSRFToken)); err != nil {
 		return "", ErrCSRF
 	}
-	return user, nil
+	return claims.Username, nil
+}
+
+// sessionResponse is what /auth/session answers. The paths are where the
+// operator, on the host, finds the setup code or asks for a recovery token;
+// the secrets themselves never travel over the network.
+type sessionResponse struct {
+	Claimed             bool   `json:"claimed"`
+	Authenticated       bool   `json:"authenticated"`
+	Username            string `json:"username,omitempty"`
+	CSRFToken           string `json:"csrfToken,omitempty"`
+	SetupCodePath       string `json:"setupCodePath,omitempty"`
+	SetupCodeExpiresAt  string `json:"setupCodeExpiresAt,omitempty"`
+	RecoveryTriggerPath string `json:"recoveryTriggerPath,omitempty"`
+	RecoveryTokenPath   string `json:"recoveryTokenPath,omitempty"`
+}
+
+// handleSession tells the UI which screen to show: setup on an unclaimed
+// daemon, login on a claimed one without a session, the app otherwise. A
+// reload keeps the cookies but loses the CSRF token the login response
+// returned, so a live session gets its token back here.
+func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
+	claimed, err := Claimed(g.store)
+	if err != nil {
+		slog.Error("credential store unreadable", "error", err)
+		writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+		return
+	}
+	if !claimed {
+		issued, err := g.setupCode()
+		if err != nil {
+			writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+			return
+		}
+		writeJSON(w, http.StatusOK, sessionResponse{
+			SetupCodePath:      issued.Path,
+			SetupCodeExpiresAt: issued.ExpiresAt.UTC().Format(time.RFC3339),
+		})
+		return
+	}
+
+	access, ok := g.sessions.AccessToken(r)
+	if ok {
+		if claims, err := g.sessions.Authenticate(access); err == nil {
+			token, err := g.csrf.GetOrCreate(csrf.SessionKey(access))
+			if err != nil {
+				slog.Error("could not recover CSRF token", "error", err)
+				writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+				return
+			}
+			writeJSON(w, http.StatusOK, sessionResponse{
+				Claimed: true, Authenticated: true, Username: claims.Username, CSRFToken: token,
+			})
+			return
+		}
+	}
+
+	// The login page is where a locked-out operator looks, so this is where a
+	// recovery request is noticed.
+	if issued, requested, err := g.recovery.Poll(); err != nil {
+		slog.Warn("recovery request refused", "error", err)
+	} else if requested {
+		slog.Info("password recovery token written; read it on this host",
+			"path", issued.Path, "expires", issued.ExpiresAt.UTC().Format(time.RFC3339))
+	}
+	writeJSON(w, http.StatusOK, sessionResponse{
+		Claimed:             true,
+		RecoveryTriggerPath: g.recovery.TriggerPath(),
+		RecoveryTokenPath:   g.recoveryTokenPath(),
+	})
+}
+
+func (g *Gate) handleSetup(w http.ResponseWriter, r *http.Request) {
+	client := clientAddr(r)
+	if !g.limiter.Allow(client) {
+		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
+		return
+	}
+	if g.claimed() {
+		writeAuthError(w, http.StatusConflict, reasonClaimed)
+		return
+	}
+	var body struct {
+		Code     string `json:"code"`
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+
+	err := g.setup.Redeem(r.Context(), body.Code, func(ctx context.Context) error {
+		return Claim(ctx, g.store, body.Username, body.Password)
+	})
+	switch {
+	case err == nil, errors.Is(err, setupcode.ErrLeftover):
+		if err != nil {
+			slog.Warn("setup completed but the code file was not removed", "error", err)
+		}
+		slog.Info("trellis set up", "username", body.Username)
+		g.guard.Reset()
+		g.issueSession(w, body.Username, client)
+	case errors.Is(err, ErrAlreadyClaimed):
+		writeAuthError(w, http.StatusConflict, reasonClaimed)
+	case errors.Is(err, setupcode.ErrExpired):
+		// The expired code discarded itself; the operator needs a new one.
+		if _, issueErr := g.setupCode(); issueErr != nil {
+			writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+			return
+		}
+		writeAuthError(w, http.StatusBadRequest, reasonSetupCodeExpiry)
+	case errors.Is(err, setupcode.ErrMismatch), errors.Is(err, setupcode.ErrNoCode):
+		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
+		writeAuthError(w, http.StatusBadRequest, reasonSetupCode)
+	default:
+		writeChoiceError(w, err)
+	}
 }
 
 func (g *Gate) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -105,161 +323,188 @@ func (g *Gate) handleLogin(w http.ResponseWriter, r *http.Request) {
 		// Deliberately not reset on success: a client inside a rate-limited
 		// window is refused even with the right password, or the limit only
 		// slows an attacker until they guess.
-		writeAuthError(w, http.StatusTooManyRequests, "too many login attempts")
+		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
 		return
 	}
-
 	var body struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxLoginBody)).Decode(&body); err != nil {
-		writeAuthError(w, http.StatusBadRequest, "malformed request")
-		return
-	}
-	if err := g.cred.Verify(body.Username, body.Password); err != nil {
-		slog.Warn("login refused", "event", "auth.forbidden", "reason", "credentials", "client", client)
-		writeAuthError(w, http.StatusUnauthorized, "invalid credentials")
+	if !decode(w, r, &body) {
 		return
 	}
 
-	g.issueSession(w, body.Username, client)
+	var hash, username string
+	account, err := g.store.Account()
+	switch {
+	case err == nil:
+		hash, username = account.PasswordHash, account.Username
+	case errors.Is(err, credstore.ErrUnclaimed):
+	default:
+		slog.Error("credential store unreadable", "error", err)
+		writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+		return
+	}
+	isAccount := hash != "" && sameUsername(body.Username, username)
+
+	switch err := g.guard.CheckPassword(r.Context(), client, isAccount, hash, body.Password); {
+	case err == nil:
+		g.guard.Reset()
+		g.issueSession(w, username, client)
+	case errors.Is(err, lockout.ErrBusy):
+		w.Header().Set("Retry-After", strconv.Itoa(int(verifyWait.Seconds())))
+		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
+	case errors.Is(err, lockout.ErrLocked):
+		// Answered exactly like a wrong password; only the log tells them apart.
+		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonLocked, client, body.Username)
+		writeAuthError(w, http.StatusUnauthorized, reasonInvalid)
+	default:
+		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, body.Username)
+		writeAuthError(w, http.StatusUnauthorized, reasonInvalid)
+	}
 }
 
 func (g *Gate) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	client := clientAddr(r)
 	if !g.limiter.Allow(client) {
-		writeAuthError(w, http.StatusTooManyRequests, "too many refresh attempts")
+		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
 		return
 	}
-
-	token := cookieValue(r.Header, CookieRefresh)
-	user, err := g.sessions.Validate(token, TokenRefresh)
+	token, _ := g.sessions.RefreshToken(r)
+	// Each refresh token works once: the session hands back a new pair and
+	// retires the CSRF token of the access token it replaces.
+	tokens, err := g.sessions.Refresh(token)
 	if err != nil {
-		slog.Warn("refresh refused", "event", "auth.forbidden", "reason", "token", "client", client)
-		writeAuthError(w, http.StatusUnauthorized, "invalid refresh token")
+		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
+		writeAuthError(w, http.StatusUnauthorized, reasonInvalid)
 		return
 	}
-	// Refreshing rotates: the pair that was presented is spent, so a copied
-	// refresh cookie is usable once rather than for its whole week. Revoking
-	// the session ends the access token with it, and the CSRF token it was
-	// minted against goes too, so the old session cannot drive the new one.
-	g.csrf.Revoke(csrf.SessionKey(cookieValue(r.Header, CookieAccess)))
-	g.sessions.Revoke(token)
-	g.issueSession(w, user, client)
-}
-
-// handleSession reports whether the caller already has a session, and hands a
-// live CSRF token back to one that does.
-//
-// A reload keeps the cookies but loses the token the login response returned,
-// so without this a returning operator would hold a valid session every RPC
-// refuses. An anonymous caller is told only that they are anonymous.
-func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
-	token := cookieValue(r.Header, CookieAccess)
-	user, err := g.sessions.Validate(token, TokenAccess)
+	claims, err := g.sessions.Authenticate(tokens.Access)
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"authenticated": false})
+		writeAuthError(w, http.StatusUnauthorized, reasonInvalid)
 		return
 	}
-	csrfToken, err := g.csrf.GetOrCreate(csrf.SessionKey(token))
-	if err != nil {
-		slog.Error("could not recover CSRF token", "error", err)
-		writeAuthError(w, http.StatusInternalServerError, "could not read session")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"authenticated": true,
-		"username":      user,
-		"csrfToken":     csrfToken,
-	})
+	g.sendSession(w, tokens, claims.Username, client)
 }
 
 // handleLogout ends the session rather than only the browser's copy of it.
-//
-// Clearing the cookies is what the operator's own browser needs; revoking the
-// session is what everything else does. The tokens are signed and stateless, so
-// a retained access cookie otherwise recovers a CSRF token from /auth/session
-// and a retained refresh cookie mints a whole new session (#501). Both cookies
-// are offered because a caller may hold either.
 //
 // A request whose access token is live must pass the same CSRF check as any
 // RPC: a page on another origin can get the browser to post here, and only the
 // page holding the session's token can add it (#576). A refused logout sets no
 // cookies, because clearing them is itself what a forged request is after. A
-// request with no live access token — the operator's own after an idle spell,
-// once the browser has dropped the fifteen-minute access cookie and holds only
-// the refresh one — has no session key to check a token against, and it can
-// only end a session, never obtain one, so it is honoured.
+// request with no live access token (the operator's own after an idle spell,
+// once the browser has dropped the access cookie and holds only the refresh
+// one) has no session key to check a token against, and it can only end a
+// session, never obtain one, so it is honoured.
 func (g *Gate) handleLogout(w http.ResponseWriter, r *http.Request) {
-	if _, err := g.Authenticate(r.Header, clientAddr(r)); errors.Is(err, ErrCSRF) {
-		slog.Warn("logout refused", "event", "auth.forbidden", "reason", "csrf", "client", clientAddr(r))
-		writeAuthError(w, http.StatusForbidden, "request not permitted")
+	if _, err := g.Authenticate(r.Header); errors.Is(err, ErrCSRF) {
+		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, clientAddr(r), "")
+		writeAuthError(w, http.StatusForbidden, reasonInvalid)
 		return
 	}
-	g.csrf.Revoke(csrf.SessionKey(cookieValue(r.Header, CookieAccess)))
-	g.sessions.Revoke(cookieValue(r.Header, CookieAccess))
-	g.sessions.Revoke(cookieValue(r.Header, CookieRefresh))
-	http.SetCookie(w, ClearSessionCookie(CookieAccess))
-	http.SetCookie(w, ClearSessionCookie(CookieRefresh))
+	g.sessions.Logout(w, r)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// issueSession mints a token pair, sets the cookies and returns the CSRF token
-// the UI must echo on every RPC.
-func (g *Gate) issueSession(w http.ResponseWriter, user, client string) {
-	access, refresh, err := g.sessions.Issue(user)
-	if err != nil {
-		slog.Error("could not issue session", "error", err)
-		writeAuthError(w, http.StatusInternalServerError, "could not issue session")
+// handleRecover resets a forgotten password with a token the operator read
+// from the recovery directory on the host. It clears every second factor and
+// ends every session.
+func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
+	client := clientAddr(r)
+	if !g.limiter.Allow(client) {
+		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
 		return
 	}
-	csrfToken, err := g.csrf.Generate(csrf.SessionKey(access))
+	var body struct {
+		Token    string `json:"token"`
+		Password string `json:"password"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	account, err := g.store.Account()
+	if err != nil {
+		writeAuthError(w, http.StatusConflict, reasonUnavailable)
+		return
+	}
+	if err := CheckPassword(r.Context(), account.Username, body.Password); err != nil {
+		writeChoiceError(w, err)
+		return
+	}
+	hash, err := password.Hash(body.Password)
+	if err != nil {
+		writeChoiceError(w, err)
+		return
+	}
+
+	err = g.recovery.Recover(r.Context(), body.Token, hash, Recover(g.store))
+	switch {
+	case err == nil, errors.Is(err, recovery.ErrLeftover):
+		if err != nil {
+			slog.Warn("recovery completed but the token file was not removed", "error", err)
+		}
+		slog.Info("password recovered; second factors cleared and sessions ended", "username", account.Username)
+		g.sessions.RevokeAll()
+		g.guard.Reset()
+		g.limiter.Reset(client)
+		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, recovery.ErrMismatch), errors.Is(err, recovery.ErrNoToken), errors.Is(err, recovery.ErrExpired):
+		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
+		writeAuthError(w, http.StatusBadRequest, reasonRecoveryToken)
+	default:
+		slog.Error("recovery failed", "error", err)
+		writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+	}
+}
+
+// setupCode returns the outstanding setup code, issuing one when there is
+// none. A desktop app can sit unclaimed past the fifteen-minute lifetime, so
+// the setup screen asking again is what renews it.
+func (g *Gate) setupCode() (setupcode.Issued, error) {
+	if issued, ok := g.setup.Outstanding(); ok {
+		return issued, nil
+	}
+	issued, err := g.setup.Issue()
+	if err != nil {
+		slog.Error("could not write the setup code", "error", err)
+		return setupcode.Issued{}, err
+	}
+	slog.Info("trellis is not set up; enter the setup code from this file to create the operator account",
+		"path", issued.Path, "expires", issued.ExpiresAt.UTC().Format(time.RFC3339))
+	return issued, nil
+}
+
+func (g *Gate) claimed() bool {
+	claimed, err := Claimed(g.store)
+	return err == nil && claimed
+}
+
+func (g *Gate) recoveryTokenPath() string {
+	return filepath.Join(g.paths.Recovery, recovery.TokenName)
+}
+
+// issueSession opens a session after a completed login or setup.
+func (g *Gate) issueSession(w http.ResponseWriter, username, client string) {
+	tokens, err := g.sessions.Start(username)
+	if err != nil {
+		slog.Error("could not issue session", "error", err)
+		writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+		return
+	}
+	g.sendSession(w, tokens, username, client)
+}
+
+// sendSession sets the cookies and returns the CSRF token the UI must echo on
+// every RPC.
+func (g *Gate) sendSession(w http.ResponseWriter, tokens session.Tokens, username, client string) {
+	csrfToken, err := g.csrf.Generate(csrf.SessionKey(tokens.Access))
 	if err != nil {
 		slog.Error("could not mint CSRF token", "error", err)
-		writeAuthError(w, http.StatusInternalServerError, "could not issue session")
+		writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
 		return
 	}
 	g.limiter.Reset(client)
-
-	http.SetCookie(w, NewSessionCookie(CookieAccess, access, AccessTokenDuration))
-	http.SetCookie(w, NewSessionCookie(CookieRefresh, refresh, RefreshTokenDuration))
-	writeJSON(w, http.StatusOK, map[string]string{"username": user, "csrfToken": csrfToken})
-}
-
-// maxLoginBody bounds the login request body. Credentials are small; anything
-// larger is not a login.
-const maxLoginBody = 4 << 10
-
-func writeAuthError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]string{"error": message})
-}
-
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	// Encoding a map of strings cannot fail, and the status is already written.
-	_ = json.NewEncoder(w).Encode(body)
-}
-
-// cookieValue reads one cookie out of a header. http.Request.Cookie is not
-// usable here because the Connect interceptor holds a header, not a request.
-func cookieValue(h http.Header, name string) string {
-	for _, c := range (&http.Request{Header: h}).Cookies() {
-		if c.Name == name {
-			return c.Value
-		}
-	}
-	return ""
-}
-
-// clientAddr is the rate-limiter key. It is the transport peer, never a
-// forwarded header: Trellis sits in front of no proxy, so a header here would
-// be an attacker-chosen limiter key.
-func clientAddr(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
+	g.sessions.SetCookies(w, tokens)
+	writeJSON(w, http.StatusOK, map[string]string{"username": username, "csrfToken": csrfToken})
 }

@@ -80,11 +80,6 @@ func TestServiceEnvironment(t *testing.T) {
 			},
 		},
 		{
-			name: "the credential is never copied",
-			env:  map[string]string{"TRELLIS_AUTH_USERNAME": "op", "TRELLIS_AUTH_PASSWORD": "hunter2"},
-			want: []string{defaultData},
-		},
-		{
 			name: "unrelated variables are ignored",
 			env:  map[string]string{"PATH": "x", "TRELLIS_UNKNOWN": "y"},
 			want: []string{defaultData},
@@ -101,36 +96,13 @@ func TestServiceEnvironment(t *testing.T) {
 	}
 }
 
-func TestCredentialSet(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name string
-		env  map[string]string
-		want bool
-	}{
-		{name: "neither", want: false},
-		{name: "username", env: map[string]string{"TRELLIS_AUTH_USERNAME": "op"}, want: true},
-		{name: "password", env: map[string]string{"TRELLIS_AUTH_PASSWORD": "x"}, want: true},
-		{name: "blank username", env: map[string]string{"TRELLIS_AUTH_USERNAME": "  "}, want: false},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			if got := credentialSet(func(k string) string { return tc.env[k] }); got != tc.want {
-				t.Fatalf("credentialSet() = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
 // handleArgs routes `service` before flag parsing, so a service verb can never
 // reach the daemon and a bad one is a usage error on every platform.
 func TestHandleArgsServiceBadAction(t *testing.T) {
 	t.Parallel()
 
 	var stdout, stderr bytes.Buffer
-	code, done := handleArgs([]string{"service", "restart"}, &stdout, &stderr)
+	code, done := handleArgs([]string{"service", "restart"}, strings.NewReader(""), &stdout, &stderr)
 	if !done || code != exitUsage {
 		t.Fatalf("handleArgs(service restart) = %d, %v; want %d, true", code, done, exitUsage)
 	}
@@ -149,8 +121,6 @@ func TestValidateServiceInstall(t *testing.T) {
 	}{
 		{name: "empty environment installs"},
 		{name: "loopback address installs", env: map[string]string{envAddr: "127.0.0.1:9000"}},
-		{name: "username is refused", env: map[string]string{"TRELLIS_AUTH_USERNAME": "op"}, wantErr: "readable by every local user"},
-		{name: "password is refused", env: map[string]string{"TRELLIS_AUTH_PASSWORD": "x"}, wantErr: "readable by every local user"},
 		{name: "routable address is refused", env: map[string]string{envAddr: "0.0.0.0:8446"}, wantErr: "loopback only"},
 		{name: "all-interfaces shorthand is refused", env: map[string]string{envAddr: ":8446"}, wantErr: "loopback only"},
 	}

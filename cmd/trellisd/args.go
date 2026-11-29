@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -12,28 +13,37 @@ import (
 )
 
 const (
-	exitOK    = 0
-	exitUsage = 2
+	exitOK      = 0
+	exitFailure = 1
+	exitUsage   = 2
 )
 
 const usageText = `Usage: trellisd [--version]
+       trellisd setup --username NAME --generate-password|--password-stdin
        trellisd service install|start|stop|status|uninstall   (Windows only)
 
-Serves the Trellis survey API. Apart from the service commands trellisd takes
-no arguments; it is configured through the environment: TRELLIS_ADDR,
-TRELLIS_DATA_DIR, TRELLIS_CAPTURE_MODE, TRELLIS_AUTH_USERNAME,
-TRELLIS_AUTH_PASSWORD, TRELLIS_TLS_CERT and TRELLIS_TLS_KEY.
+Serves the Trellis survey API over HTTPS. On first start it writes a one-time
+setup code to a private file under the data directory and logs the path; the
+setup page asks for it. trellisd is configured through the environment:
+TRELLIS_ADDR, TRELLIS_DATA_DIR, TRELLIS_CAPTURE_MODE, TRELLIS_TLS_CERT and
+TRELLIS_TLS_KEY.
 
 Flags:
 `
 
 // handleArgs settles the command line before the daemon starts. done reports
 // that the process must exit with code instead of serving: --version and
-// --help answer and leave, and anything else is refused, because a mistyped
-// flag that started a second daemon would sit beside the running service.
-func handleArgs(args []string, stdout, stderr io.Writer) (code int, done bool) {
-	if len(args) > 0 && args[0] == "service" {
-		return serviceCommand(args[1:], stdout, stderr), true
+// --help answer and leave, setup and service run their command and leave, and
+// anything else is refused, because a mistyped flag that started a second
+// daemon would sit beside the running service.
+func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int, done bool) {
+	if len(args) > 0 {
+		switch args[0] {
+		case "service":
+			return serviceCommand(args[1:], stdout, stderr), true
+		case "setup":
+			return setupCommand(context.Background(), args[1:], stdin, stdout, stderr), true
+		}
 	}
 
 	fs := flag.NewFlagSet("trellisd", flag.ContinueOnError)

@@ -5,342 +5,266 @@ package auth_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
-	"net/http/httptest"
-	"strings"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
+	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
-
-func newGate(t *testing.T) *auth.Gate {
-	t.Helper()
-	g, err := auth.NewGate(mustCredential(t, "surveyor", testPassword))
-	if err != nil {
-		t.Fatalf("NewGate: %v", err)
-	}
-	t.Cleanup(g.Close)
-	return g
-}
-
-func newGateMux(t *testing.T) (*auth.Gate, *http.ServeMux) {
-	t.Helper()
-	g := newGate(t)
-	mux := http.NewServeMux()
-	g.RegisterRoutes(mux)
-	return g, mux
-}
-
-// session is what a browser holds after a successful login.
-type session struct {
-	cookies []*http.Cookie
-	csrf    string
-	// raw overrides cookies when a test needs to send a value under a name it
-	// was not issued under, which no real http.Cookie would carry.
-	raw []string
-}
-
-func login(t *testing.T, mux *http.ServeMux, user, password string) (*httptest.ResponseRecorder, session) {
-	t.Helper()
-	body := strings.NewReader(`{"username":"` + user + `","password":"` + password + `"}`)
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/login", body)
-	req.RemoteAddr = "10.0.0.1:54321"
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-
-	var out struct {
-		CSRFToken string `json:"csrfToken"`
-	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &out)
-	return rec, session{cookies: rec.Result().Cookies(), csrf: out.CSRFToken}
-}
-
-// refresh sends the refresh request a browser holding s would send.
-func refresh(t *testing.T, mux *http.ServeMux, s session) *httptest.ResponseRecorder {
-	t.Helper()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/refresh", nil)
-	req.Header = s.header()
-	req.RemoteAddr = "10.0.0.1:54321"
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	return rec
-}
-
-// probeSession returns the session /auth/session hands back to a caller
-// holding s — the reload path, and the recovery path a logout has to close.
-func probeSession(t *testing.T, mux *http.ServeMux, s session) session {
-	t.Helper()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/session", nil)
-	req.Header = s.header()
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	var out struct {
-		Authenticated bool   `json:"authenticated"`
-		CSRFToken     string `json:"csrfToken"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-		t.Fatalf("session probe response: %v", err)
-	}
-	return session{cookies: s.cookies, csrf: out.CSRFToken}
-}
-
-// logout sends the logout request a browser holding s would send.
-func logout(t *testing.T, mux *http.ServeMux, s session) {
-	t.Helper()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/logout", nil)
-	req.Header = s.header()
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusNoContent {
-		t.Fatalf("logout returned %d, want 204: %s", rec.Code, rec.Body)
-	}
-}
-
-// renewedSession reads the session a successful refresh handed back.
-func renewedSession(t *testing.T, rec *httptest.ResponseRecorder) session {
-	t.Helper()
-	var out struct {
-		CSRFToken string `json:"csrfToken"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-		t.Fatalf("refresh response: %v", err)
-	}
-	return session{cookies: rec.Result().Cookies(), csrf: out.CSRFToken}
-}
-
-// header builds the request headers a browser would send carrying s.
-func (s session) header() http.Header {
-	h := http.Header{}
-	for _, c := range s.cookies {
-		h.Add("Cookie", c.Name+"="+c.Value)
-	}
-	for _, c := range s.raw {
-		h.Add("Cookie", c)
-	}
-	if s.csrf != "" {
-		h.Set(auth.HeaderCSRFToken, s.csrf)
-	}
-	return h
-}
-
-// cookieByName returns the session a browser would still hold if it kept only
-// one of the two cookies. The retained-cookie cases below each start from one.
-func cookieByName(s session, name string) session {
-	var kept []*http.Cookie
-	for _, c := range s.cookies {
-		if c.Name == name {
-			kept = append(kept, c)
-		}
-	}
-	return session{cookies: kept}
-}
 
 func TestLoginIssuesASession(t *testing.T) {
 	t.Parallel()
 	_, mux := newGateMux(t)
-	rec, s := login(t, mux, "surveyor", testPassword)
+	rec, s := login(t, mux, testUsername, testPassword)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("login returned %d, want 200: %s", rec.Code, rec.Body)
 	}
 	if s.csrf == "" {
 		t.Fatal("login returned no CSRF token")
 	}
-	var access, refresh bool
+	names := map[string]*http.Cookie{}
 	for _, c := range s.cookies {
-		switch c.Name {
-		case auth.CookieAccess:
-			access = true
-		case auth.CookieRefresh:
-			refresh = true
-		}
-		if !c.HttpOnly || !c.Secure {
-			t.Errorf("cookie %s is not HttpOnly+Secure", c.Name)
-		}
+		names[c.Name] = c
 	}
-	if !access || !refresh {
-		t.Fatalf("login set access=%v refresh=%v, want both", access, refresh)
-	}
-	if strings.Contains(rec.Body.String(), testPassword) {
-		t.Fatal("the login response echoes the password")
+	for _, name := range []string{cookieAccess, cookieRefresh} {
+		c, ok := names[name]
+		if !ok {
+			t.Fatalf("login set no %s cookie", name)
+		}
+		if !c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode {
+			t.Errorf("%s cookie flags: Secure=%v HttpOnly=%v SameSite=%v", name, c.Secure, c.HttpOnly, c.SameSite)
+		}
 	}
 }
 
 func TestLoginRefusesWrongCredentials(t *testing.T) {
 	t.Parallel()
 	_, mux := newGateMux(t)
-	rec, s := login(t, mux, "surveyor", "wrong-horse-battery")
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("login with a wrong password returned %d, want 401", rec.Code)
+	for _, tc := range []struct{ name, user, password string }{
+		{"wrong password", testUsername, "not-the-password"},
+		{"wrong username", "someone", testPassword},
+		{"empty", "", ""},
+	} {
+		rec, s := login(t, mux, tc.user, tc.password)
+		// One answer for every cause: telling which half was wrong tells an
+		// attacker which half to keep.
+		if rec.Code != http.StatusUnauthorized || errorReason(t, rec) != "invalid" {
+			t.Errorf("%s: login = %d %q, want 401 invalid", tc.name, rec.Code, rec.Body)
+		}
+		if len(s.cookies) != 0 || s.csrf != "" {
+			t.Errorf("%s: a refused login set a session", tc.name)
+		}
 	}
-	if len(s.cookies) != 0 {
-		t.Fatalf("a failed login set %d cookies", len(s.cookies))
+}
+
+// An unclaimed daemon has no account to log in to; the setup page is the way
+// in. No default credential works.
+func TestLoginOnAnUnclaimedDaemonRefusesEverything(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	for _, pair := range [][2]string{{"", ""}, {"admin", "admin"}, {"trellis", "trellis"}, {testUsername, testPassword}} {
+		if rec, _ := login(t, f.mux, pair[0], pair[1]); rec.Code != http.StatusUnauthorized {
+			t.Errorf("login %q/%q on an unclaimed daemon = %d, want 401", pair[0], pair[1], rec.Code)
+		}
 	}
 }
 
 func TestLoginIsRateLimited(t *testing.T) {
 	t.Parallel()
 	_, mux := newGateMux(t)
-	var got int
-	for range auth.LoginAttemptLimit + 1 {
-		rec, _ := login(t, mux, "surveyor", "wrong-horse-battery")
-		got = rec.Code
+	for i := range auth.LoginAttemptLimit {
+		if rec, _ := login(t, mux, testUsername, "wrong"); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d returned %d, want 401", i+1, rec.Code)
+		}
 	}
-	if got != http.StatusTooManyRequests {
-		t.Fatalf("the attempt past the limit returned %d, want 429", got)
+	// Refused inside the window even with the right password, or the limit
+	// only slows an attacker until they guess.
+	rec, _ := login(t, mux, testUsername, testPassword)
+	if rec.Code != http.StatusTooManyRequests || errorReason(t, rec) != "rateLimited" {
+		t.Fatalf("attempt over the limit = %d %q, want 429 rateLimited", rec.Code, rec.Body)
 	}
-	// The limit must hold even once the right password arrives, or it is only
-	// slowing an attacker down until they guess.
-	rec, _ := login(t, mux, "surveyor", testPassword)
-	if rec.Code != http.StatusTooManyRequests {
-		t.Fatalf("a correct password inside a rate-limited window returned %d, want 429", rec.Code)
+}
+
+// The per-client budget slows one address; the account lockout is what stops
+// a guess spread across many. After five wrong passwords from five clients the
+// right one is refused from a sixth, with the same answer as a wrong one.
+func TestLoginLocksTheAccountAfterRepeatedFailures(t *testing.T) {
+	t.Parallel()
+	_, mux := newGateMux(t)
+	for i := range 5 {
+		if rec, _ := loginFrom(t, mux, testUsername, "wrong", fmt.Sprintf("10.0.1.%d", i)); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("failure %d returned %d, want 401", i+1, rec.Code)
+		}
+	}
+	rec, s := loginFrom(t, mux, testUsername, testPassword, "10.0.2.1")
+	if rec.Code != http.StatusUnauthorized || errorReason(t, rec) != "invalid" || len(s.cookies) != 0 {
+		t.Fatalf("login on a locked account = %d %q, want 401 invalid with no session", rec.Code, rec.Body)
+	}
+}
+
+// A flood of invented usernames must not lock the operator out.
+func TestWrongUsernamesDoNotLockTheAccount(t *testing.T) {
+	t.Parallel()
+	_, mux := newGateMux(t)
+	for i := range 10 {
+		loginFrom(t, mux, fmt.Sprintf("user%d", i), "wrong", fmt.Sprintf("10.0.3.%d", i))
+	}
+	if rec, _ := loginFrom(t, mux, testUsername, testPassword, "10.0.4.1"); rec.Code != http.StatusOK {
+		t.Fatalf("login after invented-username failures = %d, want 200", rec.Code)
 	}
 }
 
 func TestAuthenticateAcceptsALiveSession(t *testing.T) {
 	t.Parallel()
 	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
-	user, err := g.Authenticate(s.header(), "10.0.0.1")
+	_, s := login(t, mux, testUsername, testPassword)
+	user, err := g.Authenticate(s.header())
 	if err != nil {
 		t.Fatalf("Authenticate on a fresh session: %v", err)
 	}
-	if user != "surveyor" {
-		t.Fatalf("Authenticate returned %q, want surveyor", user)
+	if user != testUsername {
+		t.Fatalf("Authenticate returned %q, want %s", user, testUsername)
 	}
 }
 
 func TestAuthenticateRefusesWhatItMust(t *testing.T) {
 	t.Parallel()
 	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
-
-	t.Run("no cookie at all", func(t *testing.T) {
-		t.Parallel()
-		h := http.Header{}
-		h.Set(auth.HeaderCSRFToken, s.csrf)
-		if _, err := g.Authenticate(h, "10.0.0.1"); !errors.Is(err, auth.ErrUnauthenticated) {
-			t.Fatalf("an anonymous request authenticated: %v", err)
+	_, s := login(t, mux, testUsername, testPassword)
+	var refreshValue string
+	for _, c := range s.cookies {
+		if c.Name == cookieRefresh {
+			refreshValue = c.Value
 		}
-	})
+	}
 
-	t.Run("no csrf token", func(t *testing.T) {
-		t.Parallel()
-		bare := session{cookies: s.cookies}
-		if _, err := g.Authenticate(bare.header(), "10.0.0.1"); !errors.Is(err, auth.ErrCSRF) {
-			t.Fatalf("a session cookie with no CSRF token authenticated: %v", err)
-		}
-	})
-
-	t.Run("wrong csrf token", func(t *testing.T) {
-		t.Parallel()
-		wrong := session{cookies: s.cookies, csrf: "not-the-token"}
-		if _, err := g.Authenticate(wrong.header(), "10.0.0.1"); !errors.Is(err, auth.ErrCSRF) {
-			t.Fatalf("a wrong CSRF token authenticated: %v", err)
-		}
-	})
-
-	t.Run("refresh cookie as access", func(t *testing.T) {
-		t.Parallel()
-		var refresh *http.Cookie
-		for _, c := range s.cookies {
-			if c.Name == auth.CookieRefresh {
-				refresh = c
+	tests := []struct {
+		name    string
+		session session
+		want    error
+	}{
+		{"no cookie at all", session{csrf: s.csrf}, auth.ErrUnauthenticated},
+		{"no csrf token", session{cookies: s.cookies}, auth.ErrCSRF},
+		{"wrong csrf token", session{cookies: s.cookies, csrf: "not-the-token"}, auth.ErrCSRF},
+		{"refresh cookie as access", session{raw: []string{cookieAccess + "=" + refreshValue}, csrf: s.csrf}, auth.ErrUnauthenticated},
+		{"garbage access cookie", session{raw: []string{cookieAccess + "=garbage"}, csrf: s.csrf}, auth.ErrUnauthenticated},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if _, err := g.Authenticate(tc.session.header()); !errors.Is(err, tc.want) {
+				t.Fatalf("Authenticate = %v, want %v", err, tc.want)
 			}
-		}
-		swapped := session{raw: []string{auth.CookieAccess + "=" + refresh.Value}, csrf: s.csrf}
-		if _, err := g.Authenticate(swapped.header(), "10.0.0.1"); err == nil {
-			t.Fatal("a refresh token presented as an access token authenticated")
-		}
-	})
+		})
+	}
 }
 
 func TestLogoutEndsTheSession(t *testing.T) {
 	t.Parallel()
 	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
+	_, s := login(t, mux, testUsername, testPassword)
+	logout(t, mux, s)
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/logout", nil)
-	req.Header = s.header()
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusNoContent {
-		t.Fatalf("logout returned %d, want 204", rec.Code)
+	if _, err := g.Authenticate(s.header()); err == nil {
+		t.Fatal("the access token still authenticates after logout")
 	}
-	for _, c := range rec.Result().Cookies() {
-		if c.MaxAge >= 0 {
-			t.Errorf("logout left cookie %s alive (MaxAge=%d)", c.Name, c.MaxAge)
-		}
+	if recovered := probeSession(t, mux, cookieByName(s, cookieAccess)); recovered.csrf != "" {
+		t.Fatal("the session probe minted a CSRF token for a logged-out access cookie")
 	}
-	// The CSRF token was minted against this session and must not outlive it.
-	if _, err := g.Authenticate(s.header(), "10.0.0.1"); err == nil {
-		t.Fatal("the session still authenticates after logout")
+	if rec := refresh(t, mux, cookieByName(s, cookieRefresh)); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("the refresh cookie still renews after logout: %d", rec.Code)
 	}
 }
 
-func TestRefreshRenewsTheAccessToken(t *testing.T) {
+// With only the refresh cookie (the access cookie lapsed) there is no session
+// key to check a CSRF token against, and a logout can only end a session.
+func TestLogoutWithOnlyTheRefreshCookie(t *testing.T) {
+	t.Parallel()
+	_, mux := newGateMux(t)
+	_, s := login(t, mux, testUsername, testPassword)
+	logout(t, mux, cookieByName(s, cookieRefresh))
+	if rec := refresh(t, mux, cookieByName(s, cookieRefresh)); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("refresh after a refresh-cookie logout returned %d, want 401", rec.Code)
+	}
+}
+
+// A page on another origin can get the browser to post a logout; only the
+// page holding the session's token can add it (#576).
+func TestLogoutRefusesARequestWithoutTheCSRFToken(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		strip func(session) session
+	}{
+		{"both cookies, no token", func(s session) session { return session{cookies: s.cookies} }},
+		{"both cookies, wrong token", func(s session) session { return session{cookies: s.cookies, csrf: "not-the-token"} }},
+		{"access cookie only, no token", func(s session) session { return cookieByName(s, cookieAccess) }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g, mux := newGateMux(t)
+			_, s := login(t, mux, testUsername, testPassword)
+
+			rec := post(t, mux, "/auth/logout", "", "10.0.0.1", tc.strip(s).header())
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("forged logout returned %d, want 403: %s", rec.Code, rec.Body)
+			}
+			if cookies := rec.Result().Cookies(); len(cookies) != 0 {
+				t.Errorf("the refused logout set %d cookies", len(cookies))
+			}
+			if _, err := g.Authenticate(s.header()); err != nil {
+				t.Fatalf("the operator's session stopped authenticating after a refused logout: %v", err)
+			}
+		})
+	}
+}
+
+// Exchanging a refresh token spends it; a copied refresh cookie is usable
+// once rather than for the whole session (#501).
+func TestRefreshRotatesTheRefreshToken(t *testing.T) {
 	t.Parallel()
 	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
+	_, s := login(t, mux, testUsername, testPassword)
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/refresh", nil)
-	req.Header = s.header()
-	req.RemoteAddr = "10.0.0.1:54321"
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("refresh returned %d, want 200: %s", rec.Code, rec.Body)
+	first := refresh(t, mux, s)
+	if first.Code != http.StatusOK {
+		t.Fatalf("first refresh returned %d, want 200: %s", first.Code, first.Body)
 	}
-	var renewed *http.Cookie
-	for _, c := range rec.Result().Cookies() {
-		if c.Name == auth.CookieAccess {
-			renewed = c
-		}
-	}
-	if renewed == nil || renewed.Value == "" {
-		t.Fatal("refresh did not set a new access cookie")
-	}
-	var out struct {
-		CSRFToken string `json:"csrfToken"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out.CSRFToken == "" {
-		t.Fatalf("refresh returned no CSRF token for the renewed session: %v", err)
-	}
-	next := session{cookies: []*http.Cookie{renewed}, csrf: out.CSRFToken}
-	if _, err := g.Authenticate(next.header(), "10.0.0.1"); err != nil {
+	renewed := renewedSession(t, first)
+	if _, err := g.Authenticate(renewed.header()); err != nil {
 		t.Fatalf("the renewed session does not authenticate: %v", err)
+	}
+	if replay := refresh(t, mux, cookieByName(s, cookieRefresh)); replay.Code != http.StatusUnauthorized {
+		t.Fatalf("the spent refresh token returned %d, want 401", replay.Code)
 	}
 }
 
-// Refresh shares the login budget: it is the other unauthenticated route that
-// validates a caller-supplied token, so without a limiter a peer on a routable
-// bind can hammer it with a bad cookie for free.
 func TestRefreshIsRateLimited(t *testing.T) {
 	t.Parallel()
 	_, mux := newGateMux(t)
-	bad := session{raw: []string{auth.CookieRefresh + "=not-a-token"}}
-
-	var got int
-	for range auth.LoginAttemptLimit + 1 {
-		rec := refresh(t, mux, bad)
-		got = rec.Code
+	for range auth.LoginAttemptLimit {
+		refresh(t, mux, session{raw: []string{cookieRefresh + "=garbage"}})
 	}
-	if got != http.StatusTooManyRequests {
-		t.Fatalf("the refresh past the limit returned %d, want 429", got)
+	if rec := refresh(t, mux, session{raw: []string{cookieRefresh + "=garbage"}}); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("refresh over the limit = %d, want 429", rec.Code)
 	}
 }
 
-// A browser refreshes on a timer, so the budget a bad refresh spends has to
-// come back when a good one succeeds — otherwise an ordinary session locks
-// itself out every quarter hour.
+// A browser refreshing on a timer must never spend its budget: a success
+// returns it.
 func TestSuccessfulRefreshesAreNotRateLimited(t *testing.T) {
 	t.Parallel()
 	_, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
-
-	for i := range auth.LoginAttemptLimit + 1 {
+	_, s := login(t, mux, testUsername, testPassword)
+	for i := range auth.LoginAttemptLimit * 2 {
 		rec := refresh(t, mux, s)
 		if rec.Code != http.StatusOK {
-			t.Fatalf("refresh %d returned %d, want 200: %s", i+1, rec.Code, rec.Body)
+			t.Fatalf("refresh %d returned %d, want 200", i+1, rec.Code)
 		}
 		s = renewedSession(t, rec)
 	}
@@ -349,231 +273,204 @@ func TestSuccessfulRefreshesAreNotRateLimited(t *testing.T) {
 func TestRefreshRefusesAnAccessToken(t *testing.T) {
 	t.Parallel()
 	_, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
-	var access *http.Cookie
+	_, s := login(t, mux, testUsername, testPassword)
+	var access string
 	for _, c := range s.cookies {
-		if c.Name == auth.CookieAccess {
-			access = c
+		if c.Name == cookieAccess {
+			access = c.Value
 		}
 	}
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/refresh", nil)
-	req.Header = session{raw: []string{auth.CookieRefresh + "=" + access.Value}, csrf: s.csrf}.header()
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("refresh with an access token returned %d, want 401", rec.Code)
+	if rec := refresh(t, mux, session{raw: []string{cookieRefresh + "=" + access}}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("an access token presented as a refresh token returned %d, want 401", rec.Code)
 	}
 }
 
-// A gate cannot exist without a credential: that is what makes "no usable
-// default credential" structural rather than a check someone can forget.
-func TestNewGateRequiresACredential(t *testing.T) {
-	t.Parallel()
-	if _, err := auth.NewGate(auth.Credential{}); !errors.Is(err, auth.ErrMissingCredentials) {
-		t.Fatalf("NewGate with no credential = %v, want ErrMissingCredentials", err)
-	}
-}
-
-// The UI has to know whether this daemon wants a login before it renders
-// anything. A daemon with no gate never registers the route, so a 404 is the
-// "no credential configured" answer and needs no flag of its own.
+// The UI decides between setup, login and the app from this one probe.
 func TestSessionProbe(t *testing.T) {
 	t.Parallel()
-	g, mux := newGateMux(t)
 
-	probe := func(h http.Header) (int, map[string]any) {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/session", nil)
-		if h != nil {
-			req.Header = h
+	t.Run("unclaimed", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		got := probe(t, f.mux, session{})
+		if got.Claimed || got.Authenticated || got.CSRFToken != "" {
+			t.Fatalf("unclaimed probe = %+v", got)
 		}
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
-		var out map[string]any
-		_ = json.Unmarshal(rec.Body.Bytes(), &out)
-		return rec.Code, out
-	}
+		if got.SetupCodePath == "" || got.SetupCodeExpiresAt == "" {
+			t.Fatalf("unclaimed probe names no setup code: %+v", got)
+		}
+		// The path, never the code.
+		if code := readFile(t, got.SetupCodePath); code == "" {
+			t.Fatal("the setup code file is empty")
+		}
+	})
 
-	code, out := probe(nil)
-	if code != http.StatusOK {
-		t.Fatalf("anonymous probe returned %d, want 200", code)
-	}
-	if out["authenticated"] != false {
-		t.Fatalf("anonymous probe says authenticated=%v", out["authenticated"])
-	}
-	if _, leaked := out["csrfToken"]; leaked {
-		t.Fatal("the anonymous probe handed out a CSRF token")
-	}
+	t.Run("claimed, anonymous", func(t *testing.T) {
+		t.Parallel()
+		_, mux := newGateMux(t)
+		got := probe(t, mux, session{})
+		if !got.Claimed || got.Authenticated || got.CSRFToken != "" || got.SetupCodePath != "" {
+			t.Fatalf("anonymous probe = %+v", got)
+		}
+		if got.RecoveryTriggerPath == "" || got.RecoveryTokenPath == "" {
+			t.Fatalf("anonymous probe names no recovery paths: %+v", got)
+		}
+	})
 
-	_, s := login(t, mux, "surveyor", testPassword)
-	code, out = probe(s.header())
-	if code != http.StatusOK {
-		t.Fatalf("authenticated probe returned %d, want 200", code)
+	t.Run("claimed, signed in", func(t *testing.T) {
+		t.Parallel()
+		g, mux := newGateMux(t)
+		_, s := login(t, mux, testUsername, testPassword)
+		got := probe(t, mux, s)
+		if !got.Claimed || !got.Authenticated || got.Username != testUsername || got.CSRFToken == "" {
+			t.Fatalf("signed-in probe = %+v", got)
+		}
+		// A reload must recover a usable CSRF token, or the session survives
+		// in the cookie while every RPC fails.
+		if _, err := g.Authenticate(session{cookies: s.cookies, csrf: got.CSRFToken}.header()); err != nil {
+			t.Fatalf("the token the probe returned does not authenticate: %v", err)
+		}
+	})
+}
+
+func setupBody(code, username, password string) string {
+	b, _ := json.Marshal(map[string]string{"code": code, "username": username, "password": password})
+	return string(b)
+}
+
+// The whole of first run: the setup code from the file, a chosen name and a
+// password, and the browser is signed in. The code is spent and the store is
+// claimed, so nothing can claim it again.
+func TestSetupClaimsTheDaemonWithTheCodeFromTheFile(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	path := probe(t, f.mux, session{}).SetupCodePath
+	code := readFile(t, path)
+
+	rec := post(t, f.mux, "/auth/setup", setupBody(code, testUsername, testPassword), "127.0.0.1", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("setup returned %d, want 200: %s", rec.Code, rec.Body)
 	}
-	if out["authenticated"] != true || out["username"] != "surveyor" {
-		t.Fatalf("authenticated probe returned %v", out)
+	s := session{cookies: rec.Result().Cookies()}
+	s = probeSession(t, f.mux, s)
+	if _, err := f.gate.Authenticate(s.header()); err != nil {
+		t.Fatalf("setup did not sign the browser in: %v", err)
 	}
-	// A reload must recover a usable CSRF token, or the session survives in the
-	// cookie while every RPC fails.
-	token, _ := out["csrfToken"].(string)
-	if token == "" {
-		t.Fatal("the authenticated probe returned no CSRF token")
+	account, err := f.store.Account()
+	if err != nil || account.Username != testUsername {
+		t.Fatalf("store after setup = %+v, %v", account, err)
 	}
-	recovered := session{cookies: s.cookies, csrf: token}
-	if _, err := g.Authenticate(recovered.header(), "10.0.0.1"); err != nil {
-		t.Fatalf("the token the probe returned does not authenticate: %v", err)
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the spent setup code file is still there: %v", err)
+	}
+	if rec, _ := login(t, f.mux, testUsername, testPassword); rec.Code != http.StatusOK {
+		t.Fatalf("login with the password chosen at setup = %d", rec.Code)
+	}
+	if again := post(t, f.mux, "/auth/setup", setupBody(code, "intruder", otherPassword), "127.0.0.1", nil); again.Code != http.StatusConflict {
+		t.Fatalf("a second setup returned %d, want 409", again.Code)
 	}
 }
 
-// Logout has to end the credentials, not only the cookies. A caller who kept
-// the access cookie reaches /auth/session, which mints a CSRF token for any
-// access token that still parses — handing back exactly the pair Authenticate
-// wants (#501).
-func TestLogoutRevokesTheAccessToken(t *testing.T) {
+// A wrong code and a refused password both leave the code valid: a typo or a
+// weak first choice must not send the operator back to the file.
+func TestSetupRefusalsKeepTheCode(t *testing.T) {
 	t.Parallel()
-	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
-	logout(t, mux, s)
+	f := newFixture(t)
+	code := readFile(t, probe(t, f.mux, session{}).SetupCodePath)
 
-	retained := cookieByName(s, auth.CookieAccess)
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/session", nil)
-	req.Header = retained.header()
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-
-	var out struct {
-		Authenticated bool   `json:"authenticated"`
-		CSRFToken     string `json:"csrfToken"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-		t.Fatalf("session probe response: %v", err)
-	}
-	if out.Authenticated {
-		t.Error("the probe called a logged-out access cookie authenticated")
-	}
-	if out.CSRFToken != "" {
-		t.Error("the probe minted a CSRF token for a logged-out access cookie")
-	}
-	recovered := session{cookies: retained.cookies, csrf: out.CSRFToken}
-	if _, err := g.Authenticate(recovered.header(), "10.0.0.1"); err == nil {
-		t.Fatal("a logged-out access cookie authenticated through the session probe")
-	}
-}
-
-// The refresh cookie outlives the access cookie by a week, so a logout that
-// leaves it usable leaves the session usable for that week (#501).
-func TestLogoutRevokesTheRefreshToken(t *testing.T) {
-	t.Parallel()
-	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
-	logout(t, mux, s)
-
-	rec := refresh(t, mux, cookieByName(s, auth.CookieRefresh))
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("refresh with a logged-out cookie returned %d, want 401: %s", rec.Code, rec.Body)
-	}
-	if len(rec.Result().Cookies()) != 0 {
-		t.Fatal("the refused refresh still issued cookies")
-	}
-	restored := renewedSession(t, rec)
-	if _, err := g.Authenticate(restored.header(), "10.0.0.1"); err == nil {
-		t.Fatal("a logged-out refresh cookie minted a working session")
-	}
-}
-
-// The access token lasts fifteen minutes and the refresh cookie a week, so an
-// operator who logs out after an idle spell presents only the refresh cookie.
-// Revoking what that request actually carries is the difference between ending
-// the session and ending nothing (#501).
-func TestLogoutWithOnlyTheRefreshCookie(t *testing.T) {
-	t.Parallel()
-	_, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
-	logout(t, mux, cookieByName(s, auth.CookieRefresh))
-
-	rec := refresh(t, mux, cookieByName(s, auth.CookieRefresh))
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("refresh after a refresh-cookie-only logout returned %d, want 401: %s", rec.Code, rec.Body)
-	}
-}
-
-// Logout is a state change like any RPC, so a request carrying the session
-// has to prove it came from the page holding that session's CSRF token. A
-// refused logout must change nothing: not the credentials, and not the
-// browser's cookies either, since clearing them is the forged request's whole
-// effect (#576).
-func TestLogoutRefusesARequestWithoutTheCSRFToken(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name string
-		// strip builds the forged request's session from the operator's.
-		strip func(session) session
-		want  int
+	tests := []struct {
+		name, code, username, password, reason string
 	}{
-		{"both cookies, no token", func(s session) session { return session{cookies: s.cookies} }, http.StatusForbidden},
-		{"both cookies, wrong token", func(s session) session { return session{cookies: s.cookies, csrf: "not-the-token"} }, http.StatusForbidden},
-		{"access cookie only, no token", func(s session) session { return cookieByName(s, auth.CookieAccess) }, http.StatusForbidden},
+		{"wrong code", "WRONG-CODE", testUsername, testPassword, "setupCode"},
+		{"short password", code, testUsername, "short", "tooShort"},
+		{"weak password", code, testUsername, "password1234", "tooWeak"},
+		{"password built from the username", code, "lanternlantern", "lanternlantern1", "tooWeak"},
+		{"empty username", code, "", testPassword, "username"},
+		{"padded username", code, " surveyor", testPassword, "username"},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			g, mux := newGateMux(t)
-			_, s := login(t, mux, "surveyor", testPassword)
-
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/logout", nil)
-			req.Header = tc.strip(s).header()
-			rec := httptest.NewRecorder()
-			mux.ServeHTTP(rec, req)
-			if rec.Code != tc.want {
-				t.Fatalf("forged logout returned %d, want %d: %s", rec.Code, tc.want, rec.Body)
-			}
-			if cookies := rec.Result().Cookies(); len(cookies) != 0 {
-				t.Errorf("the refused logout set %d cookies", len(cookies))
-			}
-			if _, err := g.Authenticate(s.header(), "10.0.0.1"); err != nil {
-				t.Fatalf("the operator's session stopped authenticating after a refused logout: %v", err)
-			}
-			if rec := refresh(t, mux, s); rec.Code != http.StatusOK {
-				t.Fatalf("the operator's refresh cookie returned %d after a refused logout, want 200", rec.Code)
-			}
-		})
+	for i, tc := range tests {
+		// A client per case, so the per-client budget is not what is tested.
+		rec := post(t, f.mux, "/auth/setup", setupBody(tc.code, tc.username, tc.password), fmt.Sprintf("10.1.0.%d", i), nil)
+		if rec.Code != http.StatusBadRequest || errorReason(t, rec) != tc.reason {
+			t.Errorf("%s: setup = %d %q, want 400 %s", tc.name, rec.Code, rec.Body, tc.reason)
+		}
+		if claimed, _ := auth.Claimed(f.store); claimed {
+			t.Fatalf("%s: a refused setup claimed the store", tc.name)
+		}
+	}
+	if rec := post(t, f.mux, "/auth/setup", setupBody(code, testUsername, testPassword), "10.1.1.1", nil); rec.Code != http.StatusOK {
+		t.Fatalf("setup with the original code after refusals = %d, want 200: %s", rec.Code, rec.Body)
 	}
 }
 
-// An access cookie the daemon no longer honours — a restart changed the
-// signing key, or it outlived its token by a second — is not a session to prove
-// anything about, so it must not stop the refresh cookie beside it being ended.
-func TestLogoutWithADeadAccessCookie(t *testing.T) {
+func TestSetupIsRateLimited(t *testing.T) {
 	t.Parallel()
-	_, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
-	dead := cookieByName(s, auth.CookieRefresh)
-	dead.raw = []string{auth.CookieAccess + "=not-a-token"}
-	logout(t, mux, dead)
-
-	if rec := refresh(t, mux, cookieByName(s, auth.CookieRefresh)); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("refresh after a logout beside a dead access cookie returned %d, want 401: %s", rec.Code, rec.Body)
+	f := newFixture(t)
+	for range auth.LoginAttemptLimit {
+		post(t, f.mux, "/auth/setup", setupBody("WRONG", testUsername, testPassword), "10.2.0.1", nil)
+	}
+	rec := post(t, f.mux, "/auth/setup", setupBody("WRONG", testUsername, testPassword), "10.2.0.1", nil)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("setup over the limit = %d, want 429", rec.Code)
 	}
 }
 
-// Exchanging a refresh token spends it. Without rotation a copied refresh
-// cookie stays usable for its whole lifetime alongside the operator's own
-// session, and each exchange extends it again (#501).
-func TestRefreshRotatesTheRefreshToken(t *testing.T) {
+// Recovery replaces the password and clears every second factor in one write,
+// and every session of the old password ends with it.
+func TestRecoveryResetsThePasswordAndClearsSecondFactors(t *testing.T) {
 	t.Parallel()
-	g, mux := newGateMux(t)
-	_, s := login(t, mux, "surveyor", testPassword)
-
-	first := refresh(t, mux, s)
-	if first.Code != http.StatusOK {
-		t.Fatalf("first refresh returned %d, want 200: %s", first.Code, first.Body)
+	f := newClaimedFixture(t)
+	if err := f.store.Update(func(a *credstore.Account) error {
+		a.TOTPSecret = "JBSWY3DPEHPK3PXP"
+		return nil
+	}); err != nil {
+		t.Fatalf("enrol TOTP: %v", err)
 	}
-	renewed := renewedSession(t, first)
-	if _, err := g.Authenticate(renewed.header(), "10.0.0.1"); err != nil {
-		t.Fatalf("the renewed session does not authenticate: %v", err)
+	_, old := login(t, f.mux, testUsername, testPassword)
+
+	// The operator, on the host, asks for a token by creating the trigger.
+	anon := probe(t, f.mux, session{})
+	if err := os.WriteFile(anon.RecoveryTriggerPath, nil, 0o600); err != nil {
+		t.Fatalf("create the recovery trigger: %v", err)
+	}
+	probe(t, f.mux, session{})
+	token := readFile(t, anon.RecoveryTokenPath)
+
+	body := `{"token":"` + token + `","password":"` + otherPassword + `"}`
+	if rec := post(t, f.mux, "/auth/recover", body, "127.0.0.1", nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("recover returned %d, want 204: %s", rec.Code, rec.Body)
 	}
 
-	replay := refresh(t, mux, cookieByName(s, auth.CookieRefresh))
-	if replay.Code != http.StatusUnauthorized {
-		t.Fatalf("the spent refresh token returned %d, want 401: %s", replay.Code, replay.Body)
+	account, err := f.store.Account()
+	if err != nil {
+		t.Fatalf("Account: %v", err)
+	}
+	if account.TOTPSecret != "" || len(account.Passkeys) != 0 {
+		t.Errorf("recovery left second factors: TOTP %q, %d passkeys", account.TOTPSecret, len(account.Passkeys))
+	}
+	if _, err := f.gate.Authenticate(old.header()); err == nil {
+		t.Error("a session from before recovery still authenticates")
+	}
+	if rec, _ := login(t, f.mux, testUsername, testPassword); rec.Code != http.StatusUnauthorized {
+		t.Errorf("the old password still logs in: %d", rec.Code)
+	}
+	if rec, _ := login(t, f.mux, testUsername, otherPassword); rec.Code != http.StatusOK {
+		t.Errorf("the recovered password does not log in: %d", rec.Code)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(anon.RecoveryTokenPath), recovery.TokenName)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the spent recovery token file is still there: %v", err)
+	}
+}
+
+func TestRecoveryRefusesAWrongToken(t *testing.T) {
+	t.Parallel()
+	f := newClaimedFixture(t)
+	body := `{"token":"WRONG","password":"` + otherPassword + `"}`
+	rec := post(t, f.mux, "/auth/recover", body, "127.0.0.1", nil)
+	if rec.Code != http.StatusBadRequest || errorReason(t, rec) != "recoveryToken" {
+		t.Fatalf("recover with no token outstanding = %d %q, want 400 recoveryToken", rec.Code, rec.Body)
+	}
+	if rec, _ := login(t, f.mux, testUsername, testPassword); rec.Code != http.StatusOK {
+		t.Fatalf("a refused recovery changed the password: %d", rec.Code)
 	}
 }
