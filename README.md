@@ -113,6 +113,10 @@ routable `TRELLIS_ADDR` is refused at install: a fresh service is unclaimed,
 and an unclaimed daemon binds loopback only. It will not start if its data
 directory is not owned by
 SYSTEM or Administrators, grants write access to anyone else, or is a junction.
+Set the service up in the browser: its setup code is in
+`%ProgramData%\Trellis\data\setup\setup-code`. `trellisd setup` run from an
+administrator shell would write the account as that administrator, not as the
+service's virtual account, and the service refuses a store it did not write.
 
 ### First run
 
