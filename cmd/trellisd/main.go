@@ -69,7 +69,7 @@ func main() {
 	defer func() { _ = closeLog() }()
 
 	if err := run(context.Background()); err != nil {
-		reportStartFailure(err, os.Stderr)
+		reportExit(err, os.Stderr)
 		os.Exit(1)
 	}
 }
@@ -241,11 +241,17 @@ func run(parent context.Context) error {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownGracePeriod)
 		defer cancel()
 		if err := srv.Shutdown(shutdownCtx); err != nil {
-			return err
+			return stoppedError{err}
 		}
-		return <-serveErr
+		if err := <-serveErr; err != nil {
+			return stoppedError{err}
+		}
+		return nil
 	case err := <-serveErr:
-		return err
+		if err != nil {
+			return stoppedError{err}
+		}
+		return nil
 	}
 }
 

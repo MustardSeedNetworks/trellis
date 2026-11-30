@@ -103,7 +103,10 @@ func TestLoginIsRateLimited(t *testing.T) {
 func TestLoginLocksTheAccountAfterRepeatedFailures(t *testing.T) {
 	t.Parallel()
 	_, mux := newGateMux(t)
-	for i := range 5 {
+	// Before the lock: a wrong password, and a name that is no account.
+	firstWrong, _ := loginFrom(t, mux, testUsername, "wrong", "10.0.1.0")
+	unknownName, _ := loginFrom(t, mux, "nobody-here", "wrong", "10.0.1.9")
+	for i := 1; i < 5; i++ {
 		if rec, _ := loginFrom(t, mux, testUsername, "wrong", fmt.Sprintf("10.0.1.%d", i)); rec.Code != http.StatusUnauthorized {
 			t.Fatalf("failure %d returned %d, want 401", i+1, rec.Code)
 		}
@@ -112,11 +115,11 @@ func TestLoginLocksTheAccountAfterRepeatedFailures(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized || refusal(t, rec).Code != apierr.Unauthenticated || len(s.cookies) != 0 {
 		t.Fatalf("login on a locked account = %d %q, want 401 unauthenticated with no session", rec.Code, rec.Body)
 	}
-	// The locked answer is the wrong-password answer, byte for byte bar the
-	// per-request ID: no status, header or word tells a guesser the account
-	// is locked.
-	wrong, _ := loginFrom(t, mux, testUsername, "still-wrong", "10.0.2.2")
-	assertSameRefusal(t, rec, wrong)
+	// The locked answer is the pre-lock wrong-password answer and the
+	// unknown-name answer, byte for byte bar the per-request ID: no status,
+	// header or word tells a guesser the account is locked, or that it exists.
+	assertSameRefusal(t, rec, firstWrong)
+	assertSameRefusal(t, rec, unknownName)
 }
 
 // A flood of invented usernames must not lock the operator out.
