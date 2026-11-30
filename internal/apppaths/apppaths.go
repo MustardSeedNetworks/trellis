@@ -35,7 +35,7 @@ func DataDir() (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("resolve home directory: %w", err)
 		}
-		return filepath.Join(home, "Library", "Application Support", appName), nil
+		return filepath.Join(home, HomeDataDir("darwin")), nil
 
 	case "windows":
 		// %AppData%. os.UserConfigDir is the only Go API that reads the
@@ -56,8 +56,19 @@ func DataDir() (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("resolve home directory: %w", err)
 		}
-		return filepath.Join(home, ".local", "share", "trellis"), nil
+		return filepath.Join(home, HomeDataDir(runtime.GOOS)), nil
 	}
+}
+
+// HomeDataDir is the default data directory relative to a user's home on
+// macOS and on Linux without XDG_DATA_HOME: what DataDir resolves to for that
+// user. An installer running as root uses it to place a file for the console
+// user without reading root's own home.
+func HomeDataDir(goos string) string {
+	if goos == "darwin" {
+		return filepath.Join("Library", "Application Support", appName)
+	}
+	return filepath.Join(".local", "share", "trellis")
 }
 
 // LogFile returns the file trellisd should write its log to, or "" when writing

@@ -2,11 +2,20 @@
 # Run as Administrator from an extracted Trellis Windows archive.
 #
 #   .\install.ps1              install, or upgrade in place
+#   .\install.ps1 -SkipTrust   the same, without trusting Trellis's certificate
 #   .\install.ps1 -Uninstall   remove the service and the program files
 #
 # Installs trellisd.exe and registers a Windows service named Trellis. Nothing
-# is started and nothing starts at boot: the service is the operator's opt-in
-# (`trellisd service start`), as the systemd user unit is on Linux (ADR-0007).
+# is left running and nothing starts at boot: the service is the operator's
+# opt-in (`trellisd service start`), as the systemd user unit is on Linux
+# (ADR-0007).
+#
+# Trusting Trellis's certificate is on by default, and -SkipTrust turns it off:
+# it lets your browser open Trellis without a security warning. The service
+# writes its own certificate on first start, so a service that has never run is
+# started just long enough to write it, then stopped; the certificate is then
+# trusted in LocalMachine\Root with `trellisd install-ca`. -Uninstall removes
+# that trust again while the certificate is still there.
 # Surveys are never deleted; they live under %ProgramData%\Trellis\data.
 #
 # The service runs as the virtual account NT SERVICE\Trellis, never as
@@ -21,7 +30,8 @@
 # session to survey with a live adapter.
 [CmdletBinding()]
 param(
-    [switch]$Uninstall
+    [switch]$Uninstall,
+    [switch]$SkipTrust
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,6 +44,7 @@ $SourceBinary = Join-Path $ScriptDir $BinaryName
 $InstalledBinary = Join-Path $InstallDir $BinaryName
 $DataRoot = Join-Path $env:ProgramData "Trellis"
 $DataDir = if ($env:TRELLIS_DATA_DIR) { $env:TRELLIS_DATA_DIR } else { Join-Path $DataRoot "data" }
+$CertFile = Join-Path $DataDir "certs\server.crt"
 
 $Principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $Principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -60,6 +71,14 @@ function Invoke-PathCleanup {
 
 if ($Uninstall) {
     Write-Host "Uninstalling Trellis..." -ForegroundColor Green
+    if ((Test-Path -LiteralPath $InstalledBinary) -and (Test-Path -LiteralPath $CertFile)) {
+        # Matched by the certificate's exact bytes, so only the trust this
+        # install added is removed.
+        & $InstalledBinary install-ca --uninstall --cert $CertFile
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Trellis's certificate was not removed from LocalMachine\Root; remove the trellisd certificate in certlm.msc."
+        }
+    }
     if ($null -ne (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
         [void](Invoke-ServiceStop)
         & $InstalledBinary service uninstall
@@ -196,6 +215,27 @@ if ($WasRunning) {
         $ExitCode = $LASTEXITCODE
         Write-Error "Trellis service startup failed with exit code $ExitCode."
         exit $ExitCode
+    }
+}
+
+if (-not $SkipTrust) {
+    Write-Host "  Trusting Trellis's certificate: lets your browser open Trellis without a security warning (-SkipTrust to opt out)..."
+    if (-not (Test-Path -LiteralPath $CertFile) -and (Get-Service -Name $ServiceName).Status -ne "Running") {
+        & $InstalledBinary service start
+        if ($LASTEXITCODE -eq 0) {
+            for ($i = 0; $i -lt 30 -and -not (Test-Path -LiteralPath $CertFile); $i++) {
+                Start-Sleep -Seconds 1
+            }
+            [void](Invoke-ServiceStop)
+        }
+    }
+    if (Test-Path -LiteralPath $CertFile) {
+        & $InstalledBinary install-ca --cert $CertFile
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "The certificate was not trusted. Run 'trellisd install-ca --cert $CertFile' from an elevated prompt."
+        }
+    } else {
+        Write-Warning "The service did not write its certificate. After it has started once, run 'trellisd install-ca --cert $CertFile' from an elevated prompt."
     }
 }
 

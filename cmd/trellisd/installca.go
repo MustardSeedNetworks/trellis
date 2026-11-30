@@ -44,6 +44,7 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	certFile := fs.String("cert", "", "the certificate to trust; default: the one in your Trellis data directory")
 	uninstall := fs.Bool("uninstall", false, "remove the certificate from the trust store")
 	fingerprint := fs.Bool("print-fingerprint", false, "print the certificate's SHA-256 fingerprint and change nothing")
+	forUser := fs.String("for-user", "", "for an installer running as root: generate the certificate, trust it, and install it for this user")
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(fs.Output(), installCAUsage)
 		fs.PrintDefaults()
@@ -63,6 +64,17 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	if *uninstall && *fingerprint {
 		_, _ = fmt.Fprintln(stderr, "trellisd install-ca: give at most one of --uninstall and --print-fingerprint")
 		return exitUsage
+	}
+	if *forUser != "" {
+		if *uninstall || *fingerprint || *certFile != "" {
+			_, _ = fmt.Fprintln(stderr, "trellisd install-ca: --for-user takes no other flag")
+			return exitUsage
+		}
+		if err := installForUser(ctx, stdout, *forUser); err != nil {
+			_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
+			return exitFailure
+		}
+		return exitOK
 	}
 
 	opts, err := caOptions(*certFile)
