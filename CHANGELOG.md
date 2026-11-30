@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.15.5...v0.16.0) (2026-11-30)
+
+
+### Features
+
+* **auth:** adopt the shared design B login (credstore, setup code, sessions) ([#1130](https://github.com/MustardSeedNetworks/trellis/issues/1130)) ([ef7e91e](https://github.com/MustardSeedNetworks/trellis/commit/ef7e91e430fca88bdbe04bd0c3e80a1073094787))
+
 ## [0.15.5](https://github.com/MustardSeedNetworks/trellis/compare/v0.15.4...v0.15.5) (2026-11-30)
 
 
