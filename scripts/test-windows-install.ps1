@@ -17,7 +17,7 @@ $Daemon = Join-Path $InstallDir "trellisd.exe"
 $DataRoot = Join-Path $env:ProgramData "Trellis"
 $DataDir = Join-Path $DataRoot "data"
 $LogFile = Join-Path $DataRoot "logs\trellisd.log"
-$Url = "http://127.0.0.1:8446"
+$Url = "https://127.0.0.1:8446"
 
 function Assert-That([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw "ASSERTION FAILED: $Message" }
@@ -98,7 +98,9 @@ if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start exited
 $Version = $null
 for ($i = 0; $i -lt 30 -and $null -eq $Version; $i++) {
     try {
-        $Version = Invoke-RestMethod -Uri "$Url/__version" -TimeoutSec 2
+        # The service's certificate is self-signed; verifying it is not what
+        # this check is about.
+        $Version = Invoke-RestMethod -Uri "$Url/__version" -TimeoutSec 2 -SkipCertificateCheck
     } catch {
         Start-Sleep -Seconds 1
     }
@@ -107,19 +109,82 @@ if ($null -eq $Version) { Show-ServiceLog; throw "$Url/__version never answered"
 Assert-That (-not [string]::IsNullOrEmpty($Version.version)) "/__version reports a version ($($Version.version))"
 Assert-That (-not [string]::IsNullOrEmpty($Version.uiBuildHash) -and $Version.uiBuildHash -ne "unknown") "/__version reports an embedded UI hash"
 
-$Good = & curl.exe -s -o NUL -w "%{http_code}" -H "Host: 127.0.0.1:8446" "$Url/__version"
-Assert-That ($Good -eq "200") "a loopback Host header is served (got $Good)"
-$Evil = & curl.exe -s -o NUL -w "%{http_code}" -H "Host: evil.example" "$Url/__version"
-Assert-That ($Evil -eq "403") "Host: evil.example is refused with 403 (got $Evil)"
-$Rebound = & curl.exe -s -o NUL -w "%{http_code}" -H "Host: evil.example:8446" "$Url/__version"
-Assert-That ($Rebound -eq "403") "Host: evil.example:8446 is refused with 403 (got $Rebound)"
+# Every daemon asks for a session (ADR-0012): an RPC with none is refused.
+$Rpc = & curl.exe -sk -o NUL -w "%{http_code}" -X POST -H "Content-Type: application/json" -d "{}" "$Url/trellis.daemon.v1.DaemonService/GetConfig"
+Assert-That ($Rpc -eq "401") "an anonymous RPC is refused with 401 (got $Rpc)"
+
+# The fresh service is unclaimed and wrote its setup code under its data
+# directory, through securedir with the virtual account trusted. That the file
+# exists and the probe names it is the service-mode proof of the trust model.
+$Session = Invoke-RestMethod -Uri "$Url/auth/session" -TimeoutSec 5 -SkipCertificateCheck
+Assert-That (-not $Session.claimed) "the fresh service is unclaimed"
+$CodeFile = Join-Path $DataDir "setup\setup-code"
+Assert-That ($Session.setupCodePath -eq $CodeFile) "the probe names the setup code file ($($Session.setupCodePath))"
+Assert-That (Test-Path -LiteralPath $CodeFile) "the setup code file exists"
+# The operator is an administrator, and the setup page is the only way to an
+# account on the service, so an administrator must be able to read the code.
+$SetupCode = (Get-Content -LiteralPath $CodeFile -Raw).Trim()
+Assert-That (-not [string]::IsNullOrEmpty($SetupCode)) "an administrator can read the setup code"
+
+# Claim it through the setup page, as the operator does. The password is
+# generated here; this service is torn down at the end of the job.
+$Password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(18))
+$Body = @{ code = $SetupCode; username = "ci-operator"; password = $Password } | ConvertTo-Json
+$Claim = Invoke-WebRequest -Uri "$Url/auth/setup" -Method Post -Body $Body -ContentType "application/json" -SkipCertificateCheck -SkipHttpErrorCheck
+Assert-That ($Claim.StatusCode -eq 200) "setup with the code claims the service (got $($Claim.StatusCode): $($Claim.Content))"
+
+# --- 5b. Restart: the second start verifies directories the service created --------
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
+& $Daemon service start
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service restart exited $LASTEXITCODE" }
+$Session = $null
+for ($i = 0; $i -lt 30 -and $null -eq $Session; $i++) {
+    try {
+        $Session = Invoke-RestMethod -Uri "$Url/auth/session" -TimeoutSec 2 -SkipCertificateCheck
+    } catch {
+        Start-Sleep -Seconds 1
+    }
+}
+if ($null -eq $Session) { Show-ServiceLog; throw "$Url/auth/session never answered after a restart" }
+Assert-That ($Session.claimed) "the account survives a service restart"
+$Login = Invoke-WebRequest -Uri "$Url/auth/login" -Method Post -ContentType "application/json" -SkipCertificateCheck -SkipHttpErrorCheck `
+    -Body (@{ username = "ci-operator"; password = $Password } | ConvertTo-Json)
+Assert-That ($Login.StatusCode -eq 200) "the operator signs in after a restart (got $($Login.StatusCode))"
+
+# --- 5c. Upgrade in place after the service has run ----------------------------------
+# The service has now written its TLS key, credential store and setup files under
+# the data directory. install.ps1 re-verifies every owner under it on an
+# upgrade, so it must be able to read what the service wrote.
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
+$CertDir = Join-Path $DataDir "certs"
+& icacls.exe $CertDir | Out-Host
+& icacls.exe (Join-Path $CertDir "server.key") | Out-Host
+Assert-That ((Invoke-Installer @()) -eq 0) "install.ps1 upgrades in place over a data dir the service has written to"
+& $Daemon service start
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start after the upgrade exited $LASTEXITCODE" }
+$Session = $null
+for ($i = 0; $i -lt 30 -and $null -eq $Session; $i++) {
+    try {
+        $Session = Invoke-RestMethod -Uri "$Url/auth/session" -TimeoutSec 2 -SkipCertificateCheck
+    } catch {
+        Start-Sleep -Seconds 1
+    }
+}
+if ($null -eq $Session) { Show-ServiceLog; throw "$Url/auth/session never answered after the upgrade" }
+Assert-That ($Session.claimed) "the account survives the upgrade"
 
 # --- 6. Stop; a missing data directory makes the service refuse to start --------------
 & $Daemon service stop
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
 Assert-That ((Get-Service Trellis).Status -eq "Stopped") "service stopped"
 
-Remove-Item -LiteralPath $DataDir -Recurse -Force
+# A plain delete, as an administrator removing the surveys would do it. Not
+# Remove-Item -Force: that rewrites each file's attributes first, which needs a
+# right on the file itself rather than delete-child on its directory.
+& cmd.exe /c rmdir /s /q $DataDir
+Assert-That (-not (Test-Path -LiteralPath $DataDir)) "an administrator can delete the data dir the service wrote to"
 & $Daemon service start
 Assert-That ($LASTEXITCODE -ne 0) "service start fails when the data dir is missing (exit $LASTEXITCODE)"
 $Logged = (Test-Path $LogFile) -and ((Get-Content $LogFile -Raw) -match "does not exist")

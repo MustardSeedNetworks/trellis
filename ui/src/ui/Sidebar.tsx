@@ -59,7 +59,7 @@ export function Sidebar({
   const navGroups = useNavGroups();
   const drawer = variant === 'drawer';
   const { t: tPages } = useTranslation('pages');
-  const { required, signOut } = useAuth();
+  const { signOut } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [chosenCollapsed, setChosenCollapsed] = useState(
     () => localStorage.getItem(STORAGE_KEY) === 'true',
@@ -172,7 +172,7 @@ export function Sidebar({
           onClick: toggleTheme,
           isDark,
         }}
-        {...(required ? { signOut: { label: tPages('login.signOut'), onClick: signOut } } : {})}
+        signOut={{ label: tPages('login.signOut'), onClick: signOut }}
         {...(version ? { version: { value: version, label: t('labels.version') } } : {})}
         mark={{ src: msnLogo, name: t('rail.company') }}
         collapse={{

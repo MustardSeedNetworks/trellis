@@ -6,9 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
-
-	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
 // serviceAction is one verb of `trellisd service`.
@@ -43,23 +40,11 @@ func parseServiceAction(args []string) (serviceAction, error) {
 }
 
 // validateServiceInstall refuses an installing shell whose settings the
-// service could not honour safely. Both refusals are loud on purpose: dropping
-// them would install a service that quietly behaves differently from the shell
-// it was installed from.
-//
-//   - An operator credential cannot be given to the service. Its Environment is
-//     a registry value every local user can read, so storing the credential
-//     there would publish it, and the service has no other place to read it
-//     from. The credential is what lifts the loopback gate (ADR-0010), so
-//     without it a routable TRELLIS_ADDR would be refused at start anyway.
-//   - A routable TRELLIS_ADDR is refused here for the same reason, one step
-//     earlier, rather than leaving a service that can never start.
+// service could not honour. A routable TRELLIS_ADDR is refused here, one step
+// earlier than the bind gate would refuse it at start: a fresh service is
+// unclaimed, an unclaimed daemon binds loopback only (ADR-0012), and a service
+// that cannot start cannot be claimed through its setup page either.
 func validateServiceInstall(lookup func(string) string) error {
-	if credentialSet(lookup) {
-		return fmt.Errorf("%s/%s are set, and a service environment is readable by every local user; "+
-			"unset them to install the loopback service, or run trellisd from your own session to use a credential",
-			auth.EnvUsername, auth.EnvPassword)
-	}
 	if addr := lookup(envAddr); addr != "" {
 		if err := requireBindAllowed(addr, false); err != nil {
 			return fmt.Errorf("%s for the service: %w", envAddr, err)
@@ -69,12 +54,9 @@ func validateServiceInstall(lookup func(string) string) error {
 }
 
 // serviceEnvNames are the settings `service install` copies from the
-// installing shell into the service's environment.
-//
-// TRELLIS_AUTH_USERNAME and TRELLIS_AUTH_PASSWORD are not on the list because
-// a service's Environment lives in the registry under HKLM, which every local
-// user can read. validateServiceInstall refuses an installing shell that sets
-// them rather than dropping them.
+// installing shell into the service's environment. None is a secret: a
+// service's Environment lives in the registry under HKLM, which every local
+// user can read, and the operator account is in the sealed credential store.
 // TRELLIS_CAPTURE_MODE is spelled out because scanner.go, which owns its constant,
 // is not part of the e2e build that also compiles this file.
 var serviceEnvNames = []string{envAddr, "TRELLIS_CAPTURE_MODE", envTLSCert, envTLSKey}
@@ -97,10 +79,4 @@ func serviceEnvironment(lookup func(string) string, programData string) []string
 		}
 	}
 	return env
-}
-
-// credentialSet reports whether the installing shell carries an operator
-// credential that serviceEnvironment will not copy.
-func credentialSet(lookup func(string) string) bool {
-	return strings.TrimSpace(lookup(auth.EnvUsername)) != "" || lookup(auth.EnvPassword) != ""
 }

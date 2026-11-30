@@ -15,10 +15,8 @@ import (
 
 // muxDeps is what the daemon's routing needs from the rest of run().
 //
-// gate is nil on the loopback desktop daemon, which serves its own operator's
-// browser without a credential (ADR-0007); ui is injected rather than read from
-// the embedded bundle so that a test can compose the same mux without a built
-// frontend.
+// ui is injected rather than read from the embedded bundle so that a test can
+// compose the same mux without a built frontend.
 type muxDeps struct {
 	survey surveyv1connect.SurveyServiceHandler
 	daemon daemonv1connect.DaemonServiceHandler
@@ -39,13 +37,11 @@ func newMux(deps muxDeps) *http.ServeMux {
 	surveyv1connect.RegisterSurveyServiceHandler(server, deps.survey)
 	daemonv1connect.RegisterDaemonServiceHandler(server, deps.daemon)
 	mountRPC(mux, server)
-	if deps.gate != nil {
-		deps.gate.RegisterRoutes(mux)
-	}
+	deps.gate.RegisterRoutes(mux)
 
 	// Outside the gate on purpose: a deployment check reads the version and a
 	// health probe reads /healthz without credentials, and the operator has to
-	// be able to load the login page.
+	// be able to load the setup and login pages.
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
@@ -56,8 +52,7 @@ func newMux(deps muxDeps) *http.ServeMux {
 }
 
 // newRPCServer is the Connect server the daemon dispatches RPCs on, behind the
-// gate's interceptor when there is a gate; mountRPC serves it with the upload
-// cap.
+// gate's interceptor; mountRPC serves it with the upload cap.
 //
 // They are named rather than inline so that a test can register a test-only
 // procedure on a server built and mounted the way production's is. That is
@@ -65,9 +60,6 @@ func newMux(deps muxDeps) *http.ServeMux {
 // options of its own (#520), and a procedure registered through anything else
 // would assert nothing about what the daemon actually serves.
 func newRPCServer(gate *auth.Gate) *connect.Server {
-	if gate == nil {
-		return connect.NewServer()
-	}
 	return connect.NewServer(gate.Interceptor())
 }
 

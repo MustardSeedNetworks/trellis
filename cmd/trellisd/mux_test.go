@@ -88,15 +88,7 @@ func gatedMux(t *testing.T) *http.ServeMux {
 func gatedMuxAndGate(t *testing.T) (*http.ServeMux, *auth.Gate) {
 	t.Helper()
 
-	credential, err := auth.NewCredential("surveyor", "correct-horse-battery-staple")
-	if err != nil {
-		t.Fatalf("NewCredential: %v", err)
-	}
-	gate, err := auth.NewGate(credential)
-	if err != nil {
-		t.Fatalf("NewGate: %v", err)
-	}
-	t.Cleanup(gate.Close)
+	gate := claimedGate(t)
 
 	return newMux(muxDeps{
 		survey: surveyv1connect.UnimplementedSurveyServiceHandler{},
@@ -124,25 +116,6 @@ func TestGatedMuxRefusesEveryRPCAnonymously(t *testing.T) {
 	}
 }
 
-// TestUngatedMuxServesEveryRPCAnonymously is the control. Without it the
-// assertion above could hold for a reason that has nothing to do with the gate
-// — every RPC of an Unimplemented service refuses the call as well. Reaching
-// the handler is what "unimplemented" proves.
-func TestUngatedMuxServesEveryRPCAnonymously(t *testing.T) {
-	mux := newMux(muxDeps{
-		survey: surveyv1connect.UnimplementedSurveyServiceHandler{},
-		daemon: daemonv1connect.UnimplementedDaemonServiceHandler{},
-		ui:     http.NotFoundHandler(),
-	})
-
-	for _, procedure := range rpcProcedures(t) {
-		status, code := callAnonymously(t, mux, procedure)
-		if code != "unimplemented" {
-			t.Errorf("%s on the loopback daemon = %d %q, want \"unimplemented\"", procedure, status, code)
-		}
-	}
-}
-
 // loginThroughMux signs in the way the UI does and returns the session cookies
 // and the CSRF token the login handed back.
 func loginThroughMux(t *testing.T, mux *http.ServeMux) ([]*http.Cookie, string) {
@@ -150,7 +123,7 @@ func loginThroughMux(t *testing.T, mux *http.ServeMux) ([]*http.Cookie, string) 
 
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/login",
-		strings.NewReader(`{"username":"surveyor","password":"correct-horse-battery-staple"}`)))
+		strings.NewReader(`{"username":"`+testUsername+`","password":"`+testPassword+`"}`)))
 	var body struct {
 		CSRFToken string `json:"csrfToken"`
 	}
@@ -186,7 +159,9 @@ func callWithSession(t *testing.T, mux *http.ServeMux, procedure string, cookies
 }
 
 // TestGatedMuxRefusesEveryRPCWithoutTheCSRFToken covers the other half of the
-// gate: a browser holding a live session is exactly what a cross-site request
+// gate, and is the control for the anonymous test above: "unimplemented" is
+// what reaching the handler proves, so the anonymous refusal is the gate and
+// not an Unimplemented service refusing everything. Beyond that: a browser holding a live session is exactly what a cross-site request
 // rides on, so every RPC — every survey write among them, the AP placements
 // included — needs the token as well as the cookie. The control call with the
 // token reaches the handler, so the refusal is the CSRF check and nothing else.
@@ -227,7 +202,7 @@ func TestGatedMuxLeavesTheUnauthenticatedRoutesOpen(t *testing.T) {
 	// /auth/login is reachable without a session; it refuses these credentials
 	// rather than the caller's lack of one.
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/login", strings.NewReader(`{"username":"surveyor","password":"wrong"}`))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/login", strings.NewReader(`{"username":"`+testUsername+`","password":"wrong"}`))
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("anonymous POST /auth/login with a bad password = %d, want 401", rec.Code)
@@ -279,11 +254,19 @@ func handleTestStream(mux *http.ServeMux, gate *auth.Gate) {
 // transfer and neither does its hand-written JSON body.
 func callStreamAnonymously(t *testing.T, mux *http.ServeMux) error {
 	t.Helper()
+	return callStream(t, mux, http.Header{})
+}
+
+// callStream calls the test stream sending header on the opening request.
+func callStream(t *testing.T, mux *http.ServeMux, header http.Header) error {
+	t.Helper()
 
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	client := connect.NewClient(connecthttp.NewTransport(server.Client(), server.URL))
+	httpClient := server.Client()
+	httpClient.Transport = headerTransport{base: httpClient.Transport, header: header}
+	client := connect.NewClient(connecthttp.NewTransport(httpClient, server.URL))
 	stream, err := client.CallServerStream(t.Context(), testStreamSpec, &emptypb.Empty{})
 	if err != nil {
 		return err
@@ -314,19 +297,39 @@ func TestGatedMuxRefusesAStreamingRPCAnonymously(t *testing.T) {
 	}
 }
 
-// TestUngatedMuxServesAStreamingRPCAnonymously is its control: without it the
+// TestGatedMuxServesAStreamingRPCWithASession is its control: without it the
 // assertion above could hold because the procedure is unreachable rather than
 // because the gate refused it.
-func TestUngatedMuxServesAStreamingRPCAnonymously(t *testing.T) {
-	mux := newMux(muxDeps{
-		survey: surveyv1connect.UnimplementedSurveyServiceHandler{},
-		daemon: daemonv1connect.UnimplementedDaemonServiceHandler{},
-		ui:     http.NotFoundHandler(),
-	})
-	handleTestStream(mux, nil)
+func TestGatedMuxServesAStreamingRPCWithASession(t *testing.T) {
+	mux, gate := gatedMuxAndGate(t)
+	handleTestStream(mux, gate)
+	cookies, csrf := loginThroughMux(t, mux)
 
-	err := callStreamAnonymously(t, mux)
-	if got := connect.CodeOf(err); got != connect.CodeUnimplemented {
-		t.Errorf("streaming RPC on the loopback daemon = %v (%v), want unimplemented", got, err)
+	header := http.Header{}
+	for _, c := range cookies {
+		header.Add("Cookie", c.Name+"="+c.Value)
 	}
+	header.Set(auth.HeaderCSRFToken, csrf)
+	err := callStream(t, mux, header)
+	if got := connect.CodeOf(err); got != connect.CodeUnimplemented {
+		t.Errorf("streaming RPC with a session = %v (%v), want unimplemented", got, err)
+	}
+}
+
+// headerTransport adds a fixed set of headers to every request, standing in
+// for the browser's cookie jar on a plain-HTTP test server (a real jar would
+// withhold the Secure session cookies from it).
+type headerTransport struct {
+	base   http.RoundTripper
+	header http.Header
+}
+
+func (h headerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	for k, vs := range h.header {
+		for _, v := range vs {
+			r.Header.Add(k, v)
+		}
+	}
+	return h.base.RoundTrip(r)
 }

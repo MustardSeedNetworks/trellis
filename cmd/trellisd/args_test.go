@@ -33,7 +33,7 @@ func TestHandleArgs(t *testing.T) {
 			t.Parallel()
 			var stdout, stderr bytes.Buffer
 
-			code, done := handleArgs(tc.args, &stdout, &stderr)
+			code, done := handleArgs(tc.args, strings.NewReader(""), &stdout, &stderr)
 
 			if done != tc.wantDone || code != tc.wantCode {
 				t.Fatalf("handleArgs(%q) = (%d, %v), want (%d, %v)", tc.args, code, done, tc.wantCode, tc.wantDone)

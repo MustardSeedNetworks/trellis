@@ -98,7 +98,6 @@
     "about": "About",
     "aboutHint": "What this daemon reports about itself. Read only.",
     "appearance": "Appearance",
-    "authRequired": "Sign-in required",
     "built": "Built",
     "captureMode": "Capture mode",
     "captureModes": {
@@ -116,7 +115,6 @@
     "listenAddr": "Listening on",
     "logFile": "Log file",
     "logStdout": "Standard output",
-    "no": "No",
     "tabs": "Settings sections",
     "theme": "Theme",
     "themeDark": "Dark",
@@ -124,9 +122,7 @@
     "themeLight": "Light",
     "themeSystem": "System",
     "title": "Settings",
-    "tls": "TLS",
-    "uiBuild": "UI build",
-    "yes": "Yes"
+    "uiBuild": "UI build"
   },
   "status": {
     "crit": "Critical",

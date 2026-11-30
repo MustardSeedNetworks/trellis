@@ -14,12 +14,10 @@ import (
 // environment: the credential, the TLS key and the session secrets have no
 // field to travel in.
 type DaemonConfig struct {
-	ListenAddr   string
-	DataDir      string
-	CaptureMode  string
-	TLSEnabled   bool
-	AuthRequired bool
-	LogFile      string
+	ListenAddr  string
+	DataDir     string
+	CaptureMode string
+	LogFile     string
 }
 
 // DaemonServiceHandler serves the daemon's own configuration, read-only.
@@ -39,11 +37,9 @@ func (h *DaemonServiceHandler) GetConfig(
 	_ *daemonv1.GetConfigRequest,
 ) (*daemonv1.GetConfigResponse, error) {
 	return &daemonv1.GetConfigResponse{
-		ListenAddr:   h.cfg.ListenAddr,
-		DataDir:      h.cfg.DataDir,
-		CaptureMode:  h.cfg.CaptureMode,
-		TlsEnabled:   h.cfg.TLSEnabled,
-		AuthRequired: h.cfg.AuthRequired,
-		LogFile:      h.cfg.LogFile,
+		ListenAddr:  h.cfg.ListenAddr,
+		DataDir:     h.cfg.DataDir,
+		CaptureMode: h.cfg.CaptureMode,
+		LogFile:     h.cfg.LogFile,
 	}, nil
 }

@@ -12,30 +12,28 @@ patched — upgrade to the current minor.
 | Older 0.x | :x: |
 | Future 1.x | :white_check_mark: |
 
-## Read this first: `trellisd` has no authentication and no TLS
+## Read this first: how `trellisd` is protected
 
-This is the most important thing on the page, so it is not buried in a
-hardening section at the bottom.
+`trellisd` binds `127.0.0.1:8446` by default and serves HTTPS only, with an
+operator certificate (`TRELLIS_TLS_CERT`/`TRELLIS_TLS_KEY`) or a generated
+self-signed one. Every RPC needs a session and its CSRF token; there is no
+default credential and no unauthenticated mode
+([ADR-0012](docs/adr/ADR-0012-every-daemon-signs-in-over-tls.md)).
 
-`trellisd` binds `127.0.0.1:8446` and nothing else. There is no login, no API
-token, and no TLS listener. Loopback **is** the security boundary — the only
-one there is. From `cmd/trellisd/main.go`:
+- **First run** is proved by a one-time setup code the daemon writes to a
+  private file (`0600`, owner-only DACL on Windows) under its data directory.
+  Whoever claims the daemon must be able to read that file.
+- **The account** (password hash; second-factor fields reserved) is kept in a
+  sealed, AES-256-GCM encrypted store under `<data>/auth`.
+- **Login** is rate-limited per client, the account locks after repeated
+  failures, and denials are logged as `event=auth.forbidden`.
+- **Recovery** needs the host: a trigger file the operator creates and a
+  one-time token the daemon writes. It clears every second factor and ends
+  every session.
+- **A routable `TRELLIS_ADDR`** is refused until the account exists.
 
-```go
-// defaultAddr binds loopback only. This server currently has no
-// authentication or TLS (both are tracked follow-ups before any
-// non-local deployment), so it must not be exposed on all interfaces by
-// default.
-defaultAddr = "127.0.0.1:8446"
-```
-
-`TRELLIS_ADDR` can override that bind. **Do not point it at a non-loopback
-address.** Doing so publishes an unauthenticated API — including survey data
-and floor plans — to everything that can route to the host. An operator who
-overrides it owns putting authentication and TLS in front of it.
-
-This is a deliberate state for a pre-1.0 tool, not an oversight, and it is why
-Trellis is not deployed as a shared service today.
+Trellis makes no outbound call; the online breached-password check is not
+used.
 
 ## Reporting a vulnerability
 

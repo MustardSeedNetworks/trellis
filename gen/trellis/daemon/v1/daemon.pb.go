@@ -74,11 +74,6 @@ type GetConfigResponse struct {
 	// capture_mode is "scan" (OS scan), "monitor" (monitor-mode capture), or
 	// "unavailable" when this host has no capture backend.
 	CaptureMode string `protobuf:"bytes,3,opt,name=capture_mode,json=captureMode,proto3" json:"capture_mode,omitempty"`
-	// tls_enabled is true when the listener serves TLS.
-	TlsEnabled bool `protobuf:"varint,4,opt,name=tls_enabled,json=tlsEnabled,proto3" json:"tls_enabled,omitempty"`
-	// auth_required is true when an operator credential is configured and every
-	// RPC is authenticated.
-	AuthRequired bool `protobuf:"varint,5,opt,name=auth_required,json=authRequired,proto3" json:"auth_required,omitempty"`
 	// log_file is the file the daemon logs to, or empty when it logs to stdout.
 	LogFile       string `protobuf:"bytes,6,opt,name=log_file,json=logFile,proto3" json:"log_file,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -136,20 +131,6 @@ func (x *GetConfigResponse) GetCaptureMode() string {
 	return ""
 }
 
-func (x *GetConfigResponse) GetTlsEnabled() bool {
-	if x != nil {
-		return x.TlsEnabled
-	}
-	return false
-}
-
-func (x *GetConfigResponse) GetAuthRequired() bool {
-	if x != nil {
-		return x.AuthRequired
-	}
-	return false
-}
-
 func (x *GetConfigResponse) GetLogFile() string {
 	if x != nil {
 		return x.LogFile
@@ -162,16 +143,13 @@ var File_trellis_daemon_v1_daemon_proto protoreflect.FileDescriptor
 const file_trellis_daemon_v1_daemon_proto_rawDesc = "" +
 	"\n" +
 	"\x1etrellis/daemon/v1/daemon.proto\x12\x11trellis.daemon.v1\"\x12\n" +
-	"\x10GetConfigRequest\"\xd3\x01\n" +
+	"\x10GetConfigRequest\"\xb5\x01\n" +
 	"\x11GetConfigResponse\x12\x1f\n" +
 	"\vlisten_addr\x18\x01 \x01(\tR\n" +
 	"listenAddr\x12\x19\n" +
 	"\bdata_dir\x18\x02 \x01(\tR\adataDir\x12!\n" +
-	"\fcapture_mode\x18\x03 \x01(\tR\vcaptureMode\x12\x1f\n" +
-	"\vtls_enabled\x18\x04 \x01(\bR\n" +
-	"tlsEnabled\x12#\n" +
-	"\rauth_required\x18\x05 \x01(\bR\fauthRequired\x12\x19\n" +
-	"\blog_file\x18\x06 \x01(\tR\alogFile2g\n" +
+	"\fcapture_mode\x18\x03 \x01(\tR\vcaptureMode\x12\x19\n" +
+	"\blog_file\x18\x06 \x01(\tR\alogFileJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\vtls_enabledR\rauth_required2g\n" +
 	"\rDaemonService\x12V\n" +
 	"\tGetConfig\x12#.trellis.daemon.v1.GetConfigRequest\x1a$.trellis.daemon.v1.GetConfigResponseBGZEgithub.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1;daemonv1b\x06proto3"
 

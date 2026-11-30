@@ -5,29 +5,35 @@ The Universal Build Contract's post-install check: /__version must report the
 expected version and a real uiBuildHash. An empty or "unknown" hash means the
 binary was built outside the make pipeline and ships no proof of its UI.
 
-Trellis serves plain HTTP on loopback (8446), so the default URL is that.
+Trellis serves HTTPS on loopback (8446) with a self-signed certificate unless
+an operator configured one. That certificate is its own CA, so pass it with
+--cafile (certs/server.crt under the daemon's data directory); the check never
+turns verification off. The generated certificate names loopback and the
+host's own name, so a remote check uses that name, not an IP address.
 
 Usage:
-  scripts/deploy-validate.py --expect v0.12.44
-  scripts/deploy-validate.py --expect 0.12.44 --url http://10.44.40.40:8446
+  scripts/deploy-validate.py --expect v0.12.44 --cafile ~/.local/share/trellis/certs/server.crt
+  scripts/deploy-validate.py --expect 0.12.44 --url https://<hostname>:8446 --cafile server.crt
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import ssl
 import sys
 import urllib.error
 import urllib.request
 
-DEFAULT_URL = "http://127.0.0.1:8446"
+DEFAULT_URL = "https://127.0.0.1:8446"
 REQUIRED_KEYS = ("version", "commit", "buildTime", "uiBuildHash")
 UNSET = {"", "unknown"}
 
 
-def fetch(url: str, timeout: float) -> dict[str, str]:
+def fetch(url: str, timeout: float, cafile: str | None = None) -> dict[str, str]:
     endpoint = url.rstrip("/") + "/__version"
-    with urllib.request.urlopen(endpoint, timeout=timeout) as response:
+    context = ssl.create_default_context(cafile=cafile) if cafile else None
+    with urllib.request.urlopen(endpoint, timeout=timeout, context=context) as response:
         return json.load(response)
 
 
@@ -48,11 +54,12 @@ def main() -> int:
     parser.add_argument("--expect", required=True, help="version the install should report (v prefix optional)")
     parser.add_argument("--url", default=DEFAULT_URL, help=f"daemon base URL (default {DEFAULT_URL})")
     parser.add_argument("--timeout", type=float, default=10.0, help="seconds to wait for the daemon")
+    parser.add_argument("--cafile", help="certificate to trust, e.g. the daemon's certs/server.crt")
     args = parser.parse_args()
 
     try:
-        info = fetch(args.url, args.timeout)
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as err:
+        info = fetch(args.url, args.timeout, args.cafile)
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ssl.SSLError, OSError) as err:
         print(f"FAIL: could not read {args.url}/__version: {err}", file=sys.stderr)
         return 1
 

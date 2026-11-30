@@ -30,12 +30,10 @@ message GetConfigResponse {
   // "unavailable" when this host has no capture backend.
   string capture_mode = 3;
 
-  // tls_enabled is true when the listener serves TLS.
-  bool tls_enabled = 4;
-
-  // auth_required is true when an operator credential is configured and every
-  // RPC is authenticated.
-  bool auth_required = 5;
+  // Fields 4 and 5 were tls_enabled and auth_required. Every daemon serves TLS
+  // and authenticates every RPC since ADR-0012, so they could only say "true".
+  reserved 4, 5;
+  reserved "tls_enabled", "auth_required";
 
   // log_file is the file the daemon logs to, or empty when it logs to stdout.
   string log_file = 6;

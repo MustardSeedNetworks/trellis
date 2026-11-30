@@ -29,7 +29,6 @@ export function DaemonSettings() {
         return mode;
     }
   };
-  const yesNo = (on: boolean) => (on ? t('settings.yes') : t('settings.no'));
   const config = query.data;
 
   return (
@@ -50,8 +49,6 @@ export function DaemonSettings() {
               label: t('settings.captureMode'),
               value: captureModeLabel(config.captureMode),
             },
-            { label: t('settings.tls'), value: yesNo(config.tlsEnabled) },
-            { label: t('settings.authRequired'), value: yesNo(config.authRequired) },
             { label: t('settings.logFile'), value: config.logFile || t('settings.logStdout') },
           ]}
         />

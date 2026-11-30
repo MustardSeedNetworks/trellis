@@ -39,7 +39,7 @@ func (g *Gate) Interceptor() connect.ServerInterceptor {
 				return refusal(ErrUnauthenticated)
 			}
 			header := http.Header(maps.Collect(info.RequestHeader().All()))
-			if _, err := g.Authenticate(header, info.PeerAddr); err != nil {
+			if _, err := g.Authenticate(header); err != nil {
 				return refusal(err)
 			}
 			return next(ctx, spec, stream)

@@ -30,14 +30,14 @@ func TestDaemonGetConfigReportsEffectiveConfig(t *testing.T) {
 			},
 		},
 		{
-			name: "protected daemon with a log file",
+			name: "routable daemon with a log file",
 			cfg: api.DaemonConfig{
 				ListenAddr: "0.0.0.0:8446", DataDir: "/srv/trellis", CaptureMode: "monitor",
-				TLSEnabled: true, AuthRequired: true, LogFile: "/var/log/trellis.log",
+				LogFile: "/var/log/trellis.log",
 			},
 			want: &daemonv1.GetConfigResponse{
 				ListenAddr: "0.0.0.0:8446", DataDir: "/srv/trellis", CaptureMode: "monitor",
-				TlsEnabled: true, AuthRequired: true, LogFile: "/var/log/trellis.log",
+				LogFile: "/var/log/trellis.log",
 			},
 		},
 		{
@@ -75,17 +75,11 @@ func TestDaemonConfigResponseHasNoSecretField(t *testing.T) {
 }
 
 func TestDaemonGetConfigNeverEchoesSecretsFromTheEnvironment(t *testing.T) {
-	const (
-		password = "hunter2-operator-password"
-		keyPath  = "/etc/trellis/tls-private.key"
-	)
-	t.Setenv("TRELLIS_AUTH_USERNAME", "surveyor")
-	t.Setenv("TRELLIS_AUTH_PASSWORD", password)
+	const keyPath = "/etc/trellis/tls-private.key"
 	t.Setenv("TRELLIS_TLS_KEY", keyPath)
 
 	resp, err := api.NewDaemonServiceHandler(api.DaemonConfig{
 		ListenAddr: "0.0.0.0:8446", DataDir: "/srv/trellis", CaptureMode: "scan",
-		TLSEnabled: true, AuthRequired: true,
 	}).GetConfig(t.Context(), &daemonv1.GetConfigRequest{})
 	if err != nil {
 		t.Fatalf("GetConfig: %v", err)
@@ -95,7 +89,7 @@ func TestDaemonGetConfigNeverEchoesSecretsFromTheEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	for _, secret := range []string{password, keyPath, "surveyor"} {
+	for _, secret := range []string{keyPath} {
 		if strings.Contains(string(wire), secret) {
 			t.Errorf("response %s contains %q", wire, secret)
 		}

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_USERNAME, FIRST_RUN_PORTS } from './e2e/daemons';
 
 /**
  * Trellis E2E.
@@ -14,9 +15,38 @@ import { defineConfig, devices } from '@playwright/test';
  * locally must not have their instance silently reused as the test subject,
  * and the #69-class port-fallback walk means an occupied 8446 would otherwise
  * relocate the daemon somewhere the tests are not looking.
+ *
+ * Every daemon serves HTTPS with a self-signed certificate and asks for a
+ * session (ADR-0012). The main daemon is set up before it starts, with
+ * `trellisd setup --password-stdin` and the run's generated password, and
+ * e2e/fixtures.ts signs each worker in. Two more daemons start unclaimed, one
+ * per browser, for the first-run spec: claiming is one-shot, so the two
+ * browsers cannot share one.
  */
 const PORT = 18446;
-const baseURL = `http://127.0.0.1:${PORT}`;
+const baseURL = `https://127.0.0.1:${PORT}`;
+
+const binary = 'bin/trellisd-e2e';
+const build = process.env.E2E_SKIP_BUILD === '1' ? '' : 'make build-e2e && ';
+
+/** A claimed daemon: set up with the run's password, then served. */
+const claimedDaemon =
+  `cd .. && ${build}D="$(mktemp -d)" && ` +
+  `printf '%s\n' "$E2E_PASSWORD" | TRELLIS_DATA_DIR="$D" ${binary} setup --username ${E2E_USERNAME} --password-stdin && ` +
+  `TRELLIS_ADDR=127.0.0.1:${PORT} TRELLIS_DATA_DIR="$D" exec ${binary}`;
+
+/** An unclaimed daemon on port, waiting for its setup page. */
+function unclaimedDaemon(port: number) {
+  return {
+    command: `cd .. && TRELLIS_ADDR=127.0.0.1:${port} TRELLIS_DATA_DIR="$(mktemp -d)" exec ${binary}`,
+    url: `https://127.0.0.1:${port}/__version`,
+    ignoreHTTPSErrors: true,
+    reuseExistingServer: false,
+    timeout: 180_000,
+    stdout: 'pipe' as const,
+    stderr: 'pipe' as const,
+  };
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -47,6 +77,7 @@ export default defineConfig({
   ],
   use: {
     baseURL,
+    ignoreHTTPSErrors: true,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
@@ -54,35 +85,34 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
-  webServer: {
-    // TRELLIS_DATA_DIR is per-run so a survey written by one run cannot leak
-    // into the next and make an assertion pass for the wrong reason.
-    // A fixed path under the repo, not $TMPDIR: TMPDIR is a macOS convention
-    // and is unset on the Ubuntu runners, so the path collapsed to
-    // /trellisd-e2e and the webServer never started.
-    //
-    // Built through the Makefile, not `go run` or a bare `go build`: the
-    // contract's ldflags are what stamp version, commit, build time and the UI
-    // hash into /__version, and handshake.spec.ts asserts all four. A bare
-    // build passes three of them by VCS fallback and fails the hash, which is
-    // the exact gap the assertion exists to catch.
-    //
-    // build-e2e swaps the radio for a scripted scanner (cmd/trellisd/
-    // scanner_e2e.go) and nothing else: the runners have no Wi-Fi adapter, so
-    // the walk in survey-walk.spec.ts could not otherwise store a point.
-    //
-    // CI builds that binary on ubuntu-24.04 and runs the suite in a Playwright
-    // image that has no Go. E2E_SKIP_BUILD=1 starts the binary the daemon job
-    // already wrote; a local run still builds through the Makefile.
-    command:
-      process.env.E2E_SKIP_BUILD === '1'
-        ? 'TRELLIS_ADDR=127.0.0.1:18446 TRELLIS_DATA_DIR="$(mktemp -d)" ../bin/trellisd-e2e'
-        : 'cd .. && make build-e2e && ' +
-          'TRELLIS_ADDR=127.0.0.1:18446 TRELLIS_DATA_DIR="$(mktemp -d)" bin/trellisd-e2e',
-    url: `${baseURL}/__version`,
-    reuseExistingServer: false,
-    timeout: 180_000,
-    stdout: 'pipe',
-    stderr: 'pipe',
-  },
+  // The main daemon is first: the unclaimed ones reuse the binary it builds.
+  // Webservers start in order, each waiting on the one before it.
+  webServer: [
+    {
+      // TRELLIS_DATA_DIR is per-run so a survey written by one run cannot leak
+      // into the next and make an assertion pass for the wrong reason. It is
+      // mktemp, not $TMPDIR: TMPDIR is a macOS convention and is unset on the
+      // Ubuntu runners.
+      //
+      // Built through the Makefile, not `go run` or a bare `go build`: the
+      // contract's ldflags are what stamp version, commit, build time and the
+      // UI hash into /__version, and handshake.spec.ts asserts all four.
+      //
+      // build-e2e swaps the radio for a scripted scanner (cmd/trellisd/
+      // scanner_e2e.go) and nothing else: the runners have no Wi-Fi adapter.
+      //
+      // CI builds that binary on ubuntu-24.04 and runs the suite in a
+      // Playwright image that has no Go. E2E_SKIP_BUILD=1 starts the binary
+      // the daemon job already wrote; a local run builds through the Makefile.
+      command: claimedDaemon,
+      url: `${baseURL}/__version`,
+      ignoreHTTPSErrors: true,
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+    unclaimedDaemon(FIRST_RUN_PORTS.chromium),
+    unclaimedDaemon(FIRST_RUN_PORTS.webkit),
+  ],
 });

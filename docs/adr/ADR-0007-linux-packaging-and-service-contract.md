@@ -96,10 +96,10 @@ Concretely:
 Windows follows the same contract: `install.ps1` installs `trellisd.exe` and
 registers a `Trellis` service that is manual-start and not started, with no
 firewall rule and no port. It runs as the virtual account `NT SERVICE\Trellis`,
-never LocalSystem: the daemon serves plain HTTP on loopback without a login, and
-a service changes who is on the other end of that port from the operator's own
-session to every local user, so whatever reaches it must not land in a machine
-account.
+never LocalSystem: a service changes who is on the other end of that port from
+the operator's own session to every local user, so whatever reaches it must not
+land in a machine account. (When this was written the daemon served plain HTTP
+on loopback without a login; since ADR-0012 it serves HTTPS and asks for one.)
 
 The service cannot scan Wi-Fi, because Windows grants WLAN scanning to a user in
 an interactive session (#152), so it serves imported surveys and a live survey

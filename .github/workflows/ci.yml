@@ -871,9 +871,16 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@fb62919cfea3709a22d203a8acaf34795e3b9aff # .github#78, untagged
+    # Against the running daemon, signed in: every page sits behind a session
+    # since ADR-0012, so the static build alone renders only the probe's
+    # failure. Same pin and shape as seed and stem.
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@042e037814c114aadc2b8b2caaedfba8e0149018 # .github#88, untagged
     with:
-      dist-dir: internal/api/ui
+      base-url: https://127.0.0.1:18446
+      prepare-command: make build-e2e
+      start-command: ./scripts/e2e-daemon.sh "$RUNNER_TEMP/trellis-phone-width" 18446
+      setup-command: node ui/e2e/phone-width-sign-in.ts "$RUNNER_TEMP/trellis-phone-width/password"
+      storage-state: phone-width-state.json
       routes: '["/", "/import", "/coverage", "/live", "/reports"]'
       rail-testid: sidebar
 

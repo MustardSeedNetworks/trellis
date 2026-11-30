@@ -10,10 +10,10 @@
 # Surveys are never deleted; they live under %ProgramData%\Trellis\data.
 #
 # The service runs as the virtual account NT SERVICE\Trellis, never as
-# LocalSystem. It serves plain HTTP on loopback without a login, so anything
-# that reaches that port must not land in a machine account. The installer
-# refuses a TRELLIS_AUTH_* credential in the shell it runs from: a service's
-# environment is readable by every local user.
+# LocalSystem. It serves HTTPS on loopback and asks for a sign-in. On first
+# start it writes a one-time setup code to <data>\setup\setup-code and logs
+# the path; open https://127.0.0.1:8446 and enter it to create the operator
+# account.
 #
 # The service cannot scan Wi-Fi. Windows gates WLAN scanning on a per-user
 # Location grant in an interactive session, which a service never has (#152).
@@ -205,7 +205,8 @@ Write-Host "  Service: $ServiceName (manual start, not started)"
 Write-Host "  Data:    $DataDir"
 Write-Host ""
 Write-Host "Commands (elevated):"
-Write-Host "  trellisd service start      - Start the service, then open http://127.0.0.1:8446"
+Write-Host "  trellisd service start      - Start the service, then open https://127.0.0.1:8446"
+Write-Host "                                and enter the setup code from $DataDir\setup\setup-code"
 Write-Host "  trellisd service stop       - Stop the service"
 Write-Host "  trellisd service status     - Check service status"
 Write-Host "  sc config Trellis start= auto   - Start the service with Windows"

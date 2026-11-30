@@ -18,13 +18,11 @@ import (
 
 // The gate's own tests drive a mux with hand-built headers. This one drives it
 // the way the operator's browser does: over TLS, through a cookie jar that
-// applies Set-Cookie itself. Trellis has no Playwright coverage of logout — the
-// E2E daemon runs on loopback with no credential and so registers no /auth
-// routes at all — and a jar is what makes the difference between a cookie the
-// browser dropped and a credential the daemon stopped honouring. Secure is
-// unconditional on these cookies, so the server has to be a TLS one: a jar
-// withholds a Secure cookie from an http:// request and the test would pass
-// having sent nothing.
+// applies Set-Cookie itself. A jar is what makes the difference between a
+// cookie the browser dropped and a credential the daemon stopped honouring.
+// Secure is unconditional on these cookies, so the server has to be a TLS one:
+// a jar withholds a Secure cookie from an http:// request and the test would
+// pass having sent nothing.
 func newBrowser(t *testing.T) (*auth.Gate, *httptest.Server, *http.Client) {
 	t.Helper()
 	g, mux := newGateMux(t)
@@ -76,7 +74,7 @@ func do(t *testing.T, client *http.Client, method, target, body string, header h
 // browserLogin returns the CSRF token the login response handed back.
 func browserLogin(t *testing.T, srv *httptest.Server, client *http.Client) string {
 	t.Helper()
-	body := `{"username":"surveyor","password":"` + testPassword + `"}`
+	body := `{"username":"` + testUsername + `","password":"` + testPassword + `"}`
 	code, payload := do(t, client, http.MethodPost, srv.URL+"/auth/login", body,
 		http.Header{"Content-Type": []string{"application/json"}})
 	if code != http.StatusOK {
@@ -205,7 +203,7 @@ func TestBrowserRefreshAfterTheAccessCookieLapses(t *testing.T) {
 
 	var kept []*http.Cookie
 	for _, c := range client.Jar.Cookies(site) {
-		if c.Name == auth.CookieRefresh {
+		if c.Name == cookieRefresh {
 			kept = append(kept, c)
 		}
 	}

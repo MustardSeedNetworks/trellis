@@ -31,30 +31,18 @@ type listenConfig struct {
 	addr     string
 	explicit bool
 
-	// protected marks an operator credential as configured. It is what turns
-	// the daemon from the loopback desktop app of ADR-0007 into one another
-	// device can reach, and so it is also what puts TLS in front (#160).
-	protected bool
-
 	dataDir string
 }
 
-// listen opens the daemon's listener.
+// listen opens the daemon's TLS listener: foundation's shared listener, with
+// the self-signed default and the same-port plaintext 308 for an operator who
+// types the address without a scheme.
 //
-// Unprotected, Trellis is plain HTTP confined to loopback by requireBindAllowed,
-// so there is no TLS to configure and no https scheme to redirect anything to:
-// this takes foundation's canonical-port fallback alone. Protected, it takes
-// the whole shared listener — TLS, the self-signed default, and the same-port
-// plaintext 308 for an operator who types the address without a scheme.
+// Loopback is TLS too. Every request needs a session now, and the session
+// cookies are Secure, which WebKit withholds from http://127.0.0.1, so a
+// plain-HTTP loopback daemon could never keep a Safari user signed in.
 func listen(ctx context.Context, cfg listenConfig) (net.Listener, error) {
 	logger := slog.Default()
-
-	if !cfg.protected {
-		if cfg.explicit {
-			return httpserver.BindExact(ctx, logger, cfg.addr)
-		}
-		return httpserver.Bind(ctx, logger, cfg.addr)
-	}
 
 	certFile, keyFile := cleanPath(os.Getenv(envTLSCert)), cleanPath(os.Getenv(envTLSKey))
 	if (certFile == "") != (keyFile == "") {

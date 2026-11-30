@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
 import enPages from '../../internal/i18n/locales/en/pages.json' with { type: 'json' };
 import esPages from '../../internal/i18n/locales/es/pages.json' with { type: 'json' };
+import { expect, test } from './fixtures';
 
 const routes = [
   { path: '/', key: 'surveys' },

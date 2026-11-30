@@ -4,10 +4,11 @@ package main
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/trellis/internal/auth"
+	"github.com/MustardSeedNetworks/foundation/pkg/instance"
 )
 
 func TestRequireLoopback(t *testing.T) {
@@ -39,17 +40,12 @@ func TestRequireLoopback(t *testing.T) {
 				if !errors.Is(err, errNotLoopback) {
 					t.Fatalf("requireLoopback(%q) = %v, want errNotLoopback", tc.addr, err)
 				}
-				// The remedy travels with the refusal; a bare "invalid address"
-				// would send the operator to the docs to learn why.
-				// The remedy travels with the refusal: the operator is
-				// told what to set, not just that they may not do this.
+				// The remedy travels with the refusal: the operator is told
+				// how to lift it, not just that they may not do this.
 				got := err.Error()
-				if !strings.Contains(got, tc.addr) {
-					t.Errorf("error %q should name the address", got)
-				}
-				for _, want := range []string{auth.EnvUsername, auth.EnvPassword} {
+				for _, want := range []string{tc.addr, "trellisd setup"} {
 					if !strings.Contains(got, want) {
-						t.Errorf("error %q should name %s", got, want)
+						t.Errorf("error %q should name %q", got, want)
 					}
 				}
 			}
@@ -64,27 +60,39 @@ func TestRequireLoopbackRejectsUnparseableAddress(t *testing.T) {
 	}
 }
 
-// The gate runs before anything is opened: no store, no radio, no listener.
+// The gate runs before the survey store, the radio or the listener is opened.
 // run returning the error is what makes main exit non-zero.
-func TestRunRefusesNonLoopbackAddress(t *testing.T) {
+func TestRunRefusesNonLoopbackAddressUntilClaimed(t *testing.T) {
+	dataDir := t.TempDir()
 	t.Setenv("TRELLIS_ADDR", "0.0.0.0:0")
-	t.Setenv("TRELLIS_DATA_DIR", t.TempDir())
+	t.Setenv("TRELLIS_DATA_DIR", dataDir)
 
 	err := run(t.Context())
 	if !errors.Is(err, errNotLoopback) {
 		t.Fatalf("run() = %v, want errNotLoopback", err)
 	}
+	entries, err := os.ReadDir(dataDir)
+	if err != nil {
+		t.Fatalf("read data dir: %v", err)
+	}
+	for _, e := range entries {
+		// The instance lock and the (still empty) credential store directory
+		// are opened to decide; nothing else may be.
+		if e.Name() != instance.LockFileName && e.Name() != "auth" {
+			t.Errorf("refused run created %q in the data directory", e.Name())
+		}
+	}
 }
 
-// The whole point of the feature: a protected daemon may bind a routable
-// address. The gate stays for an unprotected one.
+// The whole point of the feature: a claimed daemon may bind a routable
+// address. The gate stays for an unclaimed one.
 func TestRequireBindAllowedAdmitsAProtectedDaemon(t *testing.T) {
 	t.Parallel()
 	for _, addr := range []string{"0.0.0.0:8446", "10.44.10.5:8446", "[::]:8446"} {
 		t.Run(addr, func(t *testing.T) {
 			t.Parallel()
 			if err := requireBindAllowed(addr, true); err != nil {
-				t.Fatalf("requireBindAllowed(%q, protected) = %v, want nil", addr, err)
+				t.Fatalf("requireBindAllowed(%q, claimed) = %v, want nil", addr, err)
 			}
 		})
 	}

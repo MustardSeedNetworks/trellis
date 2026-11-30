@@ -98,7 +98,6 @@
     "about": "Acerca de",
     "aboutHint": "Lo que este daemon informa de sí mismo. Solo lectura.",
     "appearance": "Apariencia",
-    "authRequired": "Inicio de sesión obligatorio",
     "built": "Compilado",
     "captureMode": "Modo de captura",
     "captureModes": {
@@ -116,7 +115,6 @@
     "listenAddr": "Escuchando en",
     "logFile": "Archivo de registro",
     "logStdout": "Salida estándar",
-    "no": "No",
     "tabs": "Secciones de ajustes",
     "theme": "Tema",
     "themeDark": "Oscuro",
@@ -124,9 +122,7 @@
     "themeLight": "Claro",
     "themeSystem": "Sistema",
     "title": "Ajustes",
-    "tls": "TLS",
-    "uiBuild": "Compilación de la interfaz",
-    "yes": "Sí"
+    "uiBuild": "Compilación de la interfaz"
   },
   "status": {
     "crit": "Crítico",

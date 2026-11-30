@@ -1,19 +1,25 @@
 import type { ReactNode } from 'react';
 import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DaemonUnreachableError, fetchSession, logout, onSessionLost } from '@/lib/auth';
+import {
+  DaemonUnreachableError,
+  fetchSession,
+  logout,
+  onSessionLost,
+  type Session,
+} from '@/lib/auth';
 import { LoginPage } from '@/pages/LoginPage';
+import { SetupPage } from '@/pages/SetupPage';
+import { Alert } from '@/shared/Alert';
 import { DaemonUnreachable } from '@/ui/DaemonUnreachable';
 
 interface AuthState {
-  /** True only on a daemon that asked us to log in — a loopback one never does. */
-  required: boolean;
   signOut: () => void;
 }
 
-const AuthContext = createContext<AuthState>({ required: false, signOut: () => {} });
+const AuthContext = createContext<AuthState>({ signOut: () => {} });
 
-/** useAuth lets the shell offer a sign-out only where there is a session to end. */
+/** useAuth gives the shell the sign-out action. */
 export function useAuth(): AuthState {
   return use(AuthContext);
 }
@@ -21,45 +27,91 @@ export function useAuth(): AuthState {
 /** How long to wait before asking an unreachable daemon again. */
 export const PROBE_RETRY_MS = 5_000;
 
+type View = Session | { state: 'checking' } | { state: 'unreachable' };
+
 /**
- * AuthGate decides whether the operator sees the app or a login form.
+ * AuthGate decides whether the operator sees setup, sign-in or the app.
  *
- * A daemon bound to loopback registers no auth routes, the probe 404s, and this
- * renders children immediately — the desktop app is unchanged by this feature.
- * A daemon serving other devices answers the probe and the shell waits behind
- * the form. A session the daemon later refuses to renew sends the operator
- * back to the form, saying why.
+ * Every daemon asks who the operator is (ADR-0012). An unclaimed one shows the
+ * setup form with the path of its setup-code file; a claimed one shows the
+ * sign-in form until there is a session. A session the daemon later refuses to
+ * renew sends the operator back to the form, saying why.
  *
- * A daemon that cannot be reached is neither of those. The form would invite an
- * operator to type a password at nothing, and the app would render a shell of
- * pages that all fail, so this says the daemon is unreachable and asks again
- * until it answers.
+ * Signing out or losing the session asks the daemon again by remounting the
+ * probe, so each answer starts from a clean view.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation('pages');
-  const [authenticated, setAuthenticated] = useState<boolean | null>(null);
-  const [required, setRequired] = useState(false);
-  const [unreachable, setUnreachable] = useState(false);
+  const [generation, setGeneration] = useState(0);
   // Set only when the daemon refused to renew a session that had been live. A
   // deliberate sign-out is not an expiry, and must not read as one.
   const [expired, setExpired] = useState(false);
 
+  // Set when the daemon did not confirm a sign-out. The session may still be
+  // live, so the app stays and says so rather than looking signed out.
+  const [signOutFailed, setSignOutFailed] = useState(false);
+
   const signOut = useCallback(() => {
-    void logout().finally(() => {
-      setExpired(false);
-      setAuthenticated(false);
-    });
+    setSignOutFailed(false);
+    logout().then(
+      () => {
+        setExpired(false);
+        setGeneration((n) => n + 1);
+      },
+      () => setSignOutFailed(true),
+    );
   }, []);
-  const state = useMemo<AuthState>(() => ({ required, signOut }), [required, signOut]);
+  const state = useMemo<AuthState>(() => ({ signOut }), [signOut]);
 
   useEffect(
     () =>
       onSessionLost(() => {
         setExpired(true);
-        setAuthenticated(false);
+        setGeneration((n) => n + 1);
       }),
     [],
   );
+
+  return (
+    <SessionProbe key={generation} expired={expired} onSignedIn={() => setExpired(false)}>
+      <AuthContext value={state}>
+        {signOutFailed ? (
+          <div
+            className="fixed inset-x-0 top-0 z-50 mx-auto max-w-lg p-3"
+            data-testid="sign-out-failed"
+          >
+            <Alert
+              tone="error"
+              onDismiss={() => setSignOutFailed(false)}
+              dismissLabel={t('signOutFailed.dismiss')}
+            >
+              {t('signOutFailed.message')}
+            </Alert>
+          </div>
+        ) : null}
+        {children}
+      </AuthContext>
+    </SessionProbe>
+  );
+}
+
+/**
+ * SessionProbe asks the daemon once, on mount, and shows the screen its answer
+ * calls for. A daemon that cannot be reached gets neither form, which would
+ * invite an operator to type a password at nothing: it says the daemon is
+ * unreachable and asks again until it answers.
+ */
+function SessionProbe({
+  expired,
+  onSignedIn,
+  children,
+}: {
+  expired: boolean;
+  onSignedIn: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation('pages');
+  const [view, setView] = useState<View>({ state: 'checking' });
 
   useEffect(() => {
     let live = true;
@@ -69,26 +121,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
       fetchSession()
         .then((session) => {
           if (live) {
-            setUnreachable(false);
-            setAuthenticated(session.authenticated);
-            setRequired(!session.authDisabled);
+            setView(session);
           }
         })
         .catch((error: unknown) => {
-          if (!live) {
+          if (!live || !(error instanceof DaemonUnreachableError)) {
             return;
           }
-          if (error instanceof DaemonUnreachableError) {
-            setUnreachable(true);
-            retry = setTimeout(probe, PROBE_RETRY_MS);
-            return;
-          }
-          // The daemon answered with something that is not a session — a dev
-          // server with no daemon behind it serves HTML here. That is not an
-          // authentication answer either; the app renders and its own error
-          // states say what is wrong.
-          setUnreachable(false);
-          setAuthenticated(true);
+          setView({ state: 'unreachable' });
+          retry = setTimeout(probe, PROBE_RETRY_MS);
         });
     };
     probe();
@@ -99,29 +140,35 @@ export function AuthGate({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (unreachable) {
-    return <DaemonUnreachable fullScreen />;
+  const signedIn = (username: string) => {
+    onSignedIn();
+    setView({ state: 'authenticated', username });
+  };
+
+  switch (view.state) {
+    case 'checking':
+      return (
+        <div
+          className="flex h-screen items-center justify-center bg-surface-base text-sm text-text-secondary"
+          data-testid="auth-checking"
+        >
+          {t('login.checking')}
+        </div>
+      );
+    case 'unreachable':
+      return <DaemonUnreachable fullScreen />;
+    case 'unclaimed':
+      return <SetupPage setupCodePath={view.setupCodePath} onAuthenticated={signedIn} />;
+    case 'anonymous':
+      return (
+        <LoginPage
+          sessionExpired={expired}
+          recoveryTriggerPath={view.recoveryTriggerPath}
+          recoveryTokenPath={view.recoveryTokenPath}
+          onAuthenticated={signedIn}
+        />
+      );
+    case 'authenticated':
+      return children;
   }
-  if (authenticated === null) {
-    return (
-      <div
-        className="flex h-screen items-center justify-center bg-surface-base text-sm text-text-secondary"
-        data-testid="auth-checking"
-      >
-        {t('login.checking')}
-      </div>
-    );
-  }
-  if (!authenticated) {
-    return (
-      <LoginPage
-        sessionExpired={expired}
-        onAuthenticated={() => {
-          setExpired(false);
-          setAuthenticated(true);
-        }}
-      />
-    );
-  }
-  return <AuthContext value={state}>{children}</AuthContext>;
 }
