@@ -5,16 +5,23 @@
     "closeHelp": "Cerrar ayuda",
     "closeMenu": "Cerrar el menú",
     "collapseSidebar": "Contraer la barra lateral",
-    "dismissNotification": "Descartar la notificación",
     "expandSidebar": "Expandir la barra lateral",
     "helpTitle": "Ayuda: {{title}}",
-    "notifications": "Notificaciones",
     "openHelp": "Abrir la ayuda de {{title}}",
     "openMenu": "Abrir el menú",
     "sections": "Secciones de Trellis",
     "skipToContent": "Saltar al contenido",
     "switchToDarkTheme": "Cambiar al tema oscuro",
     "switchToLightTheme": "Cambiar al tema claro"
+  },
+  "actionError": {
+    "copied": "Copiado",
+    "copy": "Copiar",
+    "network": "No se pudo contactar con el daemon de Trellis.",
+    "networkHint": "Compruebe que trellisd está en ejecución y que este dispositivo puede alcanzarlo, y vuelva a intentarlo.",
+    "nextStep": "Siguiente paso:",
+    "requestId": "ID de solicitud",
+    "retry": "Reintentar"
   },
   "buttons": {
     "generating": "Generando…"
@@ -105,7 +112,7 @@
     "commit": "Commit",
     "daemon": "Daemon",
     "daemonHint": "Cómo se inició este daemon. Solo lectura; no se muestran credenciales ni claves.",
-    "daemonUnavailable": "No llegan los ajustes del daemon",
+    "daemonUnavailable": "No llegan los ajustes del daemon: {{error}}",
     "dataDir": "Directorio de datos",
     "languageHint": "Se guarda en este navegador.",
     "listenAddr": "Escuchando en",

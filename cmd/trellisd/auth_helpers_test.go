@@ -41,7 +41,7 @@ func claimedGate(t *testing.T) *auth.Gate {
 	if err := auth.Claim(t.Context(), store, testUsername, testPassword, password.Hash); err != nil {
 		t.Fatalf("Claim: %v", err)
 	}
-	gate, err := auth.NewGate(dataDir, store, testTrust(t))
+	gate, err := auth.NewGate(dataDir, store, testTrust(t), "")
 	if err != nil {
 		t.Fatalf("NewGate: %v", err)
 	}

@@ -3,10 +3,12 @@
  * matters is that the operator's server actually reaches the service — a field
  * that accepted input and sent nothing would look identical.
  */
+import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { connectFailure } from '@/test/connectFailure';
 import { ThroughputTarget } from './ThroughputTarget';
 
 const setThroughputTarget = vi.fn();
@@ -68,7 +70,13 @@ describe('ThroughputTarget', () => {
   });
 
   it('says a save failed rather than leaving the old value on screen', async () => {
-    setThroughputTarget.mockRejectedValue(new Error('survey not found'));
+    setThroughputTarget.mockRejectedValue(
+      connectFailure('survey not found', Code.NotFound, {
+        code: 'not_found',
+        hint: 'Reload the survey list.',
+        requestId: 'req-target',
+      }),
+    );
     renderTarget();
 
     fireEvent.change(screen.getByTestId('throughput-target'), { target: { value: '10.0.0.1' } });
@@ -78,6 +86,10 @@ describe('ThroughputTarget', () => {
       'survey not found',
     );
     // Linked, not merely adjacent: a screen reader on the field hears why.
-    expect(screen.getByTestId('throughput-target')).toHaveAccessibleDescription(/survey not found/);
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Reload the survey list.');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-target');
+    expect(screen.getByTestId('throughput-target')).toHaveAccessibleDescription(
+      expect.stringContaining('survey not found'),
+    );
   });
 });

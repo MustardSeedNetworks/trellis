@@ -7,12 +7,13 @@
  * load and an empty list both render zero surveys, and the page is written to
  * say which. A test that only counted rows could not tell them apart either.
  */
+import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ToastProvider } from '@/ui/Toast';
+import { connectFailure } from '@/test/connectFailure';
 import { SurveysPage } from './SurveysPage';
 
 const listSurveys = vi.fn();
@@ -58,9 +59,7 @@ function renderPage() {
   function wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <ToastProvider>
-          <MemoryRouter initialEntries={['/surveys']}>{children}</MemoryRouter>
-        </ToastProvider>
+        <MemoryRouter initialEntries={['/surveys']}>{children}</MemoryRouter>
       </QueryClientProvider>
     );
   }
@@ -120,12 +119,23 @@ describe('SurveysPage', () => {
     expect(screen.queryByText('Survey data is not arriving')).not.toBeInTheDocument();
     unmount();
 
-    listSurveys.mockRejectedValue(new Error('survey service unreachable'));
+    listSurveys.mockRejectedValue(
+      connectFailure('survey service unreachable', Code.Unavailable, {
+        code: 'unavailable',
+        hint: 'Start the survey service.',
+        requestId: 'req-list',
+      }),
+    );
     renderPage();
 
-    expect(await screen.findByText('Survey data is not arriving')).toBeInTheDocument();
     // The failure has to name itself, not render as an empty list.
-    expect(screen.getByText(/survey service unreachable/)).toBeInTheDocument();
+    const error = await screen.findByTestId('surveys-error');
+    expect(error).toHaveTextContent(
+      'The survey service did not answer: survey service unreachable',
+    );
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Start the survey service.');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-list');
+    expect(screen.getByTestId('action-error-retry')).toBeInTheDocument();
     expect(screen.queryByText('No surveys captured yet')).not.toBeInTheDocument();
   });
 
@@ -210,7 +220,13 @@ describe('SurveysPage report download', () => {
 
   it('reports a failed report and downloads nothing', async () => {
     listSurveys.mockResolvedValue({ surveys: [everett] });
-    generateReport.mockRejectedValue(new Error('renderer out of memory'));
+    generateReport.mockRejectedValue(
+      connectFailure('renderer out of memory', Code.Internal, {
+        code: 'internal',
+        hint: 'Try again, or report it with the request ID.',
+        requestId: 'req-pdf',
+      }),
+    );
 
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
@@ -220,7 +236,10 @@ describe('SurveysPage report download', () => {
       openSurvey(/Everett HQ/);
       fireEvent.click(screen.getByRole('button', { name: 'Download PDF report' }));
 
-      expect(await screen.findByText(/renderer out of memory/)).toBeInTheDocument();
+      expect(await screen.findByTestId('report-error')).toHaveTextContent(
+        'Failed to generate report: renderer out of memory',
+      );
+      expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-pdf');
       expect(clickSpy).not.toHaveBeenCalled();
     } finally {
       clickSpy.mockRestore();

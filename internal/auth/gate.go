@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
-	"strconv"
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
@@ -64,21 +63,6 @@ var (
 	ErrCSRF = errors.New("missing or invalid CSRF token")
 )
 
-// Refusal reasons the UI words differently. They are machine codes, not copy.
-const (
-	reasonInvalid         = "invalid"
-	reasonRateLimited     = "rateLimited"
-	reasonSetupCode       = "setupCode"
-	reasonSetupCodeExpiry = "setupCodeExpired"
-	reasonClaimed         = "claimed"
-	reasonUsername        = "username"
-	reasonTooShort        = "tooShort"
-	reasonTooLong         = "tooLong"
-	reasonTooWeak         = "tooWeak"
-	reasonRecoveryToken   = "recoveryToken"
-	reasonUnavailable     = "unavailable"
-)
-
 // Gate is the daemon's authentication surface: setup, login, refresh,
 // logout and recovery, and the check every RPC goes through afterwards.
 type Gate struct {
@@ -93,13 +77,17 @@ type Gate struct {
 	// hash is password.Hash; a test swaps it to count and time what reaches
 	// it. Setup and recovery call it through cappedHash.
 	hash func(string) (string, error)
+	// faultHint is the next step for a failure of the daemon's own: the log
+	// that holds the cause under the request ID.
+	faultHint string
 }
 
 // NewGate returns the gate for the account in store, keeping its setup code
 // and recovery token under dataDir. An unclaimed store gets a setup code at
 // once, and its path is logged, so the operator starting the daemon can find
-// it.
-func NewGate(dataDir string, store *credstore.Store, trust securedir.Options) (*Gate, error) {
+// it. logFile is where the daemon logs, named in the next step of a fault on
+// the auth routes; "" means its own output.
+func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, logFile string) (*Gate, error) {
 	paths := PathsFor(dataDir)
 	setup, err := setupcode.New(paths.Setup, setupcode.DefaultTTL, setupcode.Options{Trust: trust})
 	if err != nil {
@@ -145,15 +133,16 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options) (*
 	}
 
 	g := &Gate{
-		store:    store,
-		sessions: sessions,
-		csrf:     csrfManager,
-		limiter:  NewRateLimiter(LoginAttemptLimit, LoginAttemptWindow),
-		guard:    guard,
-		setup:    setup,
-		recovery: rec,
-		paths:    paths,
-		hash:     password.Hash,
+		store:     store,
+		sessions:  sessions,
+		csrf:      csrfManager,
+		limiter:   NewRateLimiter(LoginAttemptLimit, LoginAttemptWindow),
+		guard:     guard,
+		setup:     setup,
+		recovery:  rec,
+		paths:     paths,
+		hash:      password.Hash,
+		faultHint: faultHint(logFile),
 	}
 	claimed, err := Claimed(store)
 	if err != nil {
@@ -226,14 +215,13 @@ type sessionResponse struct {
 func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 	claimed, err := Claimed(g.store)
 	if err != nil {
-		slog.Error("credential store unreadable", "error", err)
-		writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
 		return
 	}
 	if !claimed {
 		issued, err := g.setupCode()
 		if err != nil {
-			writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+			writeError(w, r, g.fault(err, "The daemon could not write the setup code."))
 			return
 		}
 		writeJSON(w, http.StatusOK, sessionResponse{
@@ -248,8 +236,7 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 		if claims, err := g.sessions.Authenticate(access); err == nil {
 			token, err := g.csrf.GetOrCreate(csrf.SessionKey(access))
 			if err != nil {
-				slog.Error("could not recover CSRF token", "error", err)
-				writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+				writeError(w, r, g.fault(err, "The daemon could not renew this session's security token."))
 				return
 			}
 			writeJSON(w, http.StatusOK, sessionResponse{
@@ -277,11 +264,11 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 func (g *Gate) handleSetup(w http.ResponseWriter, r *http.Request) {
 	client := clientAddr(r)
 	if !g.limiter.Allow(client) {
-		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
+		writeError(w, r, errRateLimited)
 		return
 	}
 	if g.claimed() {
-		writeAuthError(w, http.StatusConflict, reasonClaimed)
+		writeError(w, r, errClaimed)
 		return
 	}
 	var body struct {
@@ -303,21 +290,21 @@ func (g *Gate) handleSetup(w http.ResponseWriter, r *http.Request) {
 		}
 		slog.Info("trellis set up", "username", body.Username)
 		g.guard.Reset()
-		g.issueSession(w, body.Username, client)
+		g.issueSession(w, r, body.Username, client)
 	case errors.Is(err, ErrAlreadyClaimed):
-		writeAuthError(w, http.StatusConflict, reasonClaimed)
+		writeError(w, r, errClaimed)
 	case errors.Is(err, setupcode.ErrExpired):
 		// The expired code discarded itself; the operator needs a new one.
 		if _, issueErr := g.setupCode(); issueErr != nil {
-			writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+			writeError(w, r, g.fault(issueErr, "The setup code expired and the daemon could not write a new one."))
 			return
 		}
-		writeAuthError(w, http.StatusBadRequest, reasonSetupCodeExpiry)
+		writeError(w, r, errSetupCodeExpired)
 	case errors.Is(err, setupcode.ErrMismatch), errors.Is(err, setupcode.ErrNoCode):
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
-		writeAuthError(w, http.StatusBadRequest, reasonSetupCode)
+		writeError(w, r, errSetupCode)
 	default:
-		writeChoiceError(w, err)
+		writeError(w, r, g.choiceError(err))
 	}
 }
 
@@ -327,7 +314,7 @@ func (g *Gate) handleLogin(w http.ResponseWriter, r *http.Request) {
 		// Deliberately not reset on success: a client inside a rate-limited
 		// window is refused even with the right password, or the limit only
 		// slows an attacker until they guess.
-		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
+		writeError(w, r, errRateLimited)
 		return
 	}
 	var body struct {
@@ -345,8 +332,7 @@ func (g *Gate) handleLogin(w http.ResponseWriter, r *http.Request) {
 		hash, username = account.PasswordHash, account.Username
 	case errors.Is(err, credstore.ErrUnclaimed):
 	default:
-		slog.Error("credential store unreadable", "error", err)
-		writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
 		return
 	}
 	isAccount := hash != "" && sameUsername(body.Username, username)
@@ -360,24 +346,23 @@ func (g *Gate) handleLogin(w http.ResponseWriter, r *http.Request) {
 	switch err := g.guard.CheckPassword(r.Context(), client, isAccount, hash, body.Password); {
 	case err == nil:
 		g.guard.Reset()
-		g.issueSession(w, username, client)
+		g.issueSession(w, r, username, client)
 	case errors.Is(err, lockout.ErrBusy):
-		w.Header().Set("Retry-After", strconv.Itoa(int(verifyWait.Seconds())))
-		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
+		writeError(w, r, errRateLimited.WithRetryAfter(verifyWait))
 	case errors.Is(err, lockout.ErrLocked):
 		// Answered exactly like a wrong password; only the log tells them apart.
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonLocked, client, logged)
-		writeAuthError(w, http.StatusUnauthorized, reasonInvalid)
+		writeError(w, r, errCredentials)
 	default:
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, logged)
-		writeAuthError(w, http.StatusUnauthorized, reasonInvalid)
+		writeError(w, r, errCredentials)
 	}
 }
 
 func (g *Gate) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	client := clientAddr(r)
 	if !g.limiter.Allow(client) {
-		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
+		writeError(w, r, errRateLimited)
 		return
 	}
 	token, _ := g.sessions.RefreshToken(r)
@@ -386,15 +371,15 @@ func (g *Gate) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	tokens, err := g.sessions.Refresh(token)
 	if err != nil {
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
-		writeAuthError(w, http.StatusUnauthorized, reasonInvalid)
+		writeError(w, r, errSessionEnded)
 		return
 	}
 	claims, err := g.sessions.Authenticate(tokens.Access)
 	if err != nil {
-		writeAuthError(w, http.StatusUnauthorized, reasonInvalid)
+		writeError(w, r, errSessionEnded.WithCause(err))
 		return
 	}
-	g.sendSession(w, tokens, claims.Username, client)
+	g.sendSession(w, r, tokens, claims.Username, client)
 }
 
 // handleLogout ends the session rather than only the browser's copy of it.
@@ -410,7 +395,7 @@ func (g *Gate) handleRefresh(w http.ResponseWriter, r *http.Request) {
 func (g *Gate) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if _, err := g.Authenticate(r.Header); errors.Is(err, ErrCSRF) {
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, clientAddr(r), "")
-		writeAuthError(w, http.StatusForbidden, reasonInvalid)
+		writeError(w, r, errLogoutForged)
 		return
 	}
 	g.sessions.Logout(w, r)
@@ -423,7 +408,7 @@ func (g *Gate) handleLogout(w http.ResponseWriter, r *http.Request) {
 func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 	client := clientAddr(r)
 	if !g.limiter.Allow(client) {
-		writeAuthError(w, http.StatusTooManyRequests, reasonRateLimited)
+		writeError(w, r, errRateLimited)
 		return
 	}
 	var body struct {
@@ -434,8 +419,12 @@ func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	account, err := g.store.Account()
-	if err != nil {
-		writeAuthError(w, http.StatusConflict, reasonUnavailable)
+	switch {
+	case errors.Is(err, credstore.ErrUnclaimed):
+		writeError(w, r, errUnclaimed)
+		return
+	case err != nil:
+		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
 		return
 	}
 	// Recover checks the token first and runs this only for the outstanding
@@ -463,10 +452,10 @@ func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, recovery.ErrMismatch), errors.Is(err, recovery.ErrNoToken), errors.Is(err, recovery.ErrExpired):
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
-		writeAuthError(w, http.StatusBadRequest, reasonRecoveryToken)
+		writeError(w, r, errRecoveryToken)
 	default:
 		// A refused password leaves the token valid for another try.
-		writeChoiceError(w, err)
+		writeError(w, r, g.choiceError(err))
 	}
 }
 
@@ -511,26 +500,34 @@ func (g *Gate) recoveryTokenPath() string {
 }
 
 // issueSession opens a session after a completed login or setup.
-func (g *Gate) issueSession(w http.ResponseWriter, username, client string) {
+func (g *Gate) issueSession(w http.ResponseWriter, r *http.Request, username, client string) {
 	tokens, err := g.sessions.Start(username)
 	if err != nil {
-		slog.Error("could not issue session", "error", err)
-		writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+		writeError(w, r, g.fault(err, "The daemon could not start a session."))
 		return
 	}
-	g.sendSession(w, tokens, username, client)
+	g.sendSession(w, r, tokens, username, client)
 }
 
 // sendSession sets the cookies and returns the CSRF token the UI must echo on
 // every RPC.
-func (g *Gate) sendSession(w http.ResponseWriter, tokens session.Tokens, username, client string) {
+func (g *Gate) sendSession(w http.ResponseWriter, r *http.Request, tokens session.Tokens, username, client string) {
 	csrfToken, err := g.csrf.Generate(csrf.SessionKey(tokens.Access))
 	if err != nil {
-		slog.Error("could not mint CSRF token", "error", err)
-		writeAuthError(w, http.StatusInternalServerError, reasonUnavailable)
+		writeError(w, r, g.fault(err, "The daemon could not issue this session's security token."))
 		return
 	}
 	g.limiter.Reset(client)
 	g.sessions.SetCookies(w, tokens)
 	writeJSON(w, http.StatusOK, map[string]string{"username": username, "csrfToken": csrfToken})
+}
+
+// faultHint names where the cause of a daemon fault is: the log file when the
+// daemon writes one (a bundled macOS launch, the Windows service), its own
+// output otherwise.
+func faultHint(logFile string) string {
+	if logFile == "" {
+		return "Check the trellisd output for the line with this request ID."
+	}
+	return "Check trellisd.log for the line with this request ID: " + logFile
 }

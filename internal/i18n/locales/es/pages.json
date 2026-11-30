@@ -2,19 +2,8 @@
   "auth": {
     "confirmPassword": "Confirma la contraseña",
     "errors": {
-      "claimed": "Trellis ya está configurado. Inicia sesión.",
       "empty": "Rellena todos los campos.",
-      "invalid": "Ese usuario y contraseña no coinciden.",
-      "mismatch": "Las dos contraseñas no coinciden.",
-      "rateLimited": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
-      "recoveryToken": "Ese token de recuperación no es válido. Crea de nuevo el archivo de solicitud para obtener otro.",
-      "setupCode": "Ese código de configuración no coincide con el del archivo.",
-      "setupCodeExpired": "Ese código de configuración caducó. Hay uno nuevo en el mismo archivo.",
-      "tooLong": "Esa contraseña es demasiado larga.",
-      "tooShort": "Usa al menos 12 caracteres.",
-      "tooWeak": "Esa contraseña es demasiado fácil de adivinar. Prueba con una frase más larga.",
-      "unavailable": "No se pudo contactar con el demonio.",
-      "username": "Usa un nombre de usuario de 1 a 64 caracteres, sin espacios al principio ni al final."
+      "mismatch": "Las dos contraseñas no coinciden."
     },
     "newPassword": "Nueva contraseña",
     "passwordHint": "Al menos 12 caracteres. Una frase larga es más segura que una mezcla corta de símbolos."
@@ -101,7 +90,7 @@
     "archive": "Archivo del estudio",
     "chooseDifferentFile": "Elegir un archivo distinto",
     "chooseFile": "Elegir archivo .amp o .svd",
-    "failed": "La importación falló",
+    "failed": "El archivo no se importó: {{error}}",
     "imported": "Se ha importado: {{name}}",
     "importedBody": "Almacenado como {{id}}. Ya aparece en Estudios.",
     "importedFigures": "{{samples}} muestras en {{floors}} plantas.",
@@ -158,6 +147,7 @@
   },
   "login": {
     "checking": "Comprobando tu sesión…",
+    "daemonFault": "El daemon respondió con un error.",
     "forgot": "¿Olvidaste tu contraseña?",
     "password": "Contraseña",
     "sessionExpired": "Tu sesión caducó. Inicia sesión de nuevo.",
@@ -262,7 +252,6 @@
     "noPlan": "Esta planta no tiene plano. Los puntos se capturan sobre una superficie en blanco, en píxeles sin relación con el edificio.",
     "noSamples": "Aún no hay muestras. El primer clic inicia el mapa.",
     "noneCaptured": "Aún no se ha capturado ningún estudio",
-    "notArriving": "Los datos de estudios no están llegando",
     "pause": "Pausar",
     "planAsNewFloor": "Añadir como nivel {{level}}",
     "planWouldStrandHint": "Un plano con las mismas dimensiones sustituye a este y conserva su escala. Para usar un plano de otro tamaño, añádalo como una nueva planta más abajo o elimine primero las mediciones de esta planta.",

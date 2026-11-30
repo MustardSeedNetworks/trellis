@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import {
   DaemonUnreachableError,
   fetchSession,
@@ -27,7 +28,11 @@ export function useAuth(): AuthState {
 /** How long to wait before asking an unreachable daemon again. */
 export const PROBE_RETRY_MS = 5_000;
 
-type View = Session | { state: 'checking' } | { state: 'unreachable' };
+type View =
+  | Session
+  | { state: 'checking' }
+  | { state: 'unreachable' }
+  | { state: 'fault'; error: unknown };
 
 /**
  * AuthGate decides whether the operator sees setup, sign-in or the app.
@@ -125,10 +130,18 @@ function SessionProbe({
           }
         })
         .catch((error: unknown) => {
-          if (!live || !(error instanceof DaemonUnreachableError)) {
+          if (!live) {
             return;
           }
-          setView({ state: 'unreachable' });
+          // No response is a daemon that is down or starting. A daemon that
+          // answered with a fault is up and failing, and its message and log
+          // line say what to fix. Either way the probe asks again, so the page
+          // recovers once the daemon answers.
+          setView(
+            error instanceof DaemonUnreachableError
+              ? { state: 'unreachable' }
+              : { state: 'fault', error },
+          );
           retry = setTimeout(probe, PROBE_RETRY_MS);
         });
     };
@@ -157,6 +170,18 @@ function SessionProbe({
       );
     case 'unreachable':
       return <DaemonUnreachable fullScreen />;
+    case 'fault':
+      return (
+        <div
+          className="flex h-screen items-center justify-center bg-surface-base px-4 text-text-primary"
+          data-testid="daemon-fault"
+        >
+          <div className="panel w-full max-w-md p-6">
+            <h1 className="text-lg font-semibold">{t('login.daemonFault')}</h1>
+            <ActionFailure className="mt-4" error={view.error} />
+          </div>
+        </div>
+      );
     case 'unclaimed':
       return <SetupPage setupCodePath={view.setupCodePath} onAuthenticated={signedIn} />;
     case 'anonymous':

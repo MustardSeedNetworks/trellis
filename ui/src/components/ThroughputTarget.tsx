@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import { surveyClient } from '@/lib/client';
-import { Alert } from '@/shared/Alert';
 import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
 import { Input } from '@/shared/Input';
@@ -54,7 +54,7 @@ export function ThroughputTarget({ surveyId, server }: { surveyId: string; serve
       </Button>
       {saveMutation.isError ? (
         <div id="throughput-target-error" className="w-full" data-testid="throughput-target-error">
-          <Alert tone="error">{String(saveMutation.error)}</Alert>
+          <ActionFailure error={saveMutation.error} />
         </div>
       ) : null}
     </div>

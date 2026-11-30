@@ -4,11 +4,13 @@
  * a floor that cannot be switched to cannot be measured.
  */
 import { create } from '@bufbuild/protobuf';
+import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FloorSchema } from '@/gen/trellis/survey/v1/survey_pb';
+import { connectFailure } from '@/test/connectFailure';
 import { FloorRail } from './FloorRail';
 
 const createFloor = vi.fn();
@@ -161,7 +163,13 @@ describe('FloorRail', () => {
   });
 
   it('links a failed add to the fields that made it', async () => {
-    createFloor.mockRejectedValue(new Error('floor name taken'));
+    createFloor.mockRejectedValue(
+      connectFailure('floor name taken', Code.AlreadyExists, {
+        code: 'conflict',
+        hint: 'Pick another name.',
+        requestId: 'req-add',
+      }),
+    );
     renderRail();
 
     const nameInput = screen.getByTestId('floor-name-input');
@@ -170,27 +178,38 @@ describe('FloorRail', () => {
     fireEvent.change(nameInput, { target: { value: 'Floor 1' } });
     fireEvent.click(screen.getByTestId('create-floor'));
 
-    await screen.findByTestId('floor-rail-error');
-    expect(nameInput).toHaveAccessibleDescription(/floor name taken/);
-    expect(screen.getByTestId('floor-level-input')).toHaveAccessibleDescription(/floor name taken/);
+    expect(await screen.findByTestId('floor-rail-error')).toHaveTextContent('floor name taken');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Pick another name.');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-add');
+    expect(nameInput).toHaveAccessibleDescription(expect.stringContaining('floor name taken'));
+    expect(screen.getByTestId('floor-level-input')).toHaveAccessibleDescription(
+      expect.stringContaining('floor name taken'),
+    );
   });
 
   it("links a failed rename to the rename fields, not the add form's", async () => {
-    updateFloor.mockRejectedValue(new Error('level out of range'));
+    updateFloor.mockRejectedValue(
+      connectFailure('level out of range', Code.InvalidArgument, {
+        code: 'invalid_input',
+        hint: 'Use a level between -5 and 200.',
+        requestId: 'req-rename',
+      }),
+    );
     renderRail();
 
     fireEvent.click(screen.getByTestId('rename-floor-flr-2'));
     fireEvent.click(screen.getByTestId('floor-rename-save-flr-2'));
 
-    await screen.findByTestId('floor-rail-error');
+    expect(await screen.findByTestId('floor-rail-error')).toHaveTextContent('level out of range');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-rename');
     // A refused rename closes the editor (the rail redraws what the server
     // holds); reopening it to try again is when the operator needs the reason.
     fireEvent.click(screen.getByTestId('rename-floor-flr-2'));
     expect(screen.getByTestId('floor-rename-input-flr-2')).toHaveAccessibleDescription(
-      /level out of range/,
+      expect.stringContaining('level out of range'),
     );
     expect(screen.getByTestId('floor-relevel-input-flr-2')).toHaveAccessibleDescription(
-      /level out of range/,
+      expect.stringContaining('level out of range'),
     );
     // The add form did nothing wrong; pointing it at this error would say so.
     expect(screen.getByTestId('floor-name-input')).not.toHaveAttribute('aria-describedby');

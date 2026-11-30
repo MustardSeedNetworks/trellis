@@ -5,16 +5,23 @@
     "closeHelp": "Close help",
     "closeMenu": "Close menu",
     "collapseSidebar": "Collapse sidebar",
-    "dismissNotification": "Dismiss notification",
     "expandSidebar": "Expand sidebar",
     "helpTitle": "Help: {{title}}",
-    "notifications": "Notifications",
     "openHelp": "Open help for {{title}}",
     "openMenu": "Open menu",
     "sections": "Trellis sections",
     "skipToContent": "Skip to content",
     "switchToDarkTheme": "Switch to dark theme",
     "switchToLightTheme": "Switch to light theme"
+  },
+  "actionError": {
+    "copied": "Copied",
+    "copy": "Copy",
+    "network": "Could not reach the Trellis daemon.",
+    "networkHint": "Check that trellisd is running and that this device can reach it, then retry.",
+    "nextStep": "Next step:",
+    "requestId": "Request ID",
+    "retry": "Retry"
   },
   "buttons": {
     "generating": "Generating…"
@@ -105,7 +112,7 @@
     "commit": "Commit",
     "daemon": "Daemon",
     "daemonHint": "How this daemon was started. Read only; no credentials or keys are shown.",
-    "daemonUnavailable": "Daemon settings are not arriving",
+    "daemonUnavailable": "Daemon settings are not arriving: {{error}}",
     "dataDir": "Data directory",
     "languageHint": "Saved in this browser.",
     "listenAddr": "Listening on",

@@ -26,14 +26,21 @@ describe('useBuildVersion', () => {
     expect(result.current.uiBuildHash).toBe('h');
   });
 
-  it('falls back to dev when there is no daemon to ask', async () => {
+  it('reads unknown, not dev, when the daemon does not answer', async () => {
     const fetchMock = vi.fn().mockRejectedValue(new TypeError('network'));
     vi.stubGlobal('fetch', fetchMock);
 
     const { result } = renderHook(() => useBuildVersion());
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(result.current.version).toBe('dev');
+    await waitFor(() => expect(result.current.version).toBe('unknown'));
+  });
+
+  it('reads unknown when the daemon refuses the request', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 500 })));
+
+    const { result } = renderHook(() => useBuildVersion());
+
+    await waitFor(() => expect(result.current.version).toBe('unknown'));
   });
 
   it('ignores a reply that is not build metadata', async () => {

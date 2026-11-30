@@ -1,7 +1,8 @@
-import { Code, ConnectError } from '@connectrpc/connect';
+import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { connectFailure } from '@/test/connectFailure';
 import { DaemonSettings } from './DaemonSettings';
 
 const getConfig = vi.fn();
@@ -52,9 +53,20 @@ describe('DaemonSettings', () => {
   });
 
   it('says so when the daemon does not answer rather than showing nothing', async () => {
-    getConfig.mockRejectedValueOnce(new ConnectError('unreachable', Code.Unavailable));
+    getConfig.mockRejectedValueOnce(
+      connectFailure('the config store is offline', Code.Unavailable, {
+        code: 'unavailable',
+        hint: 'Restart trellisd.',
+        requestId: 'req-config',
+      }),
+    );
     renderTab();
 
-    expect(await screen.findByText('Daemon settings are not arriving')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Daemon settings are not arriving: the config store is offline',
+    );
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Restart trellisd.');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-config');
+    expect(screen.getByTestId('action-error-retry')).toBeInTheDocument();
   });
 });

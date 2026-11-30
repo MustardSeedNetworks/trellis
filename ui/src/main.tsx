@@ -9,7 +9,6 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { applyStoredTheme } from '@/hooks/useTheme';
 import { createQueryClient } from '@/lib/queryClient';
 import { AuthGate } from '@/ui/AuthGate';
-import { ToastProvider } from '@/ui/Toast';
 // Side-effect import: initialises i18next before any component renders.
 import '@/i18n';
 import './index.css';
@@ -30,11 +29,9 @@ createRoot(container).render(
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
-          <ToastProvider>
-            <AuthGate>
-              <App />
-            </AuthGate>
-          </ToastProvider>
+          <AuthGate>
+            <App />
+          </AuthGate>
         </BrowserRouter>
       </QueryClientProvider>
     </ErrorBoundary>

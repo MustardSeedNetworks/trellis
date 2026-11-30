@@ -4,12 +4,13 @@
  * request — a page full of controls that always sends the defaults would look
  * identical and be worthless.
  */
+import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ToastProvider } from '@/ui/Toast';
+import { connectFailure } from '@/test/connectFailure';
 import { ReportsPage } from './ReportsPage';
 
 const listSurveys = vi.fn();
@@ -44,9 +45,7 @@ function renderPage(initialPath = '/reports') {
   function wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <ToastProvider>
-          <MemoryRouter initialEntries={[initialPath]}>{children}</MemoryRouter>
-        </ToastProvider>
+        <MemoryRouter initialEntries={[initialPath]}>{children}</MemoryRouter>
       </QueryClientProvider>
     );
   }
@@ -154,11 +153,22 @@ describe('ReportsPage', () => {
   });
 
   it('reports a failed generation instead of silently doing nothing', async () => {
-    generateReport.mockRejectedValue(new Error('no floor plan'));
+    generateReport.mockRejectedValue(
+      connectFailure('no floor plan', Code.FailedPrecondition, {
+        code: 'precondition',
+        hint: 'Add a floor plan to the survey, then generate again.',
+        requestId: 'req-report',
+      }),
+    );
     renderPage();
     fireEvent.click(await readyButton());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('no floor plan');
+    const error = await screen.findByTestId('report-error');
+    expect(error).toHaveTextContent('The report was not generated: no floor plan');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent(
+      'Add a floor plan to the survey, then generate again.',
+    );
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-report');
   });
 
   it('reports on the survey the URL names', async () => {

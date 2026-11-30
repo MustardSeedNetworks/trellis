@@ -138,7 +138,7 @@ test('puts a plan that would strand the measurements on a floor of its own', asy
 
   // A 1024x768 plan over a floor walked against an 800x600 one.
   await page.getByTestId('floor-plan-input').setInputFiles('e2e/fixtures/tenth-floor.png');
-  await expect(page.getByTestId('floor-plan-status')).toContainText('strand the measurements');
+  await expect(page.getByTestId('floor-plan-error')).toContainText('strand the measurements');
   await expect(page.getByTestId('floor-plan-stranded-hint')).toContainText('add it as a new floor');
 
   await page.getByTestId('strand-new-floor-name').fill('Tenth');

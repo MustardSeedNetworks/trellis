@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -39,11 +40,27 @@ func startFailure(err error, logFile string) *apierr.Error {
 	return apierr.Wrap(err, apierr.Internal, "Trellis could not start: "+err.Error()+".", hint)
 }
 
-// reportStartFailure logs why trellisd stopped and tells the operator where
-// they will see it: on stderr for a terminal or a service manager, and in a
-// dialog for a Finder launch of Trellis.app, whose stderr is /dev/null and
-// which has no window of its own until the listener is up.
-func reportStartFailure(err error, stderr io.Writer) {
+// stoppedError is a failure after trellisd was serving: the server itself, or
+// a shutdown that outran its grace period. It is not a failed start, so it is
+// neither classified nor put in front of the operator as one: quitting
+// Trellis.app with a request in flight must not raise a "could not start"
+// alert about a peer that did not answer.
+type stoppedError struct{ err error }
+
+func (e stoppedError) Error() string { return "trellisd stopped: " + e.err.Error() }
+func (e stoppedError) Unwrap() error { return e.err }
+
+// reportExit logs why trellisd exited and tells the operator where they will
+// see it. A failed start goes to stderr for a terminal or a service manager,
+// and to a dialog for a Finder launch of Trellis.app, whose stderr is
+// /dev/null and which has no window of its own until the listener is up. A
+// failure after serving began is logged and printed only.
+func reportExit(err error, stderr io.Writer) {
+	if stopped, ok := errors.AsType[stoppedError](err); ok {
+		slog.Error("trellisd stopped with error", "error", stopped.err)
+		_, _ = fmt.Fprintf(stderr, "trellisd: %v\n", stopped)
+		return
+	}
 	logFile, logErr := apppaths.LogFile()
 	if logErr != nil {
 		logFile = ""

@@ -56,15 +56,33 @@ describe('AuthGate', () => {
   });
 
   // There is no open mode any more (ADR-0012): a daemon answering 404 is not
-  // one that wants no login, it is not a daemon answering at all.
-  it('never renders the app for a 404', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+  // one that wants no login. It answered, so it is a fault with its details,
+  // and the app is never rendered.
+  it('never renders the app for a 404, and shows the fault the daemon gave', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            code: 'not_found',
+            message: 'No session endpoint here.',
+            hint: 'Check the daemon version.',
+            requestId: 'req-404',
+          }),
+          { status: 404, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
     render(
       <AuthGate>
         <div data-testid="shell" />
       </AuthGate>,
     );
-    expect(await screen.findByTestId('daemon-unreachable')).toBeInTheDocument();
+    expect(await screen.findByTestId('daemon-fault')).toBeInTheDocument();
+    expect(screen.getByTestId('action-error')).toHaveTextContent('No session endpoint here.');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Check the daemon version.');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-404');
+    expect(screen.queryByTestId('daemon-unreachable')).not.toBeInTheDocument();
     expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
   });
 

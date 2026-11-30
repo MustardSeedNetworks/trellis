@@ -2,6 +2,7 @@ import { timestampMs } from '@bufbuild/protobuf/wkt';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type KeyboardEvent, type MouseEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import type { CaptureStatus, SurveySample } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
 import { formatSignal } from '@/lib/format';
@@ -226,49 +227,62 @@ export function CaptureSurface({
 
   const captured = captureMutation.data;
   const capturedAt = captureMutation.variables;
+  // The action that failed most recently in the order the operator would
+  // look for it, with the words for what did not happen. Each mutation's error
+  // stays until that action runs again.
+  const failure = throughputMutation.isError
+    ? {
+        error: throughputMutation.error,
+        phrase: (message: string) => t('pages:surveys.throughputFailed', { error: message }),
+      }
+    : walkMutation.isError
+      ? {
+          error: walkMutation.error,
+          phrase: (message: string) => t('pages:surveys.walkStartFailed', { error: message }),
+        }
+      : stopMutation.isError
+        ? // Ahead of the walking reading on purpose: the walk may well still
+          // be running, and "walking at 12, 40" over a refused stop tells the
+          // operator the opposite of what just happened.
+          {
+            error: stopMutation.error,
+            phrase: (message: string) => t('pages:surveys.walkStopFailed', { error: message }),
+          }
+        : captureMutation.isError
+          ? {
+              error: captureMutation.error,
+              phrase: (message: string) => t('pages:surveys.captureFailed', { error: message }),
+            }
+          : samplesQuery.isError
+            ? {
+                error: samplesQuery.error,
+                phrase: (message: string) => t('pages:surveys.samplesFailed', { error: message }),
+              }
+            : null;
   // A walk that stopped by itself says why. Points that simply cease appearing,
   // with a calm surface above them, is the failure this reading exists for.
-  const status = throughputMutation.isError
-    ? t('pages:surveys.throughputFailed', { error: String(throughputMutation.error) })
-    : throughputMutation.data
-      ? t('pages:surveys.measured', {
-          download: throughputMutation.data.reading?.downloadMbps.toFixed(1) ?? '0',
-          upload: throughputMutation.data.reading?.uploadMbps.toFixed(1) ?? '0',
-        })
-      : walkMutation.isError
-        ? t('pages:surveys.walkStartFailed', { error: String(walkMutation.error) })
-        : stopMutation.isError
-          ? // Ahead of the walking reading on purpose: the walk may well still
-            // be running, and "walking at 12, 40" over a refused stop tells the
-            // operator the opposite of what just happened.
-            t('pages:surveys.walkStopFailed', { error: String(stopMutation.error) })
-          : capture && !capture.running && capture.lastError !== ''
-            ? t('pages:surveys.walkStopped', { error: capture.lastError })
-            : capturing
-              ? t('pages:surveys.walkingAt', { x: capture.x, y: capture.y, count: pins.length })
-              : captureMutation.isPending
-                ? t('pages:surveys.capturing')
-                : captureMutation.isError
-                  ? t('pages:surveys.captureFailed', { error: String(captureMutation.error) })
-                  : samplesQuery.isError
-                    ? t('pages:surveys.samplesFailed', { error: String(samplesQuery.error) })
-                    : captured && capturedAt
-                      ? t('pages:surveys.captured', {
-                          count: captured.networks.length,
-                          x: capturedAt.x,
-                          y: capturedAt.y,
-                          signal: signalText(captured.networks[0]?.signalDbm),
-                        })
-                      : pins.length === 0
-                        ? t('pages:surveys.noSamples')
-                        : '';
-  const failed =
-    throughputMutation.isError ||
-    captureMutation.isError ||
-    samplesQuery.isError ||
-    walkMutation.isError ||
-    stopMutation.isError ||
-    (capture !== undefined && !capture.running && capture.lastError !== '');
+  const walkStopped = capture !== undefined && !capture.running && capture.lastError !== '';
+  const status = throughputMutation.data
+    ? t('pages:surveys.measured', {
+        download: throughputMutation.data.reading?.downloadMbps.toFixed(1) ?? '0',
+        upload: throughputMutation.data.reading?.uploadMbps.toFixed(1) ?? '0',
+      })
+    : walkStopped
+      ? t('pages:surveys.walkStopped', { error: capture.lastError })
+      : capturing
+        ? t('pages:surveys.walkingAt', { x: capture.x, y: capture.y, count: pins.length })
+        : captureMutation.isPending
+          ? t('pages:surveys.capturing')
+          : captured && capturedAt
+            ? t('pages:surveys.captured', {
+                count: captured.networks.length,
+                x: capturedAt.x,
+                y: capturedAt.y,
+                signal: signalText(captured.networks[0]?.signalDbm),
+              })
+            : pins.length === 0
+              ? t('pages:surveys.noSamples')
+              : '';
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="capture-title">
@@ -403,9 +417,11 @@ export function CaptureSurface({
         </svg>
       </button>
 
-      {status ? (
+      {failure ? (
+        <ActionFailure error={failure.error} phrase={failure.phrase} data-testid="capture-error" />
+      ) : status ? (
         <p
-          className={`text-sm ${failed ? 'text-status-error' : 'text-text-secondary'}`}
+          className={`text-sm ${walkStopped ? 'text-status-error' : 'text-text-secondary'}`}
           data-testid="capture-status"
         >
           {status}

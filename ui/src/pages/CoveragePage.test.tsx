@@ -12,6 +12,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { connectFailure } from '@/test/connectFailure';
 import { CoveragePage } from './CoveragePage';
 
 const listSurveys = vi.fn();
@@ -117,12 +118,16 @@ describe('CoveragePage', () => {
   });
 
   it('says which failure happened rather than showing an empty floor', async () => {
-    getHeatmap.mockRejectedValue(new Error('floor plan required'));
+    getHeatmap.mockRejectedValue(
+      connectFailure('the renderer ran out of memory', Code.Internal, { code: 'internal' }),
+    );
 
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByTestId('surface-message')).toHaveTextContent('floor plan required'),
+      expect(screen.getByTestId('surface-message')).toHaveTextContent(
+        'The heatmap did not render: the renderer ran out of memory',
+      ),
     );
     expect(screen.queryByTestId('heatmap-image')).not.toBeInTheDocument();
   });

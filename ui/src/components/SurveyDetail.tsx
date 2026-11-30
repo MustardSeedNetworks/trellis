@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { ActionFailure } from '@/components/ActionFailure';
 import { CaptureSurface } from '@/components/CaptureSurface';
 import { FloorPlanPanel } from '@/components/FloorPlanPanel';
 import { FloorRail } from '@/components/FloorRail';
@@ -13,7 +14,6 @@ import { surveyStatusLabel, surveyStatusTone } from '@/lib/surveyStatus';
 import { Button, ButtonLink } from '@/shared/Button';
 import { Card } from '@/shared/Card';
 import { StatusPill } from '@/shared/StatusPill';
-import { useToast } from '@/ui/toastContext';
 
 /**
  * SurveyDetail — what is stored about one survey, how to walk it, and what
@@ -33,7 +33,6 @@ interface SurveyDetailProps {
 
 export function SurveyDetail({ survey, onDeleted }: SurveyDetailProps) {
   const { t } = useTranslation(['common', 'pages']);
-  const { addToast } = useToast();
   const coverageHref = {
     pathname: '/coverage',
     search: `?survey=${encodeURIComponent(survey.id)}`,
@@ -81,8 +80,6 @@ export function SurveyDetail({ survey, onDeleted }: SurveyDetailProps) {
       link.download = reportFilename(survey.name);
       link.click();
     },
-    onError: (error) =>
-      addToast(t('pages:surveys.reportFailed', { error: String(error) }), 'error'),
   });
 
   const facts = [
@@ -163,6 +160,12 @@ export function SurveyDetail({ survey, onDeleted }: SurveyDetailProps) {
             ? t('common:buttons.generating')
             : t('pages:surveys.downloadReport')}
         </Button>
+        <ActionFailure
+          className="w-full"
+          error={reportMutation.error}
+          phrase={(message) => t('pages:surveys.reportFailed', { error: message })}
+          data-testid="report-error"
+        />
       </div>
     </Card>
   );

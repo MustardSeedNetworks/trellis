@@ -1,12 +1,13 @@
 import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import { setup } from '@/lib/auth';
-import { Alert } from '@/shared/Alert';
+import { failureOf } from '@/lib/failure';
 import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
 import { Input } from '@/shared/Input';
 import { AuthCard, HostPath } from './AuthCard';
-import { asFailure, type FormFailure, useFailureMessage } from './authFailure';
+import { useLocalFailure } from './authFailure';
 
 /**
  * First run. An unclaimed daemon wrote a one-time setup code to a private file
@@ -22,24 +23,24 @@ export function SetupPage({
   onAuthenticated: (username: string) => void;
 }) {
   const { t } = useTranslation('pages');
-  const message = useFailureMessage();
+  const localFailure = useLocalFailure();
   const errorId = useId();
 
   const [code, setCode] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [failure, setFailure] = useState<FormFailure | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!code || !username || !password) {
-      setFailure('empty');
+      setFailure(localFailure('empty'));
       return;
     }
     if (password !== confirm) {
-      setFailure('mismatch');
+      setFailure(localFailure('mismatch'));
       return;
     }
     setSubmitting(true);
@@ -47,10 +48,10 @@ export function SetupPage({
     try {
       onAuthenticated((await setup(code, username, password)) || username);
     } catch (error) {
-      const reason = asFailure(error);
-      setFailure(reason);
+      setFailure(error);
       // An expired code was replaced in the same file; the old one is useless.
-      if (reason === 'setupCodeExpired') {
+      const refused = failureOf(error);
+      if (refused?.code === 'precondition' && refused.field === 'code') {
         setCode('');
       }
     } finally {
@@ -120,11 +121,11 @@ export function SetupPage({
         </FormField>
       </div>
 
-      {failure && (
+      {failure ? (
         <div id={errorId} className="mt-4" data-testid="setup-error">
-          <Alert tone="error">{message(failure)}</Alert>
+          <ActionFailure error={failure} />
         </div>
-      )}
+      ) : null}
 
       <Button
         type="submit"

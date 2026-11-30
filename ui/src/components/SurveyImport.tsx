@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import { surveyClient } from '@/lib/client';
 import { Alert } from '@/shared/Alert';
 import { Button } from '@/shared/Button';
@@ -22,7 +23,7 @@ import { Input } from '@/shared/Input';
  * driven by a test. The page keeps the file and the name on screen together
  * until the operator commits.
  *
- * A failed import is an `Alert` above the form, and a finished one says what
+ * A failed import is an `ActionFailure` above the form, and a finished one says what
  * the archive yielded — an import that fails silently and leaves a calm empty
  * form reads as "nothing happened".
  *
@@ -79,13 +80,11 @@ export function SurveyImport() {
       data-testid="survey-import"
     >
       <div className="flex flex-col gap-4">
-        {importMutation.error ? (
-          <Alert tone="error" title={t('pages:import.failed')}>
-            {importMutation.error instanceof Error
-              ? importMutation.error.message
-              : String(importMutation.error)}
-          </Alert>
-        ) : null}
+        <ActionFailure
+          error={importMutation.error}
+          phrase={(message) => t('pages:import.failed', { error: message })}
+          data-testid="import-error"
+        />
 
         {imported ? (
           <div data-testid="import-result">

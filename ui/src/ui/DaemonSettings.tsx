@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import { daemonClient } from '@/lib/client';
-import { Alert } from '@/shared/Alert';
 import { Skeleton } from '@/shared/Skeleton';
 import { SettingsFacts } from '@/ui/SettingsFacts';
 
@@ -35,9 +35,11 @@ export function DaemonSettings() {
     <div className="flex flex-col gap-4" data-testid="settings-daemon">
       <p className="text-sm text-text-muted">{t('settings.daemonHint')}</p>
       {query.isError ? (
-        <Alert tone="error" title={t('settings.daemonUnavailable')}>
-          {String(query.error)}
-        </Alert>
+        <ActionFailure
+          error={query.error}
+          phrase={(message) => t('settings.daemonUnavailable', { error: message })}
+          onRetry={() => query.refetch()}
+        />
       ) : config === undefined ? (
         <Skeleton lines={6} />
       ) : (

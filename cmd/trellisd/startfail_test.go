@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
@@ -183,7 +184,7 @@ func TestStartFailure(t *testing.T) {
 			}
 			if tt.inStderr != "" {
 				var stderr bytes.Buffer
-				reportStartFailure(tt.err, &stderr)
+				reportExit(tt.err, &stderr)
 				if !strings.Contains(stderr.String(), tt.inStderr) {
 					t.Errorf("stderr %q, want %q in it", stderr.String(), tt.inStderr)
 				}
@@ -200,5 +201,21 @@ func TestAlertBody(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("alert %q, want %q in it", got, want)
 		}
+	}
+}
+
+// A failure after serving began (a shutdown that outran its grace period) is
+// not a failed start: it is not classified as one, so no "peer did not answer
+// in time" reaches the operator for quitting with a request in flight.
+func TestReportExitAfterServing(t *testing.T) {
+	t.Parallel()
+	var stderr bytes.Buffer
+	reportExit(stoppedError{context.DeadlineExceeded}, &stderr)
+	got := stderr.String()
+	if !strings.Contains(got, "trellisd stopped: context deadline exceeded") {
+		t.Errorf("stderr %q, want the stop and its cause", got)
+	}
+	if strings.Contains(got, "could not start") || strings.Contains(got, "did not answer") {
+		t.Errorf("stderr %q reports a stop as a failed start", got)
 	}
 }

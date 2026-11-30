@@ -7,12 +7,16 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
@@ -56,8 +60,8 @@ func TestLoginRefusesWrongCredentials(t *testing.T) {
 		rec, s := login(t, mux, tc.user, tc.password)
 		// One answer for every cause: telling which half was wrong tells an
 		// attacker which half to keep.
-		if rec.Code != http.StatusUnauthorized || errorReason(t, rec) != "invalid" {
-			t.Errorf("%s: login = %d %q, want 401 invalid", tc.name, rec.Code, rec.Body)
+		if rec.Code != http.StatusUnauthorized || refusal(t, rec).Code != apierr.Unauthenticated {
+			t.Errorf("%s: login = %d %q, want 401 unauthenticated", tc.name, rec.Code, rec.Body)
 		}
 		if len(s.cookies) != 0 || s.csrf != "" {
 			t.Errorf("%s: a refused login set a session", tc.name)
@@ -88,8 +92,8 @@ func TestLoginIsRateLimited(t *testing.T) {
 	// Refused inside the window even with the right password, or the limit
 	// only slows an attacker until they guess.
 	rec, _ := login(t, mux, testUsername, testPassword)
-	if rec.Code != http.StatusTooManyRequests || errorReason(t, rec) != "rateLimited" {
-		t.Fatalf("attempt over the limit = %d %q, want 429 rateLimited", rec.Code, rec.Body)
+	if rec.Code != http.StatusTooManyRequests || refusal(t, rec).Code != apierr.RateLimited {
+		t.Fatalf("attempt over the limit = %d %q, want 429 rate_limited", rec.Code, rec.Body)
 	}
 }
 
@@ -99,15 +103,23 @@ func TestLoginIsRateLimited(t *testing.T) {
 func TestLoginLocksTheAccountAfterRepeatedFailures(t *testing.T) {
 	t.Parallel()
 	_, mux := newGateMux(t)
-	for i := range 5 {
+	// Before the lock: a wrong password, and a name that is no account.
+	firstWrong, _ := loginFrom(t, mux, testUsername, "wrong", "10.0.1.0")
+	unknownName, _ := loginFrom(t, mux, "nobody-here", "wrong", "10.0.1.9")
+	for i := 1; i < 5; i++ {
 		if rec, _ := loginFrom(t, mux, testUsername, "wrong", fmt.Sprintf("10.0.1.%d", i)); rec.Code != http.StatusUnauthorized {
 			t.Fatalf("failure %d returned %d, want 401", i+1, rec.Code)
 		}
 	}
 	rec, s := loginFrom(t, mux, testUsername, testPassword, "10.0.2.1")
-	if rec.Code != http.StatusUnauthorized || errorReason(t, rec) != "invalid" || len(s.cookies) != 0 {
-		t.Fatalf("login on a locked account = %d %q, want 401 invalid with no session", rec.Code, rec.Body)
+	if rec.Code != http.StatusUnauthorized || refusal(t, rec).Code != apierr.Unauthenticated || len(s.cookies) != 0 {
+		t.Fatalf("login on a locked account = %d %q, want 401 unauthenticated with no session", rec.Code, rec.Body)
 	}
+	// The locked answer is the pre-lock wrong-password answer and the
+	// unknown-name answer, byte for byte bar the per-request ID: no status,
+	// header or word tells a guesser the account is locked, or that it exists.
+	assertSameRefusal(t, rec, firstWrong)
+	assertSameRefusal(t, rec, unknownName)
 }
 
 // A flood of invented usernames must not lock the operator out.
@@ -383,23 +395,27 @@ func TestSetupRefusalsKeepTheCode(t *testing.T) {
 	code := readFile(t, probe(t, f.mux, session{}).SetupCodePath)
 
 	tests := []struct {
-		name, code, username, password, reason string
+		name, code, username, password string
+		field, inMessage               string
 	}{
-		{"wrong code", "WRONG-CODE", testUsername, testPassword, "setupCode"},
+		{"wrong code", "WRONG-CODE", testUsername, testPassword, "code", "setup code"},
 		// The code gates the policy check: a wrong code with a weak password
 		// is refused for the code, so zxcvbn never ran for it.
-		{"wrong code, weak password", "WRONG-CODE", testUsername, "password1234", "setupCode"},
-		{"short password", code, testUsername, "short", "tooShort"},
-		{"weak password", code, testUsername, "password1234", "tooWeak"},
-		{"password built from the username", code, "lanternlantern", "lanternlantern1", "tooWeak"},
-		{"empty username", code, "", testPassword, "username"},
-		{"padded username", code, " surveyor", testPassword, "username"},
+		{"wrong code, weak password", "WRONG-CODE", testUsername, "password1234", "code", "setup code"},
+		{"short password", code, testUsername, "short", "password", "too short"},
+		{"weak password", code, testUsername, "password1234", "password", "too easy to guess"},
+		{"password built from the username", code, "lanternlantern", "lanternlantern1", "password", "too easy to guess"},
+		{"empty username", code, "", testPassword, "username", "username"},
+		{"padded username", code, " surveyor", testPassword, "username", "username"},
 	}
 	for i, tc := range tests {
 		// A client per case, so the per-client budget is not what is tested.
 		rec := post(t, f.mux, "/auth/setup", setupBody(tc.code, tc.username, tc.password), fmt.Sprintf("10.1.0.%d", i), nil)
-		if rec.Code != http.StatusBadRequest || errorReason(t, rec) != tc.reason {
-			t.Errorf("%s: setup = %d %q, want 400 %s", tc.name, rec.Code, rec.Body, tc.reason)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: setup = %d %q, want 400", tc.name, rec.Code, rec.Body)
+		} else if got := refusal(t, rec); got.Code != apierr.InvalidInput || got.Field != tc.field ||
+			!strings.Contains(got.Message, tc.inMessage) {
+			t.Errorf("%s: setup refused as %+v, want invalid_input on %s saying %q", tc.name, got, tc.field, tc.inMessage)
 		}
 		if claimed, _ := auth.Claimed(f.store); claimed {
 			t.Fatalf("%s: a refused setup claimed the store", tc.name)
@@ -470,8 +486,8 @@ func TestRecoveryRefusesAWrongToken(t *testing.T) {
 	f := newClaimedFixture(t)
 	body := `{"token":"WRONG","password":"` + otherPassword + `"}`
 	rec := post(t, f.mux, "/auth/recover", body, "127.0.0.1", nil)
-	if rec.Code != http.StatusBadRequest || errorReason(t, rec) != "recoveryToken" {
-		t.Fatalf("recover with no token outstanding = %d %q, want 400 recoveryToken", rec.Code, rec.Body)
+	if rec.Code != http.StatusBadRequest || refusal(t, rec).Field != "token" {
+		t.Fatalf("recover with no token outstanding = %d %q, want 400 on the token", rec.Code, rec.Body)
 	}
 	if rec, _ := login(t, f.mux, testUsername, testPassword); rec.Code != http.StatusOK {
 		t.Fatalf("a refused recovery changed the password: %d", rec.Code)
@@ -512,8 +528,8 @@ func TestRecoveryChecksTheTokenBeforeAnyHashing(t *testing.T) {
 		}
 		body := `{"token":"` + tc.token + `","password":"` + tc.password + `"}`
 		rec := post(t, f.mux, "/auth/recover", body, fmt.Sprintf("10.3.0.%d", i), nil)
-		if rec.Code != http.StatusBadRequest || errorReason(t, rec) != "recoveryToken" {
-			t.Errorf("%s: recover = %d %q, want 400 recoveryToken", tc.name, rec.Code, rec.Body)
+		if rec.Code != http.StatusBadRequest || refusal(t, rec).Field != "token" {
+			t.Errorf("%s: recover = %d %q, want 400 on the token", tc.name, rec.Code, rec.Body)
 		}
 	}
 	if n := hashed.Load(); n != 0 {
@@ -582,5 +598,28 @@ func TestSetupChecksTheCodeBeforeAnyHashing(t *testing.T) {
 	}
 	if n := hashed.Load(); n != 1 {
 		t.Fatalf("a successful setup hashed %d times through the gate, want 1", n)
+	}
+}
+
+// assertSameRefusal fails unless two refusals are identical once their
+// request IDs, which are per request by design, are set aside.
+func assertSameRefusal(t *testing.T, a, b *httptest.ResponseRecorder) {
+	t.Helper()
+	if a.Code != b.Code {
+		t.Errorf("status %d vs %d", a.Code, b.Code)
+	}
+	idA, idB := refusal(t, a).RequestID, refusal(t, b).RequestID
+	bodyA := strings.Replace(a.Body.String(), idA, "ID", 1)
+	bodyB := strings.Replace(b.Body.String(), idB, "ID", 1)
+	if bodyA != bodyB {
+		t.Errorf("bodies differ:\n%s\n%s", bodyA, bodyB)
+	}
+	headers := func(h http.Header) http.Header {
+		c := h.Clone()
+		c.Del("X-Request-Id")
+		return c
+	}
+	if ha, hb := headers(a.Header()), headers(b.Header()); fmt.Sprint(ha) != fmt.Sprint(hb) {
+		t.Errorf("headers differ:\n%v\n%v", ha, hb)
 	}
 }

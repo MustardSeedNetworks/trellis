@@ -1,4 +1,3 @@
-import { ConnectError } from '@connectrpc/connect';
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { Signal } from 'lucide-react';
@@ -6,6 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { AccessPointSelect } from '@/components/AccessPointSelect';
+import { ActionFailure } from '@/components/ActionFailure';
 import { CoverageFindings } from '@/components/CoverageFindings';
 import { HeatmapLegend } from '@/components/HeatmapLegend';
 import { HeatmapSurface } from '@/components/HeatmapSurface';
@@ -26,6 +26,7 @@ import {
   THRESHOLDS,
 } from '@/lib/coverageThreshold';
 import { describeCoverage, isUnmeasured, unmeasuredCopy } from '@/lib/coverageVerdict';
+import { failureMessage } from '@/lib/failure';
 import { formatSignal } from '@/lib/format';
 import { BANDS, type Band, isBand } from '@/lib/placement';
 import { Alert } from '@/shared/Alert';
@@ -165,9 +166,12 @@ export function CoveragePage() {
 
   if (surveysQuery.isError) {
     return (
-      <Alert tone="error" title={t('pages:surveys.notArriving')}>
-        {t('pages:coverage.surveyServiceSilent', { error: String(surveysQuery.error) })}
-      </Alert>
+      <ActionFailure
+        error={surveysQuery.error}
+        phrase={(message) => t('pages:coverage.surveyServiceSilent', { error: message })}
+        onRetry={() => surveysQuery.refetch()}
+        data-testid="surveys-error"
+      />
     );
   }
   if (surveysQuery.isLoading) {
@@ -430,7 +434,9 @@ function renderSurface(
     /* A delta can be missing for several reasons — no scale, no BSSID placed,
        a walk that never heard one — and only the service knows which. */
     const body =
-      metric === 'predicted_delta' ? ConnectError.from(heatmapError).rawMessage : copy.body;
+      metric === 'predicted_delta'
+        ? failureMessage(heatmapError, t('common:actionError.network'))
+        : copy.body;
     return (
       <div data-testid="surface-message">
         <EmptyState
@@ -447,7 +453,9 @@ function renderSurface(
     return (
       <div data-testid="surface-message">
         <Alert tone="error">
-          {t('pages:coverage.heatmapFailed', { error: String(heatmapError) })}
+          {t('pages:coverage.heatmapFailed', {
+            error: failureMessage(heatmapError, t('common:actionError.network')),
+          })}
         </Alert>
       </div>
     );
