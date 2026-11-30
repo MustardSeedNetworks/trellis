@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.17.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.16.0...v0.17.0) (2026-11-30)
+
+
+### Features
+
+* **ui:** fold Import into Surveys, rename Live to Live scan, drop one-item rail headers ([#1137](https://github.com/MustardSeedNetworks/trellis/issues/1137)) ([02afad1](https://github.com/MustardSeedNetworks/trellis/commit/02afad1cdd827554b1165497bdc1b7654f5ae8e5))
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.78.0 ([#1139](https://github.com/MustardSeedNetworks/trellis/issues/1139)) ([a4c8954](https://github.com/MustardSeedNetworks/trellis/commit/a4c8954485e3b342687f773d0b82467a0ab664eb))
+
 ## [0.16.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.15.5...v0.16.0) (2026-11-30)
 
 
