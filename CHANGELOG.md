@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.5](https://github.com/MustardSeedNetworks/trellis/compare/v0.15.4...v0.15.5) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @tanstack/react-query to v5.108.3 ([#1132](https://github.com/MustardSeedNetworks/trellis/issues/1132)) ([6ed81d8](https://github.com/MustardSeedNetworks/trellis/commit/6ed81d80b7579577dafbf432576ae3d88ba057d7))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#1134](https://github.com/MustardSeedNetworks/trellis/issues/1134)) ([58f4d6d](https://github.com/MustardSeedNetworks/trellis/commit/58f4d6d015717218a3ad100d42ce08e225dbcfbe))
+
 ## [0.15.4](https://github.com/MustardSeedNetworks/trellis/compare/v0.15.3...v0.15.4) (2026-11-29)
 
 
