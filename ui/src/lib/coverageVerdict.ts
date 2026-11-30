@@ -1,6 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import type { TFunction } from 'i18next';
 import type { Metric } from '@/lib/coverageLayers';
+import { failureMessage } from '@/lib/failure';
 import { formatCoverageScore } from '@/lib/format';
 import type { VerdictState } from '@/lib/verdictState';
 
@@ -82,7 +83,9 @@ export function describeCoverage(
     return {
       state: 'unknown',
       headline: t('pages:coverage.notArriving'),
-      body: t('pages:coverage.surveyServiceSilent', { error: String(error) }),
+      body: t('pages:coverage.surveyServiceSilent', {
+        error: failureMessage(error, t('common:actionError.network')),
+      }),
       figures: [],
       recommendations: [],
     };

@@ -7,10 +7,12 @@
  * to it, refuse an empty name without throwing away the chosen file, and say
  * what happened afterwards.
  */
+import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { connectFailure } from '@/test/connectFailure';
 import { SurveyImport } from './SurveyImport';
 
 const importAirMapper = vi.fn();
@@ -164,15 +166,25 @@ describe('SurveyImport', () => {
   // A failed import that renders as a calm empty form reads as "nothing
   // happened", which is the one thing the alert exists to prevent.
   it('says the import failed, with the reason the service gave', async () => {
-    importAirMapper.mockRejectedValue(new Error('archive is not an AirMapper export'));
+    importAirMapper.mockRejectedValue(
+      connectFailure('archive is not an AirMapper export', Code.InvalidArgument, {
+        code: 'invalid_input',
+        hint: 'Export the survey from AirMapper again.',
+        requestId: 'req-import',
+      }),
+    );
     renderPage();
 
     choose();
     await screen.findByLabelText(/imported survey name/i);
     clickImport();
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(/archive is not an AirMapper export/i);
+    const alert = await screen.findByTestId('import-error');
+    expect(alert).toHaveTextContent('archive is not an AirMapper export');
     expect(alert).toHaveAttribute('data-tone', 'error');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent(
+      'Export the survey from AirMapper again.',
+    );
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-import');
   });
 });

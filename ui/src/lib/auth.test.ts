@@ -83,16 +83,55 @@ describe('auth', () => {
     expect(currentCsrfToken()).toBe('tok-1');
   });
 
-  // No answer is an authentication answer of either kind: not "open", which is
-  // what a 404 used to mean, and not "sign in".
-  it.each([
-    ['a network failure', () => Promise.reject(new TypeError('network'))],
-    ['a 404', () => Promise.resolve(new Response(null, { status: 404 }))],
-    ['a 500', () => Promise.resolve(jsonResponse(500, { error: 'unavailable' }))],
-    ['an HTML page', () => Promise.resolve(new Response('<!doctype html>', { status: 200 }))],
-  ])('treats %s as an unreachable daemon', async (_, answer) => {
-    vi.stubGlobal('fetch', vi.fn(answer));
-    await expect(fetchSession()).rejects.toBeInstanceOf(DaemonUnreachableError);
+  // No response at all is neither "open" nor "sign in": the daemon is down.
+  it('treats a fetch that gets no response as an unreachable daemon', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')));
+    const failure = await fetchSession().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(DaemonUnreachableError);
+    expect(failure).toMatchObject({ code: 'network' });
+  });
+
+  // A daemon that answered is up. Its fault is reported with its own details,
+  // not as an outage.
+  it('reports a 500 with the daemon details, not as unreachable', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(500, {
+          code: 'internal',
+          message: 'The session store failed.',
+          hint: 'Look in the log.',
+          requestId: 'req-500',
+        }),
+      ),
+    );
+    const failure = await fetchSession().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(AuthError);
+    expect(failure).not.toBeInstanceOf(DaemonUnreachableError);
+    expect(failure).toMatchObject({
+      code: 'internal',
+      message: 'The session store failed.',
+      hint: 'Look in the log.',
+      requestId: 'req-500',
+    });
+  });
+
+  it('reports a 404 without a body as a fault with the status, not as unreachable', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+    const failure = await fetchSession().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(AuthError);
+    expect(failure).not.toBeInstanceOf(DaemonUnreachableError);
+    expect(failure).toMatchObject({ code: 'not_found', message: expect.stringContaining('404') });
+  });
+
+  it('reports an HTML page as a fault rather than as an unreachable daemon', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('<!doctype html>', { status: 200 })),
+    );
+    const failure = await fetchSession().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(AuthError);
+    expect(failure).not.toBeInstanceOf(DaemonUnreachableError);
   });
 
   it('keeps the CSRF token from a successful login and sends the password only in the body', async () => {
@@ -126,22 +165,61 @@ describe('auth', () => {
     });
   });
 
-  it.each([
-    [401, { error: 'invalid' }, 'invalid'],
-    [429, { error: 'rateLimited' }, 'rateLimited'],
-    [400, { error: 'setupCode' }, 'setupCode'],
-    [400, { error: 'tooWeak' }, 'tooWeak'],
-    [409, { error: 'claimed' }, 'claimed'],
-    [400, { error: 'something new' }, 'unavailable'],
-  ])('maps HTTP %i %j to the %s failure', async (status, body, reason) => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(status, body)));
-    await expect(setup('code', 'surveyor', 'pw')).rejects.toMatchObject({ reason });
+  it('turns a refusal into an AuthError with the daemon message, hint and request id', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(401, {
+          code: 'unauthenticated',
+          message: 'That username and password did not match.',
+          hint: 'Check both and try again.',
+          requestId: 'req-401',
+        }),
+      ),
+    );
+    const failure = await login('surveyor', 'pw').catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(AuthError);
+    expect(failure).toMatchObject({
+      code: 'unauthenticated',
+      message: 'That username and password did not match.',
+      hint: 'Check both and try again.',
+      requestId: 'req-401',
+      status: 401,
+    });
   });
 
-  it('reports an unreachable daemon as unavailable, not as bad credentials', async () => {
+  it('keeps the field and retry-after of a refusal', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(429, {
+          code: 'rate_limited',
+          message: 'Too many attempts.',
+          field: 'password',
+          retryAfter: 30,
+        }),
+      ),
+    );
+    await expect(setup('code', 'surveyor', 'pw')).rejects.toMatchObject({
+      code: 'rate_limited',
+      field: 'password',
+      retryAfter: 30,
+    });
+  });
+
+  it('reads a refusal without a body from its status', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 409 })));
+    await expect(setup('code', 'surveyor', 'pw')).rejects.toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('409'),
+    });
+  });
+
+  it('reports a fetch with no response as the network code, not as bad credentials', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')));
-    await expect(login('surveyor', 'pw')).rejects.toBeInstanceOf(AuthError);
-    await expect(login('surveyor', 'pw')).rejects.toMatchObject({ reason: 'unavailable' });
+    const failure = await login('surveyor', 'pw').catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(AuthError);
+    expect(failure).toMatchObject({ code: 'network' });
   });
 
   it('recovers without signing in', async () => {

@@ -334,7 +334,7 @@ test('keeps a failed measurement on the map as an attempt', async ({ page }) => 
   await expect(page.getByTestId('capture-pin')).toHaveCount(1);
 
   await page.getByTestId('measure-throughput').click();
-  await expect(page.getByTestId('capture-status')).toContainText(
+  await expect(page.getByTestId('capture-error')).toContainText(
     'could not reach the iperf3 server',
   );
 

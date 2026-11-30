@@ -4,12 +4,13 @@
  * in each state as much as about what a click sends.
  */
 import { create } from '@bufbuild/protobuf';
+import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SurveySummarySchema } from '@/gen/trellis/survey/v1/survey_pb';
-import { ToastProvider } from '@/ui/Toast';
+import { connectFailure } from '@/test/connectFailure';
 import { SurveyLifecycle } from './SurveyLifecycle';
 
 const startSurvey = vi.fn();
@@ -33,11 +34,7 @@ function survey(status: string) {
 function renderLifecycle(status: string, onDeleted = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function wrapper({ children }: { children: ReactNode }) {
-    return (
-      <QueryClientProvider client={client}>
-        <ToastProvider>{children}</ToastProvider>
-      </QueryClientProvider>
-    );
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
   render(<SurveyLifecycle survey={survey(status)} onDeleted={onDeleted} />, { wrapper });
   return onDeleted;
@@ -106,11 +103,23 @@ describe('SurveyLifecycle', () => {
   });
 
   it('shows a refused transition with the service message', async () => {
-    startSurvey.mockRejectedValue(new Error('[failed_precondition] survey already in progress'));
+    startSurvey.mockRejectedValue(
+      connectFailure('survey already in progress', Code.FailedPrecondition, {
+        code: 'precondition',
+        hint: 'Finish or stop the running survey first.',
+        requestId: 'req-start',
+      }),
+    );
     renderLifecycle('created');
 
     fireEvent.click(screen.getByTestId('survey-start'));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('survey already in progress');
+    const alert = await screen.findByTestId('survey-lifecycle-error');
+    expect(alert).toHaveTextContent('survey already in progress');
+    expect(alert).not.toHaveTextContent('[failed_precondition]');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent(
+      'Finish or stop the running survey first.',
+    );
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-start');
   });
 });

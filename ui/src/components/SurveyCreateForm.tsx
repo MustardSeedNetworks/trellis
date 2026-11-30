@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import { surveyClient } from '@/lib/client';
-import { Alert } from '@/shared/Alert';
 import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
 import { Input } from '@/shared/Input';
@@ -102,9 +102,10 @@ export function SurveyCreateForm({ onCreated, primary = true }: SurveyCreateForm
 
       {createMutation.isError ? (
         <div id={errorId} className="w-full" data-testid="create-survey-error">
-          <Alert tone="error">
-            {t('pages:surveys.createFailed', { error: String(createMutation.error) })}
-          </Alert>
+          <ActionFailure
+            error={createMutation.error}
+            phrase={(message) => t('pages:surveys.createFailed', { error: message })}
+          />
         </div>
       ) : null}
     </form>

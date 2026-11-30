@@ -7,6 +7,7 @@ import { NeighbourTable } from '@/components/NeighbourTable';
 import { Verdict } from '@/components/Verdict';
 import type { ScannedNetwork } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
+import { failureMessage } from '@/lib/failure';
 import { bandLabel, formatSignal } from '@/lib/format';
 import { scanAge } from '@/lib/scanAge';
 import type { VerdictState } from '@/lib/verdictState';
@@ -145,7 +146,7 @@ function describeAirspace(
     return {
       state: 'crit',
       headline: t('pages:live.scanFailed'),
-      body: error instanceof Error ? error.message : String(error),
+      body: failureMessage(error, t('common:actionError.network')),
     };
   }
   if (loading) {

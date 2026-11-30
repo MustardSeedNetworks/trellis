@@ -11,6 +11,22 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
+const refused = () =>
+  jsonResponse(401, {
+    code: 'unauthenticated',
+    message: 'That username and password did not match.',
+    hint: 'Check both and try again.',
+    requestId: 'req-login',
+  });
+const rateLimited = () =>
+  jsonResponse(429, {
+    code: 'rate_limited',
+    message: 'Too many sign-in attempts.',
+    hint: 'Wait a minute, then try again.',
+    requestId: 'req-rate',
+    retryAfter: 60,
+  });
+
 const paths = {
   recoveryTriggerPath: '/data/recovery/recover',
   recoveryTokenPath: '/data/recovery/recovery-token',
@@ -44,20 +60,30 @@ describe('LoginPage', () => {
   });
 
   it('says the credentials were wrong and clears only the password', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { error: 'invalid' })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => refused()),
+    );
     render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
     await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
     await userEvent.type(screen.getByTestId('login-password'), 'wrong');
     await userEvent.click(screen.getByTestId('login-submit'));
 
-    expect(await screen.findByTestId('login-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('login-error')).toHaveTextContent(
+      'That username and password did not match.',
+    );
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Check both and try again.');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-login');
     expect(screen.getByTestId('login-password')).toHaveValue('');
     expect(screen.getByTestId('login-username')).toHaveValue('surveyor');
   });
 
   it('links the failure to both fields so a screen reader hears why', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { error: 'invalid' })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => refused()),
+    );
     render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
     const username = screen.getByTestId('login-username');
@@ -68,8 +94,8 @@ describe('LoginPage', () => {
     await userEvent.type(password, 'wrong');
     await userEvent.click(screen.getByTestId('login-submit'));
 
-    const message = (await screen.findByTestId('login-error')).textContent ?? '';
-    expect(message).not.toBe('');
+    await screen.findByTestId('login-error');
+    const message = expect.stringContaining('That username and password did not match.');
     expect(username).toHaveAccessibleDescription(message);
     expect(password).toHaveAccessibleDescription(message);
     expect(username).toHaveAttribute('aria-invalid', 'true');
@@ -77,36 +103,46 @@ describe('LoginPage', () => {
   });
 
   it('describes a rate-limited refusal without marking the fields invalid', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(429, { error: 'rateLimited' })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => rateLimited()),
+    );
     render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
     await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
     await userEvent.type(screen.getByTestId('login-password'), 'correct-horse-battery');
     await userEvent.click(screen.getByTestId('login-submit'));
 
-    const message = (await screen.findByTestId('login-error')).textContent ?? '';
-    expect(screen.getByTestId('login-password')).toHaveAccessibleDescription(message);
+    await screen.findByTestId('login-error');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Wait a minute');
+    expect(screen.getByTestId('login-password')).toHaveAccessibleDescription(
+      expect.stringContaining('Too many sign-in attempts.'),
+    );
     // Nothing typed was wrong; the daemon asked the operator to wait.
     expect(screen.getByTestId('login-password')).toHaveAttribute('aria-invalid', 'false');
   });
 
   it('words a rate-limited refusal differently from a wrong password', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(429, { error: 'rateLimited' })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => rateLimited()),
+    );
     render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
     await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
     await userEvent.type(screen.getByTestId('login-password'), 'correct-horse-battery');
     await userEvent.click(screen.getByTestId('login-submit'));
 
-    const rateLimited = (await screen.findByTestId('login-error')).textContent;
+    const waitText = (await screen.findByTestId('login-error')).textContent;
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { error: 'invalid' })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => refused()),
+    );
     await userEvent.type(screen.getByTestId('login-password'), 'correct-horse-battery');
     await userEvent.click(screen.getByTestId('login-submit'));
 
-    await waitFor(() =>
-      expect(screen.getByTestId('login-error').textContent).not.toBe(rateLimited),
-    );
+    await waitFor(() => expect(screen.getByTestId('login-error').textContent).not.toBe(waitText));
   });
 
   it('does not call the daemon with an empty field', async () => {
@@ -164,7 +200,15 @@ describe('LoginPage', () => {
   it('says a recovery token is wrong', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(jsonResponse(400, { error: 'recoveryToken' })),
+      vi.fn().mockImplementation(async () =>
+        jsonResponse(400, {
+          code: 'invalid_input',
+          message: 'That recovery token is not valid.',
+          hint: 'Read it again from the token file.',
+          field: 'token',
+          requestId: 'req-recover',
+        }),
+      ),
     );
     render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
@@ -175,8 +219,12 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByTestId('recovery-submit'));
 
     expect(await screen.findByTestId('recovery-error')).toHaveTextContent(
-      'recovery token is not valid',
+      'That recovery token is not valid.',
     );
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent(
+      'Read it again from the token file.',
+    );
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-recover');
   });
 
   // The daemon only notices the trigger file when it is asked, so the open

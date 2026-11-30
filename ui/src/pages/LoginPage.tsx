@@ -1,12 +1,14 @@
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import { fetchSession, login, recover } from '@/lib/auth';
+import { failureOf } from '@/lib/failure';
 import { Alert } from '@/shared/Alert';
 import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
 import { Input } from '@/shared/Input';
 import { AuthCard, HostPath } from './AuthCard';
-import { asFailure, type FormFailure, useFailureMessage } from './authFailure';
+import { useLocalFailure } from './authFailure';
 
 /**
  * The sign-in form a claimed daemon shows instead of the shell, with the
@@ -62,21 +64,23 @@ function SignInForm({
   onForgot: () => void;
 }) {
   const { t } = useTranslation('pages');
-  const message = useFailureMessage();
+  const localFailure = useLocalFailure();
   const errorId = useId();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [failure, setFailure] = useState<FormFailure | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
-  // Only the two failures about what was typed mark the fields invalid; a
-  // daemon that is down or rate-limiting has nothing wrong with the input.
-  const invalid = failure === 'empty' || failure === 'invalid';
+  // Only the two failures about what was typed mark the fields invalid: an
+  // empty field and a refused pair. A daemon that is down or rate-limiting has
+  // nothing wrong with the input.
+  const code = failureOf(failure)?.code;
+  const invalid = code === 'invalid_input' || code === 'unauthenticated';
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!username || !password) {
-      setFailure('empty');
+      setFailure(localFailure('empty'));
       return;
     }
     setSubmitting(true);
@@ -84,7 +88,7 @@ function SignInForm({
     try {
       onAuthenticated((await login(username, password)) || username);
     } catch (error) {
-      setFailure(asFailure(error));
+      setFailure(error);
       // The password field is cleared on failure; the username is kept, since
       // retyping the half that was probably right is friction, not security.
       setPassword('');
@@ -143,11 +147,11 @@ function SignInForm({
         </div>
       ) : null}
 
-      {failure && (
+      {failure ? (
         <div id={errorId} className="mt-4" data-testid="login-error">
-          <Alert tone="error">{message(failure)}</Alert>
+          <ActionFailure error={failure} />
         </div>
-      )}
+      ) : null}
 
       <Button
         type="submit"
@@ -196,19 +200,24 @@ function RecoveryForm({
   onRecovered: () => void;
 }) {
   const { t } = useTranslation('pages');
-  const message = useFailureMessage();
+  const localFailure = useLocalFailure();
   const errorId = useId();
 
   const [token, setToken] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [failure, setFailure] = useState<FormFailure | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // The asking is what makes the daemon notice the trigger file, so a daemon
+  // that stops answering is shown here: the token will not appear until it does.
+  const [pollFailure, setPollFailure] = useState<unknown>(null);
   useEffect(() => {
     const timer = setInterval(() => {
-      // Only the asking matters; an unreachable daemon is the submit's problem.
-      fetchSession().catch(() => undefined);
+      fetchSession().then(
+        () => setPollFailure(null),
+        (error: unknown) => setPollFailure(error),
+      );
     }, RECOVERY_POLL_MS);
     return () => clearInterval(timer);
   }, []);
@@ -216,11 +225,11 @@ function RecoveryForm({
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!token || !password) {
-      setFailure('empty');
+      setFailure(localFailure('empty'));
       return;
     }
     if (password !== confirm) {
-      setFailure('mismatch');
+      setFailure(localFailure('mismatch'));
       return;
     }
     setSubmitting(true);
@@ -229,7 +238,7 @@ function RecoveryForm({
       await recover(token, password);
       onRecovered();
     } catch (error) {
-      setFailure(asFailure(error));
+      setFailure(error);
     } finally {
       setSubmitting(false);
     }
@@ -289,11 +298,15 @@ function RecoveryForm({
         </FormField>
       </div>
 
-      {failure && (
+      {failure ? (
         <div id={errorId} className="mt-4" data-testid="recovery-error">
-          <Alert tone="error">{message(failure)}</Alert>
+          <ActionFailure error={failure} />
         </div>
-      )}
+      ) : pollFailure ? (
+        <div className="mt-4" data-testid="recovery-poll-error">
+          <ActionFailure error={pollFailure} />
+        </div>
+      ) : null}
 
       <Button
         type="submit"

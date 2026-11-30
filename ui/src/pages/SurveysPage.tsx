@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import { CaptureCapabilityNotice } from '@/components/CaptureCapabilityNotice';
 import { SurveyCreateForm } from '@/components/SurveyCreateForm';
 import { SurveyDetail } from '@/components/SurveyDetail';
 import { SurveyImport } from '@/components/SurveyImport';
 import { SurveyList } from '@/components/SurveyList';
 import { surveyClient } from '@/lib/client';
-import { Alert } from '@/shared/Alert';
 import { Card } from '@/shared/Card';
 
 /**
@@ -60,9 +60,12 @@ export function SurveysPage() {
           different states here: the failure says so rather than showing an
           empty table that reads as "no surveys yet". */}
       {surveysQuery.isError ? (
-        <Alert tone="error" title={t('pages:surveys.notArriving')}>
-          {t('pages:surveys.surveyServiceSilent', { error: String(surveysQuery.error) })}
-        </Alert>
+        <ActionFailure
+          error={surveysQuery.error}
+          phrase={(message) => t('pages:surveys.surveyServiceSilent', { error: message })}
+          onRetry={() => surveysQuery.refetch()}
+          data-testid="surveys-error"
+        />
       ) : (
         <SurveyList
           surveys={surveys}

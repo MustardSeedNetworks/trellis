@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import { HeatmapLegend } from '@/components/HeatmapLegend';
 import { HeatmapSurface } from '@/components/HeatmapSurface';
 import { apLabel, PlacementLayer } from '@/components/PlacementLayer';
@@ -12,6 +13,7 @@ import type {
   GetHeatmapResponse,
 } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
+import { failureMessage } from '@/lib/failure';
 import { bytesToDataUrl } from '@/lib/format';
 import { BANDS, type Band, type PlanPoint, placedOnBand, TX_POWER } from '@/lib/placement';
 import { useTableLabels } from '@/lib/useTableLabels';
@@ -166,9 +168,10 @@ export function PredictionView({
         </div>
         {failed ? (
           <div data-testid="placement-error">
-            <Alert tone="error">
-              {t('pages:coverage.placementFailed', { error: ConnectError.from(failed).rawMessage })}
-            </Alert>
+            <ActionFailure
+              error={failed}
+              phrase={(message) => t('pages:coverage.placementFailed', { error: message })}
+            />
           </div>
         ) : null}
         {placements.length > 0 ? (
@@ -208,7 +211,10 @@ export function PredictionView({
         <SurfaceMessage
           error
           text={t('pages:coverage.surveyServiceSilent', {
-            error: String(planQuery.error ?? placementsQuery.error),
+            error: failureMessage(
+              planQuery.error ?? placementsQuery.error,
+              t('common:actionError.network'),
+            ),
           })}
         />
       );
@@ -222,7 +228,7 @@ export function PredictionView({
     if (heatmapError != null && ConnectError.from(heatmapError).code === Code.FailedPrecondition) {
       const text = placedOnBand(placements, band)
         ? t('pages:coverage.predictionRefused', {
-            reason: ConnectError.from(heatmapError).rawMessage,
+            reason: failureMessage(heatmapError, t('common:actionError.network')),
           })
         : t('pages:coverage.noPlacements', { band });
       return (
@@ -236,7 +242,9 @@ export function PredictionView({
       return (
         <SurfaceMessage
           error
-          text={t('pages:coverage.heatmapFailed', { error: String(heatmapError) })}
+          text={t('pages:coverage.heatmapFailed', {
+            error: failureMessage(heatmapError, t('common:actionError.network')),
+          })}
         />
       );
     }

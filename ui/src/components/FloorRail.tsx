@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import type { Floor } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
 import { useTableLabels } from '@/lib/useTableLabels';
-import { Alert } from '@/shared/Alert';
 import { Button } from '@/shared/Button';
 import { ConfirmDialog } from '@/shared/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@/shared/DataTable';
@@ -269,7 +269,7 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
 
       {error ? (
         <div id="floor-rail-error" data-testid="floor-rail-error">
-          <Alert tone="error">{String(error)}</Alert>
+          <ActionFailure error={error} />
         </div>
       ) : null}
 

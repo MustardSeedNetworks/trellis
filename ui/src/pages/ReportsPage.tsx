@@ -3,6 +3,7 @@ import { FileText } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
+import { ActionFailure } from '@/components/ActionFailure';
 import { surveyClient } from '@/lib/client';
 import {
   COVERAGE_METRIC_COPY,
@@ -22,7 +23,6 @@ import { FormField } from '@/shared/FormField';
 import { Input } from '@/shared/Input';
 import { SegmentedControl } from '@/shared/SegmentedControl';
 import { Select } from '@/shared/Select';
-import { useToast } from '@/ui/toastContext';
 
 /**
  * Reports — Form + wizard, in its single-screen form.
@@ -62,7 +62,6 @@ const DEFAULT_SECTIONS: Record<SectionKey, boolean> = {
 
 export function ReportsPage() {
   const { t } = useTranslation(['common', 'pages']);
-  const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   /* Resolved here rather than in a module constant: a constant would freeze
@@ -125,8 +124,6 @@ export function ReportsPage() {
       link.download = reportFilename(selected?.name ?? 'survey');
       link.click();
     },
-    onError: (error) =>
-      addToast(t('pages:reports.generateFailed', { error: String(error) }), 'error'),
   });
 
   if (surveys.length === 0 && !surveysQuery.isLoading) {
@@ -245,6 +242,12 @@ export function ReportsPage() {
         >
           {generate.isPending ? t('common:buttons.generating') : t('pages:reports.generate')}
         </Button>
+        <ActionFailure
+          className="mt-3"
+          error={generate.error}
+          phrase={(message) => t('pages:reports.generateFailed', { error: message })}
+          data-testid="report-error"
+        />
       </div>
     </Card>
   );

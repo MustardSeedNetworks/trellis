@@ -7,12 +7,14 @@
  */
 import { create } from '@bufbuild/protobuf';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureStatus } from '@/gen/trellis/survey/v1/survey_pb';
 import { CaptureStatusSchema, SurveySampleSchema } from '@/gen/trellis/survey/v1/survey_pb';
+import { connectFailure } from '@/test/connectFailure';
 import { CaptureSurface, SURFACE_HEIGHT, SURFACE_WIDTH } from './CaptureSurface';
 
 const capturePoint = vi.fn();
@@ -196,22 +198,41 @@ describe('CaptureSurface', () => {
 
   it('names a failed capture with the service message', async () => {
     capturePoint.mockRejectedValue(
-      new Error(
-        '[failed_precondition] capture: OS permission required to read network identifiers',
+      connectFailure(
+        'capture: OS permission required to read network identifiers',
+        Code.FailedPrecondition,
+        {
+          code: 'precondition',
+          hint: 'Grant location access, then capture again.',
+          requestId: 'req-cap',
+        },
       ),
     );
     renderSurface();
 
     fireEvent.click(screen.getByTestId('capture-surface'), { clientX: 10, clientY: 10, detail: 1 });
 
-    expect(await screen.findByText(/OS permission required/)).toBeInTheDocument();
+    const error = await screen.findByTestId('capture-error');
+    expect(error).toHaveTextContent('capture: OS permission required to read network identifiers');
+    expect(error).not.toHaveTextContent('[failed_precondition]');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent(
+      'Grant location access, then capture again.',
+    );
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-cap');
     expect(screen.queryAllByTestId('capture-pin')).toHaveLength(0);
   });
 
   it('names a failed read of the stored points', async () => {
-    listSamples.mockRejectedValue(new Error('[not_found] survey not found: svy-9'));
+    listSamples.mockRejectedValue(
+      connectFailure('survey not found: svy-9', Code.NotFound, {
+        code: 'not_found',
+        hint: 'Open the survey list and pick another.',
+        requestId: 'req-read',
+      }),
+    );
     renderSurface();
-    expect(await screen.findByText(/survey not found/)).toBeInTheDocument();
+    expect(await screen.findByTestId('capture-error')).toHaveTextContent('survey not found: svy-9');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-read');
   });
 
   it('captures from the keyboard at a cursor the arrow keys move', async () => {
@@ -294,25 +315,42 @@ describe('continuous capture', () => {
   // not in progress, permission — which is the same silence the walkStopped
   // reading exists to prevent.
   it('says why a walk refused to start', async () => {
-    startContinuousCapture.mockRejectedValue(new Error('capture: no Wi-Fi interface'));
+    startContinuousCapture.mockRejectedValue(
+      connectFailure('capture: no Wi-Fi interface', Code.FailedPrecondition, {
+        code: 'precondition',
+        hint: 'Plug in a Wi-Fi adapter.',
+        requestId: 'req-start',
+      }),
+    );
     renderSurface(true);
 
     fireEvent.click(screen.getByTestId('toggle-continuous'));
 
-    const status = await screen.findByTestId('capture-status');
-    await waitFor(() => expect(status).toHaveTextContent('no Wi-Fi interface'));
-    expect(status).toHaveClass('text-status-error');
+    expect(await screen.findByTestId('capture-error')).toHaveTextContent(
+      'capture: no Wi-Fi interface',
+    );
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Plug in a Wi-Fi adapter.');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-start');
   });
 
   it('says why a stop refused, and does not claim the walk is still going', async () => {
-    stopContinuousCapture.mockRejectedValue(new Error('survey is not in progress'));
+    stopContinuousCapture.mockRejectedValue(
+      connectFailure('survey is not in progress', Code.FailedPrecondition, {
+        code: 'precondition',
+        requestId: 'req-stop',
+      }),
+    );
     renderSurface(true, captureStatus());
 
     fireEvent.click(screen.getByTestId('toggle-continuous'));
 
-    const status = await screen.findByTestId('capture-status');
-    await waitFor(() => expect(status).toHaveTextContent('not in progress'));
-    expect(status).not.toHaveTextContent(/walking at/i);
+    expect(await screen.findByTestId('capture-error')).toHaveTextContent(
+      'survey is not in progress',
+    );
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-stop');
+    // The failure replaces the status line, so nothing still claims a walk.
+    expect(screen.queryByTestId('capture-status')).not.toBeInTheDocument();
+    expect(screen.queryByText(/walking at/i)).not.toBeInTheDocument();
   });
 
   it('offers no walk on a survey that is not in progress', () => {
@@ -417,14 +455,22 @@ describe('active measurement', () => {
   });
 
   it('names the reason a test failed rather than leaving the surface calm', async () => {
-    measureThroughput.mockRejectedValue(new Error('iperf3 is not installed'));
+    measureThroughput.mockRejectedValue(
+      connectFailure('iperf3 is not installed', Code.FailedPrecondition, {
+        code: 'precondition',
+        hint: 'Install iperf3 on the survey host.',
+        requestId: 'req-iperf',
+      }),
+    );
     renderSurface(true, undefined, '10.44.10.9');
 
     fireEvent.click(screen.getByTestId('measure-throughput'));
 
-    const status = await screen.findByTestId('capture-status');
-    expect(status).toHaveTextContent('iperf3 is not installed');
-    expect(status).toHaveClass('text-status-error');
+    expect(await screen.findByTestId('capture-error')).toHaveTextContent('iperf3 is not installed');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent(
+      'Install iperf3 on the survey host.',
+    );
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-iperf');
   });
 
   it('re-reads the points after a failed test, because one was stored for it', async () => {
@@ -442,7 +488,9 @@ describe('active measurement', () => {
         }),
       ],
     });
-    measureThroughput.mockRejectedValue(new Error('connection refused'));
+    measureThroughput.mockRejectedValue(
+      connectFailure('connection refused', Code.Unavailable, { code: 'unavailable' }),
+    );
     renderSurface(true, undefined, '10.44.10.9');
 
     fireEvent.click(screen.getByTestId('measure-throughput'));

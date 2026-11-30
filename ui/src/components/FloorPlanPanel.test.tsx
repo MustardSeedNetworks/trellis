@@ -3,10 +3,12 @@
  * a pixel distance into a metre. Both reach the service or neither means
  * anything, so those are what these pin.
  */
+import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { connectFailure } from '@/test/connectFailure';
 import { FloorPlanPanel } from './FloorPlanPanel';
 
 const setFloorPlan = vi.fn();
@@ -113,7 +115,13 @@ describe('FloorPlanPanel', () => {
   });
 
   it('links a refused calibration to the distance field', async () => {
-    calibrateFloorPlan.mockRejectedValue(new Error('the two points are the same point'));
+    calibrateFloorPlan.mockRejectedValue(
+      connectFailure('the two points are the same point', Code.InvalidArgument, {
+        code: 'invalid_input',
+        hint: 'Mark two different points.',
+        requestId: 'req-cal',
+      }),
+    );
     renderPanel(true);
 
     const surface = await screen.findByTestId('calibration-surface');
@@ -138,9 +146,11 @@ describe('FloorPlanPanel', () => {
 
     await waitFor(() =>
       expect(screen.getByTestId('calibration-metres')).toHaveAccessibleDescription(
-        /the two points are the same point/,
+        expect.stringContaining('the two points are the same point'),
       ),
     );
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Mark two different points.');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-cal');
   });
 
   it('says a plan is uncalibrated rather than implying a scale nobody set', async () => {
@@ -167,23 +177,29 @@ describe('FloorPlanPanel', () => {
   });
 
   it('names a rejected upload rather than leaving the panel calm', async () => {
-    setFloorPlan.mockRejectedValue(new Error('floor plan is not a PNG or JPEG image'));
+    setFloorPlan.mockRejectedValue(
+      connectFailure('floor plan is not a PNG or JPEG image', Code.InvalidArgument, {
+        code: 'invalid_input',
+        hint: 'Upload a PNG or JPEG.',
+        requestId: 'req-img',
+      }),
+    );
     renderPanel();
 
     const file = new File([new Uint8Array([1])], 'notes.txt', { type: 'text/plain' });
     fireEvent.change(screen.getByTestId('floor-plan-input'), { target: { files: [file] } });
 
-    const status = await screen.findByTestId('floor-plan-status');
-    expect(status).toHaveTextContent('not a PNG or JPEG image');
-    expect(status).toHaveClass('text-status-error-strong');
-    /* The refusal has to be ANNOUNCED, not merely coloured. The live region is
-       asserted on the element itself and unconditionally — a role that appears
-       with the error is announced unreliably, because a screen reader has to
-       be watching the region before the text changes. */
-    expect(status).toHaveAttribute('aria-live', 'polite');
+    const error = await screen.findByTestId('floor-plan-error');
+    expect(error).toHaveTextContent('floor plan is not a PNG or JPEG image');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Upload a PNG or JPEG.');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-img');
+    // The refusal is announced, not merely coloured: the alert is a live region.
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    // The status line does not carry the failure.
+    expect(screen.getByTestId('floor-plan-status')).not.toHaveTextContent('PNG or JPEG');
     // And linked to the control that caused it, so it is heard on return too.
     expect(screen.getByTestId('upload-floor-plan')).toHaveAccessibleDescription(
-      /not a PNG or JPEG image/,
+      expect.stringContaining('not a PNG or JPEG image'),
     );
     // An ordinary refusal gets no hint: there is nothing to explain beyond
     // "that was not an image".
@@ -195,9 +211,11 @@ describe('FloorPlanPanel', () => {
   // differently-sized one would move every measured point.
   it('explains a plan refused because it would strand the measurements', async () => {
     setFloorPlan.mockRejectedValue(
-      new Error(
+      connectFailure(
         'replacing the floor plan would strand the measurements taken on it: ' +
           '3 measurements on this floor were taken against a 800x600 plan, not 1024x768',
+        Code.FailedPrecondition,
+        { code: 'precondition', requestId: 'req-strand' },
       ),
     );
     renderPanel();
@@ -205,10 +223,11 @@ describe('FloorPlanPanel', () => {
     const file = new File([new Uint8Array([1])], 'plan.png', { type: 'image/png' });
     fireEvent.change(screen.getByTestId('floor-plan-input'), { target: { files: [file] } });
 
-    const status = await screen.findByTestId('floor-plan-status');
+    const error = await screen.findByTestId('floor-plan-error');
     // The server says how much is at stake; three points is a different
     // decision from three hundred.
-    expect(status).toHaveTextContent('3 measurements');
+    expect(error).toHaveTextContent('3 measurements');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-strand');
     const hint = await screen.findByTestId('floor-plan-stranded-hint');
     expect(hint).toHaveTextContent(/same dimensions/i);
     expect(hint).toHaveTextContent(/delete the measurements/i);
@@ -219,7 +238,11 @@ describe('FloorPlanPanel', () => {
   // floor is the fix, not an apology.
   it('puts the refused plan on a new floor without asking for the file again', async () => {
     setFloorPlan.mockRejectedValueOnce(
-      new Error('replacing the floor plan would strand the measurements taken on it: 3 …'),
+      connectFailure(
+        'replacing the floor plan would strand the measurements taken on it: 3 …',
+        Code.FailedPrecondition,
+        { code: 'precondition', requestId: 'req-strand' },
+      ),
     );
     renderPanel();
 
@@ -243,20 +266,35 @@ describe('FloorPlanPanel', () => {
   });
 
   it('offers the new-floor route only on the refusal that has one', async () => {
+    setFloorPlan.mockRejectedValue(
+      connectFailure('floor plan is not a PNG or JPEG image', Code.InvalidArgument, {
+        code: 'invalid_input',
+      }),
+    );
     renderPanel();
 
     const file = new File([new Uint8Array([1])], 'notes.txt', { type: 'text/plain' });
     fireEvent.change(screen.getByTestId('floor-plan-input'), { target: { files: [file] } });
 
-    await screen.findByTestId('floor-plan-status');
+    await screen.findByTestId('floor-plan-error');
     expect(screen.queryByTestId('strand-new-floor')).toBeNull();
   });
 
   it('keeps the offer and the bytes when the new floor cannot be made', async () => {
     setFloorPlan.mockRejectedValueOnce(
-      new Error('replacing the floor plan would strand the measurements taken on it: 3 …'),
+      connectFailure(
+        'replacing the floor plan would strand the measurements taken on it: 3 …',
+        Code.FailedPrecondition,
+        { code: 'precondition', requestId: 'req-strand' },
+      ),
     );
-    createFloor.mockRejectedValueOnce(new Error('[unavailable] the daemon went away'));
+    createFloor.mockRejectedValueOnce(
+      connectFailure('the daemon went away', Code.Unavailable, {
+        code: 'unavailable',
+        hint: 'Start the daemon again.',
+        requestId: 'req-floor',
+      }),
+    );
     renderPanel();
 
     const file = new File([new Uint8Array([1, 2, 3])], 'ninth.png', { type: 'image/png' });
@@ -268,11 +306,13 @@ describe('FloorPlanPanel', () => {
 
     // What just went wrong, not the refusal that is still standing behind it.
     await waitFor(() =>
-      expect(screen.getByTestId('floor-plan-status')).toHaveTextContent('the daemon went away'),
+      expect(screen.getByTestId('floor-plan-error')).toHaveTextContent('the daemon went away'),
     );
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Start the daemon again.');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-floor');
     // The name field owns this failure now; the upload's refusal is not shown.
     expect(screen.getByTestId('strand-new-floor-name')).toHaveAccessibleDescription(
-      /the daemon went away/,
+      expect.stringContaining('the daemon went away'),
     );
     expect(screen.getByTestId('upload-floor-plan')).not.toHaveAttribute('aria-describedby');
     // And the offer survives with the file already chosen: making the operator

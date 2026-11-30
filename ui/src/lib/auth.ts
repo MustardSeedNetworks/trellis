@@ -1,3 +1,10 @@
+import {
+  type ApiError,
+  apiErrorFromBody,
+  responseToApiError,
+  toApiError,
+} from '@mustardseednetworks/auth-ui/errors';
+
 /**
  * The operator's session with trellisd.
  *
@@ -66,14 +73,40 @@ interface SessionResponse {
 }
 
 /**
- * DaemonUnreachableError is a probe that got no session answer: the request
- * failed, or the reply was not one the daemon sends. It is not an
+ * AuthError is a refusal or a fault the daemon answered with, in the fleet's
+ * error shape: its sentence, the next step, the field at fault and the request
+ * ID that finds the cause in the daemon's log. It is an ApiError, so
+ * toApiError passes it through as it is. A fetch that got no response is one
+ * too, with the code "network".
+ */
+export class AuthError extends Error implements ApiError {
+  readonly code: ApiError['code'];
+  readonly hint?: string;
+  readonly field?: string;
+  readonly requestId?: string;
+  readonly retryAfter?: number;
+  readonly status?: number;
+
+  constructor(failure: ApiError) {
+    super(failure.message);
+    this.name = 'AuthError';
+    this.code = failure.code;
+    this.hint = failure.hint;
+    this.field = failure.field;
+    this.requestId = failure.requestId;
+    this.retryAfter = failure.retryAfter;
+    this.status = failure.status;
+  }
+}
+
+/**
+ * DaemonUnreachableError is a probe that got no response at all. It is not an
  * authentication answer, so callers must not treat it as one in either
  * direction.
  */
-export class DaemonUnreachableError extends Error {
+export class DaemonUnreachableError extends AuthError {
   constructor() {
-    super('daemon unreachable');
+    super({ code: 'network', message: 'Could not reach the daemon.' });
     this.name = 'DaemonUnreachableError';
   }
 }
@@ -98,18 +131,25 @@ function toSession(body: SessionResponse): Session {
 
 /**
  * fetchSession asks the daemon which screen to show. It rejects with
- * DaemonUnreachableError when there is no session answer to be had.
+ * DaemonUnreachableError when there is no response at all, and with AuthError
+ * when the daemon answered with a fault: a daemon that is up and failing is a
+ * different problem, with a different next step, from one that is down.
  */
 export async function fetchSession(): Promise<Session> {
-  let body: SessionResponse;
+  let response: Response;
   try {
-    const response = await fetch(SESSION_URL, { credentials: 'same-origin' });
-    if (!response.ok) {
-      throw new DaemonUnreachableError();
-    }
-    body = (await response.json()) as SessionResponse;
+    response = await fetch(SESSION_URL, { credentials: 'same-origin' });
   } catch {
     throw new DaemonUnreachableError();
+  }
+  if (!response.ok) {
+    throw new AuthError(await responseToApiError(response));
+  }
+  let body: SessionResponse;
+  try {
+    body = (await response.json()) as SessionResponse;
+  } catch {
+    throw new AuthError(apiErrorFromBody(response.status, undefined, response.headers));
   }
   csrfToken = body.csrfToken ?? '';
   return toSession(body);
@@ -143,12 +183,13 @@ export function refreshSession(): Promise<boolean> {
 }
 
 async function renew(): Promise<boolean> {
-  let response: Response;
-  try {
-    response = await fetch(REFRESH_URL, { method: 'POST', credentials: 'same-origin' });
-  } catch {
+  const response = await fetch(REFRESH_URL, { method: 'POST', credentials: 'same-origin' }).catch(
+    (error: unknown) => toApiError(error),
+  );
+  if (!(response instanceof Response)) {
     // An unreachable daemon has not refused the session; as in AuthGate, the
-    // page's own error state says what is wrong, not a sign-in form.
+    // RPC's own failure, which the page shows, says what is wrong, not a
+    // sign-in form.
     return false;
   }
   if (response.ok) {
@@ -162,54 +203,7 @@ async function renew(): Promise<boolean> {
   return false;
 }
 
-/**
- * Why the daemon refused a setup, login or recovery. These are the machine
- * reasons it sends; the forms word them.
- */
-export type AuthFailure =
-  | 'invalid'
-  | 'rateLimited'
-  | 'unavailable'
-  | 'setupCode'
-  | 'setupCodeExpired'
-  | 'claimed'
-  | 'username'
-  | 'tooShort'
-  | 'tooLong'
-  | 'tooWeak'
-  | 'recoveryToken';
-
-const FAILURES: ReadonlySet<string> = new Set<AuthFailure>([
-  'invalid',
-  'rateLimited',
-  'unavailable',
-  'setupCode',
-  'setupCodeExpired',
-  'claimed',
-  'username',
-  'tooShort',
-  'tooLong',
-  'tooWeak',
-  'recoveryToken',
-]);
-
-function isFailure(value: unknown): value is AuthFailure {
-  return typeof value === 'string' && FAILURES.has(value);
-}
-
-export class AuthError extends Error {
-  // Declared rather than a constructor parameter property: tsconfig sets
-  // erasableSyntaxOnly, which refuses syntax that emits runtime code.
-  readonly reason: AuthFailure;
-
-  constructor(reason: AuthFailure) {
-    super(reason);
-    this.name = 'AuthError';
-    this.reason = reason;
-  }
-}
-
-/** send posts body to url, throwing AuthError with the daemon's reason. */
+/** send posts body to url, throwing AuthError with the daemon's answer. */
 async function send(url: string, body: object): Promise<Response> {
   let response: Response;
   try {
@@ -219,22 +213,13 @@ async function send(url: string, body: object): Promise<Response> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-  } catch {
-    throw new AuthError('unavailable');
+  } catch (error) {
+    throw new AuthError(toApiError(error));
   }
-  if (response.ok) {
-    return response;
+  if (!response.ok) {
+    throw new AuthError(await responseToApiError(response));
   }
-  if (response.status === 429) {
-    throw new AuthError('rateLimited');
-  }
-  let reason: unknown;
-  try {
-    reason = ((await response.json()) as { error?: unknown }).error;
-  } catch {
-    reason = undefined;
-  }
-  throw new AuthError(isFailure(reason) ? reason : 'unavailable');
+  return response;
 }
 
 /** readIssued keeps the CSRF token a new session came with. */
@@ -271,16 +256,13 @@ export class LogoutError extends Error {
 }
 
 async function postLogout(): Promise<boolean> {
-  try {
-    const response = await fetch(LOGOUT_URL, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {},
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
+  const response = await fetch(LOGOUT_URL, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {},
+  }).catch((error: unknown) => toApiError(error));
+  // No response is an unconfirmed sign-out, which logout reports.
+  return response instanceof Response && response.ok;
 }
 
 /**

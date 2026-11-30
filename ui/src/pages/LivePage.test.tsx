@@ -3,11 +3,13 @@
  * it reaches from a given airspace — a table that renders every row and calls
  * every one of them healthy would look identical and be worthless.
  */
+import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { connectFailure } from '@/test/connectFailure';
 import { LivePage } from './LivePage';
 
 const scan = vi.fn();
@@ -162,7 +164,11 @@ describe('LivePage', () => {
   });
 
   it('surfaces a scan failure instead of an empty airspace', async () => {
-    scan.mockRejectedValue(new Error('no Wi-Fi capture backend configured'));
+    scan.mockRejectedValue(
+      connectFailure('no Wi-Fi capture backend configured', Code.FailedPrecondition, {
+        code: 'precondition',
+      }),
+    );
     renderPage();
 
     expect(await screen.findByText('The scan failed')).toBeInTheDocument();

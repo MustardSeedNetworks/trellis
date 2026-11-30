@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
 import { PlanCalibrator } from '@/components/PlanCalibrator';
 import { surveyClient } from '@/lib/client';
+import { failureOf } from '@/lib/failure';
 import { bytesToDataUrl } from '@/lib/format';
 import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
@@ -149,12 +151,11 @@ export function FloorPlanPanel({
   // explaining rather than only reporting: a plan of different dimensions over
   // a floor that already holds measurements is refused, because every stored
   // point is a pixel coordinate on the plan it was walked against.
-  const stranded =
-    uploadMutation.error !== null && /strand the measurements/i.test(String(uploadMutation.error));
-  // Each control points at the status line only while it reports that control's
-  // own failure.
+  // The daemon refuses an upload as a precondition only for that reason.
+  const stranded = failureOf(uploadMutation.error)?.code === 'precondition';
+  // Each control points at the failure only while it is that control's own.
   const describedByFailure = (failure: Error | null) =>
-    failure !== null && failure === error ? 'floor-plan-status' : undefined;
+    failure !== null && failure === error ? 'floor-plan-error' : undefined;
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="floor-plan-title">
@@ -192,34 +193,36 @@ export function FloorPlanPanel({
         />
       ) : null}
 
-      {/* The live region is unconditional, and so is its politeness. A role
-          that appeared only with the error would be announced unreliably: a
-          screen reader has to be watching the region BEFORE its text changes.
-          The calibration result is worth hearing for the same reason the
-          refusal is — both are the answer to something the operator just did. */}
+      {/* The live region is unconditional, and so is its politeness: a screen
+          reader has to be watching the region BEFORE its text changes, and the
+          calibration result is the answer to something the operator just did.
+          A refusal is announced by the alert below it. */}
       <p
         id="floor-plan-status"
         aria-live="polite"
-        className={`text-sm ${error ? 'text-status-error-strong' : 'text-text-secondary'}`}
+        className="text-sm text-text-secondary"
         data-testid="floor-plan-status"
       >
-        {error
-          ? String(error)
-          : !hasPlan
-            ? t('pages:surveys.noPlan')
-            : scaleM > 0
-              ? // The width the plan is across is the figure a person can check
-                // against a building; the metres-per-pixel alone is not. It is
-                // withheld until the plan's dimensions have arrived rather than
-                // printed as 0.0 m in the meantime.
-                width > 0
-                ? t('pages:surveys.calibrated', {
-                    scale: scaleM.toFixed(3),
-                    across: (scaleM * width).toFixed(1),
-                  })
-                : t('pages:surveys.calibratedScaleOnly', { scale: scaleM.toFixed(3) })
-              : t('pages:surveys.uncalibrated')}
+        {!hasPlan
+          ? t('pages:surveys.noPlan')
+          : scaleM > 0
+            ? // The width the plan is across is the figure a person can check
+              // against a building; the metres-per-pixel alone is not. It is
+              // withheld until the plan's dimensions have arrived rather than
+              // printed as 0.0 m in the meantime.
+              width > 0
+              ? t('pages:surveys.calibrated', {
+                  scale: scaleM.toFixed(3),
+                  across: (scaleM * width).toFixed(1),
+                })
+              : t('pages:surveys.calibratedScaleOnly', { scale: scaleM.toFixed(3) })
+            : t('pages:surveys.uncalibrated')}
       </p>
+      {error ? (
+        <div id="floor-plan-error" data-testid="floor-plan-error">
+          <ActionFailure error={error} />
+        </div>
+      ) : null}
 
       {stranded ? (
         <>

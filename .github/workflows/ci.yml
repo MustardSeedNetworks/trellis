@@ -366,7 +366,7 @@ jobs:
       # the pin, re-copy with `python3 scripts/ui_shared.py
       # copy .` from a .github checkout at the new pin.
       - name: Shared UI copies match the canonical set
-        uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@8ba0f06d1f6ac78cd2b19c2ec22af92cb3c38459 # .github#315
+        uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@777e544683ba166ea1ffd16c1117e1bda5315719 # .github#333 (ActionError, types fixed)
 
       - name: Enforce customer-facing vocabulary policy
         run: python3 scripts/check-banned-vocabulary.py
@@ -889,10 +889,24 @@ jobs:
   # of .github@main (a canonical change there reaches this repo only when this
   # pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@8ba0f06d1f6ac78cd2b19c2ec22af92cb3c38459 # .github#315
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@777e544683ba166ea1ffd16c1117e1bda5315719 # .github#333 (ActionError, types fixed)
     permissions:
       contents: read
       id-token: write
+
+  # Error handling that tells the operator nothing (foundation ADR 0006): empty
+  # and opaque catches, String(err), toast-only failures in the UI, and a Go
+  # 5xx written without its cause logged. Strict: trellis burned its findings
+  # to zero when it adopted ActionError (UI-TRL-20), so any new one fails.
+  actionable-errors:
+    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@777e544683ba166ea1ffd16c1117e1bda5315719 # .github#330 + #333
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      ui-dir: ui/src
+      go-dir: internal
+      strict: true
 
   # ===========================================================================
   # Windows installer and service
@@ -1020,6 +1034,7 @@ jobs:
       - semgrep
       - dependency-review
       - ci-conformance
+      - actionable-errors
       - codeql-alert-gate
       - docs-quality
       - build

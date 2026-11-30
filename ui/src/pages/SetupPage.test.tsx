@@ -60,33 +60,94 @@ describe('SetupPage', () => {
   });
 
   it.each([
-    ['setupCode', 'does not match the one in the file'],
-    ['tooWeak', 'too easy to guess'],
-    ['tooShort', 'at least 12 characters'],
-    ['claimed', 'already set up'],
-  ])('words the %s refusal', async (reason, text) => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(400, { error: reason })));
+    [
+      'a wrong setup code',
+      400,
+      {
+        code: 'invalid_input',
+        message: 'That setup code does not match the one in the file.',
+        hint: 'Read it again from the setup file.',
+        field: 'code',
+        requestId: 'req-code',
+      },
+    ],
+    [
+      'a weak password',
+      400,
+      {
+        code: 'invalid_input',
+        message: 'That password is too easy to guess.',
+        hint: 'Use a longer passphrase.',
+        field: 'password',
+        requestId: 'req-weak',
+      },
+    ],
+    [
+      'a claimed daemon',
+      409,
+      {
+        code: 'conflict',
+        message: 'This daemon is already set up.',
+        hint: 'Sign in instead.',
+        requestId: 'req-claimed',
+      },
+    ],
+  ])('shows the daemon message, hint and request id for %s', async (_, status, body) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => jsonResponse(status, body)),
+    );
     render(<SetupPage setupCodePath={CODE_PATH} onAuthenticated={vi.fn()} />);
 
     await fill('ABCD', 'surveyor', 'a-long-passphrase');
 
-    expect(await screen.findByTestId('setup-error')).toHaveTextContent(text);
+    expect(await screen.findByTestId('setup-error')).toHaveTextContent(body.message);
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent(body.hint);
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent(body.requestId);
+    // The code is only dropped when the daemon says it is dead.
+    expect(screen.getByTestId('setup-code')).toHaveValue('ABCD');
   });
 
   // The daemon replaced an expired code in the same file; the typed one is dead.
-  it('clears an expired code and says a new one is in the file', async () => {
+  it('clears an expired code and shows the daemon message that a new one is in the file', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(jsonResponse(400, { error: 'setupCodeExpired' })),
+      vi.fn().mockImplementation(async () =>
+        jsonResponse(422, {
+          code: 'precondition',
+          message: 'That setup code expired.',
+          hint: 'A new one is in the same file.',
+          field: 'code',
+          requestId: 'req-expired',
+        }),
+      ),
     );
     render(<SetupPage setupCodePath={CODE_PATH} onAuthenticated={vi.fn()} />);
 
     await fill('OLD-CODE', 'surveyor', 'a-long-passphrase');
 
-    expect(await screen.findByTestId('setup-error')).toHaveTextContent(
-      'new one is in the same file',
+    expect(await screen.findByTestId('setup-error')).toHaveTextContent('That setup code expired.');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent(
+      'A new one is in the same file.',
     );
     expect(screen.getByTestId('setup-code')).toHaveValue('');
     expect(screen.getByTestId('setup-username')).toHaveValue('surveyor');
+  });
+
+  it('keeps the code when a precondition refusal is about another field', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation(async () =>
+          jsonResponse(422, { code: 'precondition', message: 'Not yet.', field: 'password' }),
+        ),
+    );
+    render(<SetupPage setupCodePath={CODE_PATH} onAuthenticated={vi.fn()} />);
+
+    await fill('KEEP-ME', 'surveyor', 'a-long-passphrase');
+
+    expect(await screen.findByTestId('setup-error')).toHaveTextContent('Not yet.');
+    expect(screen.getByTestId('setup-code')).toHaveValue('KEEP-ME');
   });
 });

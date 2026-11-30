@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
@@ -76,7 +78,7 @@ func newClaimedFixture(t *testing.T) *fixture {
 
 func startGate(t *testing.T, dataDir string, store *credstore.Store) *fixture {
 	t.Helper()
-	g, err := auth.NewGate(dataDir, store, testTrust(t))
+	g, err := auth.NewGate(dataDir, store, testTrust(t), "")
 	if err != nil {
 		t.Fatalf("NewGate: %v", err)
 	}
@@ -220,16 +222,22 @@ func cookieByName(s session, name string) session {
 	return session{cookies: kept}
 }
 
-// errorReason reads the machine reason of a refusal.
-func errorReason(t *testing.T, rec *httptest.ResponseRecorder) string {
+// refusal reads a refusal in the fleet's error shape, failing the test when
+// it lacks what every refusal owes the operator: a sentence, a next step and
+// the request ID that finds its log line.
+func refusal(t *testing.T, rec *httptest.ResponseRecorder) apierr.Body {
 	t.Helper()
-	var out struct {
-		Error string `json:"error"`
-	}
+	var out apierr.Body
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatalf("refusal body %q: %v", rec.Body, err)
 	}
-	return out.Error
+	if out.Message == "" || out.Hint == "" || out.RequestID == "" {
+		t.Errorf("refusal %q lacks a message, a next step or a request ID", rec.Body)
+	}
+	if got := rec.Header().Get("X-Request-ID"); got != out.RequestID {
+		t.Errorf("X-Request-ID %q, body requestId %q: want the same ID", got, out.RequestID)
+	}
+	return out
 }
 
 // readFile returns a file's contents, failing the test when it is unreadable.
