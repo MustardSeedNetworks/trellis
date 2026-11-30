@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
+	"github.com/MustardSeedNetworks/trellis/internal/rpcerr"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
@@ -121,7 +123,7 @@ func call(t *testing.T, g *auth.Gate, h http.Header, streamType connect.StreamTy
 	t.Helper()
 
 	spec := connect.Spec{StreamType: streamType, Procedure: testProcedure}
-	rpc := connect.NewServer(g.Interceptor())
+	rpc := connect.NewServer(rpcerr.Interceptor(slog.New(slog.DiscardHandler)), g.Interceptor())
 	rpc.Register(connect.Method{
 		Spec: spec,
 		Handler: func(_ context.Context, _ connect.Spec, stream connect.ServerStream) error {

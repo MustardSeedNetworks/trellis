@@ -271,7 +271,7 @@ func TestPerAPRequestsRefuseWhatTheyCannotAnswer(t *testing.T) {
 		_, err := handler.GetHeatmap(ctx, &surveyv1.GetHeatmapRequest{
 			SurveyId: id, Metric: tc.metric, Bssid: &bssid,
 		})
-		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		if wireCode(err) != connect.CodeInvalidArgument {
 			t.Errorf("GetHeatmap %s: err = %v, want InvalidArgument", tc.name, err)
 		}
 		// Refused because nobody heard it, not because an empty floor happens
@@ -285,7 +285,7 @@ func TestPerAPRequestsRefuseWhatTheyCannotAnswer(t *testing.T) {
 		_, err := handler.GetCoverage(ctx, &surveyv1.GetCoverageRequest{
 			SurveyId: id, Bssid: &bssid,
 		})
-		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		if wireCode(err) != connect.CodeInvalidArgument {
 			t.Errorf("GetCoverage(bssid=%q): err = %v, want InvalidArgument", bssid, err)
 		}
 		if !errors.Is(err, survey.ErrBSSIDNotHeard) {

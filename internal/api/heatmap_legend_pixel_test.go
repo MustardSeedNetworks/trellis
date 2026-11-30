@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"image/color"
 	"image/png"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/MustardSeedNetworks/trellis/internal/rpcerr"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
@@ -42,7 +45,7 @@ func TestLegendSwatchIsTheColourOnTheMap(t *testing.T) {
 	mgr := mustManager(t, t.TempDir(), nil, nil, nil, nil)
 	handler := api.NewSurveyServiceHandler(mgr)
 
-	rpc := connect.NewServer()
+	rpc := connect.NewServer(rpcerr.Interceptor(slog.New(slog.DiscardHandler)))
 	surveyv1connect.RegisterSurveyServiceHandler(rpc, handler)
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, rpc)

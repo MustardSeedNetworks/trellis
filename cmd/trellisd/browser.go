@@ -22,10 +22,7 @@ import (
 // exe is taken as reported, not resolved: a shell symlink into the bundle is a
 // CLI start, and resolving it would make it look like a Finder launch.
 func bundleLaunchURL(exe string, addr net.Addr) (string, bool) {
-	macOS := filepath.Dir(exe)
-	contents := filepath.Dir(macOS)
-	if filepath.Base(macOS) != "MacOS" || filepath.Base(contents) != "Contents" ||
-		!strings.HasSuffix(filepath.Dir(contents), ".app") {
+	if !inAppBundle(exe) {
 		return "", false
 	}
 
@@ -41,4 +38,13 @@ func bundleLaunchURL(exe string, addr net.Addr) (string, bool) {
 	}
 	u := url.URL{Scheme: "https", Host: net.JoinHostPort(ip.String(), strconv.Itoa(tcp.Port)), Path: "/"}
 	return u.String(), true
+}
+
+// inAppBundle reports whether exe is the daemon inside a macOS application
+// bundle, which is a launch with no terminal to print to.
+func inAppBundle(exe string) bool {
+	macOS := filepath.Dir(exe)
+	contents := filepath.Dir(macOS)
+	return filepath.Base(macOS) == "MacOS" && filepath.Base(contents) == "Contents" &&
+		strings.HasSuffix(filepath.Dir(contents), ".app")
 }

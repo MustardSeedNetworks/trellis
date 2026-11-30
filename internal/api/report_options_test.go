@@ -5,7 +5,7 @@ package api
 import (
 	"testing"
 
-	"connectrpc.com/connect/v2"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
 )
 
@@ -71,8 +71,8 @@ func TestReportOptions(t *testing.T) {
 		t.Parallel()
 		_, err := reportOptions(&surveyv1.ReportOptions{Metric: "throughput"})
 
-		if connect.CodeOf(err) != connect.CodeInvalidArgument {
-			t.Errorf("err = %v, want InvalidArgument", err)
+		if e, ok := apierr.As(err); !ok || e.Code != apierr.InvalidInput || e.Field != "metric" {
+			t.Errorf("err = %v, want invalid_input on metric", err)
 		}
 	})
 }

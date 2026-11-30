@@ -3,7 +3,6 @@ package survey
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -204,7 +203,7 @@ func (m *Manager) StartSurvey(id string) error {
 	}
 
 	if survey.Status == StatusInProgress {
-		return errors.New("survey already in progress")
+		return fmt.Errorf("%w: %s", ErrAlreadyInProgress, id)
 	}
 
 	survey.Status = StatusInProgress
@@ -344,7 +343,7 @@ func (m *Manager) appendSamples(id string, samples []*SamplePoint) error {
 	}
 	floor := survey.GetActiveFloor()
 	if floor == nil {
-		return fmt.Errorf("no active floor set for survey: %s", id)
+		return fmt.Errorf("%w: %s", ErrNoActiveFloor, id)
 	}
 
 	now := time.Now()

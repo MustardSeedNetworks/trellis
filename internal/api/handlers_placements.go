@@ -4,9 +4,6 @@ package api
 
 import (
 	"context"
-	"errors"
-
-	"connectrpc.com/connect/v2"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
@@ -37,7 +34,7 @@ func (h *SurveyServiceHandler) CreateAPPlacement(
 	}
 	ap, err := h.manager.AddAPPlacement(svy.ID, floor.ID, fromAPPlacementEdit(req.GetPlacement()))
 	if err != nil {
-		return nil, placementError(err)
+		return nil, toAPIError(err)
 	}
 	return &surveyv1.CreateAPPlacementResponse{Placement: toAPPlacement(ap)}, nil
 }
@@ -49,7 +46,7 @@ func (h *SurveyServiceHandler) UpdateAPPlacement(
 ) (*surveyv1.UpdateAPPlacementResponse, error) {
 	placementID := req.GetPlacementId()
 	if placementID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "placement_id is required")
+		return nil, missing("placement_id")
 	}
 	svy, floor, err := h.floorFor(req.GetSurveyId(), req.GetFloorId())
 	if err != nil {
@@ -58,7 +55,7 @@ func (h *SurveyServiceHandler) UpdateAPPlacement(
 	ap, err := h.manager.UpdateAPPlacement(svy.ID, floor.ID, placementID,
 		fromAPPlacementEdit(req.GetPlacement()))
 	if err != nil {
-		return nil, placementError(err)
+		return nil, toAPIError(err)
 	}
 	return &surveyv1.UpdateAPPlacementResponse{Placement: toAPPlacement(ap)}, nil
 }
@@ -70,7 +67,7 @@ func (h *SurveyServiceHandler) DeleteAPPlacement(
 ) (*surveyv1.DeleteAPPlacementResponse, error) {
 	placementID := req.GetPlacementId()
 	if placementID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "placement_id is required")
+		return nil, missing("placement_id")
 	}
 	svy, floor, err := h.floorFor(req.GetSurveyId(), req.GetFloorId())
 	if err != nil {
@@ -78,32 +75,11 @@ func (h *SurveyServiceHandler) DeleteAPPlacement(
 	}
 	remaining, err := h.manager.DeleteAPPlacement(svy.ID, floor.ID, placementID)
 	if err != nil {
-		return nil, placementError(err)
+		return nil, toAPIError(err)
 	}
 	return &surveyv1.DeleteAPPlacementResponse{
 		Placements: toAPPlacements(remaining),
 	}, nil
-}
-
-// placementError maps a placement failure onto a code that says whose problem
-// it is. A floor with no plan has nowhere to put an AP, which is a fact about
-// the floor; a position off the plan, an unknown band or an impossible power is
-// the request's.
-func placementError(err error) error {
-	switch {
-	case errors.Is(err, survey.ErrSurveyNotFound),
-		errors.Is(err, survey.ErrFloorNotFound),
-		errors.Is(err, survey.ErrPlacementNotFound):
-		return connect.NewError(connect.CodeNotFound, err.Error()).WithCause(err)
-	case errors.Is(err, survey.ErrNoFloorPlan):
-		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
-	case errors.Is(err, survey.ErrPlacementOffPlan),
-		errors.Is(err, survey.ErrUnknownBand),
-		errors.Is(err, survey.ErrTxPowerRange):
-		return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
-	default:
-		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
-	}
 }
 
 func fromAPPlacementEdit(in *surveyv1.APPlacementEdit) survey.APPlacementEdit {

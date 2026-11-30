@@ -123,7 +123,7 @@ func TestGenerateReport_RefusesAMetricWithNoDeadZoneRule(t *testing.T) {
 			SurveyId: id, Options: &surveyv1.ReportOptions{Metric: "throughput"},
 		})
 
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if wireCode(err) != connect.CodeInvalidArgument {
 		t.Errorf("err = %v, want InvalidArgument", err)
 	}
 }

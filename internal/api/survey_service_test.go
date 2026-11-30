@@ -11,10 +11,13 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/trellis/internal/rpcerr"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
@@ -85,7 +88,7 @@ func TestSurveyServiceEndToEnd(t *testing.T) {
 	mgr := mustManager(t, dir, nil, nil, nil, nil)
 	handler := api.NewSurveyServiceHandler(mgr)
 
-	rpc := connect.NewServer()
+	rpc := connect.NewServer(rpcerr.Interceptor(slog.New(slog.DiscardHandler)))
 	surveyv1connect.RegisterSurveyServiceHandler(rpc, handler)
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, rpc)
@@ -246,8 +249,8 @@ func TestSurveyServiceEndToEnd(t *testing.T) {
 	}
 	if _, err := client.GetSurvey(ctx, &surveyv1.GetSurveyRequest{Id: surveyID}); err == nil {
 		t.Error("GetSurvey after delete: expected error, got nil")
-	} else if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("GetSurvey after delete: code = %v, want CodeNotFound", connect.CodeOf(err))
+	} else if wireCode(err) != connect.CodeNotFound {
+		t.Errorf("GetSurvey after delete: code = %v, want CodeNotFound", wireCode(err))
 	}
 }
 
@@ -260,7 +263,7 @@ func TestGetSurveyNotFound(t *testing.T) {
 	mgr := mustManager(t, dir, nil, nil, nil, nil)
 	handler := api.NewSurveyServiceHandler(mgr)
 
-	rpc := connect.NewServer()
+	rpc := connect.NewServer(rpcerr.Interceptor(slog.New(slog.DiscardHandler)))
 	surveyv1connect.RegisterSurveyServiceHandler(rpc, handler)
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, rpc)
@@ -273,8 +276,8 @@ func TestGetSurveyNotFound(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for unknown survey id")
 	}
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("code = %v, want CodeNotFound", connect.CodeOf(err))
+	if wireCode(err) != connect.CodeNotFound {
+		t.Errorf("code = %v, want CodeNotFound", wireCode(err))
 	}
 }
 
@@ -287,7 +290,7 @@ func TestImportAirMapperInvalidArgument(t *testing.T) {
 	mgr := mustManager(t, dir, nil, nil, nil, nil)
 	handler := api.NewSurveyServiceHandler(mgr)
 
-	rpc := connect.NewServer()
+	rpc := connect.NewServer(rpcerr.Interceptor(slog.New(slog.DiscardHandler)))
 	surveyv1connect.RegisterSurveyServiceHandler(rpc, handler)
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, rpc)
@@ -303,8 +306,8 @@ func TestImportAirMapperInvalidArgument(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for empty name")
 	}
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("code = %v, want CodeInvalidArgument", connect.CodeOf(err))
+	if wireCode(err) != connect.CodeInvalidArgument {
+		t.Errorf("code = %v, want CodeInvalidArgument", wireCode(err))
 	}
 }
 

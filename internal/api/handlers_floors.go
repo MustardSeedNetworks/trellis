@@ -5,11 +5,10 @@ package api
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"sort"
 
-	"connectrpc.com/connect/v2"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
@@ -22,12 +21,12 @@ func (h *SurveyServiceHandler) ListFloors(
 ) (*surveyv1.ListFloorsResponse, error) {
 	surveyID := req.GetSurveyId()
 	if surveyID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 
 	svy, err := h.manager.GetSurvey(surveyID)
 	if err != nil {
-		return nil, notFoundOrInternal(err)
+		return nil, toAPIError(err)
 	}
 
 	// The active floor is resolved once here rather than compared per floor:
@@ -55,19 +54,19 @@ func (h *SurveyServiceHandler) GetFloor(
 ) (*surveyv1.GetFloorResponse, error) {
 	surveyID, floorID := req.GetSurveyId(), req.GetFloorId()
 	if surveyID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 	if floorID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "floor_id is required")
+		return nil, missing("floor_id")
 	}
 
 	svy, err := h.manager.GetSurvey(surveyID)
 	if err != nil {
-		return nil, notFoundOrInternal(err)
+		return nil, toAPIError(err)
 	}
 	floor, err := h.manager.GetFloor(surveyID, floorID)
 	if err != nil {
-		return nil, notFoundOrInternal(err)
+		return nil, toAPIError(err)
 	}
 
 	return &surveyv1.GetFloorResponse{
@@ -86,14 +85,14 @@ func (h *SurveyServiceHandler) CreateFloor(
 ) (*surveyv1.CreateFloorResponse, error) {
 	surveyID, name := req.GetSurveyId(), req.GetName()
 	if surveyID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 
 	// AddFloor refuses a blank name itself, so there is one rule about what a
 	// floor may be called rather than two that can drift apart.
 	floor, err := h.manager.AddFloor(surveyID, name, int(req.GetLevel()))
 	if err != nil {
-		return nil, floorError(err)
+		return nil, toAPIError(err)
 	}
 
 	return &surveyv1.CreateFloorResponse{
@@ -108,14 +107,14 @@ func (h *SurveyServiceHandler) SetActiveFloor(
 ) (*surveyv1.SetActiveFloorResponse, error) {
 	surveyID, floorID := req.GetSurveyId(), req.GetFloorId()
 	if surveyID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 	if floorID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "floor_id is required")
+		return nil, missing("floor_id")
 	}
 
 	if err := h.manager.SetActiveFloor(surveyID, floorID); err != nil {
-		return nil, floorError(err)
+		return nil, toAPIError(err)
 	}
 
 	return &surveyv1.SetActiveFloorResponse{
@@ -130,15 +129,15 @@ func (h *SurveyServiceHandler) UpdateFloor(
 ) (*surveyv1.UpdateFloorResponse, error) {
 	surveyID, floorID := req.GetSurveyId(), req.GetFloorId()
 	if surveyID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 	if floorID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "floor_id is required")
+		return nil, missing("floor_id")
 	}
 
 	if err := h.manager.UpdateFloor(surveyID, floorID,
 		req.GetName(), int(req.GetLevel())); err != nil {
-		return nil, floorError(err)
+		return nil, toAPIError(err)
 	}
 
 	return &surveyv1.UpdateFloorResponse{
@@ -157,14 +156,14 @@ func (h *SurveyServiceHandler) DeleteFloor(
 ) (*surveyv1.DeleteFloorResponse, error) {
 	surveyID, floorID := req.GetSurveyId(), req.GetFloorId()
 	if surveyID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 	if floorID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "floor_id is required")
+		return nil, missing("floor_id")
 	}
 
 	if err := h.manager.DeleteFloor(surveyID, floorID); err != nil {
-		return nil, floorError(err)
+		return nil, toAPIError(err)
 	}
 
 	listed, err := h.ListFloors(ctx,
@@ -175,20 +174,6 @@ func (h *SurveyServiceHandler) DeleteFloor(
 	return &surveyv1.DeleteFloorResponse{
 		Floors: listed.GetFloors(),
 	}, nil
-}
-
-// floorError maps a floor failure onto a code that says whose problem it is.
-// A blank name is the request's fault; the last floor of a survey is a true
-// statement about the survey, which is what FailedPrecondition is for.
-func floorError(err error) error {
-	switch {
-	case errors.Is(err, survey.ErrFloorNameEmpty):
-		return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
-	case errors.Is(err, survey.ErrLastFloor):
-		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
-	default:
-		return notFoundOrInternal(err)
-	}
 }
 
 // toFloor maps a domain floor onto the wire, marking it active by identity
@@ -221,7 +206,8 @@ func (h *SurveyServiceHandler) SetFloorPlan(
 		return nil, err
 	}
 	if err := h.manager.SetFloorPlan(svy.ID, floor.ID, req.GetImage()); err != nil {
-		return nil, planError(err)
+		return nil, orElse(err, planRejected("The floor plan image was not accepted",
+			"Choose a PNG or JPEG image within the size limit, then upload it again."))
 	}
 	return &surveyv1.SetFloorPlanResponse{
 		Floor: h.floorAfterChange(svy.ID, floor.ID),
@@ -242,7 +228,8 @@ func (h *SurveyServiceHandler) CalibrateFloorPlan(
 		survey.Position{X: int(req.GetX2()), Y: int(req.GetY2())},
 		req.GetMetres(),
 	); err != nil {
-		return nil, planError(err)
+		return nil, orElse(err, planRejected("The calibration was not accepted",
+			"Mark two different points on the plan and enter the real distance between them in metres."))
 	}
 	return &surveyv1.CalibrateFloorPlanResponse{
 		Floor: h.floorAfterChange(svy.ID, floor.ID),
@@ -268,8 +255,9 @@ func (h *SurveyServiceHandler) GetFloorPlanImage(
 
 	image, err := base64.StdEncoding.DecodeString(floor.FloorPlan.ImageData)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal,
-			fmt.Errorf("decode stored floor plan: %w", err).Error())
+		return nil, apierr.Wrap(err, apierr.Internal,
+			"The stored floor plan image is damaged.",
+			"Upload the floor plan again.")
 	}
 	return &surveyv1.GetFloorPlanImageResponse{
 		Image:  image,
@@ -284,12 +272,11 @@ func (h *SurveyServiceHandler) floorFor(
 	surveyID, floorID string,
 ) (*survey.Survey, *survey.Floor, error) {
 	if surveyID == "" {
-		return nil, nil, connect.NewError(connect.CodeInvalidArgument,
-			"survey_id is required")
+		return nil, nil, missing("survey_id")
 	}
 	svy, err := h.manager.GetSurvey(surveyID)
 	if err != nil {
-		return nil, nil, notFoundOrInternal(err)
+		return nil, nil, toAPIError(err)
 	}
 	floor, err := floorOf(svy, floorID)
 	if err != nil {
@@ -308,21 +295,12 @@ func (h *SurveyServiceHandler) floorAfterChange(surveyID, floorID string) *surve
 	return toFloor(svy.GetFloorByID(floorID), svy.GetActiveFloor())
 }
 
-// planError maps a floor-plan failure onto a code that says whose problem it
-// is. A file that is not an image, and a calibration whose two points are the
-// same, are both the request's fault; the caller can fix either.
-func planError(err error) error {
-	switch {
-	case errors.Is(err, survey.ErrSurveyNotFound), errors.Is(err, survey.ErrFloorNotFound):
-		return connect.NewError(connect.CodeNotFound, err.Error()).WithCause(err)
-	case errors.Is(err, survey.ErrNoFloorPlan),
-		errors.Is(err, survey.ErrPlanWouldStrandSamples):
-		// Both are true statements about the survey's current state rather
-		// than faults in the request, and the message carries what the
-		// operator needs to decide what to do next.
-		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
-	default:
-		return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+// planRejected is a floor plan or calibration the engine refused for a reason
+// about the input itself: not an image, too large, two identical points. The
+// engine's reason is about what the operator supplied, so it is shown.
+func planRejected(what, hint string) func(error) *apierr.Error {
+	return func(err error) *apierr.Error {
+		return apierr.Wrap(err, apierr.InvalidInput, what+": "+err.Error()+".", hint)
 	}
 }
 
@@ -334,16 +312,14 @@ func floorOf(svy *survey.Survey, floorID string) (*survey.Floor, error) {
 	if floorID == "" {
 		floor := svy.GetActiveFloor()
 		if floor == nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition,
-				"survey has no floors")
+			return nil, toAPIError(survey.ErrNoActiveFloor)
 		}
 		return floor, nil
 	}
 
 	floor := svy.GetFloorByID(floorID)
 	if floor == nil {
-		return nil, connect.NewError(connect.CodeNotFound,
-			"floor not found: "+floorID)
+		return nil, toAPIError(fmt.Errorf("%w: %s", survey.ErrFloorNotFound, floorID))
 	}
 	return floor, nil
 }

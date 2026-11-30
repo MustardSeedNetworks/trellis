@@ -4,21 +4,17 @@ package api
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"math"
 	"strings"
 	"time"
 
-	"connectrpc.com/connect/v2"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
-	"github.com/MustardSeedNetworks/trellis/internal/capture"
-	"github.com/MustardSeedNetworks/trellis/internal/throughput"
 )
 
 // int32Of narrows a measurement for the wire.
@@ -39,19 +35,6 @@ func int32Of(v int) int32 {
 	}
 }
 
-// permissionFix is the one remedy an operator can act on, so it travels with
-// the error rather than being logged where nobody reading the API response sees
-// it. What the remedy *is* differs per platform — a Location Services setting
-// on macOS, CAP_NET_ADMIN on Linux — and the capture package is where that is
-// known, so the text comes from there. Answering a Linux capability failure
-// with macOS System Settings directions is worse than saying nothing.
-func permissionFix() string {
-	if capture.PermissionRemedy == "" {
-		return ""
-	}
-	return ": " + capture.PermissionRemedy
-}
-
 // CreateSurvey opens a new, empty survey to walk.
 func (h *SurveyServiceHandler) CreateSurvey(
 	_ context.Context,
@@ -59,14 +42,14 @@ func (h *SurveyServiceHandler) CreateSurvey(
 ) (*surveyv1.CreateSurveyResponse, error) {
 	name := strings.TrimSpace(req.GetName())
 	if name == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "name is required")
+		return nil, surveyNameRequired
 	}
 
 	// Passive is the only type this service can gather; see CreateSurveyRequest.
 	created, err := h.manager.CreateSurvey(
 		name, req.GetDescription(), req.GetInterface(), survey.TypePassive)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, toAPIError(err)
 	}
 
 	return &surveyv1.CreateSurveyResponse{Survey: h.surveySummary(created)}, nil
@@ -116,12 +99,12 @@ func (h *SurveyServiceHandler) CapturePoint(
 ) (*surveyv1.CapturePointResponse, error) {
 	id := req.GetSurveyId()
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 
 	sample, err := h.manager.CapturePoint(ctx, id, int(req.GetX()), int(req.GetY()))
 	if err != nil {
-		return nil, captureError(err)
+		return nil, orElse(err, radioFailed)
 	}
 
 	reply := &surveyv1.CapturePointResponse{
@@ -147,7 +130,7 @@ func (h *SurveyServiceHandler) Scan(
 ) (*surveyv1.ScanResponse, error) {
 	networks, err := h.manager.Scan(ctx)
 	if err != nil {
-		return nil, captureError(err)
+		return nil, orElse(err, radioFailed)
 	}
 
 	reply := &surveyv1.ScanResponse{
@@ -167,11 +150,11 @@ func (h *SurveyServiceHandler) StartContinuousCapture(
 ) (*surveyv1.StartContinuousCaptureResponse, error) {
 	id := req.GetSurveyId()
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 
 	if err := h.manager.StartContinuousCapture(id, int(req.GetX()), int(req.GetY())); err != nil {
-		return nil, captureError(err)
+		return nil, toAPIError(err)
 	}
 	return &surveyv1.StartContinuousCaptureResponse{
 		Capture: captureStatusOf(h.manager.CapturingAt(id)),
@@ -187,7 +170,7 @@ func (h *SurveyServiceHandler) StopContinuousCapture(
 ) (*surveyv1.StopContinuousCaptureResponse, error) {
 	id := req.GetSurveyId()
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 
 	h.manager.StopContinuousCapture(id)
@@ -201,12 +184,12 @@ func (h *SurveyServiceHandler) MeasureThroughput(
 ) (*surveyv1.MeasureThroughputResponse, error) {
 	id := req.GetSurveyId()
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 
 	sample, err := h.manager.MeasureThroughput(ctx, id, int(req.GetX()), int(req.GetY()))
 	if err != nil {
-		return nil, captureError(err)
+		return nil, throughputError(err)
 	}
 	return &surveyv1.MeasureThroughputResponse{
 		Reading: &surveyv1.ThroughputReading{
@@ -227,17 +210,17 @@ func (h *SurveyServiceHandler) SetThroughputTarget(
 ) (*surveyv1.SetThroughputTargetResponse, error) {
 	id := req.GetSurveyId()
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 
 	if err := h.manager.SetThroughputTarget(
 		id, strings.TrimSpace(req.GetServer()), int(req.GetDurationSec()),
 	); err != nil {
-		return nil, captureError(err)
+		return nil, toAPIError(err)
 	}
 	s, err := h.manager.GetSurvey(id)
 	if err != nil {
-		return nil, captureError(err)
+		return nil, toAPIError(err)
 	}
 	return &surveyv1.SetThroughputTargetResponse{
 		Survey: h.surveySummary(s),
@@ -251,54 +234,37 @@ func (h *SurveyServiceHandler) transition(
 	apply func(string) error,
 ) (*survey.Survey, error) {
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "id is required")
+		return nil, missing("id")
 	}
 	if err := apply(id); err != nil {
-		if errors.Is(err, survey.ErrSurveyNotFound) {
-			return nil, connect.NewError(connect.CodeNotFound, err.Error()).WithCause(err)
-		}
-		// A refused transition is the caller asking for something the survey's
-		// current state does not allow, not a server fault.
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+		// A refused transition (already in progress) is the caller asking for
+		// something the survey's state does not allow; a failure to store the
+		// new state is the daemon's, and the classifier names a disk the
+		// operator can fix.
+		return nil, toAPIError(err)
 	}
-	return h.manager.GetSurvey(id)
+	s, err := h.manager.GetSurvey(id)
+	return s, toAPIError(err)
 }
 
-// captureError maps a capture failure onto a code that tells the caller whose
-// problem it is.
-func captureError(err error) error {
+// iperf3ServerHint is the next step for a test that did not reach its server.
+const iperf3ServerHint = "Check that the iperf3 server is running (`iperf3 -s`) and reachable from this host, then retry."
+
+// throughputError is an iperf3 run that failed. A condition the engine names
+// keeps its own sentence; a network failure the classifier recognises is the
+// server not answering; anything else did not complete for a reason the log
+// holds. The attempt is stored as a failed point either way.
+func throughputError(err error) error {
+	mapped := toAPIError(err)
+	e, ok := apierr.As(mapped)
 	switch {
-	case errors.Is(err, survey.ErrSurveyNotFound):
-		return connect.NewError(connect.CodeNotFound, err.Error()).WithCause(err)
-
-	case errors.Is(err, survey.ErrInvalidTestDuration):
-		return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
-
-	case errors.Is(err, capture.ErrPermission):
-		// The one failure an operator fixes by doing something. Burying it in
-		// CodeInternal would hide the remedy behind "internal error".
-		return connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("%w%s", err, permissionFix()).Error())
-
-	case errors.Is(err, capture.ErrUnsupported), errors.Is(err, survey.ErrNoScanner),
-		errors.Is(err, survey.ErrNoThroughputMeter):
-		return connect.NewError(connect.CodeUnimplemented, err.Error()).WithCause(err)
-
-	case errors.Is(err, throughput.ErrNotInstalled), errors.Is(err, throughput.ErrNoAddress):
-		// Both are things an operator does something about — install iperf3,
-		// join a network — so they carry their own remedy and must not be
-		// buried in an internal error.
-		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
-
-	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
-		return connect.NewError(connect.CodeCanceled, err.Error()).WithCause(err)
-
-	default:
-		// Everything else is either a refused state transition (survey not in
-		// progress, no active floor) or a radio failure. Both are conditions of
-		// the request, not server faults.
-		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+	case ok && e.Code == apierr.Unreachable:
+		return apierr.Wrap(err, apierr.Unreachable,
+			"The throughput test could not reach the iperf3 server.", iperf3ServerHint)
+	case ok:
+		return mapped
 	}
+	return apierr.Wrap(err, apierr.Unreachable, "The throughput test did not complete.", iperf3ServerHint)
 }
 
 // scannedNetworkOf mirrors core/wifi.ScannedNetwork onto the wire type.
@@ -369,12 +335,12 @@ func (h *SurveyServiceHandler) ListSamples(
 ) (*surveyv1.ListSamplesResponse, error) {
 	id := req.GetSurveyId()
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 
 	svy, err := h.manager.GetSurvey(id)
 	if err != nil {
-		return nil, notFoundOrInternal(err)
+		return nil, toAPIError(err)
 	}
 
 	reply := &surveyv1.ListSamplesResponse{}

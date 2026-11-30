@@ -9,11 +9,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
@@ -159,8 +161,9 @@ func callWithSession(t *testing.T, mux *http.ServeMux, procedure string, cookies
 }
 
 // TestGatedMuxRefusesEveryRPCWithoutTheCSRFToken covers the other half of the
-// gate, and is the control for the anonymous test above: "unimplemented" is
-// what reaching the handler proves, so the anonymous refusal is the gate and
+// gate, and is the control for the anonymous test above: "failed_precondition"
+// (the error interceptor's form of an unimplemented stub) is what reaching the
+// handler proves, so the anonymous refusal is the gate and
 // not an Unimplemented service refusing everything. Beyond that: a browser holding a live session is exactly what a cross-site request
 // rides on, so every RPC — every survey write among them, the AP placements
 // included — needs the token as well as the cookie. The control call with the
@@ -173,8 +176,8 @@ func TestGatedMuxRefusesEveryRPCWithoutTheCSRFToken(t *testing.T) {
 		if code := callWithSession(t, mux, procedure, cookies, ""); code != "permission_denied" {
 			t.Errorf("%s with a session and no CSRF token = %q, want \"permission_denied\"", procedure, code)
 		}
-		if code := callWithSession(t, mux, procedure, cookies, csrf); code != "unimplemented" {
-			t.Errorf("%s with a session and its CSRF token = %q, want \"unimplemented\"", procedure, code)
+		if code := callWithSession(t, mux, procedure, cookies, csrf); code != "failed_precondition" {
+			t.Errorf("%s with a session and its CSRF token = %q, want the stub's \"failed_precondition\"", procedure, code)
 		}
 	}
 }
@@ -241,7 +244,7 @@ func handleTestStream(mux *http.ServeMux, gate *auth.Gate) {
 		Spec: testStreamSpec,
 		Handler: func(context.Context, connect.Spec, connect.ServerStream) error {
 			// The same oracle the unary control uses: reaching the handler is
-			// what "unimplemented" proves.
+			// what an unimplemented stub, shaped as failed_precondition, proves.
 			return connect.NewError(connect.CodeUnimplemented, "test stream")
 		},
 	})
@@ -311,8 +314,8 @@ func TestGatedMuxServesAStreamingRPCWithASession(t *testing.T) {
 	}
 	header.Set(auth.HeaderCSRFToken, csrf)
 	err := callStream(t, mux, header)
-	if got := connect.CodeOf(err); got != connect.CodeUnimplemented {
-		t.Errorf("streaming RPC with a session = %v (%v), want unimplemented", got, err)
+	if got := connect.CodeOf(err); got != connect.CodeFailedPrecondition {
+		t.Errorf("streaming RPC with a session = %v (%v), want the stub's failed_precondition", got, err)
 	}
 }
 
@@ -332,4 +335,36 @@ func (h headerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 	}
 	return h.base.RoundTrip(r)
+}
+
+// The error interceptor is outside the gate, so even a refusal reaches the
+// browser in the shape foundation's toApiError reads: the code, the next step
+// and a request ID in Msn-Error, matching X-Request-ID.
+func TestGatedMuxShapesTheGatesRefusal(t *testing.T) {
+	mux := gatedMux(t)
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+		"/trellis.survey.v1.SurveyService/ListSurveys", strings.NewReader("{}"))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	raw, err := url.PathUnescape(rec.Header().Get(apierr.ConnectMetaKey))
+	if err != nil {
+		t.Fatalf("%s: %v", apierr.ConnectMetaKey, err)
+	}
+	var meta struct {
+		Code      string `json:"code"`
+		Hint      string `json:"hint"`
+		RequestID string `json:"requestId"`
+	}
+	if err := json.Unmarshal([]byte(raw), &meta); err != nil {
+		t.Fatalf("anonymous RPC carries no %s: %v (%q)", apierr.ConnectMetaKey, err, raw)
+	}
+	if meta.Code != "unauthenticated" || meta.Hint == "" {
+		t.Errorf("Msn-Error = %+v, want unauthenticated with a next step", meta)
+	}
+	if meta.RequestID == "" || meta.RequestID != rec.Header().Get("X-Request-ID") {
+		t.Errorf("request ID %q, X-Request-ID %q: want one ID in both", meta.RequestID, rec.Header().Get("X-Request-ID"))
+	}
 }

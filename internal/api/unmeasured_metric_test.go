@@ -55,14 +55,14 @@ func TestUnmeasuredSNRIsAFactAboutTheSurvey(t *testing.T) {
 	_, err := handler.GetCoverage(ctx, &surveyv1.GetCoverageRequest{
 		SurveyId: id, Metric: "snr",
 	})
-	if got := connect.CodeOf(err); got != connect.CodeFailedPrecondition {
+	if got := wireCode(err); got != connect.CodeFailedPrecondition {
 		t.Errorf("GetCoverage(snr) = %v (%v), want FailedPrecondition", got, err)
 	}
 
 	_, err = handler.GetHeatmap(ctx, &surveyv1.GetHeatmapRequest{
 		SurveyId: id, Metric: "snr",
 	})
-	if got := connect.CodeOf(err); got != connect.CodeFailedPrecondition {
+	if got := wireCode(err); got != connect.CodeFailedPrecondition {
 		t.Errorf("GetHeatmap(snr) = %v (%v), want FailedPrecondition", got, err)
 	}
 
