@@ -122,7 +122,7 @@ func needsAdminCommand(goos string, euid int, certFile string) bool {
 
 // printAdminCommand finds the certificate as the operator and prints the one
 // command an administrator runs to trust (or untrust) exactly that file.
-func printAdminCommand(w io.Writer, opts truststore.CAOptions, uninstall bool) error {
+func printAdminCommand(stdout io.Writer, opts truststore.CAOptions, uninstall bool) error {
 	// Loading it the way install-ca will (found, one parseable certificate)
 	// means a missing or damaged file is reported now, in install-ca's own
 	// words, rather than after the operator has reached for sudo.
@@ -141,7 +141,7 @@ func printAdminCommand(w io.Writer, opts truststore.CAOptions, uninstall bool) e
 	if uninstall {
 		verb = " --uninstall"
 	}
-	_, err = fmt.Fprintf(w, "Trusting a certificate needs an administrator. Run:\n  sudo %s install-ca%s --cert %s\n",
+	_, err = fmt.Fprintf(stdout, "Trusting a certificate needs an administrator. Run:\n  sudo %s install-ca%s --cert %s\n",
 		shellQuote(exe), verb, shellQuote(loc.CertPath))
 	return err
 }
