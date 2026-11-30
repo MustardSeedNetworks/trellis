@@ -36,9 +36,12 @@ LAYERS: dict[str, tuple[str, ...]] = {
     "internal/capture": ("core/wifi",),
     "internal/throughput": ("core",),
     "internal/apppaths": (),
-    "internal/auth": (),
+    # rpcerr shapes failed RPCs and imports nothing in the module. The API
+    # and the auth gate return errors it shapes, and their tests serve through it.
+    "internal/rpcerr": (),
+    "internal/auth": ("internal/rpcerr",),
     "internal/version": (),
-    "internal/api": ("core", "gen", "internal/capture", "internal/throughput", "internal/version"),
+    "internal/api": ("core", "gen", "internal/capture", "internal/throughput", "internal/version", "internal/rpcerr"),
     "tools": ("core",),
     "cmd": ("core", "gen", "internal"),
 }
