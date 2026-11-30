@@ -15,6 +15,7 @@ set -euo pipefail
 
 APP="/Applications/Trellis.app"
 PKG_ID="net.mustardseed.trellis.pkg"
+TRUST_PKG_ID="net.mustardseed.trellis.trust.pkg"
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "uninstall.sh must run as root:  sudo $0" >&2
@@ -25,7 +26,21 @@ fi
 # running copy would keep serving from the deleted bundle.
 killall -TERM trellisd 2>/dev/null || true
 
+# Remove the trust the installer's "Trust Trellis's certificate" choice added,
+# matched by the certificate's exact bytes, while the binary that can do it is
+# still here. The installer handed the trusted pair to the console user.
+user="${SUDO_USER:-$(/usr/bin/stat -f %Su /dev/console 2>/dev/null || true)}"
+if [ -n "$user" ] && [ "$user" != root ]; then
+    home="$(/usr/bin/dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+    cert="$home/Library/Application Support/Trellis/certs/server.crt"
+    if [ -n "$home" ] && [ -f "$cert" ] && [ -x "$APP/Contents/MacOS/trellisd" ]; then
+        "$APP/Contents/MacOS/trellisd" install-ca --uninstall --cert "$cert" ||
+            echo "The certificate was not removed from the System keychain; remove the trellisd entry in Keychain Access." >&2
+    fi
+fi
+
 rm -rf "$APP"
 pkgutil --forget "$PKG_ID" >/dev/null 2>&1 || true
+pkgutil --forget "$TRUST_PKG_ID" >/dev/null 2>&1 || true
 
 echo "Trellis removed. Surveys in ~/Library/Application Support/Trellis were left in place."

@@ -89,15 +89,8 @@ func listen(ctx context.Context, cfg listenConfig) (net.Listener, error) {
 		CertFile: certFile,
 		KeyFile:  keyFile,
 		CertDir:  certLocator(cfg.dataDir).Resolve().Dir,
-		Cert: httpserver.CertOptions{
-			CommonName: "trellisd",
-			// The surveyor reaches the daemon by whatever address their tablet
-			// can route to, which is not knowable here, so the certificate
-			// names the host alongside the loopback SANs foundation always
-			// adds, and is expected to be trusted out of band.
-			DNSNames: certDNSNames(),
-		},
-		Logger: logger,
+		Cert:     certOptions(),
+		Logger:   logger,
 	})
 	if err != nil {
 		return nil, bindError(err, cfg)
@@ -119,6 +112,21 @@ func bindError(err error, cfg listenConfig) error {
 			fmt.Sprintf("Quit the program holding port %s, or set %s to a free address such as 127.0.0.1:18446.", port, envAddr))
 	}
 	return err
+}
+
+// certOptions describes the certificate trellisd generates. listen and
+// install-ca --for-user share it: a pair generated with anything else would be
+// replaced on the daemon's next start, leaving a trusted certificate it no
+// longer serves.
+func certOptions() httpserver.CertOptions {
+	return httpserver.CertOptions{
+		CommonName: "trellisd",
+		// The surveyor reaches the daemon by whatever address their tablet
+		// can route to, which is not knowable here, so the certificate names
+		// the host alongside the loopback SANs foundation always adds, and is
+		// expected to be trusted out of band.
+		DNSNames: certDNSNames(),
+	}
 }
 
 // certDNSNames returns the names the generated certificate must cover. A host
