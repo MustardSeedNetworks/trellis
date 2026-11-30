@@ -137,8 +137,8 @@ export function ReportsPage() {
           title={t('pages:reports.noSurveysTitle')}
           hint={t('pages:reports.noSurveys')}
           action={
-            <ButtonLink renderLink={(link) => <Link to="/import" {...link} />}>
-              {t('pages:reports.importSurvey')}
+            <ButtonLink renderLink={(link) => <Link to="/" {...link} />}>
+              {t('pages:reports.goToSurveys')}
             </ButtonLink>
           }
         />

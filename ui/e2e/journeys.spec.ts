@@ -16,14 +16,16 @@ async function chooseLayer(page: Page, name: string) {
 
 test('imports an AirMapper archive as a survey with its floor plan', async ({ page }) => {
   const name = uniqueName('Imported');
-  await page.goto('/import');
+  await page.goto('/');
 
-  // The input is hidden behind a button; setInputFiles drives it directly.
+  // Import is an action on Surveys: the panel opens from its own button, and
+  // the hidden input is driven directly.
+  await page.getByRole('button', { name: 'Import survey' }).click();
   await page.getByTestId('amp-file-input').setInputFiles('e2e/fixtures/plan-only.amp');
   // The filename is proposed as the name; the operator renames before committing.
-  await expect(page.getByLabel('Survey name')).toHaveValue('plan-only');
-  await page.getByLabel('Survey name').fill(name);
-  await page.getByRole('button', { name: 'Import survey' }).click();
+  await expect(page.getByLabel('Imported survey name')).toHaveValue('plan-only');
+  await page.getByLabel('Imported survey name').fill(name);
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
 
   const result = page.getByTestId('import-result');
   await expect(result).toContainText(`Imported ${name}`);
@@ -32,7 +34,8 @@ test('imports an AirMapper archive as a survey with its floor plan', async ({ pa
   // numbers would still be "a result that rendered".
   await expect(result).toContainText('0 samples across 1 floors');
 
-  await page.goto('/');
+  // The imported survey is listed on the page it was imported from, no
+  // navigation needed.
   const row = await surveyRow(page, name);
   // The row is the table's: its counts are the survey's own.
   const tableRow = row.locator('xpath=ancestor::tr');
@@ -416,4 +419,21 @@ test('uploads a floor plan, calibrates it, and walks on it', async ({ page }) =>
   expect(Number(await pin.getAttribute('cy'))).toBeLessThan(320);
 
   await page.getByTestId('survey-complete').click();
+});
+
+test('Import survey opens on the Surveys page and takes an AirMagnet export', async ({ page }) => {
+  const name = uniqueName('Imported svd');
+  await page.goto('/');
+
+  // Folded until asked for, so the page opens on creating a survey.
+  const panel = page.getByTestId('survey-import');
+  await expect(panel.getByTestId('amp-file-input')).toBeHidden();
+  await page.getByRole('button', { name: 'Import survey' }).click();
+  await page.getByTestId('amp-file-input').setInputFiles('e2e/fixtures/no-noise-floor.svd');
+  await expect(page.getByLabel('Imported survey name')).toHaveValue('no-noise-floor');
+  await page.getByLabel('Imported survey name').fill(name);
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+
+  await expect(page.getByTestId('import-result')).toContainText(`Imported ${name}`);
+  await expect(await surveyRow(page, name)).toBeVisible();
 });

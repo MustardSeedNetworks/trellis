@@ -41,7 +41,7 @@ test('navigates to every built page, and says so when a path is not one', async 
   // dropped one from the registry would still render *something* — the Not
   // Found panel — so assert the page header rather than merely that the route
   // resolved.
-  for (const path of ['/', '/import', '/coverage', '/live', '/reports']) {
+  for (const path of ['/', '/coverage', '/live', '/reports']) {
     await page.goto(path);
     await expect(page.getByTestId('page-header-title'), `no page header at ${path}`).toBeVisible();
   }

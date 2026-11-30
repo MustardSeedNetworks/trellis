@@ -53,7 +53,7 @@ describe('MobileNav', () => {
     const drawer = screen.getByTestId('sidebar-mobile');
     expect(screen.getByTestId('mobile-menu-toggle')).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('mobile-menu-toggle')).toHaveAccessibleName('Close menu');
-    for (const name of ['Surveys', 'Import', 'Coverage', 'Live', 'Reports']) {
+    for (const name of ['Surveys', 'Coverage', 'Live scan', 'Reports']) {
       expect(within(drawer).getByRole('link', { name })).toBeInTheDocument();
     }
 
@@ -78,7 +78,7 @@ describe('MobileNav', () => {
 
     fireEvent.click(screen.getByTestId('mobile-menu-toggle'));
     fireEvent.click(
-      within(screen.getByTestId('sidebar-mobile')).getByRole('link', { name: 'Live' }),
+      within(screen.getByTestId('sidebar-mobile')).getByRole('link', { name: 'Live scan' }),
     );
 
     expect(screen.queryByTestId('sidebar-mobile')).not.toBeInTheDocument();

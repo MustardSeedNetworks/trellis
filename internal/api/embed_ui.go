@@ -37,7 +37,7 @@ func UIHandler() (http.Handler, error) {
 // uiHandler serves a built single-page app out of fsys.
 //
 // It replaces a bare http.FileServer, which got three things wrong. Routes
-// that exist only in the client router — /coverage, /import — have no file
+// that exist only in the client router — /coverage, /live — have no file
 // behind them, so every way of arriving at a page that is not a click
 // answered 404: a bookmark, a refresh, a pasted link, a restored tab. A
 // request for a directory answered with an index of the build, listing the

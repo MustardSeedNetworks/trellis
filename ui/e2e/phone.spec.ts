@@ -28,7 +28,6 @@ const PHONE = { width: 390, height: 844 };
  */
 const ROUTES: readonly { path: string; ready?: string }[] = [
   { path: '/' },
-  { path: '/import' },
   { path: '/coverage' },
   { path: '/live', ready: 'neighbour-row' },
   { path: '/reports' },
@@ -116,12 +115,13 @@ for (const route of ROUTES) {
   });
 }
 
-test('every page opens with a trail, a kicker, and help on the title line', async ({ page }) => {
+test('every page opens with a trail and help on the title line', async ({ page }) => {
   for (const route of ROUTES) {
     await page.goto(route.path);
     const header = page.getByTestId('page-header');
     await expect(header.getByTestId('breadcrumbs')).toBeVisible();
-    await expect(header.getByTestId('page-header-eyebrow')).toBeVisible();
+    // No rail group has a header, so there is no kicker text to see.
+    await expect(header.getByTestId('page-header-eyebrow')).toBeEmpty();
 
     const title = await page.getByTestId('page-header-title').boundingBox();
     const help = await page.getByTestId('page-header-help-button').boundingBox();

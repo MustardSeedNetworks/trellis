@@ -146,10 +146,7 @@ describe('CoveragePage', () => {
     // Nothing to plot is an empty state with one way forward, not a toolbar
     // over a blank canvas and a findings card that says "no data".
     expect(await screen.findByTestId('empty-state')).toHaveTextContent('No surveys to plot');
-    expect(screen.getByRole('link', { name: 'Import a survey' })).toHaveAttribute(
-      'href',
-      '/import',
-    );
+    expect(screen.getByRole('link', { name: 'Go to Surveys' })).toHaveAttribute('href', '/');
     expect(screen.queryByTestId('coverage-toolbar')).not.toBeInTheDocument();
     expect(screen.queryByTestId('coverage-findings')).not.toBeInTheDocument();
     expect(screen.queryByText(/all clear/i)).not.toBeInTheDocument();

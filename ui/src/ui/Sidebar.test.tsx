@@ -42,7 +42,7 @@ describe('Sidebar rail', () => {
     const user = userEvent.setup();
     localStorage.setItem(STORAGE_KEY, 'true');
     renderSidebar();
-    for (const name of ['Surveys', 'Import', 'Coverage', 'Live', 'Reports']) {
+    for (const name of ['Surveys', 'Coverage', 'Live scan', 'Reports']) {
       const link = screen.getByRole('link', { name });
       expect(link).not.toHaveAttribute('title');
       await user.hover(link);

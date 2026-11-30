@@ -20,6 +20,18 @@ export async function createSurvey(page: Page, name: string) {
 }
 
 /**
+ * Imports an AirMapper or AirMagnet file from the Surveys page, naming the
+ * survey as the operator would after the file's name is proposed.
+ */
+export async function importSurvey(page: Page, file: string, name: string) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Import survey' }).click();
+  await page.getByTestId('amp-file-input').setInputFiles(file);
+  await page.getByLabel('Imported survey name').fill(name);
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+}
+
+/**
  * Starts the selected survey and captures three spread points through the
  * scripted radio. Three distinct positions: a heatmap needs spread to
  * interpolate over, and three coincident points would be a degenerate field.

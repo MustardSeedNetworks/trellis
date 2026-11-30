@@ -27,7 +27,6 @@ const VIEWPORT_HEIGHT = 900;
 /** Every route the rail offers, with what must be on screen before measuring. */
 const ROUTES: readonly { path: string; ready?: string }[] = [
   { path: '/' },
-  { path: '/import' },
   { path: '/coverage' },
   { path: '/live', ready: 'neighbour-row' },
   { path: '/reports' },

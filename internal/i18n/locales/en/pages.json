@@ -47,9 +47,9 @@
     "everyBand": "Every band",
     "findingsTitleRssi": "RSSI coverage findings",
     "findingsTitleSnr": "SNR margin findings",
+    "goToSurveys": "Go to Surveys",
     "heatmapAlt": "{{metric}} heatmap of the surveyed floor",
     "heatmapFailed": "The heatmap did not render: {{error}}",
-    "importSurvey": "Import a survey",
     "keepPlacement": "Keep it",
     "layerUnmeasured": "No {{metric}} measured on this floor",
     "legendUnavailable": "The service did not describe the colour scale it used.",
@@ -95,14 +95,12 @@
   },
   "help": {
     "coverage": "RSSI measures signal strength; SNR measures how far the signal is above the noise. The threshold marks measured regions below the selected signal or noise-margin level.",
-    "import": "Import an AirMapper or AirMagnet capture to create a survey ready to plot.",
-    "surveys": "A survey holds one or more floors. Walk a floor and mark your position on its plan to capture Wi-Fi samples. Coverage and Reports use those samples to show what you measured."
+    "surveys": "A survey holds one or more floors. Walk a floor and mark your position on its plan to capture Wi-Fi samples. Coverage and Reports use those samples to show what you measured. To start from another tool's capture instead, use Import survey with an AirMapper .amp archive or an AirMagnet .svd export."
   },
   "import": {
     "archive": "Survey file",
     "chooseDifferentFile": "Choose a different file",
     "chooseFile": "Choose .amp or .svd file",
-    "description": "Bring an AirMapper .amp archive or an AirMagnet .svd export in as a survey.",
     "failed": "Import failed",
     "imported": "Imported {{name}}",
     "importedBody": "Stored as {{id}}. It is now listed under Surveys.",
@@ -111,9 +109,9 @@
     "needsName": "The survey needs a name",
     "noFileChosenBody": "Choose an AirMapper .amp archive or an AirMagnet .svd export to import it as a survey.",
     "noPlanInExport": "An AirMagnet .svd carries no floor plan: the plan is a separate file in the AirMagnet project, so the survey arrives with its measurements and no plan behind them.",
-    "submit": "Import survey",
-    "surveyName": "Survey name",
-    "title": "Import"
+    "open": "Import survey",
+    "submit": "Import",
+    "surveyName": "Imported survey name"
   },
   "live": {
     "busyChannel": "{{ssid}} is on a channel {{percent}}% busy",
@@ -152,7 +150,7 @@
     "resume": "Resume scanning",
     "scanFailed": "The scan failed",
     "scanning": "Scanning…",
-    "title": "Live",
+    "title": "Live scan",
     "weakLink": "{{ssid}} has only {{snr}} dB of margin",
     "weakLinkBody": "Signal-to-noise this low is where rates drop and roams start. Signal alone can look fine here.",
     "weakSignal": "{{ssid}} is only {{signal}} dBm",
@@ -188,7 +186,7 @@
     "description": "Generate a PDF for a survey, choosing what it contains.",
     "generate": "Generate PDF",
     "generateFailed": "The report was not generated: {{error}}",
-    "importSurvey": "Import a survey",
+    "goToSurveys": "Go to Surveys",
     "noSurveys": "Walk a floor on Surveys or import a capture, then generate its report.",
     "noSurveysTitle": "No surveys to report on",
     "sectionExecutiveSummary": "Executive summary",

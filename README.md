@@ -10,7 +10,7 @@ Wi-Fi analysis; Trellis owns survey/planning** (decided 2026-09-03, superseding 
 
 > Status (2026-09-14): pre-alpha, one binary (`trellisd`). **Exists:** the measured-
 > survey engine migrated from Seed (`core/survey`, ~92% covered), the survey Connect/gRPC
-> API (`proto/trellis/survey/v1`), a five-page UI (Surveys, Import, Coverage, Live, Reports)
+> API (`proto/trellis/survey/v1`), a four-page UI (Surveys, Coverage, Live scan, Reports; Import is an action on Surveys)
 > wired to the live measured-survey workflow, and per-OS scan capture (macOS CoreWLAN,
 > Linux nl80211, Windows Native WiFi — passive/active scan on all three, plus opt-in
 > monitor-mode acquisition on Linux 2.4 GHz only; see `docs/10-WIFI-CAPTURE.md`).
@@ -167,7 +167,7 @@ internal/api     Go. Connect/gRPC handlers for the survey API.
 internal/capture Go, per-OS Wi-Fi scan backends (macOS/Linux/Windows). The only cgo bits.
 internal/i18n    Go. UI string catalog.
 proto/           .proto (single source of truth) → codegen Go/TS. trellis/survey/v1 implemented.
-ui/              TypeScript + React. Four pages: Surveys, Import, Coverage, Reports.
+ui/              TypeScript + React. Four pages: Surveys (with Import survey), Coverage, Live scan, Reports.
 docs/            this.
 deploy/          Packaging (macOS app bundle, etc.).
 ```

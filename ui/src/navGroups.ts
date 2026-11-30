@@ -14,6 +14,9 @@
  * rather than as early. The roadmap says what is coming; docs/06-ROADMAP.md is
  * where it says it.
  *
+ * Import is not a destination: it is one way to make a survey, so it is an
+ * action on Surveys rather than a rail entry of its own.
+ *
  * Exports was removed for a related reason: exporting a survey is not
  * something the product does, and listing it promised a page that was never
  * coming.
@@ -27,7 +30,7 @@
  */
 
 import type { LucideIcon } from 'lucide-react';
-import { FileText, Radar, Signal, Upload, Waypoints } from 'lucide-react';
+import { FileText, Radar, Signal, Waypoints } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 export interface TrellisNavItem {
@@ -37,8 +40,12 @@ export interface TrellisNavItem {
 }
 
 export interface TrellisNavGroup {
-  /** Rendered with .kicker — the third label tier the family shares. */
-  label: string;
+  /**
+   * Rendered with .kicker, and worn as the kicker over each member page's
+   * title. Only a group of two or more items has one: a header over a single
+   * link names nothing the link does not already say.
+   */
+  label?: string;
   items: TrellisNavItem[];
 }
 
@@ -52,22 +59,12 @@ export function useNavGroups(): TrellisNavGroup[] {
 
   return [
     {
-      label: t('nav.capture'),
       items: [
         { label: t('nav.surveys'), path: '/', icon: Waypoints },
-        { label: t('nav.import'), path: '/import', icon: Upload },
-      ],
-    },
-    {
-      label: t('nav.analysis'),
-      items: [
         { label: t('nav.coverage'), path: '/coverage', icon: Signal },
         { label: t('nav.live'), path: '/live', icon: Radar },
+        { label: t('nav.reports'), path: '/reports', icon: FileText },
       ],
-    },
-    {
-      label: t('nav.deliver'),
-      items: [{ label: t('nav.reports'), path: '/reports', icon: FileText }],
     },
   ];
 }

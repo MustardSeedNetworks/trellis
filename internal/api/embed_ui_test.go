@@ -26,12 +26,12 @@ func builtUI() fstest.MapFS {
 //
 // The handler was a bare http.FileServer, so every route that exists only in
 // the client router answered 404: a bookmark, a refresh, a pasted link and a
-// restored tab all failed on pages that worked when navigated to. /import had
-// behaved this way since it shipped; /coverage joined it.
+// restored tab all failed on pages that worked when navigated to. /coverage had
+// behaved this way since it shipped; /live joined it.
 func TestUIHandlerServesClientRoutes(t *testing.T) {
 	handler := api.UIHandlerForTest(builtUI())
 
-	for _, urlPath := range []string{"/", "/coverage", "/import", "/surveys/abc123", "/floors"} {
+	for _, urlPath := range []string{"/", "/coverage", "/live", "/surveys/abc123", "/floors"} {
 		t.Run(urlPath, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, urlPath, nil))

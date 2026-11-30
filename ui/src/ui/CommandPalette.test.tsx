@@ -58,7 +58,7 @@ describe('CommandPalette', () => {
     renderPalette();
     open({ ctrlKey: true });
 
-    for (const name of ['Surveys', 'Import', 'Coverage', 'Live', 'Reports']) {
+    for (const name of ['Surveys', 'Coverage', 'Live scan', 'Reports']) {
       expect(screen.getByRole('option', { name })).toBeInTheDocument();
     }
   });
@@ -80,7 +80,7 @@ describe('CommandPalette', () => {
 
     fireEvent.change(input, { target: { value: 'cover' } });
     expect(screen.getByRole('option', { name: 'Coverage' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Import' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Live scan' })).not.toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: 'zzzz' } });
     expect(screen.getByText('No matches')).toBeInTheDocument();

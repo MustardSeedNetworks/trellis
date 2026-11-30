@@ -192,8 +192,8 @@ export function CoveragePage() {
           title={t('pages:coverage.noSurveysTitle')}
           hint={t('pages:coverage.noSurveys')}
           action={
-            <ButtonLink variant="primary" renderLink={(link) => <Link to="/import" {...link} />}>
-              {t('pages:coverage.importSurvey')}
+            <ButtonLink variant="primary" renderLink={(link) => <Link to="/" {...link} />}>
+              {t('pages:coverage.goToSurveys')}
             </ButtonLink>
           }
           className="py-10"
