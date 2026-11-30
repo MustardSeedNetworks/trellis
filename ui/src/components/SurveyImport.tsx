@@ -4,12 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { surveyClient } from '@/lib/client';
 import { Alert } from '@/shared/Alert';
 import { Button } from '@/shared/Button';
-import { Card } from '@/shared/Card';
+import { CollapsibleSection } from '@/shared/CollapsibleSection';
 import { FormField } from '@/shared/FormField';
 import { Input } from '@/shared/Input';
 
 /**
- * Import — AirMapper and AirMagnet ingest.
+ * SurveyImport — AirMapper and AirMagnet ingest, an action on the Surveys page.
+ *
+ * Import was a rail entry of its own until it was folded in here: it is one
+ * way to make a survey, next to creating one, not a place to go. The panel
+ * stays folded until the operator asks for it.
  *
  * The capability shipped before the page did, as a button in the Surveys rail
  * that collected the survey name with window.prompt. A prompt is the wrong
@@ -27,7 +31,7 @@ import { Input } from '@/shared/Input';
  * file's extension picks the service call, so nothing asks the operator which
  * vendor wrote a file they are looking at in a file dialog.
  */
-export function ImportPage() {
+export function SurveyImport() {
   const { t } = useTranslation(['common', 'pages']);
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -69,80 +73,88 @@ export function ImportPage() {
   const nameMissing = file !== undefined && name.trim() === '';
 
   return (
-    <div className="flex flex-col gap-4">
-      {importMutation.error ? (
-        <Alert tone="error" title={t('pages:import.failed')}>
-          {importMutation.error instanceof Error
-            ? importMutation.error.message
-            : String(importMutation.error)}
-        </Alert>
-      ) : null}
-
-      {imported ? (
-        <div data-testid="import-result">
-          <Alert tone="success" title={t('pages:import.imported', { name: imported.name })}>
-            {t('pages:import.importedBody', { id: imported.id })}{' '}
-            {t('pages:import.importedFigures', {
-              samples: imported.sampleCount,
-              floors: imported.floorCount,
-            })}
+    <CollapsibleSection
+      title={t('pages:import.open')}
+      defaultOpen={imported !== undefined}
+      data-testid="survey-import"
+    >
+      <div className="flex flex-col gap-4">
+        {importMutation.error ? (
+          <Alert tone="error" title={t('pages:import.failed')}>
+            {importMutation.error instanceof Error
+              ? importMutation.error.message
+              : String(importMutation.error)}
           </Alert>
-        </div>
-      ) : null}
+        ) : null}
 
-      <Card>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".amp,.svd"
-          onChange={handleFileChange}
-          className="hidden"
-          data-testid="amp-file-input"
-        />
+        {imported ? (
+          <div data-testid="import-result">
+            <Alert tone="success" title={t('pages:import.imported', { name: imported.name })}>
+              {t('pages:import.importedBody', { id: imported.id })}{' '}
+              {t('pages:import.importedFigures', {
+                samples: imported.sampleCount,
+                floors: imported.floorCount,
+              })}
+            </Alert>
+          </div>
+        ) : null}
 
-        <div className="flex flex-col gap-5">
-          <FormField
-            label={t('pages:import.archive')}
-            hint={chosen ?? t('pages:import.noFileChosenBody')}
-          >
-            {() => (
-              <div>
-                <Button onClick={() => fileInputRef.current?.click()}>
-                  {file ? t('pages:import.chooseDifferentFile') : t('pages:import.chooseFile')}
-                </Button>
-              </div>
-            )}
-          </FormField>
+        <div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".amp,.svd"
+            onChange={handleFileChange}
+            className="hidden"
+            data-testid="amp-file-input"
+          />
 
-          {isAirMagnet(file) ? <Alert tone="info">{t('pages:import.noPlanInExport')}</Alert> : null}
-
-          <FormField
-            label={t('pages:import.surveyName')}
-            {...(nameMissing ? { error: t('pages:import.needsName') } : {})}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                value={name}
-                disabled={!file}
-                onChange={(event) => setName(event.target.value)}
-              />
-            )}
-          </FormField>
-
-          <div>
-            <Button
-              variant="primary"
-              onClick={() => void handleImport()}
-              loading={importMutation.isPending}
-              disabled={!file || name.trim() === ''}
+          <div className="flex flex-col gap-5">
+            <FormField
+              label={t('pages:import.archive')}
+              hint={chosen ?? t('pages:import.noFileChosenBody')}
             >
-              {importMutation.isPending ? t('pages:import.importing') : t('pages:import.submit')}
-            </Button>
+              {() => (
+                <div>
+                  <Button onClick={() => fileInputRef.current?.click()}>
+                    {file ? t('pages:import.chooseDifferentFile') : t('pages:import.chooseFile')}
+                  </Button>
+                </div>
+              )}
+            </FormField>
+
+            {isAirMagnet(file) ? (
+              <Alert tone="info">{t('pages:import.noPlanInExport')}</Alert>
+            ) : null}
+
+            <FormField
+              label={t('pages:import.surveyName')}
+              {...(nameMissing ? { error: t('pages:import.needsName') } : {})}
+            >
+              {(control) => (
+                <Input
+                  {...control}
+                  value={name}
+                  disabled={!file}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              )}
+            </FormField>
+
+            <div>
+              <Button
+                variant="primary"
+                onClick={() => void handleImport()}
+                loading={importMutation.isPending}
+                disabled={!file || name.trim() === ''}
+              >
+                {importMutation.isPending ? t('pages:import.importing') : t('pages:import.submit')}
+              </Button>
+            </div>
           </div>
         </div>
-      </Card>
-    </div>
+      </div>
+    </CollapsibleSection>
   );
 }
 

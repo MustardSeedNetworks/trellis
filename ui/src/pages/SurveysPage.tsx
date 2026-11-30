@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { CaptureCapabilityNotice } from '@/components/CaptureCapabilityNotice';
 import { SurveyCreateForm } from '@/components/SurveyCreateForm';
 import { SurveyDetail } from '@/components/SurveyDetail';
+import { SurveyImport } from '@/components/SurveyImport';
 import { SurveyList } from '@/components/SurveyList';
 import { surveyClient } from '@/lib/client';
 import { Alert } from '@/shared/Alert';
@@ -52,6 +53,8 @@ export function SurveysPage() {
       <Card title={t('pages:surveys.newSurvey')}>
         <SurveyCreateForm onCreated={setSelectedId} primary={selectedSurvey === undefined} />
       </Card>
+
+      <SurveyImport />
 
       {/* A failed load and an empty list both have zero surveys, so they are
           different states here: the failure says so rather than showing an

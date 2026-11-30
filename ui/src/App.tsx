@@ -128,7 +128,7 @@ function PageFrame({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6">
       <PageHeader
-        kicker={page.kicker}
+        kicker={page.kicker ?? ''}
         title={page.title}
         subtitle={page.description}
         breadcrumbs={trail(page.title)}

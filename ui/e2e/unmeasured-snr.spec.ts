@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { surveyRow, uniqueName } from './helpers';
+import { importSurvey, surveyRow, uniqueName } from './helpers';
 
 /**
  * A survey with no measured noise floor has signal and no SNR (#600) — the
@@ -13,10 +13,7 @@ import { surveyRow, uniqueName } from './helpers';
  */
 test('an unmeasured SNR layer reads as a fact about the survey', async ({ page }) => {
   const name = uniqueName('No noise floor');
-  await page.goto('/import');
-  await page.getByTestId('amp-file-input').setInputFiles('e2e/fixtures/no-noise-floor.svd');
-  await page.getByLabel('Survey name').fill(name);
-  await page.getByRole('button', { name: 'Import survey' }).click();
+  await importSurvey(page, 'e2e/fixtures/no-noise-floor.svd', name);
   await expect(page.getByTestId('import-result')).toContainText(`Imported ${name}`);
 
   await page.goto('/');

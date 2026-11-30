@@ -5,7 +5,6 @@ import { expect, test } from './fixtures';
 
 const routes = [
   { path: '/', key: 'surveys' },
-  { path: '/import', key: 'import' },
   { path: '/coverage', key: 'coverage' },
   { path: '/live', key: 'live' },
   { path: '/reports', key: 'reports' },
@@ -113,14 +112,14 @@ test('collapsed rail tooltips support hover, keyboard focus and Escape', async (
 
 test('browser history changes the page without reopening old help', async ({ page }) => {
   await page.goto('/');
-  await page.getByTestId('nav-import').click();
+  await page.getByTestId('nav-coverage').click();
   await page.getByTestId('page-header-help-button').click();
   await expect(page.getByTestId('page-help-drawer')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveTitle('Surveys \u00b7 Trellis');
   await expect(page.getByTestId('page-help-drawer')).not.toBeVisible();
   await page.goForward();
-  await expect(page).toHaveTitle('Import \u00b7 Trellis');
+  await expect(page).toHaveTitle('Coverage \u00b7 Trellis');
   await expect(page.getByTestId('page-help-drawer')).not.toBeVisible();
   await page.getByTestId('page-header-help-button').click();
   await expect(page.getByTestId('page-help-drawer')).toBeVisible();

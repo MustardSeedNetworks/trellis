@@ -73,12 +73,8 @@
     "page": "Cargando…"
   },
   "nav": {
-    "analysis": "Análisis",
-    "capture": "Captura",
     "coverage": "Cobertura",
-    "deliver": "Entrega",
-    "import": "Importar",
-    "live": "En vivo",
+    "live": "Escaneo en vivo",
     "reports": "Informes",
     "surveys": "Estudios"
   },

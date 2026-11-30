@@ -146,8 +146,8 @@ export function Sidebar({
 
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label={t('accessibility.sections')}>
         {navGroups.map((group) => (
-          <div key={group.label} className="mb-6">
-            {!collapsed ? <p className="kicker mb-2 px-3">{group.label}</p> : null}
+          <div key={group.items[0]?.path} className="mb-6">
+            {group.label && !collapsed ? <p className="kicker mb-2 px-3">{group.label}</p> : null}
             <ul className="space-y-1">
               {group.items.map((item) => (
                 <li key={item.path}>

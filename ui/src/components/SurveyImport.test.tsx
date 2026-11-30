@@ -1,9 +1,9 @@
 /**
- * Import — the AirMapper and AirMagnet ingest page.
+ * SurveyImport — the AirMapper and AirMagnet ingest, an action on Surveys.
  *
  * The capability existed before the page did: a button in the Surveys rail
  * that asked for the survey name with window.prompt. These tests pin what the
- * page has to do that the button could not — name the file before committing
+ * panel has to do that the button could not — name the file before committing
  * to it, refuse an empty name without throwing away the chosen file, and say
  * what happened afterwards.
  */
@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ImportPage } from './ImportPage';
+import { SurveyImport } from './SurveyImport';
 
 const importAirMapper = vi.fn();
 const importAirMagnet = vi.fn();
@@ -28,8 +28,11 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
+/** Renders the panel folded, then opens it the way the operator does. */
 function renderPage() {
-  return render(<ImportPage />, { wrapper });
+  const view = render(<SurveyImport />, { wrapper });
+  fireEvent.click(screen.getByRole('button', { name: 'Import survey' }));
+  return view;
 }
 
 /** A survey file the browser will hand to the input. */
@@ -45,14 +48,23 @@ function choose(name?: string) {
 
 /** setName replaces the survey-name field's contents. */
 function setName(value: string) {
-  fireEvent.change(screen.getByLabelText(/survey name/i), { target: { value } });
+  fireEvent.change(screen.getByLabelText(/imported survey name/i), { target: { value } });
 }
 
 function clickImport() {
-  fireEvent.click(screen.getByRole('button', { name: /import survey/i }));
+  fireEvent.click(screen.getByRole('button', { name: /^import$/i }));
 }
 
-describe('ImportPage', () => {
+describe('SurveyImport', () => {
+  it('stays folded until the operator asks for it', () => {
+    render(<SurveyImport />, { wrapper });
+
+    expect(
+      screen.getByRole('button', { name: 'Import survey', expanded: false }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^import$/i })).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     importAirMagnet.mockReset();
     importAirMagnet.mockResolvedValue({
@@ -68,7 +80,7 @@ describe('ImportPage', () => {
     renderPage();
 
     expect(screen.getByText(/choose an airmapper \.amp archive/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /import survey/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^import$/i })).toBeDisabled();
   });
 
   // window.prompt could not do this: the name was demanded before the file was
@@ -78,17 +90,17 @@ describe('ImportPage', () => {
 
     choose('office-3f.amp');
 
-    expect(await screen.findByLabelText(/survey name/i)).toHaveValue('office-3f');
+    expect(await screen.findByLabelText(/imported survey name/i)).toHaveValue('office-3f');
   });
 
   it('refuses an empty name but keeps the chosen file', async () => {
     renderPage();
 
     choose();
-    await screen.findByLabelText(/survey name/i);
+    await screen.findByLabelText(/imported survey name/i);
     setName('');
 
-    expect(screen.getByRole('button', { name: /import survey/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^import$/i })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent(/needs a name/i);
     expect(screen.getByText(/office-3f\.amp/)).toBeInTheDocument();
     expect(importAirMapper).not.toHaveBeenCalled();
@@ -98,7 +110,7 @@ describe('ImportPage', () => {
     renderPage();
 
     choose();
-    await screen.findByLabelText(/survey name/i);
+    await screen.findByLabelText(/imported survey name/i);
     setName('Floor 3 walkthrough');
     clickImport();
 
@@ -112,7 +124,7 @@ describe('ImportPage', () => {
     renderPage();
 
     choose();
-    await screen.findByLabelText(/survey name/i);
+    await screen.findByLabelText(/imported survey name/i);
     clickImport();
 
     const result = await screen.findByTestId('import-result');
@@ -129,7 +141,7 @@ describe('ImportPage', () => {
     renderPage();
 
     choose('vofi-walk.svd');
-    await screen.findByLabelText(/survey name/i);
+    await screen.findByLabelText(/imported survey name/i);
     clickImport();
 
     await waitFor(() => expect(importAirMagnet).toHaveBeenCalledTimes(1));
@@ -156,7 +168,7 @@ describe('ImportPage', () => {
     renderPage();
 
     choose();
-    await screen.findByLabelText(/survey name/i);
+    await screen.findByLabelText(/imported survey name/i);
     clickImport();
 
     const alert = await screen.findByRole('alert');

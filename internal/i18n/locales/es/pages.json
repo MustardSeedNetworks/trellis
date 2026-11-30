@@ -47,9 +47,9 @@
     "everyBand": "Todas las bandas",
     "findingsTitleRssi": "Hallazgos de cobertura RSSI",
     "findingsTitleSnr": "Hallazgos de margen SNR",
+    "goToSurveys": "Ir a Estudios",
     "heatmapAlt": "Mapa de calor de {{metric}} de la planta estudiada",
     "heatmapFailed": "El mapa de calor no se generó: {{error}}",
-    "importSurvey": "Importar un estudio",
     "keepPlacement": "Conservarlo",
     "layerUnmeasured": "No se midió {{metric}} en esta planta",
     "legendUnavailable": "El servicio no describió la escala de color que utilizó.",
@@ -95,14 +95,12 @@
   },
   "help": {
     "coverage": "RSSI mide la intensidad de la señal; SNR mide cuánto supera la señal al ruido. El umbral marca las regiones medidas que están por debajo del nivel de señal o margen sobre el ruido seleccionado.",
-    "import": "Importe una captura de AirMapper o AirMagnet para crear un estudio listo para representar.",
-    "surveys": "Un estudio contiene una o más plantas. Recorra una planta y marque su posición en el plano para capturar muestras de Wi-Fi. Cobertura e Informes usan esas muestras para mostrar lo que midió."
+    "surveys": "Un estudio contiene una o más plantas. Recorra una planta y marque su posición en el plano para capturar muestras de Wi-Fi. Cobertura e Informes usan esas muestras para mostrar lo que midió. Para partir de la captura de otra herramienta, use Importar estudio con un archivo .amp de AirMapper o una exportación .svd de AirMagnet."
   },
   "import": {
     "archive": "Archivo del estudio",
     "chooseDifferentFile": "Elegir un archivo distinto",
     "chooseFile": "Elegir archivo .amp o .svd",
-    "description": "Incorpore un archivo .amp de AirMapper o una exportación .svd de AirMagnet como estudio.",
     "failed": "La importación falló",
     "imported": "Se ha importado: {{name}}",
     "importedBody": "Almacenado como {{id}}. Ya aparece en Estudios.",
@@ -111,9 +109,9 @@
     "needsName": "El estudio necesita un nombre",
     "noFileChosenBody": "Elija un archivo .amp de AirMapper o una exportación .svd de AirMagnet para importarlo como estudio.",
     "noPlanInExport": "Una exportación .svd de AirMagnet no incluye el plano: el plano es un archivo aparte del proyecto de AirMagnet, así que el estudio llega con sus mediciones y sin plano detrás.",
-    "submit": "Importar el estudio",
-    "surveyName": "Nombre del estudio",
-    "title": "Importar"
+    "open": "Importar estudio",
+    "submit": "Importar",
+    "surveyName": "Nombre del estudio importado"
   },
   "live": {
     "busyChannel": "{{ssid}} está en un canal {{percent}} % ocupado",
@@ -152,7 +150,7 @@
     "resume": "Reanudar exploración",
     "scanFailed": "El barrido falló",
     "scanning": "Explorando…",
-    "title": "En vivo",
+    "title": "Escaneo en vivo",
     "weakLink": "{{ssid}} solo tiene {{snr}} dB de margen",
     "weakLinkBody": "Una relación señal/ruido tan baja es donde caen las tasas y empiezan los saltos. La señal por sí sola puede parecer correcta aquí.",
     "weakSignal": "{{ssid}} solo llega a {{signal}} dBm",
@@ -188,7 +186,7 @@
     "description": "Genere un PDF de un estudio, eligiendo qué contiene.",
     "generate": "Generar PDF",
     "generateFailed": "El informe no se generó: {{error}}",
-    "importSurvey": "Importar un estudio",
+    "goToSurveys": "Ir a Estudios",
     "noSurveys": "Recorra una planta en Estudios o importe una captura y luego genere su informe.",
     "noSurveysTitle": "No hay estudios sobre los que informar",
     "sectionExecutiveSummary": "Resumen ejecutivo",

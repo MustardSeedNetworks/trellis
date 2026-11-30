@@ -1,14 +1,12 @@
 import { type ComponentType, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavGroups } from '@/navGroups';
 
 // Lazy-loaded so each page's code ships in its own chunk instead of one
 // entry bundle carrying all four — see App.tsx for the Suspense boundary
 // that shows while a chunk is fetched.
 const SurveysPage = lazy(() =>
   import('@/pages/SurveysPage').then((m) => ({ default: m.SurveysPage })),
-);
-const ImportPage = lazy(() =>
-  import('@/pages/ImportPage').then((m) => ({ default: m.ImportPage })),
 );
 const CoveragePage = lazy(() =>
   import('@/pages/CoveragePage').then((m) => ({ default: m.CoveragePage })),
@@ -35,8 +33,8 @@ const LivePage = lazy(() => import('@/pages/LivePage').then((m) => ({ default: m
  */
 export interface PageConfig {
   path: string;
-  /** Kicker above the title naming the product domain. Every page has one. */
-  kicker: string;
+  /** The rail group's label, for a page in a group that has one. */
+  kicker?: string;
   title: string;
   /** Subtitle under the title. Required: Surveys was the one page without one
    *  and wore a shorter header than the rest of the product (trellis#476), and
@@ -47,47 +45,42 @@ export interface PageConfig {
 }
 
 export function usePages(): PageConfig[] {
-  const { t } = useTranslation(['pages', 'common']);
+  const { t } = useTranslation('pages');
+  const navGroups = useNavGroups();
+  const kickerFor = (path: string) =>
+    navGroups.find((group) => group.items.some((item) => item.path === path))?.label;
 
   return [
     {
       path: '/',
-      kicker: t('common:nav.capture'),
-      title: t('pages:surveys.title'),
-      description: t('pages:surveys.description'),
-      help: t('pages:help.surveys'),
+      kicker: kickerFor('/'),
+      title: t('surveys.title'),
+      description: t('surveys.description'),
+      help: t('help.surveys'),
       component: SurveysPage,
     },
     {
-      path: '/import',
-      kicker: t('common:nav.capture'),
-      title: t('pages:import.title'),
-      description: t('pages:import.description'),
-      help: t('pages:help.import'),
-      component: ImportPage,
-    },
-    {
       path: '/coverage',
-      kicker: t('common:nav.analysis'),
-      title: t('pages:coverage.title'),
-      description: t('pages:coverage.description'),
-      help: t('pages:help.coverage'),
+      kicker: kickerFor('/coverage'),
+      title: t('coverage.title'),
+      description: t('coverage.description'),
+      help: t('help.coverage'),
       component: CoveragePage,
     },
     {
       path: '/live',
-      kicker: t('common:nav.analysis'),
-      title: t('pages:live.title'),
-      description: t('pages:live.description'),
-      help: t('pages:live.description'),
+      kicker: kickerFor('/live'),
+      title: t('live.title'),
+      description: t('live.description'),
+      help: t('live.description'),
       component: LivePage,
     },
     {
       path: '/reports',
-      kicker: t('common:nav.deliver'),
-      title: t('pages:reports.title'),
-      description: t('pages:reports.description'),
-      help: t('pages:reports.description'),
+      kicker: kickerFor('/reports'),
+      title: t('reports.title'),
+      description: t('reports.description'),
+      help: t('reports.description'),
       component: ReportsPage,
     },
   ];

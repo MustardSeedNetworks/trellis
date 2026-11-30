@@ -68,11 +68,11 @@ describe('App routing', () => {
 
 describe('App shell', () => {
   it('resolves a trailing-slash route to its page title', async () => {
-    renderAt('/import/');
+    renderAt('/live/');
     expect(await screen.findByTestId('page-header-help-button')).toHaveAccessibleName(
-      'Open help for Import',
+      'Open help for Live scan',
     );
-    expect(document.title).toBe('Import \u00b7 Trellis');
+    expect(document.title).toBe('Live scan \u00b7 Trellis');
   });
 
   it('offers page help, sets the document title, and places skip navigation first', async () => {
@@ -93,7 +93,8 @@ describe('App shell', () => {
     // The header strip is rendered by the shell from the registry entry, not
     // by the page, so a page that never rendered its own title still gets one.
     expect(await screen.findByTestId('page-header-title')).toHaveTextContent(/surveys/i);
-    expect(screen.getByTestId('page-header-eyebrow')).toHaveTextContent(/capture/i);
+    // No rail group has a header, so no page has a kicker to wear.
+    expect(screen.getByTestId('page-header-eyebrow')).toBeEmptyDOMElement();
     // Every page carries a trail that ends on itself, as plain text.
     const trail = screen.getByTestId('breadcrumbs');
     expect(within(trail).getByRole('link', { name: 'Trellis' })).toHaveAttribute('href', '/');
