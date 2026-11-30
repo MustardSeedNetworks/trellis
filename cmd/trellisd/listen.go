@@ -5,6 +5,8 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"fmt"
 	"log/slog"
 	"net"
@@ -15,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
+	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
 )
 
 // An operator with a real certificate names it; otherwise the daemon generates
@@ -135,4 +138,33 @@ func cleanPath(p string) string {
 		return ""
 	}
 	return filepath.Clean(p)
+}
+
+// servedFingerprint is the SHA-256 fingerprint of the certificate listen
+// serves, read back from the file it loaded or generated. /__version reports
+// it, and install-ca prints the same digest, so an operator can check that the
+// certificate they trusted is the one the daemon serves.
+func servedFingerprint(dataDir string) (string, error) {
+	path := cleanPath(os.Getenv(envTLSCert))
+	if path == "" {
+		path = certLocator(dataDir).Resolve().CertPath
+	}
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return "", fmt.Errorf("open the served certificate's directory: %w", err)
+	}
+	defer func() { _ = root.Close() }()
+	raw, err := root.ReadFile(filepath.Base(path))
+	if err != nil {
+		return "", fmt.Errorf("read the served certificate: %w", err)
+	}
+	block, _ := pem.Decode(raw)
+	if block == nil {
+		return "", fmt.Errorf("the served certificate %s holds no PEM block", path)
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return "", fmt.Errorf("parse the served certificate %s: %w", path, err)
+	}
+	return truststore.Fingerprint(cert), nil
 }

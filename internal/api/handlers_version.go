@@ -9,16 +9,22 @@ import (
 	"github.com/MustardSeedNetworks/trellis/internal/version"
 )
 
-// HandleBuildVersion serves GET /__version with build metadata for
+// BuildVersionHandler serves GET /__version with build metadata for
 // deployment validation, matching the /__version contract shared across
-// seed, stem, and niac. No auth: it is a deployment introspection surface,
-// not a data endpoint. Any method other than GET or HEAD is refused with 405.
-func HandleBuildVersion(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.Header().Set("Allow", "GET, HEAD")
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
+// seed, stem, and niac, plus tlsFingerprint: the SHA-256 of the certificate the
+// daemon serves, which `trellisd install-ca` prints for comparison. No auth: it
+// is a deployment introspection surface, not a data endpoint. Any method other
+// than GET or HEAD is refused with 405.
+func BuildVersionHandler(tlsFingerprint string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		info := version.Info()
+		info["tlsFingerprint"] = tlsFingerprint
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(info)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(version.Info())
 }
