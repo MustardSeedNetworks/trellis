@@ -49,7 +49,7 @@ func checkFloorPlanPixels(width, height int) error {
 	}
 	if pixels := int64(width) * int64(height); pixels > maxFloorPlanPixels {
 		return fmt.Errorf(
-			"survey: floor plan is %dx%d = %d pixels, over the %d-pixel limit",
+			"floor plan is %dx%d = %d pixels, over the %d-pixel limit",
 			width, height, pixels, maxFloorPlanPixels)
 	}
 	return nil
@@ -69,10 +69,10 @@ func checkFloorPlanPixels(width, height int) error {
 // noticed.
 func (m *Manager) SetFloorPlan(surveyID, floorID string, imageData []byte) error {
 	if len(imageData) == 0 {
-		return errors.New("survey: floor plan is empty")
+		return errors.New("floor plan is empty")
 	}
 	if len(imageData) > maxFloorPlanBytes {
-		return fmt.Errorf("survey: floor plan is %d bytes, over the %d-byte limit",
+		return fmt.Errorf("floor plan is %d bytes, over the %d-byte limit",
 			len(imageData), maxFloorPlanBytes)
 	}
 
@@ -80,10 +80,10 @@ func (m *Manager) SetFloorPlan(surveyID, floorID string, imageData []byte) error
 	if err != nil {
 		// Stored anyway, it would be served to a browser that renders nothing:
 		// a plan that silently is not there.
-		return fmt.Errorf("survey: floor plan is not a PNG or JPEG image: %w", err)
+		return fmt.Errorf("floor plan is not a PNG or JPEG image: %w", err)
 	}
 	if config.Width <= 0 || config.Height <= 0 {
-		return fmt.Errorf("survey: %s floor plan has no dimensions", format)
+		return fmt.Errorf("%s floor plan has no dimensions", format)
 	}
 	if err := checkFloorPlanPixels(config.Width, config.Height); err != nil {
 		return err
@@ -157,12 +157,12 @@ func (m *Manager) CalibrateFloorPlan(
 	metres float64,
 ) error {
 	if metres <= 0 {
-		return fmt.Errorf("survey: calibration distance %v must be positive", metres)
+		return fmt.Errorf("calibration distance %v must be positive", metres)
 	}
 
 	pixels := math.Hypot(float64(to.X-from.X), float64(to.Y-from.Y))
 	if pixels == 0 {
-		return errors.New("survey: calibration needs two different points")
+		return errors.New("calibration needs two different points")
 	}
 
 	m.mu.Lock()

@@ -95,8 +95,8 @@ func TestGetHeatmapRefusesAPredictionTheFloorCannotCarry(t *testing.T) {
 			_, err := handler.GetHeatmap(context.Background(), &surveyv1.GetHeatmapRequest{
 				SurveyId: id, Metric: "predicted_rssi", Band: tc.band,
 			})
-			if connect.CodeOf(err) != tc.want {
-				t.Errorf("err = %v (%v), want %v", err, connect.CodeOf(err), tc.want)
+			if wireCode(err) != tc.want {
+				t.Errorf("err = %v (%v), want %v", err, wireCode(err), tc.want)
 			}
 		})
 	}
@@ -113,8 +113,8 @@ func TestGetHeatmapRefusesADeltaWithNothingWalked(t *testing.T) {
 	_, err := handler.GetHeatmap(context.Background(), &surveyv1.GetHeatmapRequest{
 		SurveyId: id, Metric: "predicted_delta", Band: "5 GHz",
 	})
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("err = %v (%v), want FailedPrecondition", err, connect.CodeOf(err))
+	if wireCode(err) != connect.CodeFailedPrecondition {
+		t.Errorf("err = %v (%v), want FailedPrecondition", err, wireCode(err))
 	}
 }
 

@@ -125,7 +125,7 @@ func TestGetCoverage_MetricWithoutARuleIsRefused(t *testing.T) {
 	_, err := handler.GetCoverage(context.Background(), &surveyv1.GetCoverageRequest{
 		SurveyId: id, Metric: "download",
 	})
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("GetCoverage(download) = %v, want InvalidArgument", connect.CodeOf(err))
+	if wireCode(err) != connect.CodeInvalidArgument {
+		t.Errorf("GetCoverage(download) = %v, want InvalidArgument", wireCode(err))
 	}
 }

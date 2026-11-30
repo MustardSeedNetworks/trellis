@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
@@ -150,15 +151,15 @@ func TestCapturePointPermissionDeniedCarriesTheRemedy(t *testing.T) {
 	if err == nil {
 		t.Fatal("CapturePoint with a denied scan: want error, got nil")
 	}
-	if got := connect.CodeOf(err); got != connect.CodeFailedPrecondition {
-		t.Errorf("code = %v, want %v", got, connect.CodeFailedPrecondition)
+	if got := wireCode(err); got != connect.CodePermissionDenied {
+		t.Errorf("code = %v, want %v", got, connect.CodePermissionDenied)
 	}
 	// Asserted against the platform's own remedy rather than a literal: the fix
 	// for a denied scan is Location Services on macOS and CAP_NET_ADMIN on
 	// Linux, and a test pinning one of them would either pass everywhere while
 	// checking nothing or hand a Linux operator macOS directions.
-	if !strings.Contains(err.Error(), capture.PermissionRemedy) {
-		t.Errorf("error %q does not carry this platform's remedy (%q)", err, capture.PermissionRemedy)
+	if e, ok := apierr.As(err); !ok || e.Hint != capture.PermissionRemedy {
+		t.Errorf("error %q does not carry this platform's remedy (%q) as its next step", err, capture.PermissionRemedy)
 	}
 }
 
@@ -179,8 +180,8 @@ func TestCapturePointWithoutABackend(t *testing.T) {
 
 	_, err = handler.CapturePoint(context.Background(),
 		&surveyv1.CapturePointRequest{SurveyId: id})
-	if got := connect.CodeOf(err); got != connect.CodeUnimplemented {
-		t.Errorf("code = %v, want %v (a host with no radio, not a broken request)", got, connect.CodeUnimplemented)
+	if got := wireCode(err); got != connect.CodeFailedPrecondition {
+		t.Errorf("code = %v, want %v (a host with no radio, not a broken request)", got, connect.CodeFailedPrecondition)
 	}
 }
 
@@ -199,7 +200,7 @@ func TestCapturePointBeforeStartIsRefused(t *testing.T) {
 		&surveyv1.CapturePointRequest{
 			SurveyId: created.GetSurvey().GetId(),
 		})
-	if got := connect.CodeOf(err); got != connect.CodeFailedPrecondition {
+	if got := wireCode(err); got != connect.CodeFailedPrecondition {
 		t.Errorf("code = %v, want %v", got, connect.CodeFailedPrecondition)
 	}
 }
@@ -212,7 +213,7 @@ func TestCapturePointUnknownSurvey(t *testing.T) {
 
 	_, err := handler.CapturePoint(context.Background(),
 		&surveyv1.CapturePointRequest{SurveyId: "does-not-exist"})
-	if got := connect.CodeOf(err); got != connect.CodeNotFound {
+	if got := wireCode(err); got != connect.CodeNotFound {
 		t.Errorf("code = %v, want %v", got, connect.CodeNotFound)
 	}
 }
@@ -259,7 +260,7 @@ func TestCreateSurveyRequiresAName(t *testing.T) {
 
 	_, err := handler.CreateSurvey(context.Background(),
 		&surveyv1.CreateSurveyRequest{Name: "   "})
-	if got := connect.CodeOf(err); got != connect.CodeInvalidArgument {
+	if got := wireCode(err); got != connect.CodeInvalidArgument {
 		t.Errorf("code = %v, want %v", got, connect.CodeInvalidArgument)
 	}
 }
@@ -335,8 +336,8 @@ func TestListSamplesUnknownSurveyIsNotFound(t *testing.T) {
 	handler := api.NewSurveyServiceHandler(mustManager(t, t.TempDir(), nil, nil, nil, nil))
 	_, err := handler.ListSamples(context.Background(),
 		&surveyv1.ListSamplesRequest{SurveyId: "nope"})
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
+	if wireCode(err) != connect.CodeNotFound {
+		t.Fatalf("code = %v, want NotFound", wireCode(err))
 	}
 }
 
@@ -386,14 +387,14 @@ func TestScanReturnsTheAirspaceSortedAndTranslated(t *testing.T) {
 	}
 }
 
-func TestScanWithoutARadioIsUnimplemented(t *testing.T) {
+func TestScanWithoutARadioIsAPrecondition(t *testing.T) {
 	t.Parallel()
 
 	handler := api.NewSurveyServiceHandler(mustManager(t, t.TempDir(), nil, nil, nil, nil))
 
 	_, err := handler.Scan(context.Background(), &surveyv1.ScanRequest{})
-	if connect.CodeOf(err) != connect.CodeUnimplemented {
-		t.Fatalf("Scan with no backend = %v (%s), want unimplemented", err, connect.CodeOf(err))
+	if wireCode(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("Scan with no backend = %v (%s), want failed_precondition", err, wireCode(err))
 	}
 }
 
@@ -464,14 +465,14 @@ func TestStartContinuousCaptureRefusedOnASurveyThatIsNotWalking(t *testing.T) {
 		&surveyv1.StartContinuousCaptureRequest{
 			SurveyId: created.GetSurvey().GetId(),
 		})
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("start on an unstarted survey = %v (%s), want failed_precondition", err, connect.CodeOf(err))
+	if wireCode(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("start on an unstarted survey = %v (%s), want failed_precondition", err, wireCode(err))
 	}
 
 	_, err = handler.StartContinuousCapture(context.Background(),
 		&surveyv1.StartContinuousCaptureRequest{SurveyId: "no-such-survey"})
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("start on an unknown survey = %v (%s), want not_found", err, connect.CodeOf(err))
+	if wireCode(err) != connect.CodeNotFound {
+		t.Fatalf("start on an unknown survey = %v (%s), want not_found", err, wireCode(err))
 	}
 }
 
@@ -683,8 +684,8 @@ func TestSetThroughputTargetRejectsAnOutOfRangeDuration(t *testing.T) {
 		&surveyv1.SetThroughputTargetRequest{
 			SurveyId: created.GetSurvey().GetId(), Server: "10.44.10.9", DurationSec: 999999,
 		})
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if wireCode(err) != connect.CodeInvalidArgument {
 		t.Fatalf("SetThroughputTarget(999999 s) = %v (code %v), want InvalidArgument",
-			err, connect.CodeOf(err))
+			err, wireCode(err))
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"connectrpc.com/connect/v2"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 // Interceptor authenticates every RPC against the gate.
@@ -47,8 +48,9 @@ func (g *Gate) Interceptor() connect.ServerInterceptor {
 	}
 }
 
-// refusal maps an authentication failure to a Connect code, without saying
-// which half of the check failed.
+// refusal maps an authentication failure to the operator's error, without
+// saying which half of the session check failed. The API's error interceptor
+// logs it and puts it on the wire.
 //
 // A session that is present but not proven to be the caller's is
 // permission_denied, not unauthenticated: the difference is what stops the UI
@@ -56,7 +58,11 @@ func (g *Gate) Interceptor() connect.ServerInterceptor {
 // page, which would never fix it.
 func refusal(err error) error {
 	if errors.Is(err, ErrCSRF) {
-		return connect.NewError(connect.CodePermissionDenied, "request not permitted")
+		return apierr.Wrap(err, apierr.PermissionDenied,
+			"The request did not carry this session's security token.",
+			"Reload the page, then retry.")
 	}
-	return connect.NewError(connect.CodeUnauthenticated, "authentication required")
+	return apierr.Wrap(err, apierr.Unauthenticated,
+		"You are not signed in, or your session has ended.",
+		"Sign in again, then retry.")
 }

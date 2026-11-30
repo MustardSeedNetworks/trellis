@@ -8,8 +8,21 @@ package api_test
 import (
 	"testing"
 
+	"connectrpc.com/connect/v2"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 )
+
+// wireCode is the Connect code a client receives for a handler's error: an
+// *apierr.Error leaves through the error interceptor with its code's mapping,
+// and anything else is reported as the transport would.
+func wireCode(err error) connect.Code {
+	if e, ok := apierr.As(err); ok {
+		return connect.Code(e.Code.ConnectCode())
+	}
+	return connect.CodeOf(err)
+}
 
 func mustManager(
 	tb testing.TB,

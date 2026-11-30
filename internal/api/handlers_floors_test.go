@@ -123,14 +123,14 @@ func TestGetFloorAnswersAboutTheFloorAsked(t *testing.T) {
 
 	_, err = handler.GetFloor(context.Background(),
 		&surveyv1.GetFloorRequest{SurveyId: surveyID, FloorId: "no-such-floor"})
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("GetFloor(unknown) = %v, want NotFound", connect.CodeOf(err))
+	if wireCode(err) != connect.CodeNotFound {
+		t.Errorf("GetFloor(unknown) = %v, want NotFound", wireCode(err))
 	}
 
 	_, err = handler.GetFloor(context.Background(),
 		&surveyv1.GetFloorRequest{SurveyId: surveyID})
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("GetFloor(no floor_id) = %v, want InvalidArgument", connect.CodeOf(err))
+	if wireCode(err) != connect.CodeInvalidArgument {
+		t.Errorf("GetFloor(no floor_id) = %v, want InvalidArgument", wireCode(err))
 	}
 }
 
@@ -230,16 +230,16 @@ func TestHeatmapAndCoverageRejectAnUnknownFloor(t *testing.T) {
 	_, err := handler.GetHeatmap(ctx, &surveyv1.GetHeatmapRequest{
 		SurveyId: surveyID, FloorId: "no-such-floor",
 	})
-	if connect.CodeOf(err) != connect.CodeNotFound {
+	if wireCode(err) != connect.CodeNotFound {
 		t.Errorf("GetHeatmap(unknown floor) = %v, want NotFound rather than the active floor",
-			connect.CodeOf(err))
+			wireCode(err))
 	}
 
 	_, err = handler.GetCoverage(ctx, &surveyv1.GetCoverageRequest{
 		SurveyId: surveyID, FloorId: "no-such-floor",
 	})
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("GetCoverage(unknown floor) = %v, want NotFound", connect.CodeOf(err))
+	if wireCode(err) != connect.CodeNotFound {
+		t.Errorf("GetCoverage(unknown floor) = %v, want NotFound", wireCode(err))
 	}
 }
 
@@ -250,14 +250,14 @@ func TestListFloorsRequiresASurvey(t *testing.T) {
 	ctx := context.Background()
 
 	_, err := handler.ListFloors(ctx, &surveyv1.ListFloorsRequest{})
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("ListFloors(no survey_id) = %v, want InvalidArgument", connect.CodeOf(err))
+	if wireCode(err) != connect.CodeInvalidArgument {
+		t.Errorf("ListFloors(no survey_id) = %v, want InvalidArgument", wireCode(err))
 	}
 
 	_, err = handler.ListFloors(ctx,
 		&surveyv1.ListFloorsRequest{SurveyId: "no-such-survey"})
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("ListFloors(unknown survey) = %v, want NotFound", connect.CodeOf(err))
+	if wireCode(err) != connect.CodeNotFound {
+		t.Errorf("ListFloors(unknown survey) = %v, want NotFound", wireCode(err))
 	}
 }
 
@@ -326,8 +326,8 @@ func TestSetFloorPlanRejectsAFileThatIsNotAnImage(t *testing.T) {
 		&surveyv1.SetFloorPlanRequest{
 			SurveyId: id, Image: []byte("not an image"),
 		})
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("uploading a non-image = %v (%s), want invalid_argument", err, connect.CodeOf(err))
+	if wireCode(err) != connect.CodeInvalidArgument {
+		t.Fatalf("uploading a non-image = %v (%s), want invalid_argument", err, wireCode(err))
 	}
 }
 
@@ -340,8 +340,8 @@ func TestCalibratingAFloorWithNoPlan(t *testing.T) {
 		&surveyv1.CalibrateFloorPlanRequest{
 			SurveyId: id, X1: 0, Y1: 0, X2: 100, Y2: 0, Metres: 10,
 		})
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("calibrating with no plan = %v (%s), want failed_precondition", err, connect.CodeOf(err))
+	if wireCode(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("calibrating with no plan = %v (%s), want failed_precondition", err, wireCode(err))
 	}
 }
 
@@ -402,7 +402,7 @@ func TestCreateFloorRejectsAnEmptyName(t *testing.T) {
 	// the rail as a blank row nothing can pick out. The refusal is here.
 	_, err := handler.CreateFloor(context.Background(),
 		&surveyv1.CreateFloorRequest{SurveyId: surveyID, Level: 2})
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if wireCode(err) != connect.CodeInvalidArgument {
 		t.Fatalf("CreateFloor with no name = %v, want InvalidArgument", err)
 	}
 }
@@ -414,7 +414,7 @@ func TestCreateFloorOnAnUnknownSurveyIsNotFound(t *testing.T) {
 
 	_, err := handler.CreateFloor(context.Background(),
 		&surveyv1.CreateFloorRequest{SurveyId: "nope", Name: "Mezzanine"})
-	if connect.CodeOf(err) != connect.CodeNotFound {
+	if wireCode(err) != connect.CodeNotFound {
 		t.Fatalf("CreateFloor on an unknown survey = %v, want NotFound", err)
 	}
 }
@@ -478,7 +478,7 @@ func TestSetActiveFloorOnAnUnknownFloorIsNotFound(t *testing.T) {
 		&surveyv1.SetActiveFloorRequest{
 			SurveyId: surveyID, FloorId: "nope",
 		})
-	if connect.CodeOf(err) != connect.CodeNotFound {
+	if wireCode(err) != connect.CodeNotFound {
 		t.Fatalf("SetActiveFloor on an unknown floor = %v, want NotFound", err)
 	}
 }
@@ -516,7 +516,7 @@ func TestUpdateFloorRejectsAnEmptyName(t *testing.T) {
 		&surveyv1.UpdateFloorRequest{
 			SurveyId: surveyID, FloorId: basement, Name: "   ",
 		})
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if wireCode(err) != connect.CodeInvalidArgument {
 		t.Fatalf("UpdateFloor with a blank name = %v, want InvalidArgument", err)
 	}
 }
@@ -530,7 +530,7 @@ func TestUpdateFloorOnAnUnknownFloorIsNotFound(t *testing.T) {
 		&surveyv1.UpdateFloorRequest{
 			SurveyId: surveyID, FloorId: "no-such-floor", Name: "Anywhere",
 		})
-	if connect.CodeOf(err) != connect.CodeNotFound {
+	if wireCode(err) != connect.CodeNotFound {
 		t.Fatalf("UpdateFloor of an unknown floor = %v, want NotFound", err)
 	}
 }
@@ -611,9 +611,9 @@ func TestDeleteFloorRefusesTheLastStorey(t *testing.T) {
 		&surveyv1.DeleteFloorRequest{
 			SurveyId: surveyID, FloorId: ground,
 		})
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if wireCode(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("DeleteFloor of the last floor = %v (%v), want FailedPrecondition",
-			err, connect.CodeOf(err))
+			err, wireCode(err))
 	}
 }
 
@@ -626,7 +626,7 @@ func TestDeleteFloorOnAnUnknownFloorIsNotFound(t *testing.T) {
 		&surveyv1.DeleteFloorRequest{
 			SurveyId: surveyID, FloorId: "no-such-floor",
 		})
-	if connect.CodeOf(err) != connect.CodeNotFound {
+	if wireCode(err) != connect.CodeNotFound {
 		t.Fatalf("DeleteFloor of an unknown floor = %v, want NotFound", err)
 	}
 }

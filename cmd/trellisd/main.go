@@ -69,7 +69,7 @@ func main() {
 	defer func() { _ = closeLog() }()
 
 	if err := run(context.Background()); err != nil {
-		slog.Error("trellisd exited with error", "error", err)
+		reportStartFailure(err, os.Stderr)
 		os.Exit(1)
 	}
 }

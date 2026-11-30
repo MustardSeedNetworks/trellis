@@ -5,8 +5,8 @@ package survey
 import "errors"
 
 // Sentinel errors the manager returns so callers can classify failures with
-// errors.Is rather than matching on message text. The API layer maps
-// ErrSurveyNotFound / ErrFloorNotFound onto connect.CodeNotFound.
+// errors.Is rather than matching on message text. The API layer gives each
+// one its operator's sentence and next step.
 var (
 	// ErrSurveyNotFound is returned when no survey exists for the given ID.
 	ErrSurveyNotFound = errors.New("survey not found")
@@ -40,4 +40,9 @@ var (
 	// nothing here", which is a claim about the AP rather than about the
 	// request.
 	ErrBSSIDNotHeard = errors.New("no point on this floor heard the access point")
+	// ErrAlreadyInProgress is returned when a survey that is already being
+	// walked is started again.
+	ErrAlreadyInProgress = errors.New("survey already in progress")
+	// ErrNoActiveFloor is returned when a reading has no floor to land on.
+	ErrNoActiveFloor = errors.New("survey has no floor to record on")
 )

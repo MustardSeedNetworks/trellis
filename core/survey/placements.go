@@ -22,7 +22,7 @@ var (
 	ErrPlacementOffPlan = errors.New("AP placement is outside the floor plan")
 	// ErrTxPowerRange is returned for a transmit power no Wi-Fi radio is
 	// allowed to emit.
-	ErrTxPowerRange = fmt.Errorf("transmit power must be between %v and %v dBm", minTxPowerDBm, maxTxPowerDBm)
+	ErrTxPowerRange = fmt.Errorf("transmit power must be between %v and %v dBm", MinTxPowerDBm, MaxTxPowerDBm)
 )
 
 // The range a placed AP's stated power may take. 36 dBm is the highest EIRP
@@ -30,8 +30,8 @@ var (
 // below -10 dBm no enterprise radio can be configured. A value outside it is
 // a typo, and the predicted map would carry it into every cell.
 const (
-	minTxPowerDBm = -10
-	maxTxPowerDBm = 36
+	MinTxPowerDBm = -10
+	MaxTxPowerDBm = 36
 )
 
 // APPlacementEdit is what an operator sets on a placed AP: where it sits, what
@@ -61,7 +61,7 @@ func (e APPlacementEdit) validate(plan *FloorPlan) error {
 			return fmt.Errorf("%w, not %q", ErrUnknownBand, e.Band)
 		}
 	}
-	if p := e.TxPowerDBm; p != nil && (math.IsNaN(*p) || *p < minTxPowerDBm || *p > maxTxPowerDBm) {
+	if p := e.TxPowerDBm; p != nil && (math.IsNaN(*p) || *p < MinTxPowerDBm || *p > MaxTxPowerDBm) {
 		return fmt.Errorf("%w, not %v", ErrTxPowerRange, *p)
 	}
 	return nil

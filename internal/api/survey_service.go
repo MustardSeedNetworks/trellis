@@ -8,11 +8,10 @@ package api
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sync"
 
-	"connectrpc.com/connect/v2"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
@@ -66,16 +65,18 @@ func (h *SurveyServiceHandler) ImportAirMapper(
 ) (*surveyv1.ImportAirMapperResponse, error) {
 	name := req.GetName()
 	if name == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "name is required")
+		return nil, surveyNameRequired
 	}
 	data := req.GetAmpData()
 	if len(data) == 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "amp_data is required")
+		return nil, apierr.Invalid("amp_data", "No file was uploaded.",
+			"Choose an AirMapper .amp file, then import it.")
 	}
 
 	svy, err := h.manager.ImportAirMapper(name, data)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+		return nil, orElse(err, importFailed("an AirMapper survey",
+			"Choose an .amp file exported from NetAlly AirMapper, then import it again."))
 	}
 
 	return &surveyv1.ImportAirMapperResponse{
@@ -91,11 +92,12 @@ func (h *SurveyServiceHandler) ImportAirMagnet(
 ) (*surveyv1.ImportAirMagnetResponse, error) {
 	name := req.GetName()
 	if name == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "name is required")
+		return nil, surveyNameRequired
 	}
 	data := req.GetSvdData()
 	if len(data) == 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "svd_data is required")
+		return nil, apierr.Invalid("svd_data", "No file was uploaded.",
+			"Choose an AirMagnet Survey .svd export, then import it.")
 	}
 
 	svy, err := h.manager.ImportAirMagnet(name, data)
@@ -104,7 +106,8 @@ func (h *SurveyServiceHandler) ImportAirMagnet(
 		// sent — the wrong format, a planner simulation, a layout with no
 		// position column — so it belongs to the request, and the message
 		// carries the reason to the operator uploading it.
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+		return nil, orElse(err, importFailed("an AirMagnet survey",
+			"Export the measured survey from AirMagnet Survey as an .svd file, then import it again."))
 	}
 
 	return &surveyv1.ImportAirMagnetResponse{
@@ -162,12 +165,12 @@ func (h *SurveyServiceHandler) GetSurvey(
 ) (*surveyv1.GetSurveyResponse, error) {
 	id := req.GetId()
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "id is required")
+		return nil, missing("id")
 	}
 
 	svy, err := h.manager.GetSurvey(id)
 	if err != nil {
-		return nil, notFoundOrInternal(err)
+		return nil, toAPIError(err)
 	}
 
 	return &surveyv1.GetSurveyResponse{Survey: h.surveySummary(svy)}, nil
@@ -180,11 +183,11 @@ func (h *SurveyServiceHandler) DeleteSurvey(
 ) (*surveyv1.DeleteSurveyResponse, error) {
 	id := req.GetId()
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "id is required")
+		return nil, missing("id")
 	}
 
 	if err := h.manager.DeleteSurvey(id); err != nil {
-		return nil, notFoundOrInternal(err)
+		return nil, toAPIError(err)
 	}
 
 	return &surveyv1.DeleteSurveyResponse{}, nil
@@ -198,12 +201,12 @@ func (h *SurveyServiceHandler) GetHeatmap(
 ) (*surveyv1.GetHeatmapResponse, error) {
 	surveyID := req.GetSurveyId()
 	if surveyID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 
 	svy, err := h.manager.GetSurvey(surveyID)
 	if err != nil {
-		return nil, notFoundOrInternal(err)
+		return nil, toAPIError(err)
 	}
 
 	config := survey.DefaultHeatmapConfig()
@@ -228,9 +231,9 @@ func (h *SurveyServiceHandler) GetHeatmap(
 
 	if req.Bssid != nil {
 		if !survey.SupportsPerAPView(config.Type) {
-			return nil, connect.Errorf(connect.CodeInvalidArgument,
-				"metric %q has no per-AP reading; use %q or %q",
-				config.Type, survey.HeatmapRSSI, survey.HeatmapSNR)
+			return nil, apierr.Invalid("metric",
+				fmt.Sprintf("The %s layer has no per-access-point reading.", config.Type),
+				fmt.Sprintf("Pick the %s or %s layer to view one access point.", survey.HeatmapRSSI, survey.HeatmapSNR))
 		}
 		if floor, err = apView(floor, req.GetBssid()); err != nil {
 			return nil, err
@@ -283,10 +286,7 @@ func apCalibrations(in []survey.APCalibration) []*surveyv1.APCalibration {
 // is the caller's mistake, not a floor with no coverage from that AP.
 func apView(floor *survey.Floor, bssid string) (*survey.Floor, error) {
 	view, err := floor.ForBSSID(bssid)
-	if errors.Is(err, survey.ErrBSSIDNotHeard) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
-	}
-	return view, err
+	return view, toAPIError(err)
 }
 
 func heardAccessPoints(aps []survey.APSighting) []*surveyv1.HeardAccessPoint {
@@ -352,28 +352,25 @@ func coverageMetric(name string) (survey.HeatmapType, error) {
 	}
 	metric := survey.HeatmapType(name)
 	if !survey.SupportsCoverageAnalysis(metric) {
-		return "", connect.Errorf(
-			connect.CodeInvalidArgument,
-			"metric %q has no dead-zone analysis; use %q or %q",
-			name, survey.HeatmapRSSI, survey.HeatmapSNR,
-		)
+		return "", apierr.Invalid("metric",
+			fmt.Sprintf("The %s layer has no dead-zone analysis.", name),
+			fmt.Sprintf("Pick the %s or %s layer.", survey.HeatmapRSSI, survey.HeatmapSNR))
 	}
 	return metric, nil
 }
 
 // layerError maps a failure to draw or analyse one layer of a floor. A metric
 // the walk never measured — SNR from a radio that reports no noise figure — is
-// a true statement about the survey, which is what FailedPrecondition is for,
-// and lets a client say so without reading the message (#607). A prediction on
-// a floor with no scale or no placement is the same kind of statement.
+// a true statement about the survey, which is what a precondition is for, and
+// lets a client say so without reading the message (#607). A prediction on a
+// floor with no scale or no placement is the same kind of statement, and so is
+// a floor with neither a plan nor a walked point to draw.
 func layerError(err error) error {
-	if errors.Is(err, survey.ErrMetricUnmeasured) ||
-		errors.Is(err, survey.ErrFloorUnscaled) ||
-		errors.Is(err, survey.ErrNoPlacements) ||
-		errors.Is(err, survey.ErrNothingToCompare) {
-		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
-	}
-	return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	return orElse(err, func(err error) *apierr.Error {
+		return apierr.Wrap(err, apierr.Precondition,
+			"This floor has nothing to draw for the selected layer.",
+			"Upload a floor plan or walk some points on this floor, then retry.")
+	})
 }
 
 // GetCoverage runs dead-zone detection over one floor's measured samples.
@@ -383,12 +380,12 @@ func (h *SurveyServiceHandler) GetCoverage(
 ) (*surveyv1.GetCoverageResponse, error) {
 	surveyID := req.GetSurveyId()
 	if surveyID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 
 	svy, err := h.manager.GetSurvey(surveyID)
 	if err != nil {
-		return nil, notFoundOrInternal(err)
+		return nil, toAPIError(err)
 	}
 
 	metric, err := coverageMetric(req.GetMetric())
@@ -438,12 +435,12 @@ func (h *SurveyServiceHandler) GenerateReport(
 ) (*surveyv1.GenerateReportResponse, error) {
 	surveyID := req.GetSurveyId()
 	if surveyID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "survey_id is required")
+		return nil, missing("survey_id")
 	}
 
 	svy, err := h.manager.GetSurvey(surveyID)
 	if err != nil {
-		return nil, notFoundOrInternal(err)
+		return nil, toAPIError(err)
 	}
 
 	options, err := reportOptions(req.GetOptions())
@@ -453,7 +450,7 @@ func (h *SurveyServiceHandler) GenerateReport(
 
 	pdf, err := survey.NewReportGenerator(svy, options).Generate()
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, toAPIError(err)
 	}
 
 	return &surveyv1.GenerateReportResponse{Pdf: pdf}, nil
@@ -525,12 +522,5 @@ func captureStatusOf(status *survey.CaptureStatus) *surveyv1.CaptureStatus {
 	}
 }
 
-// notFoundOrInternal maps the manager's not-found errors onto
-// connect.CodeNotFound via the exported survey sentinels; anything else
-// surfaces as CodeInternal.
-func notFoundOrInternal(err error) error {
-	if errors.Is(err, survey.ErrSurveyNotFound) || errors.Is(err, survey.ErrFloorNotFound) {
-		return connect.NewError(connect.CodeNotFound, err.Error()).WithCause(err)
-	}
-	return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
-}
+// surveyNameRequired is a survey created or imported without a name.
+var surveyNameRequired = apierr.Invalid("name", "The survey needs a name.", "Enter a name, then retry.")

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"log/slog"
 	"net/http"
 
 	"connectrpc.com/connect/v2"
@@ -11,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1/surveyv1connect"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
+	"github.com/MustardSeedNetworks/trellis/internal/rpcerr"
 )
 
 // muxDeps is what the daemon's routing needs from the rest of run().
@@ -51,8 +53,9 @@ func newMux(deps muxDeps) *http.ServeMux {
 	return mux
 }
 
-// newRPCServer is the Connect server the daemon dispatches RPCs on, behind the
-// gate's interceptor; mountRPC serves it with the upload cap.
+// newRPCServer is the Connect server the daemon dispatches RPCs on: inside the
+// error interceptor, which logs and shapes every failure including the gate's,
+// and behind the gate's interceptor. mountRPC serves it with the upload cap.
 //
 // They are named rather than inline so that a test can register a test-only
 // procedure on a server built and mounted the way production's is. That is
@@ -60,7 +63,7 @@ func newMux(deps muxDeps) *http.ServeMux {
 // options of its own (#520), and a procedure registered through anything else
 // would assert nothing about what the daemon actually serves.
 func newRPCServer(gate *auth.Gate) *connect.Server {
-	return connect.NewServer(gate.Interceptor())
+	return connect.NewServer(rpcerr.Interceptor(slog.Default()), gate.Interceptor())
 }
 
 func mountRPC(mux *http.ServeMux, server *connect.Server) {

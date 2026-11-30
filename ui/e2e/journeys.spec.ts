@@ -334,7 +334,7 @@ test('keeps a failed measurement on the map as an attempt', async ({ page }) => 
   await expect(page.getByTestId('capture-pin')).toHaveCount(1);
 
   await page.getByTestId('measure-throughput').click();
-  await expect(page.getByTestId('capture-status')).toContainText('connection refused');
+  await expect(page.getByTestId('capture-status')).toContainText('could not reach the iperf3 server');
 
   // The attempt is on the map — the operator can see where the survey tried —
   // and it is drawn as an attempt, not as a reading on the colour scale.

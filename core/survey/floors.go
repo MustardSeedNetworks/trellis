@@ -21,7 +21,7 @@ func (m *Manager) UpdateFloorPlan(id string, floorPlan *FloorPlan) error {
 	// Find the active floor
 	floor := survey.GetActiveFloor()
 	if floor == nil {
-		return fmt.Errorf("no active floor set for survey: %s", id)
+		return fmt.Errorf("%w: %s", ErrNoActiveFloor, id)
 	}
 
 	floor.FloorPlan = floorPlan

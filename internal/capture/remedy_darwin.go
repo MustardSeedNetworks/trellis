@@ -8,5 +8,5 @@ package capture
 // granted per user, in a login session, to a signed application bundle carrying
 // the location entitlement — so running the bare binary can never satisfy it,
 // however the setting is set.
-const PermissionRemedy = "enable Trellis in System Settings > Privacy & Security > " +
-	"Location Services, and launch it as Trellis.app rather than running the binary directly"
+const PermissionRemedy = "Enable Trellis in System Settings > Privacy & Security > " +
+	"Location Services, and launch it as Trellis.app rather than running the binary directly."

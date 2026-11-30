@@ -127,7 +127,7 @@ func TestDeleteAPPlacementReturnsTheRemainingOnes(t *testing.T) {
 	_, err = h.DeleteAPPlacement(context.Background(), &surveyv1.DeleteAPPlacementRequest{
 		SurveyId: surveyID, FloorId: floorID, PlacementId: gone.GetId(),
 	})
-	if connect.CodeOf(err) != connect.CodeNotFound {
+	if wireCode(err) != connect.CodeNotFound {
 		t.Fatalf("deleting it twice = %v, want NotFound", err)
 	}
 }
@@ -208,7 +208,7 @@ func TestAPPlacementWritesAreRefused(t *testing.T) {
 			return err
 		}, connect.CodeInvalidArgument},
 	} {
-		if got := connect.CodeOf(tc.call()); got != tc.want {
+		if got := wireCode(tc.call()); got != tc.want {
 			t.Errorf("%s = %v, want %v", tc.name, got, tc.want)
 		}
 	}

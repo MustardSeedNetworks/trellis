@@ -7,9 +7,12 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"path"
 	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 // uiFS embeds the built React frontend. Vite writes directly into ui/ (see
@@ -82,25 +85,35 @@ func serveIndex(w http.ResponseWriter, r *http.Request, fsys fs.FS) {
 		// No index means no build. Saying so beats listing the directory
 		// that would have held it.
 		if errors.Is(err, fs.ErrNotExist) {
-			http.Error(w, "UI is not built into this binary", http.StatusNotFound)
+			apierr.Write(w, r, slog.Default(), apierr.Wrap(err, apierr.NotFound,
+				"The UI is not built into this binary.",
+				"Build trellisd with `make build`, which builds the interface first."))
 			return
 		}
-		http.Error(w, "cannot read UI", http.StatusInternalServerError)
+		apierr.Write(w, r, slog.Default(), uiUnreadable(err))
 		return
 	}
 	defer func() { _ = index.Close() }()
 
 	readSeeker, ok := index.(io.ReadSeeker)
 	if !ok {
-		http.Error(w, "cannot read UI", http.StatusInternalServerError)
+		apierr.Write(w, r, slog.Default(), uiUnreadable(errors.New("embedded index is not seekable")))
 		return
 	}
 	info, err := index.Stat()
 	if err != nil {
-		http.Error(w, "cannot read UI", http.StatusInternalServerError)
+		apierr.Write(w, r, slog.Default(), uiUnreadable(err))
 		return
 	}
 	// ServeContent sets the type from the name and handles conditional
 	// requests; the SPA shell is small and changes with every build.
 	http.ServeContent(w, r, indexFile, info.ModTime(), readSeeker)
+}
+
+// uiUnreadable is an embedded build the binary cannot read back, which only a
+// damaged binary does.
+func uiUnreadable(err error) *apierr.Error {
+	return apierr.Wrap(err, apierr.Internal,
+		"The daemon cannot read the interface built into it.",
+		"Reinstall Trellis; the binary may be damaged.")
 }
