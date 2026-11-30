@@ -125,9 +125,15 @@ Every install starts with no account and no default password. On first start
 directory and logs the path; the setup page at `https://127.0.0.1:8446` shows
 the same path. Read the code on that machine, enter it with the username and
 password you choose, and you are signed in. The code works once and for 15
-minutes; the page renews it after that. The browser warns about the daemon's
-self-signed certificate until you trust it or set `TRELLIS_TLS_CERT` and
-`TRELLIS_TLS_KEY`.
+minutes; the page renews it after that.
+
+The browser warns about the daemon's self-signed certificate until you trust
+it, or until you set `TRELLIS_TLS_CERT` and `TRELLIS_TLS_KEY` to a certificate
+it already trusts. To trust it, run `trellisd install-ca` as yourself after the
+first start: it prints the one `sudo` command, with the certificate's path, that
+adds it to this computer's trust store (on Windows, run it from an elevated
+prompt). `trellisd install-ca --print-fingerprint` and the `tlsFingerprint` in
+`https://127.0.0.1:8446/__version` must match.
 
 For a headless or scripted install, stop the daemon and run
 `trellisd setup --username NAME --generate-password` (prints a password once) or
