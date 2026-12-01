@@ -393,12 +393,21 @@ jobs:
           pkgutil --expand-full "dist/${PKG}" "${expanded}"
           app="$(find "${expanded}" -type d -name Trellis.app)"
           test "$(echo "${app}" | wc -l)" -eq 1
-          # Installs to /Applications and nothing else, runs only the
-          # preinstall that stops a running daemon: no launchd job, no port.
+          # Installs to /Applications and nothing else: the app component runs
+          # only the preinstall that stops a running daemon, no launchd job,
+          # no port. The trust component carries no payload, only the
+          # postinstall behind the "Trust Trellis's certificate" choice.
           test "$(pkgutil --payload-files "dist/${PKG}" | grep -c -E '^\./Applications/Trellis\.app$')" -eq 1
-          test -f "${expanded}/Scripts/preinstall"
-          test ! -e "${expanded}/Scripts/postinstall"
+          test -f "${expanded}/trellis-app.pkg/Scripts/preinstall"
+          test ! -e "${expanded}/trellis-app.pkg/Scripts/postinstall"
+          test -f "${expanded}/trellis-trust.pkg/Scripts/postinstall"
+          test ! -e "${expanded}/trellis-trust.pkg/Payload"
           test "$(pkgutil --payload-files "dist/${PKG}" | grep -c -E '^\./Library/Launch')" -eq 0
+          # The trust choice is offered, pre-selected, with its reason.
+          installer -showChoicesXML -pkg "dist/${PKG}" -target / > "${RUNNER_TEMP}/choices.plist"
+          grep -F "Lets your browser open Trellis without a security warning." "${RUNNER_TEMP}/choices.plist"
+          test "$(/usr/libexec/PlistBuddy -c "Print :0:childItems:1:choiceIsSelected" "${RUNNER_TEMP}/choices.plist")" = 1
+          test "$(/usr/libexec/PlistBuddy -c "Print :0:childItems:1:choiceIsEnabled" "${RUNNER_TEMP}/choices.plist")" = true
           codesign --verify --deep --strict "${app}"
           codesign -d --entitlements - "${app}" 2>&1 | grep -F "com.apple.security.personal-information.location"
           lipo -archs "${app}/Contents/MacOS/trellisd" | grep -Fx arm64
