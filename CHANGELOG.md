@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.18.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.17.0...v0.18.0) (2026-12-02)
+
+
+### Features
+
+* **api:** shape every RPC failure with foundation apierr ([#1142](https://github.com/MustardSeedNetworks/trellis/issues/1142)) ([25666a0](https://github.com/MustardSeedNetworks/trellis/commit/25666a0a8ddbe213efd094f7fb37166a5818000e)), closes [#1140](https://github.com/MustardSeedNetworks/trellis/issues/1140)
+* **ui:** show every failed action inline with ActionError and toApiError ([#1144](https://github.com/MustardSeedNetworks/trellis/issues/1144)) ([a825e08](https://github.com/MustardSeedNetworks/trellis/commit/a825e08f7fa18c8d544e9127f2d65432a4e53646)), closes [#1141](https://github.com/MustardSeedNetworks/trellis/issues/1141)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @tanstack/react-query to v5.108.4 ([#1147](https://github.com/MustardSeedNetworks/trellis/issues/1147)) ([9e03470](https://github.com/MustardSeedNetworks/trellis/commit/9e03470fa48f489eef67cd59056a9f27e4dc2aec))
+* **deps:** update dependency lucide-react to v1.79.0 ([#1149](https://github.com/MustardSeedNetworks/trellis/issues/1149)) ([a06c0d9](https://github.com/MustardSeedNetworks/trellis/commit/a06c0d947e59d846ae61596ac8ee8714c86b0090))
+* **deps:** update dependency lucide-react to v1.80.0 ([#1152](https://github.com/MustardSeedNetworks/trellis/issues/1152)) ([4ea3096](https://github.com/MustardSeedNetworks/trellis/commit/4ea30962a4d954795a03eee4cb042fbb3166b6f1))
+* **deps:** update dependency react-router to v8.5.3 ([#1151](https://github.com/MustardSeedNetworks/trellis/issues/1151)) ([b39da76](https://github.com/MustardSeedNetworks/trellis/commit/b39da76af15441505e675d5097c765f840cbb40c))
+
+
+### Miscellaneous
+
+* **deps:** update github actions ([#1150](https://github.com/MustardSeedNetworks/trellis/issues/1150)) ([21a0045](https://github.com/MustardSeedNetworks/trellis/commit/21a004525e4a73df14bef06999ebd42d69079cde))
+* **deps:** update storybook monorepo to v10.6.8 ([#1119](https://github.com/MustardSeedNetworks/trellis/issues/1119)) ([10a1621](https://github.com/MustardSeedNetworks/trellis/commit/10a1621becfcf8d17651cd8e9afd78777807506f))
+
 ## [0.17.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.16.0...v0.17.0) (2026-11-30)
 
 
