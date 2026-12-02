@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.18.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.0...v0.18.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/pressly/goose/v3 to v3.30.2 ([#1154](https://github.com/MustardSeedNetworks/trellis/issues/1154)) ([65aed1a](https://github.com/MustardSeedNetworks/trellis/commit/65aed1a388acf56f920cc500d70e3279b56ffa89))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#1148](https://github.com/MustardSeedNetworks/trellis/issues/1148)) ([c1fe9ef](https://github.com/MustardSeedNetworks/trellis/commit/c1fe9ef6e350693b0573f32c145db1d30d5d099f))
+* **deps:** update storybook monorepo to v10.6.9 ([#1153](https://github.com/MustardSeedNetworks/trellis/issues/1153)) ([82e53b3](https://github.com/MustardSeedNetworks/trellis/commit/82e53b392b87f55c2e17a1c483c62eb5b723fc62))
+
 ## [0.18.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.17.0...v0.18.0) (2026-12-02)
 
 
