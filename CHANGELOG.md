@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.2](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.1...v0.18.2) (2026-12-03)
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#1156](https://github.com/MustardSeedNetworks/trellis/issues/1156)) ([e1dc9a1](https://github.com/MustardSeedNetworks/trellis/commit/e1dc9a14f9a7ba08e5e8a178f097d7a12acaddc7))
+
 ## [0.18.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.0...v0.18.1) (2026-12-02)
 
 
