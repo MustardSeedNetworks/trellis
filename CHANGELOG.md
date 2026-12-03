@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.18.3](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.2...v0.18.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.81.0 ([#1158](https://github.com/MustardSeedNetworks/trellis/issues/1158)) ([26dcc47](https://github.com/MustardSeedNetworks/trellis/commit/26dcc47df799803d9af3294a264d6823cf3b7383))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#1159](https://github.com/MustardSeedNetworks/trellis/issues/1159)) ([a8ed4c4](https://github.com/MustardSeedNetworks/trellis/commit/a8ed4c48f87cb77d48e1a8557e1f6e0488a3c8f8))
+
 ## [0.18.2](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.1...v0.18.2) (2026-12-03)
 
 
