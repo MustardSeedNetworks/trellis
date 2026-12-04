@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.18.4](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.3...v0.18.4) (2026-12-04)
+
+
+### Miscellaneous
+
+* **deps:** update dependency @rolldown/plugin-babel to v0.3.2 ([#1162](https://github.com/MustardSeedNetworks/trellis/issues/1162)) ([65b5b5d](https://github.com/MustardSeedNetworks/trellis/commit/65b5b5ddbf8de2e34200726392cf67dfef2add08))
+* **deps:** update dependency postcss to v8.5.34 ([#1163](https://github.com/MustardSeedNetworks/trellis/issues/1163)) ([c01e01a](https://github.com/MustardSeedNetworks/trellis/commit/c01e01ad65bd9438cd80dba63d97b26290646d7d))
+
 ## [0.18.3](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.2...v0.18.3) (2026-12-03)
 
 
