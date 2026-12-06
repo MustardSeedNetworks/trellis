@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.7](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.6...v0.18.7) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.84.0 ([#1170](https://github.com/MustardSeedNetworks/trellis/issues/1170)) ([48ad53d](https://github.com/MustardSeedNetworks/trellis/commit/48ad53d3f0a27059b00df0185b140e986b6a2fc5))
+
 ## [0.18.6](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.5...v0.18.6) (2026-12-05)
 
 
