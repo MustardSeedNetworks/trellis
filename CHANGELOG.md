@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.19.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.7...v0.19.0) (2026-12-07)
+
+
+### Features
+
+* **cli:** add trellisd install-ca and offer it in every installer ([#1146](https://github.com/MustardSeedNetworks/trellis/issues/1146)) ([9d01881](https://github.com/MustardSeedNetworks/trellis/commit/9d01881dbf50904de5c7355513744d64fdd8e841)), closes [#1145](https://github.com/MustardSeedNetworks/trellis/issues/1145)
+
+
+### Bug Fixes
+
+* **ci:** run the merge-queue ejection guard on merge_group ([#1176](https://github.com/MustardSeedNetworks/trellis/issues/1176)) ([2fac14e](https://github.com/MustardSeedNetworks/trellis/commit/2fac14ed12541ef9b60e1917d7af929a3ca235d6)), closes [#1174](https://github.com/MustardSeedNetworks/trellis/issues/1174)
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#1161](https://github.com/MustardSeedNetworks/trellis/issues/1161)) ([8392a6b](https://github.com/MustardSeedNetworks/trellis/commit/8392a6b9a23d946f94bbdf06897fb15a9e9061df))
+* **deps:** update frontend toolchain ([#1029](https://github.com/MustardSeedNetworks/trellis/issues/1029)) ([724e1c0](https://github.com/MustardSeedNetworks/trellis/commit/724e1c0f9f458b6445ce9616662d11c19a783b87))
+* **deps:** update node.js to v26.14.0 ([#1172](https://github.com/MustardSeedNetworks/trellis/issues/1172)) ([fd727aa](https://github.com/MustardSeedNetworks/trellis/commit/fd727aa6f4a080d19836f8dfaefe427bcdcb59d0))
+
 ## [0.18.7](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.6...v0.18.7) (2026-12-06)
 
 
