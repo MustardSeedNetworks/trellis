@@ -70,8 +70,12 @@ sudo installer -pkg trellis-<version>-darwin-arm64.pkg -target /     # or double
 open -a Trellis
 ```
 
-The package installs `/Applications/Trellis.app` and nothing else: no launchd
-job, no postinstall, no open port, mirroring the Linux contract above. Start it
+The package installs `/Applications/Trellis.app`: no launchd job and no open
+port, mirroring the Linux contract above. One optional choice under Customize,
+selected by default, is "Trust Trellis's certificate", which lets your browser
+open Trellis without a security warning: the installer generates the
+certificate, trusts it in the System keychain and hands it to your data
+directory. Untick it to trust nothing; `trellisd install-ca` does it later. Start it
 with `open -a Trellis`; it opens <https://127.0.0.1:8446> itself. To have it start at
 login, add Trellis under System Settings > General > Login Items. Always launch
 it as the app: macOS gives Wi-Fi network names only to the signed bundle, and
@@ -79,7 +83,8 @@ only after you allow its Location Services prompt
 ([docs/10-WIFI-CAPTURE.md](docs/10-WIFI-CAPTURE.md)). The bare `trellisd` in
 the `.tar.gz` serves imported surveys but cannot name the networks it scans.
 
-Uninstall with `sudo /Applications/Trellis.app/Contents/Resources/uninstall.sh`.
+Uninstall with `sudo /Applications/Trellis.app/Contents/Resources/uninstall.sh`,
+which also removes the certificate trust the installer added.
 Surveys in `~/Library/Application Support/Trellis` are never deleted; remove
 that folder yourself if you want them gone.
 
@@ -95,7 +100,8 @@ started nor set to start at boot**, the counterpart of the disabled Linux user
 unit:
 
 ```powershell
-.\install.ps1                  # install, or upgrade in place
+.\install.ps1                  # install, or upgrade in place; trusts Trellis's certificate
+.\install.ps1 -SkipTrust       # the same, leaving the certificate untrusted
 trellisd service start         # then open https://127.0.0.1:8446
 trellisd service status        # also: stop, uninstall
 sc config Trellis start= auto  # optional: start with Windows
@@ -125,9 +131,15 @@ Every install starts with no account and no default password. On first start
 directory and logs the path; the setup page at `https://127.0.0.1:8446` shows
 the same path. Read the code on that machine, enter it with the username and
 password you choose, and you are signed in. The code works once and for 15
-minutes; the page renews it after that. The browser warns about the daemon's
-self-signed certificate until you trust it or set `TRELLIS_TLS_CERT` and
-`TRELLIS_TLS_KEY`.
+minutes; the page renews it after that.
+
+The browser warns about the daemon's self-signed certificate until you trust
+it, or until you set `TRELLIS_TLS_CERT` and `TRELLIS_TLS_KEY` to a certificate
+it already trusts. To trust it, run `trellisd install-ca` as yourself after the
+first start: it prints the one `sudo` command, with the certificate's path, that
+adds it to this computer's trust store (on Windows, run it from an elevated
+prompt). `trellisd install-ca --print-fingerprint` and the `tlsFingerprint` in
+`https://127.0.0.1:8446/__version` must match.
 
 For a headless or scripted install, stop the daemon and run
 `trellisd setup --username NAME --generate-password` (prints a password once) or

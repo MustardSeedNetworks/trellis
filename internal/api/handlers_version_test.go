@@ -11,11 +11,11 @@ import (
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 )
 
-func TestHandleBuildVersionServesReadMethods(t *testing.T) {
+func TestBuildVersionServesReadMethods(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		t.Run(method, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			api.HandleBuildVersion(rec, httptest.NewRequestWithContext(t.Context(), method, "/__version", nil))
+			api.BuildVersionHandler("AB:CD")(rec, httptest.NewRequestWithContext(t.Context(), method, "/__version", nil))
 
 			if rec.Code != http.StatusOK {
 				t.Fatalf("%s /__version = %d, want 200", method, rec.Code)
@@ -30,7 +30,7 @@ func TestHandleBuildVersionServesReadMethods(t *testing.T) {
 			if err := json.NewDecoder(rec.Body).Decode(&info); err != nil {
 				t.Fatalf("decode body: %v", err)
 			}
-			for _, key := range []string{"version", "commit", "buildTime", "uiBuildHash"} {
+			for _, key := range []string{"version", "commit", "buildTime", "uiBuildHash", "tlsFingerprint"} {
 				if info[key] == "" {
 					t.Errorf("body has no %q: %v", key, info)
 				}
@@ -39,13 +39,13 @@ func TestHandleBuildVersionServesReadMethods(t *testing.T) {
 	}
 }
 
-func TestHandleBuildVersionRefusesOtherMethods(t *testing.T) {
+func TestBuildVersionRefusesOtherMethods(t *testing.T) {
 	for _, method := range []string{
 		http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions,
 	} {
 		t.Run(method, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			api.HandleBuildVersion(rec, httptest.NewRequestWithContext(t.Context(), method, "/__version", nil))
+			api.BuildVersionHandler("AB:CD")(rec, httptest.NewRequestWithContext(t.Context(), method, "/__version", nil))
 
 			if rec.Code != http.StatusMethodNotAllowed {
 				t.Fatalf("%s /__version = %d, want 405", method, rec.Code)

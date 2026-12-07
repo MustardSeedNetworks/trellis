@@ -195,10 +195,12 @@ nfpms:
         dst: /usr/share/doc/trellis/WIFI-CAPTURE.md
         file_info:
           mode: 0o644
-    # No scripts. Nothing is enabled, started, chowned or created at install
-    # time (ADR-0007): the package owns nothing outside /usr, which is also
-    # why remove and purge are the same operation and no survey is ever
-    # deleted by one.
+    # Nothing is enabled, started, chowned or created at install time
+    # (ADR-0007): the package owns nothing outside /usr, which is also why
+    # remove and purge are the same operation and no survey is ever deleted by
+    # one. The one script only prints the optional install-ca step.
+    scripts:
+      postinstall: ./deploy/linux/postinstall.sh
     bindir: /usr/bin
 
 sboms:

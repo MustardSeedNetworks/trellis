@@ -196,7 +196,14 @@ func run(parent context.Context) error {
 		CaptureMode: captureModeName(scannerErr),
 		LogFile:     logFile,
 	})
-	mux := newMux(muxDeps{survey: surveyHandler, daemon: daemonHandler, gate: gate, ui: uiHandler})
+	tlsFingerprint, err := servedFingerprint(dataDir)
+	if err != nil {
+		return err
+	}
+	mux := newMux(muxDeps{
+		survey: surveyHandler, daemon: daemonHandler, gate: gate, ui: uiHandler,
+		tlsFingerprint: tlsFingerprint,
+	})
 
 	// Published now rather than at Acquire: the port is not known until the
 	// fallback has settled, and a second daemon can only name it once it is.
