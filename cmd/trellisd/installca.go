@@ -49,6 +49,7 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	fingerprint := fs.Bool("print-fingerprint", false, "print the certificate's SHA-256 fingerprint and change nothing")
 	forUser := fs.String("for-user", "", "for an installer running as root: generate the certificate, trust it, and install it for this user")
 	receive := fs.Bool("receive-pair", false, "internal to --for-user: store the pair read on stdin in your data directory")
+	service := fs.Bool("service", false, "for an installer: trust the service's certificate and keep root's record of it (with --uninstall: remove the recorded trust)")
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(fs.Output(), installCAUsage)
 		fs.PrintDefaults()
@@ -80,12 +81,27 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		}
 		return exitOK
 	}
-	if *forUser != "" {
-		if *uninstall || *fingerprint || *certFile != "" {
-			_, _ = fmt.Fprintln(stderr, "trellisd install-ca: --for-user takes no other flag")
+	if *service {
+		if *forUser != "" || *fingerprint {
+			_, _ = fmt.Fprintln(stderr, "trellisd install-ca: --service takes only --cert and --uninstall")
 			return exitUsage
 		}
-		if err := installForUser(ctx, stdout, *forUser); err != nil {
+		if err := trustForService(ctx, stdout, *certFile, *uninstall); err != nil {
+			_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
+			return exitFailure
+		}
+		return exitOK
+	}
+	if *forUser != "" {
+		if *fingerprint || *certFile != "" {
+			_, _ = fmt.Fprintln(stderr, "trellisd install-ca: --for-user takes no flag but --uninstall")
+			return exitUsage
+		}
+		run := installForUser
+		if *uninstall {
+			run = uninstallForUser
+		}
+		if err := run(ctx, stdout, *forUser); err != nil {
 			_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
 			return exitFailure
 		}
@@ -217,15 +233,44 @@ func checkTrustable(certPath string) error {
 	if err != nil {
 		return fmt.Errorf("parse %s: %w", certPath, err)
 	}
+	if err := constrained(cert); err != nil {
+		return fmt.Errorf("refusing to trust %s: %w.\nNext step: restart Trellis so it replaces the "+
+			"certificate with a constrained one, then run install-ca again", certPath, err)
+	}
+	return nil
+}
+
+// errUnconstrained is a CA whose key, once trusted, could vouch for any site.
+var errUnconstrained = errors.New("it is a certificate authority without name constraints, " +
+	"so once trusted its key could vouch for any site")
+
+// constrained accepts a leaf, which vouches for nothing else, and a CA limited
+// by critical name constraints and a zero path length to Trellis's own names:
+// this host's names and loopback, what foundation generates since v0.29.2. A
+// CA constrained to someone else's names is refused too, so a certificate the
+// service account or a user wrote cannot get a root for another site trusted.
+func constrained(cert *x509.Certificate) error {
 	if !cert.IsCA && cert.KeyUsage&x509.KeyUsageCertSign == 0 {
 		return nil
 	}
-	if cert.PermittedDNSDomainsCritical && cert.MaxPathLenZero && len(cert.PermittedDNSDomains) > 0 {
-		return nil
+	if !cert.PermittedDNSDomainsCritical || !cert.MaxPathLenZero || len(cert.PermittedDNSDomains) == 0 {
+		return errUnconstrained
 	}
-	return fmt.Errorf("refusing to trust %s: it is a certificate authority without name constraints, "+
-		"so once trusted its key could vouch for any site.\nNext step: restart Trellis so it replaces the "+
-		"certificate with a constrained one, then run install-ca again", certPath)
+	own := map[string]bool{}
+	for _, name := range certDNSNames() {
+		own[strings.ToLower(name)] = true
+	}
+	for _, name := range cert.PermittedDNSDomains {
+		if !own[strings.ToLower(name)] {
+			return fmt.Errorf("it is a certificate authority for %q, which is not one of this host's names", name)
+		}
+	}
+	for _, ipNet := range cert.PermittedIPRanges {
+		if ones, bits := ipNet.Mask.Size(); !ipNet.IP.IsLoopback() || ones != bits {
+			return fmt.Errorf("it is a certificate authority for %s, which is not a loopback address", ipNet)
+		}
+	}
+	return nil
 }
 
 // readFileIn reads name from dir without following a path out of it.
@@ -236,4 +281,27 @@ func readFileIn(dir, name string) ([]byte, error) {
 	}
 	defer func() { _ = root.Close() }()
 	return root.ReadFile(name)
+}
+
+// trustForService is the installer's recorded trust for the service: the
+// certificate's bytes are read once, checked, trusted and recorded, and
+// uninstall removes what the record holds, not whatever the service's
+// directory holds by then.
+func trustForService(ctx context.Context, stdout io.Writer, certFile string, uninstall bool) error {
+	if uninstall {
+		return uninstallRecorded(ctx, stdout, serviceRecord())
+	}
+	opts, err := caOptions(certFile)
+	if err != nil {
+		return err
+	}
+	loc, err := opts.Locator.Find()
+	if err != nil {
+		return truststore.PrintFingerprint(io.Discard, opts)
+	}
+	certPEM, err := readFileIn(filepath.Dir(loc.CertPath), filepath.Base(loc.CertPath))
+	if err != nil {
+		return err
+	}
+	return trustRecorded(ctx, stdout, serviceRecord(), certPEM)
 }

@@ -27,18 +27,19 @@ fi
 killall -TERM trellisd 2>/dev/null || true
 
 # Remove the trust the installer's "Trust Trellis's certificate" choice added,
-# while the binary that can do it is still here. Root kept its own copy of each
-# certificate it trusted; those bytes, not the copy in a user's data directory
-# (which that user can replace), say what to remove.
-RECORDS="/Library/Application Support/Trellis"
+# while the binary that can do it is still here. Root recorded each certificate
+# it trusted, one directory per account; trellisd removes trust by those bytes
+# (checked to be Trellis's own), never by a copy in a user's data directory.
+RECORDS="/Library/Application Support/Trellis/trust"
 if [ -d "$RECORDS" ] && [ -x "$APP/Contents/MacOS/trellisd" ]; then
-    for record in "$RECORDS"/trusted-*.crt; do
-        [ -f "$record" ] || continue
-        "$APP/Contents/MacOS/trellisd" install-ca --uninstall --cert "$record" ||
-            echo "The certificate in $record was not removed from the System keychain; remove the trellisd entry in Keychain Access." >&2
+    for dir in "$RECORDS"/*/; do
+        [ -d "$dir" ] || continue
+        account="$(basename "$dir")"
+        "$APP/Contents/MacOS/trellisd" install-ca --uninstall --for-user "$account" ||
+            echo "The certificate trusted for $account was not removed from the System keychain; remove the trellisd entry in Keychain Access." >&2
     done
 fi
-rm -rf "$RECORDS"
+rm -rf "/Library/Application Support/Trellis"
 
 rm -rf "$APP"
 pkgutil --forget "$PKG_ID" >/dev/null 2>&1 || true

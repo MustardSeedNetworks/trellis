@@ -36,6 +36,8 @@ func TestInstallCAArgs(t *testing.T) {
 		{"stray argument", []string{"now"}, exitUsage},
 		{"unknown flag", []string{"--force"}, exitUsage},
 		{"two actions", []string{"--uninstall", "--print-fingerprint"}, exitUsage},
+		{"service with for-user", []string{"--service", "--for-user", "op"}, exitUsage},
+		{"for-user with cert", []string{"--for-user", "op", "--cert", "x.crt"}, exitUsage},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -260,5 +262,35 @@ func TestCheckTrustableAcceptsALeaf(t *testing.T) {
 	}
 	if err := checkTrustable(path); err != nil {
 		t.Errorf("checkTrustable refused a leaf: %v", err)
+	}
+}
+
+// A CA is trustable only when its constraints name this host and loopback:
+// one constrained to another site, or to a non-loopback range, is refused.
+func TestConstrainedToTrellisNames(t *testing.T) {
+	ca := func(dns []string, ips []*net.IPNet) *x509.Certificate {
+		return &x509.Certificate{
+			IsCA: true, BasicConstraintsValid: true, MaxPathLenZero: true,
+			KeyUsage:                    x509.KeyUsageCertSign,
+			PermittedDNSDomainsCritical: true, PermittedDNSDomains: dns, PermittedIPRanges: ips,
+		}
+	}
+	loopback := &net.IPNet{IP: net.IPv4(127, 0, 0, 1), Mask: net.CIDRMask(32, 32)}
+	wide := &net.IPNet{IP: net.IPv4(10, 0, 0, 0), Mask: net.CIDRMask(8, 32)}
+	tests := []struct {
+		name string
+		cert *x509.Certificate
+		ok   bool
+	}{
+		{"this host and loopback", ca(certDNSNames(), []*net.IPNet{loopback}), true},
+		{"another site", ca([]string{"bank.example"}, nil), false},
+		{"a network range", ca([]string{"localhost"}, []*net.IPNet{wide}), false},
+		{"no constraints", &x509.Certificate{IsCA: true, KeyUsage: x509.KeyUsageCertSign}, false},
+		{"a leaf for any name", &x509.Certificate{DNSNames: []string{"bank.example"}}, true},
+	}
+	for _, tt := range tests {
+		if err := constrained(tt.cert); (err == nil) != tt.ok {
+			t.Errorf("%s: constrained = %v, want ok=%v", tt.name, err, tt.ok)
+		}
 	}
 }

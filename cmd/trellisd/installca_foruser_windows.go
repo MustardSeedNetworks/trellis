@@ -22,3 +22,7 @@ func receivePair(io.Reader, string) error {
 func receiveDataDir() (string, error) {
 	return "", errors.New("--receive-pair is not used on Windows")
 }
+
+func uninstallForUser(context.Context, io.Writer, string) error {
+	return errors.New("--for-user is not used on Windows; run `trellisd install-ca --uninstall` from an elevated prompt")
+}

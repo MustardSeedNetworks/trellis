@@ -14,8 +14,9 @@
 # it lets your browser open Trellis without a security warning. The service
 # writes its own certificate on first start, so a service that has never run is
 # started just long enough to write it, then stopped; the certificate is then
-# trusted in LocalMachine\Root with `trellisd install-ca`. -Uninstall removes
-# that trust again while the certificate is still there.
+# trusted in LocalMachine\Root with `trellisd install-ca --service`, which keeps
+# an administrators-only record of it. -Uninstall removes that trust by the
+# record.
 # Surveys are never deleted; they live under %ProgramData%\Trellis\data.
 #
 # The service runs as the virtual account NT SERVICE\Trellis, never as
@@ -71,10 +72,11 @@ function Invoke-PathCleanup {
 
 if ($Uninstall) {
     Write-Host "Uninstalling Trellis..." -ForegroundColor Green
-    if ((Test-Path -LiteralPath $InstalledBinary) -and (Test-Path -LiteralPath $CertFile)) {
-        # Matched by the certificate's exact bytes, so only the trust this
-        # install added is removed.
-        & $InstalledBinary install-ca --uninstall --cert $CertFile
+    if (Test-Path -LiteralPath $InstalledBinary) {
+        # By root's record of what this install trusted, under
+        # %ProgramData%\Trellis\trust: the service's certificate directory is
+        # the service account's, and must not decide what is removed.
+        & $InstalledBinary install-ca --uninstall --service
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "Trellis's certificate was not removed from LocalMachine\Root; remove the trellisd certificate in certlm.msc."
         }
@@ -230,7 +232,9 @@ if (-not $SkipTrust) {
         }
     }
     if (Test-Path -LiteralPath $CertFile) {
-        & $InstalledBinary install-ca --cert $CertFile
+        # Read once, checked to be Trellis's own constrained certificate,
+        # trusted, and recorded; an earlier recorded trust is removed first.
+        & $InstalledBinary install-ca --service --cert $CertFile
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "The certificate was not trusted. Run 'trellisd install-ca --cert $CertFile' from an elevated prompt."
         }

@@ -26,17 +26,7 @@ import (
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 )
 
-// trustRecordDir is where root keeps a copy of each certificate it trusted
-// for a user. Upgrade and uninstall remove trust by these bytes, never by the
-// copy in the user's data directory, which the user can replace.
-func trustRecordDir(goos string) string {
-	if goos == "darwin" {
-		return "/Library/Application Support/Trellis"
-	}
-	return "/var/lib/trellis"
-}
-
-// usernamePattern is what a user name may be to name a record file.
+// usernamePattern is what a user name may be to name its record directory.
 var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._-]*$`)
 
 // installForUser is what an installer runs as root to offer trust before the
@@ -79,36 +69,11 @@ func installForUser(ctx context.Context, stdout io.Writer, name string) error {
 	if _, err := httpserver.EnsureCertificate(nil, certPath, keyPath, certOptions()); err != nil {
 		return fmt.Errorf("generate the certificate: %w", err)
 	}
-	if err := checkTrustable(certPath); err != nil {
-		return err
-	}
-
-	records, err := openTrustRecords(trustRecordDir(runtime.GOOS))
+	generated, err := readFileIn(scratch, httpserver.DefaultCertFileName)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = records.Close() }()
-	record := "trusted-" + name + ".crt"
-
-	// An upgrade replaces the pair: the trust the previous install recorded
-	// is removed first rather than left to pile up.
-	if _, err := records.Lstat(record); err == nil {
-		opts, optsErr := caOptions(filepath.Join(records.Name(), record))
-		if optsErr == nil {
-			if err := truststore.UninstallCA(ctx, stdout, opts); err != nil {
-				_, _ = fmt.Fprintf(stdout, "The previous certificate was not removed from the trust store: %v\n", err)
-			}
-		}
-	}
-
-	opts, err := caOptions(certPath)
-	if err != nil {
-		return err
-	}
-	if err := truststore.InstallCA(ctx, stdout, opts); err != nil {
-		return err
-	}
-	if err := writeRecord(records, record, certPath); err != nil {
+	if err := trustRecorded(ctx, stdout, userRecord(name), generated); err != nil {
 		return err
 	}
 
@@ -125,35 +90,16 @@ func installForUser(ctx context.Context, stdout io.Writer, name string) error {
 	return nil
 }
 
-// openTrustRecords opens root's record directory, creating it private to
-// root, and refuses one that someone else owns or can write.
-func openTrustRecords(dir string) (*os.Root, error) {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, fmt.Errorf("create %s: %w", dir, err)
+// uninstallForUser removes the trust installForUser recorded for name, by
+// root's recorded bytes, and the record. With nothing recorded it says so.
+func uninstallForUser(ctx context.Context, stdout io.Writer, name string) error {
+	if os.Geteuid() != 0 {
+		return errors.New("--uninstall --for-user is for an uninstaller running as root")
 	}
-	info, err := os.Lstat(dir)
-	if err != nil {
-		return nil, err
+	if !usernamePattern.MatchString(name) {
+		return fmt.Errorf("%q is not a user name install-ca records", name)
 	}
-	st, ok := info.Sys().(*syscall.Stat_t)
-	if !info.IsDir() || !ok || st.Uid != 0 || info.Mode().Perm()&0o022 != 0 {
-		return nil, fmt.Errorf("%s must be a directory owned by root and writable by no one else; inspect and remove it, then run the installer again", dir)
-	}
-	return os.OpenRoot(dir)
-}
-
-// writeRecord keeps root's copy of the certificate it just trusted.
-func writeRecord(records *os.Root, name, certPath string) error {
-	data, err := readFileIn(filepath.Dir(certPath), filepath.Base(certPath))
-	if err != nil {
-		return err
-	}
-	tmp := name + ".new"
-	_ = records.Remove(tmp)
-	if err := records.WriteFile(tmp, data, 0o600); err != nil {
-		return fmt.Errorf("record the trusted certificate: %w", err)
-	}
-	return records.Rename(tmp, name)
+	return uninstallRecorded(ctx, stdout, userRecord(name))
 }
 
 // readPair is the certificate and key, PEM, one after the other: what the
@@ -251,4 +197,14 @@ func makePrivate(dir string) error {
 	}
 	defer func() { _ = f.Close() }()
 	return f.Chmod(0o700)
+}
+
+// userRecord is root's record for one account: a subdirectory of Trellis's
+// record directory, named for the account.
+func userRecord(name string) truststore.Record {
+	record := serviceRecord()
+	if record.Dir == "" {
+		return record
+	}
+	return truststore.Record{Dir: filepath.Join(record.Dir, name)}
 }

@@ -189,7 +189,8 @@ Assert-That ($Session.claimed) "the account survives the upgrade"
 # leaves the data directory, and with it the certificate, in place.
 & $Daemon service stop
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
-Assert-That ((Invoke-Installer @("-Uninstall")) -eq 0) "install.ps1 -Uninstall succeeds with the certificate present"
+Assert-That (Test-Path -LiteralPath (Join-Path $DataRoot "trust\trusted-root.crt")) "the install recorded the certificate it trusted"
+Assert-That ((Invoke-Installer @("-Uninstall")) -eq 0) "install.ps1 -Uninstall succeeds"
 Assert-That (-not (Test-Path "Cert:\LocalMachine\Root\$($Trusted.Thumbprint)")) "-Uninstall removed the trust it added"
 Assert-That ((Invoke-Installer @("-SkipTrust")) -eq 0) "install.ps1 -SkipTrust reinstalls"
 Assert-That (-not (Test-Path "Cert:\LocalMachine\Root\$($Trusted.Thumbprint)")) "-SkipTrust leaves the certificate untrusted"

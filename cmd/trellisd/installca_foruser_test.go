@@ -6,6 +6,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/x509"
+	"encoding/pem"
 	"os"
 	"path/filepath"
 	"strings"
@@ -132,47 +134,52 @@ func TestReceivePairCommandDropsToTheOperator(t *testing.T) {
 	}
 }
 
-// Root's record of what it trusted lives in a directory only root can write;
-// anything else is refused, since upgrade and uninstall act on those bytes.
-func TestTrustRecordsMustBeRootsAlone(t *testing.T) {
-	dir := t.TempDir()
-	if os.Geteuid() == 0 {
-		// Root owns it here, so make it writable by others instead.
-		f, err := os.Open(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		chmodErr := f.Chmod(0o777)
-		_ = f.Close()
-		if chmodErr != nil {
-			t.Fatal(chmodErr)
-		}
-	}
-	if _, err := openTrustRecords(dir); err == nil {
-		t.Fatal("openTrustRecords accepted a directory root does not own alone")
-	}
-}
-
-// The record is root's own copy of the trusted bytes, replacing an older one.
-func TestWriteRecordKeepsTheTrustedBytes(t *testing.T) {
-	scratch := generatedPair(t)
-	dir := t.TempDir()
-	root, err := os.OpenRoot(dir)
+// Root removes trust only for a recorded certificate that is Trellis's own:
+// the daemon's common name and name-constrained. Anything else in the record
+// is refused, so a planted record cannot aim root's removal elsewhere.
+func TestAcceptTrellis(t *testing.T) {
+	own, err := readFileIn(generatedPair(t), httpserver.DefaultCertFileName)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = root.Close() })
-	if err := root.WriteFile("trusted-op.crt", []byte("older"), 0o644); err != nil {
+	block, _ := pem.Decode(own)
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
 		t.Fatal(err)
 	}
-	certPath := filepath.Join(scratch, httpserver.DefaultCertFileName)
-	if err := writeRecord(root, "trusted-op.crt", certPath); err != nil {
-		t.Fatalf("writeRecord: %v", err)
+	if err := acceptTrellis(cert); err != nil {
+		t.Errorf("acceptTrellis refused Trellis's own certificate: %v", err)
 	}
-	want, _ := os.ReadFile(certPath)
-	got, _ := os.ReadFile(filepath.Join(dir, "trusted-op.crt"))
-	if !bytes.Equal(got, want) {
-		t.Error("the record does not hold the trusted certificate")
+	other := *cert
+	other.Subject.CommonName = "seed"
+	if err := acceptTrellis(&other); err == nil {
+		t.Error("acceptTrellis accepted another product's certificate")
+	}
+	loose := *cert
+	loose.PermittedDNSDomainsCritical = false
+	if err := acceptTrellis(&loose); err == nil {
+		t.Error("acceptTrellis accepted an unconstrained CA")
+	}
+}
+
+func TestUninstallForUserNeedsRoot(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root")
+	}
+	if err := uninstallForUser(t.Context(), &bytes.Buffer{}, "nobody"); err == nil {
+		t.Error("uninstallForUser ran without root")
+	}
+}
+
+// With no record there is nothing to remove, and no error.
+func TestUntrustRecordedWithNoRecord(t *testing.T) {
+	// securedir follows no link; macOS's temp directory sits under one.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := untrustRecorded(t.Context(), &bytes.Buffer{}, truststore.Record{Dir: dir}, t.TempDir()); err != nil {
+		t.Errorf("untrustRecorded with no record: %v", err)
 	}
 }
 
