@@ -24,6 +24,8 @@ type muxDeps struct {
 	daemon daemonv1connect.DaemonServiceHandler
 	gate   *auth.Gate
 	ui     http.Handler
+	// tlsFingerprint is the served certificate's, for /__version.
+	tlsFingerprint string
 }
 
 // newMux builds the daemon's routing, including the auth interceptor the
@@ -47,7 +49,7 @@ func newMux(deps muxDeps) *http.ServeMux {
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	mux.HandleFunc("/__version", api.HandleBuildVersion)
+	mux.Handle("/__version", api.BuildVersionHandler(deps.tlsFingerprint))
 	mux.Handle("/", deps.ui)
 
 	return mux

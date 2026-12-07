@@ -20,6 +20,7 @@ const (
 
 const usageText = `Usage: trellisd [--version]
        trellisd setup --username NAME --generate-password|--password-stdin
+       trellisd install-ca [--cert FILE] [--uninstall|--print-fingerprint]
        trellisd service install|start|stop|status|uninstall   (Windows only)
 
 Serves the Trellis survey API over HTTPS. On first start it writes a one-time
@@ -41,6 +42,8 @@ func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code 
 		switch args[0] {
 		case "service":
 			return serviceCommand(args[1:], stdout, stderr), true
+		case "install-ca":
+			return installCACommand(context.Background(), args[1:], stdout, stderr), true
 		case "setup":
 			return setupCommand(context.Background(), args[1:], stdin, stdout, stderr), true
 		}

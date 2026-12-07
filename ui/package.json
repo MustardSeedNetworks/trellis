@@ -1,11 +1,11 @@
 {
   "name": "trellis-ui",
-  "version": "0.18.4",
+  "version": "0.18.7",
   "private": true,
   "type": "module",
   "description": "Trellis Wi-Fi survey UI - Mustard Seed Networks",
   "engines": {
-    "node": "26.13.1",
+    "node": "26.14.0",
     "npm": "12.2.3"
   },
   "packageManager": "npm@12.2.3",
@@ -40,7 +40,7 @@
     "cmdk": "1.1.1",
     "i18next": "26.7.2",
     "i18next-browser-languagedetector": "8.3.1",
-    "lucide-react": "1.82.0",
+    "lucide-react": "1.84.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "17.1.13",

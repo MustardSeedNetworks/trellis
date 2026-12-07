@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.18.7](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.6...v0.18.7) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.84.0 ([#1170](https://github.com/MustardSeedNetworks/trellis/issues/1170)) ([48ad53d](https://github.com/MustardSeedNetworks/trellis/commit/48ad53d3f0a27059b00df0185b140e986b6a2fc5))
+
+## [0.18.6](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.5...v0.18.6) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.83.0 ([#1168](https://github.com/MustardSeedNetworks/trellis/issues/1168)) ([4373c23](https://github.com/MustardSeedNetworks/trellis/commit/4373c235afa41a31a04733ea09687fb076fa15c0))
+
+## [0.18.5](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.4...v0.18.5) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.82.0 ([#1166](https://github.com/MustardSeedNetworks/trellis/issues/1166)) ([7e4ccbe](https://github.com/MustardSeedNetworks/trellis/commit/7e4ccbeb6787cfc5ca2a1af6089284268d466fe7))
+
+
+### Miscellaneous
+
+* **deps:** update dependency @babel/core to v7.29.16 ([#1165](https://github.com/MustardSeedNetworks/trellis/issues/1165)) ([cf00b2c](https://github.com/MustardSeedNetworks/trellis/commit/cf00b2cd335d953d7218ed28d0c61dd50103afd9))
+
 ## [0.18.4](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.3...v0.18.4) (2026-12-04)
 
 

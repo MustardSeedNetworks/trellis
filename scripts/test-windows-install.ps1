@@ -74,6 +74,14 @@ Assert-That ((Invoke-Installer @()) -eq 0) "install.ps1 succeeds over an admin-o
 Assert-ThreeAce $DataRoot
 Assert-ThreeAce $DataDir
 
+# Trust is on by default: the service wrote its certificate during the install
+# and install-ca put exactly that certificate in LocalMachine\Root.
+$CertFile = Join-Path $DataDir "certs\server.crt"
+Assert-That (Test-Path -LiteralPath $CertFile) "the install had the service write its certificate"
+$Trusted = New-Object Security.Cryptography.X509Certificates.X509Certificate2 $CertFile
+Assert-That (Test-Path "Cert:\LocalMachine\Root\$($Trusted.Thumbprint)") "the service's certificate is trusted in LocalMachine\Root"
+$TrustedSha256 = ($Trusted.GetCertHash([Security.Cryptography.HashAlgorithmName]::SHA256) | ForEach-Object { $_.ToString("X2") }) -join ":"
+
 # --- 3. Service shape -----------------------------------------------------------------
 $Service = Get-CimInstance Win32_Service -Filter "Name='Trellis'"
 Assert-That ($null -ne $Service) "service Trellis exists"
@@ -108,6 +116,7 @@ for ($i = 0; $i -lt 30 -and $null -eq $Version; $i++) {
 if ($null -eq $Version) { Show-ServiceLog; throw "$Url/__version never answered" }
 Assert-That (-not [string]::IsNullOrEmpty($Version.version)) "/__version reports a version ($($Version.version))"
 Assert-That (-not [string]::IsNullOrEmpty($Version.uiBuildHash) -and $Version.uiBuildHash -ne "unknown") "/__version reports an embedded UI hash"
+Assert-That ($Version.tlsFingerprint -eq $TrustedSha256) "the service serves the certificate the install trusted ($($Version.tlsFingerprint) vs $TrustedSha256)"
 
 # Every daemon asks for a session (ADR-0012): an RPC with none is refused.
 $Rpc = & curl.exe -sk -o NUL -w "%{http_code}" -X POST -H "Content-Type: application/json" -d "{}" "$Url/trellis.daemon.v1.DaemonService/GetConfig"
@@ -174,6 +183,19 @@ for ($i = 0; $i -lt 30 -and $null -eq $Session; $i++) {
 }
 if ($null -eq $Session) { Show-ServiceLog; throw "$Url/auth/session never answered after the upgrade" }
 Assert-That ($Session.claimed) "the account survives the upgrade"
+
+# --- 5d. -Uninstall removes the trust while the certificate is still there ---------
+# A throwaway copy of the tree is not needed: uninstalling and reinstalling here
+# leaves the data directory, and with it the certificate, in place.
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
+Assert-That (Test-Path -LiteralPath (Join-Path $env:ProgramData "Mustard Seed Networks\Trellis\trust\trusted-root.crt")) "the install recorded the certificate it trusted"
+Assert-That ((Invoke-Installer @("-Uninstall")) -eq 0) "install.ps1 -Uninstall succeeds"
+Assert-That (-not (Test-Path "Cert:\LocalMachine\Root\$($Trusted.Thumbprint)")) "-Uninstall removed the trust it added"
+Assert-That ((Invoke-Installer @("-SkipTrust")) -eq 0) "install.ps1 -SkipTrust reinstalls"
+Assert-That (-not (Test-Path "Cert:\LocalMachine\Root\$($Trusted.Thumbprint)")) "-SkipTrust leaves the certificate untrusted"
+& $Daemon service start
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start after the reinstall exited $LASTEXITCODE" }
 
 # --- 6. Stop; a missing data directory makes the service refuse to start --------------
 & $Daemon service stop
