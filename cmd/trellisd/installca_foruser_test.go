@@ -160,6 +160,51 @@ func TestAcceptTrellis(t *testing.T) {
 	if err := acceptTrellis(&loose); err == nil {
 		t.Error("acceptTrellis accepted an unconstrained CA")
 	}
+	// A record made before the hostname changed is still Trellis's own, so
+	// its trust is still removed.
+	renamed := certOptions()
+	renamed.DNSNames = []string{"localhost", "old-name.local"}
+	pair, err := httpserver.SelfSignedCertificate(renamed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := x509.ParseCertificate(pair.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := acceptTrellis(old); err != nil {
+		t.Errorf("acceptTrellis refused a record from an earlier hostname: %v", err)
+	}
+}
+
+// Fail closed: a record that is not Trellis's own stops the install before
+// anything is trusted, and the record is left as it was.
+func TestTrustRecordedFailsClosedOnAForeignRecord(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := truststore.Record{Dir: dir}
+	foreign, err := httpserver.SelfSignedCertificate(httpserver.CertOptions{CommonName: "seed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: foreign.Certificate[0]})
+	if err := record.Write(foreignPEM); err != nil {
+		t.Fatal(err)
+	}
+	own, err := readFileIn(generatedPair(t), httpserver.DefaultCertFileName)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = trustRecorded(t.Context(), &bytes.Buffer{}, record, own)
+	if err == nil || !strings.Contains(err.Error(), "nothing was changed") {
+		t.Fatalf("trustRecorded over a foreign record = %v, want it to stop", err)
+	}
+	if _, _, found, readErr := record.Read(func(*x509.Certificate) error { return nil }); !found || readErr != nil {
+		t.Errorf("the old record was not kept (found=%v, %v)", found, readErr)
+	}
 }
 
 func TestUninstallForUserNeedsRoot(t *testing.T) {

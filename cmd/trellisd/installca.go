@@ -122,7 +122,7 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	case *uninstall:
 		err = truststore.UninstallCA(ctx, stdout, opts)
 	default:
-		err = installChecked(ctx, stdout, opts)
+		err = truststore.InstallCA(ctx, stdout, opts)
 	}
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
@@ -151,7 +151,12 @@ func caOptions(certFile string) (truststore.CAOptions, error) {
 	if err != nil {
 		return truststore.CAOptions{}, err
 	}
-	return truststore.CAOptions{Product: "trellis", Locator: locator, StartHint: startHint, Port: port}, nil
+	return truststore.CAOptions{
+		Product: "trellis", Locator: locator, StartHint: startHint, Port: port,
+		// Only exactly the certificate listen generates for this host is ever
+		// trusted (foundation's CheckTrustAnchor).
+		Cert: certOptions(),
+	}, nil
 }
 
 // needsAdminCommand reports whether this run should print the administrator
@@ -202,24 +207,9 @@ func shellQuote(p string) string {
 	return "'" + strings.ReplaceAll(p, "'", `'\''`) + "'"
 }
 
-// installChecked trusts the certificate opts locates, once checkTrustable
-// has accepted it.
-func installChecked(ctx context.Context, stdout io.Writer, opts truststore.CAOptions) error {
-	loc, err := opts.Locator.Find()
-	if err != nil {
-		// install-ca's own not-found wording.
-		return truststore.InstallCA(ctx, stdout, opts)
-	}
-	if err := checkTrustable(loc.CertPath); err != nil {
-		return err
-	}
-	return truststore.InstallCA(ctx, stdout, opts)
-}
-
-// checkTrustable refuses a certificate whose key could vouch for names other
-// than its own once it is a trusted root: a CA without critical name
-// constraints and a zero path length (what foundation generated before
-// v0.29.2, foundation#308). A leaf, or a constrained CA, is accepted.
+// checkTrustable refuses, before anything is recorded or trusted, every
+// certificate but exactly the CA listen generates for this host
+// (foundation's CheckTrustAnchor; InstallCA applies the same test).
 func checkTrustable(certPath string) error {
 	raw, err := readFileIn(filepath.Dir(certPath), filepath.Base(certPath))
 	if err != nil {
@@ -233,42 +223,9 @@ func checkTrustable(certPath string) error {
 	if err != nil {
 		return fmt.Errorf("parse %s: %w", certPath, err)
 	}
-	if err := constrained(cert); err != nil {
+	if err := httpserver.CheckTrustAnchor(cert, certOptions()); err != nil {
 		return fmt.Errorf("refusing to trust %s: %w.\nNext step: restart Trellis so it replaces the "+
-			"certificate with a constrained one, then run install-ca again", certPath, err)
-	}
-	return nil
-}
-
-// errUnconstrained is a CA whose key, once trusted, could vouch for any site.
-var errUnconstrained = errors.New("it is a certificate authority without name constraints, " +
-	"so once trusted its key could vouch for any site")
-
-// constrained accepts a leaf, which vouches for nothing else, and a CA limited
-// by critical name constraints and a zero path length to Trellis's own names:
-// this host's names and loopback, what foundation generates since v0.29.2. A
-// CA constrained to someone else's names is refused too, so a certificate the
-// service account or a user wrote cannot get a root for another site trusted.
-func constrained(cert *x509.Certificate) error {
-	if !cert.IsCA && cert.KeyUsage&x509.KeyUsageCertSign == 0 {
-		return nil
-	}
-	if !cert.PermittedDNSDomainsCritical || !cert.MaxPathLenZero || len(cert.PermittedDNSDomains) == 0 {
-		return errUnconstrained
-	}
-	own := map[string]bool{}
-	for _, name := range certDNSNames() {
-		own[strings.ToLower(name)] = true
-	}
-	for _, name := range cert.PermittedDNSDomains {
-		if !own[strings.ToLower(name)] {
-			return fmt.Errorf("it is a certificate authority for %q, which is not one of this host's names", name)
-		}
-	}
-	for _, ipNet := range cert.PermittedIPRanges {
-		if ones, bits := ipNet.Mask.Size(); !ipNet.IP.IsLoopback() || ones != bits {
-			return fmt.Errorf("it is a certificate authority for %s, which is not a loopback address", ipNet)
-		}
+			"certificate with one limited to this host's names, then run install-ca again", certPath, err)
 	}
 	return nil
 }
