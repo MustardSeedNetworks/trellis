@@ -13,3 +13,12 @@ import (
 func installForUser(context.Context, io.Writer, string) error {
 	return errors.New("--for-user is not used on Windows; run `trellisd install-ca` from an elevated prompt")
 }
+
+// receivePair has no Windows form, for the same reason.
+func receivePair(io.Reader, string) error {
+	return errors.New("--receive-pair is not used on Windows")
+}
+
+func receiveDataDir() (string, error) {
+	return "", errors.New("--receive-pair is not used on Windows")
+}

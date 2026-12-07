@@ -27,17 +27,18 @@ fi
 killall -TERM trellisd 2>/dev/null || true
 
 # Remove the trust the installer's "Trust Trellis's certificate" choice added,
-# matched by the certificate's exact bytes, while the binary that can do it is
-# still here. The installer handed the trusted pair to the console user.
-user="${SUDO_USER:-$(/usr/bin/stat -f %Su /dev/console 2>/dev/null || true)}"
-if [ -n "$user" ] && [ "$user" != root ]; then
-    home="$(/usr/bin/dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
-    cert="$home/Library/Application Support/Trellis/certs/server.crt"
-    if [ -n "$home" ] && [ -f "$cert" ] && [ -x "$APP/Contents/MacOS/trellisd" ]; then
-        "$APP/Contents/MacOS/trellisd" install-ca --uninstall --cert "$cert" ||
-            echo "The certificate was not removed from the System keychain; remove the trellisd entry in Keychain Access." >&2
-    fi
+# while the binary that can do it is still here. Root kept its own copy of each
+# certificate it trusted; those bytes, not the copy in a user's data directory
+# (which that user can replace), say what to remove.
+RECORDS="/Library/Application Support/Trellis"
+if [ -d "$RECORDS" ] && [ -x "$APP/Contents/MacOS/trellisd" ]; then
+    for record in "$RECORDS"/trusted-*.crt; do
+        [ -f "$record" ] || continue
+        "$APP/Contents/MacOS/trellisd" install-ca --uninstall --cert "$record" ||
+            echo "The certificate in $record was not removed from the System keychain; remove the trellisd entry in Keychain Access." >&2
+    done
 fi
+rm -rf "$RECORDS"
 
 rm -rf "$APP"
 pkgutil --forget "$PKG_ID" >/dev/null 2>&1 || true

@@ -4,12 +4,15 @@ package main
 
 import (
 	"context"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -45,6 +48,7 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	uninstall := fs.Bool("uninstall", false, "remove the certificate from the trust store")
 	fingerprint := fs.Bool("print-fingerprint", false, "print the certificate's SHA-256 fingerprint and change nothing")
 	forUser := fs.String("for-user", "", "for an installer running as root: generate the certificate, trust it, and install it for this user")
+	receive := fs.Bool("receive-pair", false, "internal to --for-user: store the pair read on stdin in your data directory")
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(fs.Output(), installCAUsage)
 		fs.PrintDefaults()
@@ -64,6 +68,17 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	if *uninstall && *fingerprint {
 		_, _ = fmt.Fprintln(stderr, "trellisd install-ca: give at most one of --uninstall and --print-fingerprint")
 		return exitUsage
+	}
+	if *receive {
+		dataDir, err := receiveDataDir()
+		if err == nil {
+			err = receivePair(os.Stdin, dataDir)
+		}
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
+			return exitFailure
+		}
+		return exitOK
 	}
 	if *forUser != "" {
 		if *uninstall || *fingerprint || *certFile != "" {
@@ -91,7 +106,7 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	case *uninstall:
 		err = truststore.UninstallCA(ctx, stdout, opts)
 	default:
-		err = truststore.InstallCA(ctx, stdout, opts)
+		err = installChecked(ctx, stdout, opts)
 	}
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
@@ -169,4 +184,56 @@ func shellQuote(p string) string {
 		return p
 	}
 	return "'" + strings.ReplaceAll(p, "'", `'\''`) + "'"
+}
+
+// installChecked trusts the certificate opts locates, once checkTrustable
+// has accepted it.
+func installChecked(ctx context.Context, stdout io.Writer, opts truststore.CAOptions) error {
+	loc, err := opts.Locator.Find()
+	if err != nil {
+		// install-ca's own not-found wording.
+		return truststore.InstallCA(ctx, stdout, opts)
+	}
+	if err := checkTrustable(loc.CertPath); err != nil {
+		return err
+	}
+	return truststore.InstallCA(ctx, stdout, opts)
+}
+
+// checkTrustable refuses a certificate whose key could vouch for names other
+// than its own once it is a trusted root: a CA without critical name
+// constraints and a zero path length (what foundation generated before
+// v0.29.2, foundation#308). A leaf, or a constrained CA, is accepted.
+func checkTrustable(certPath string) error {
+	raw, err := readFileIn(filepath.Dir(certPath), filepath.Base(certPath))
+	if err != nil {
+		return fmt.Errorf("read %s: %w", certPath, err)
+	}
+	block, _ := pem.Decode(raw)
+	if block == nil || block.Type != "CERTIFICATE" {
+		return fmt.Errorf("%s holds no PEM certificate", certPath)
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return fmt.Errorf("parse %s: %w", certPath, err)
+	}
+	if !cert.IsCA && cert.KeyUsage&x509.KeyUsageCertSign == 0 {
+		return nil
+	}
+	if cert.PermittedDNSDomainsCritical && cert.MaxPathLenZero && len(cert.PermittedDNSDomains) > 0 {
+		return nil
+	}
+	return fmt.Errorf("refusing to trust %s: it is a certificate authority without name constraints, "+
+		"so once trusted its key could vouch for any site.\nNext step: restart Trellis so it replaces the "+
+		"certificate with a constrained one, then run install-ca again", certPath)
+}
+
+// readFileIn reads name from dir without following a path out of it.
+func readFileIn(dir, name string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	return root.ReadFile(name)
 }

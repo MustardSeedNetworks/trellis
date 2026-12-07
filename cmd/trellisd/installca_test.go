@@ -205,6 +205,11 @@ func TestListenReplacesAnUnconstrainedCertificate(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// install-ca refuses it outright: trusted, its key could vouch for any site.
+	if err := checkTrustable(certPath); err == nil || !strings.Contains(err.Error(), "without name constraints") {
+		t.Errorf("checkTrustable accepted an unconstrained CA: %v", err)
+	}
+
 	ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", dataDir: dataDir})
 	if err != nil {
 		t.Fatalf("listen: %v", err)
@@ -226,5 +231,34 @@ func TestListenReplacesAnUnconstrainedCertificate(t *testing.T) {
 	if !served.PermittedDNSDomainsCritical || !served.MaxPathLenZero {
 		t.Errorf("replacement is not name-constrained: critical=%v maxPathLenZero=%v",
 			served.PermittedDNSDomainsCritical, served.MaxPathLenZero)
+	}
+
+	// What replaced it is one install-ca accepts.
+	if err := checkTrustable(certPath); err != nil {
+		t.Errorf("checkTrustable refused the constrained replacement: %v", err)
+	}
+}
+
+// A leaf with no CertSign is trustable as it is; it vouches for nothing else.
+func TestCheckTrustableAcceptsALeaf(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf := &x509.Certificate{
+		SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "trellisd"}, DNSNames: []string{"localhost"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, leaf, leaf, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "leaf.crt")
+	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkTrustable(path); err != nil {
+		t.Errorf("checkTrustable refused a leaf: %v", err)
 	}
 }
