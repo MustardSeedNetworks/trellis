@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.0...v0.19.1) (2026-12-07)
+
+
+### Miscellaneous
+
+* **deps:** update dependency @bufbuild/protoc-gen-es to v2.17.0 ([#1033](https://github.com/MustardSeedNetworks/trellis/issues/1033)) ([db5c803](https://github.com/MustardSeedNetworks/trellis/commit/db5c803632ea2930b5f9b0250b2ac2eeae682258))
+
 ## [0.19.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.18.7...v0.19.0) (2026-12-07)
 
 
