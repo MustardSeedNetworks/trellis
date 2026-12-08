@@ -148,6 +148,16 @@
   "login": {
     "checking": "Comprobando tu sesión…",
     "daemonFault": "El daemon respondió con un error.",
+    "errors": {
+      "badRequest": "El daemon no pudo leer la solicitud de inicio de sesión.",
+      "badRequestHint": "Recarga la página y vuelve a intentarlo.",
+      "credentials": "El usuario y la contraseña no coinciden.",
+      "credentialsHint": "Comprueba el usuario y la contraseña. Tras varios intentos fallidos, el inicio de sesión se pausa un tiempo. Si perdiste la contraseña, usa «¿Olvidaste tu contraseña?».",
+      "fault": "El daemon no pudo completar el inicio de sesión.",
+      "faultHint": "Busca en el registro del daemon la línea con el ID de solicitud que se muestra aquí.",
+      "rateLimited": "Demasiados intentos de inicio de sesión desde esta dirección.",
+      "rateLimitedHint": "Espera unos minutos y vuelve a intentarlo."
+    },
     "forgot": "¿Olvidaste tu contraseña?",
     "password": "Contraseña",
     "sessionExpired": "Tu sesión caducó. Inicia sesión de nuevo.",

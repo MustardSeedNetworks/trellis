@@ -8,7 +8,7 @@ import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
 import { Input } from '@/shared/Input';
 import { AuthCard, HostPath } from './AuthCard';
-import { useLocalFailure } from './authFailure';
+import { useLocalFailure, useSignInFailure } from './authFailure';
 
 /**
  * The sign-in form a claimed daemon shows instead of the shell, with the
@@ -65,6 +65,7 @@ function SignInForm({
 }) {
   const { t } = useTranslation('pages');
   const localFailure = useLocalFailure();
+  const signInFailure = useSignInFailure();
   const errorId = useId();
 
   const [username, setUsername] = useState('');
@@ -88,7 +89,7 @@ function SignInForm({
     try {
       onAuthenticated((await login(username, password)) || username);
     } catch (error) {
-      setFailure(error);
+      setFailure(signInFailure(error));
       // The password field is cleared on failure; the username is kept, since
       // retyping the half that was probably right is friction, not security.
       setPassword('');
