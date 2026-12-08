@@ -212,6 +212,24 @@ func TestGatedMuxLeavesTheUnauthenticatedRoutesOpen(t *testing.T) {
 	}
 }
 
+// The version endpoint reports the four contract keys, none empty, so a
+// deployment check can tell a stamped build from an unstamped one.
+func TestGatedMuxServesTheBuildContractKeys(t *testing.T) {
+	mux := gatedMux(t)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/__version", nil))
+	var body map[string]string
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode /__version: %v", err)
+	}
+	for _, key := range []string{"version", "commit", "buildTime", "uiBuildHash"} {
+		if body[key] == "" {
+			t.Errorf("/__version has no %q: %v", key, body)
+		}
+	}
+}
+
 // The version endpoint is read-only. A write to it is refused as the wrong
 // method, not as an unauthenticated one, so a deployment probe that sends the
 // wrong verb learns that rather than being sent to log in.

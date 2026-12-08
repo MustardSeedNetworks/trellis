@@ -71,9 +71,9 @@ func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code 
 		return exitUsage, true
 	}
 	if *showVersion {
-		info := version.Info()
+		info := version.Build()
 		_, _ = fmt.Fprintf(stdout, "trellisd %s (commit %s, built %s)\n",
-			info["version"], info["commit"], info["buildTime"])
+			info.Version, info.Commit, info.BuildTime)
 		return exitOK, true
 	}
 	return exitOK, false
