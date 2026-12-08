@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.4](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.3...v0.19.4) (2026-12-08)
+
+
+### Documentation
+
+* add make pr-check for the pr-body pre-check ([#1070](https://github.com/MustardSeedNetworks/trellis/issues/1070)) ([d96caea](https://github.com/MustardSeedNetworks/trellis/commit/d96caea81eb4ac697488f511ee9f5e334a894413))
+
 ## [0.19.3](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.2...v0.19.3) (2026-12-08)
 
 
