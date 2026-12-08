@@ -366,7 +366,7 @@ jobs:
       # the pin, re-copy with `python3 scripts/ui_shared.py
       # copy .` from a .github checkout at the new pin.
       - name: Shared UI copies match the canonical set
-        uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@777e544683ba166ea1ffd16c1117e1bda5315719 # .github#333 (ActionError, types fixed)
+        uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371
 
       - name: Enforce customer-facing vocabulary policy
         run: python3 scripts/check-banned-vocabulary.py
@@ -889,7 +889,7 @@ jobs:
   # of .github@main (a canonical change there reaches this repo only when this
   # pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@777e544683ba166ea1ffd16c1117e1bda5315719 # .github#333 (ActionError, types fixed)
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371
     permissions:
       contents: read
       id-token: write
@@ -899,7 +899,7 @@ jobs:
   # 5xx written without its cause logged. Strict: trellis burned its findings
   # to zero when it adopted ActionError (UI-TRL-20), so any new one fails.
   actionable-errors:
-    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@777e544683ba166ea1ffd16c1117e1bda5315719 # .github#330 + #333
+    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371
     permissions:
       contents: read
       id-token: write
