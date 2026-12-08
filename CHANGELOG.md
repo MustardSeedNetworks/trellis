@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.8](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.7...v0.19.8) (2026-12-08)
+
+
+### Miscellaneous
+
+* **deps:** go mod tidy after the foundation bump ([#1195](https://github.com/MustardSeedNetworks/trellis/issues/1195)) ([0d42d77](https://github.com/MustardSeedNetworks/trellis/commit/0d42d7765ec24533b774527ef32b9d60085381d0)), closes [#1194](https://github.com/MustardSeedNetworks/trellis/issues/1194)
+
 ## [0.19.7](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.6...v0.19.7) (2026-12-08)
 
 
