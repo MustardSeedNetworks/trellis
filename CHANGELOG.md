@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.9](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.8...v0.19.9) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ui:** word refused sign-ins in the operator's language ([#1186](https://github.com/MustardSeedNetworks/trellis/issues/1186)) ([5dbca65](https://github.com/MustardSeedNetworks/trellis/commit/5dbca65433f8fef488d20f281069f502e66f4c9a))
+
 ## [0.19.8](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.7...v0.19.8) (2026-12-08)
 
 
