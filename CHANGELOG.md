@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.19.2](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.1...v0.19.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update module modernc.org/sqlite to v1.64.0 ([#1178](https://github.com/MustardSeedNetworks/trellis/issues/1178)) ([60490de](https://github.com/MustardSeedNetworks/trellis/commit/60490def9256e0b2487fe713120b602a42b6f053))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#1179](https://github.com/MustardSeedNetworks/trellis/issues/1179)) ([54cf6b0](https://github.com/MustardSeedNetworks/trellis/commit/54cf6b04fd1a32e3b6b1765b43abbb7cf0b641e8))
+
 ## [0.19.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.0...v0.19.1) (2026-12-07)
 
 
