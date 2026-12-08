@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.19.3](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.2...v0.19.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.85.0 ([#1182](https://github.com/MustardSeedNetworks/trellis/issues/1182)) ([63e0cfa](https://github.com/MustardSeedNetworks/trellis/commit/63e0cfa02c3d6d38420634b5de5da8872c62c83e))
+
+
+### Miscellaneous
+
+* **deps:** update storybook monorepo to v10.6.10 ([#1181](https://github.com/MustardSeedNetworks/trellis/issues/1181)) ([cac876b](https://github.com/MustardSeedNetworks/trellis/commit/cac876bd535bcced9d881297c5925288fe3d6559))
+
 ## [0.19.2](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.1...v0.19.2) (2026-12-08)
 
 
