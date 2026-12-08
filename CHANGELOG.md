@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.6](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.5...v0.19.6) (2026-12-08)
+
+
+### Continuous Integration
+
+* **checks:** run the shared repo checks from the .github action ([#895](https://github.com/MustardSeedNetworks/trellis/issues/895)) ([14be023](https://github.com/MustardSeedNetworks/trellis/commit/14be023647bd833562d176816d70d4ed8d786ce6)), closes [#894](https://github.com/MustardSeedNetworks/trellis/issues/894)
+
 ## [0.19.5](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.4...v0.19.5) (2026-12-08)
 
 
