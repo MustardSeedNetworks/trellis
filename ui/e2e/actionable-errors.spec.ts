@@ -149,7 +149,9 @@ anonymous.describe('signing in', () => {
       const error = page.getByTestId('login-error');
       // The daemon's English sentence is reworded by its code, in the operator's language.
       await expect(error).toContainText('The daemon could not complete the sign-in.');
-      await expect(error).toContainText('Look in the daemon log for the line with the request ID shown here.');
+      await expect(error).toContainText(
+        'Look in the daemon log for the line with the request ID shown here.',
+      );
       await expect(error).not.toContainText('reach');
       await expect(error.getByTestId('action-error-request-id')).toHaveText(
         'E2ELOGINFAULT0000000000000',
