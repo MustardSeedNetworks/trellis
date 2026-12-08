@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '@/i18n';
 import { resetCsrfToken } from '@/lib/auth';
 import { LoginPage, RECOVERY_POLL_MS } from './LoginPage';
 
@@ -71,9 +72,9 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByTestId('login-submit'));
 
     expect(await screen.findByTestId('login-error')).toHaveTextContent(
-      'That username and password did not match.',
+      'That username and password do not match.',
     );
-    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Check both and try again.');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Check the username');
     expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-login');
     expect(screen.getByTestId('login-password')).toHaveValue('');
     expect(screen.getByTestId('login-username')).toHaveValue('surveyor');
@@ -95,7 +96,7 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByTestId('login-submit'));
 
     await screen.findByTestId('login-error');
-    const message = expect.stringContaining('That username and password did not match.');
+    const message = expect.stringContaining('That username and password do not match.');
     expect(username).toHaveAccessibleDescription(message);
     expect(password).toHaveAccessibleDescription(message);
     expect(username).toHaveAttribute('aria-invalid', 'true');
@@ -114,9 +115,9 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByTestId('login-submit'));
 
     await screen.findByTestId('login-error');
-    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Wait a minute');
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Wait a few minutes');
     expect(screen.getByTestId('login-password')).toHaveAccessibleDescription(
-      expect.stringContaining('Too many sign-in attempts.'),
+      expect.stringContaining('Too many sign-in attempts from this address.'),
     );
     // Nothing typed was wrong; the daemon asked the operator to wait.
     expect(screen.getByTestId('login-password')).toHaveAttribute('aria-invalid', 'false');
@@ -143,6 +144,49 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByTestId('login-submit'));
 
     await waitFor(() => expect(screen.getByTestId('login-error').textContent).not.toBe(waitText));
+  });
+
+  describe('in Spanish', () => {
+    beforeEach(() => i18n.changeLanguage('es'));
+    afterEach(() => i18n.changeLanguage('en'));
+
+    async function signInAgainst(response: Response) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockImplementation(async () => response.clone()),
+      );
+      render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+      await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
+      await userEvent.type(screen.getByTestId('login-password'), 'wrong');
+      await userEvent.click(screen.getByTestId('login-submit'));
+      return screen.findByTestId('login-error');
+    }
+
+    it('words a refused sign-in in Spanish and keeps the request ID', async () => {
+      const error = await signInAgainst(refused());
+      expect(error).toHaveTextContent('El usuario y la contraseña no coinciden.');
+      expect(error).not.toHaveTextContent('did not match');
+      expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Comprueba el usuario');
+      expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-login');
+    });
+
+    it('words a rate-limited refusal in Spanish', async () => {
+      const error = await signInAgainst(rateLimited());
+      expect(error).toHaveTextContent('Demasiados intentos de inicio de sesión');
+      expect(screen.getByTestId('action-error-hint')).toHaveTextContent('Espera unos minutos');
+    });
+
+    it('words a daemon fault in Spanish', async () => {
+      const error = await signInAgainst(
+        jsonResponse(500, {
+          code: 'internal',
+          message: 'The daemon could not read its account store.',
+          requestId: 'req-fault',
+        }),
+      );
+      expect(error).toHaveTextContent('El daemon no pudo completar el inicio de sesión.');
+      expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-fault');
+    });
   });
 
   it('does not call the daemon with an empty field', async () => {
