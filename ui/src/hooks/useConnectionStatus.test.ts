@@ -45,6 +45,15 @@ describe('useConnectionStatus', () => {
     expect(result.current).toBe('disconnected');
   });
 
+  it('releases the response body so a no-store poll does not stay in flight', async () => {
+    const response = new Response('{}', { status: 200 });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+    renderHook(() => useConnectionStatus());
+
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(response.bodyUsed).toBe(true);
+  });
+
   it('stops asking once unmounted', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);

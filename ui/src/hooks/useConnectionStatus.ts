@@ -26,6 +26,8 @@ export function useConnectionStatus(): ConnectionState {
       const timeout = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
       try {
         const response = await fetch('/__version', { signal: controller.signal });
+        // /__version is no-store; an unread body stays in flight and keeps the page busy.
+        await response.body?.cancel();
         if (live) {
           setStatus(response.ok ? 'connected' : 'disconnected');
         }
