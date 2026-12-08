@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.7](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.6...v0.19.7) (2026-12-08)
+
+
+### Code Refactoring
+
+* **api:** serve /__version through foundation buildinfo and fingerprint via httpserver ([#1192](https://github.com/MustardSeedNetworks/trellis/issues/1192)) ([f574a59](https://github.com/MustardSeedNetworks/trellis/commit/f574a5908333ccca470c12de883e5067f1befbde)), closes [#1191](https://github.com/MustardSeedNetworks/trellis/issues/1191)
+
 ## [0.19.6](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.5...v0.19.6) (2026-12-08)
 
 
