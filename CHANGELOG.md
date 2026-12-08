@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.5](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.4...v0.19.5) (2026-12-08)
+
+
+### Continuous Integration
+
+* move the .github pin to dc3b40c and re-copy the shared UI set ([#1188](https://github.com/MustardSeedNetworks/trellis/issues/1188)) ([620bfff](https://github.com/MustardSeedNetworks/trellis/commit/620bfffa884a5e4aaff8cf00a23b3c5a72f92a10))
+
 ## [0.19.4](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.3...v0.19.4) (2026-12-08)
 
 
