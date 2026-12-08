@@ -5,8 +5,6 @@ package main
 import (
 	"context"
 	"crypto/tls"
-	"crypto/x509"
-	"encoding/pem"
 	"fmt"
 	"log/slog"
 	"net"
@@ -17,7 +15,6 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
 )
 
 // An operator with a real certificate names it; otherwise the daemon generates
@@ -157,22 +154,9 @@ func servedFingerprint(dataDir string) (string, error) {
 	if path == "" {
 		path = certLocator(dataDir).Resolve().CertPath
 	}
-	root, err := os.OpenRoot(filepath.Dir(path))
+	fp, err := httpserver.FingerprintFile(path)
 	if err != nil {
-		return "", fmt.Errorf("open the served certificate's directory: %w", err)
+		return "", fmt.Errorf("fingerprint the served certificate %s: %w", path, err)
 	}
-	defer func() { _ = root.Close() }()
-	raw, err := root.ReadFile(filepath.Base(path))
-	if err != nil {
-		return "", fmt.Errorf("read the served certificate: %w", err)
-	}
-	block, _ := pem.Decode(raw)
-	if block == nil {
-		return "", fmt.Errorf("the served certificate %s holds no PEM block", path)
-	}
-	cert, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		return "", fmt.Errorf("parse the served certificate %s: %w", path, err)
-	}
-	return truststore.Fingerprint(cert), nil
+	return fp, nil
 }

@@ -8,11 +8,12 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1/surveyv1connect"
-	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 	"github.com/MustardSeedNetworks/trellis/internal/rpcerr"
+	"github.com/MustardSeedNetworks/trellis/internal/version"
 )
 
 // muxDeps is what the daemon's routing needs from the rest of run().
@@ -49,7 +50,9 @@ func newMux(deps muxDeps) *http.ServeMux {
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	mux.Handle("/__version", api.BuildVersionHandler(deps.tlsFingerprint))
+	mux.Handle(buildinfo.Path, buildinfo.Handler(version.Build, func() map[string]string {
+		return map[string]string{"tlsFingerprint": deps.tlsFingerprint}
+	}))
 	mux.Handle("/", deps.ui)
 
 	return mux
