@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.14](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.13...v0.19.14) (2026-12-09)
+
+
+### Miscellaneous
+
+* **deps:** update dependency @vitejs/plugin-react to v6.3.1 ([#1220](https://github.com/MustardSeedNetworks/trellis/issues/1220)) ([00cd62d](https://github.com/MustardSeedNetworks/trellis/commit/00cd62df9719da1e1776367ac1c36ed7b508ca15))
+
 ## [0.19.13](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.12...v0.19.13) (2026-12-09)
 
 
