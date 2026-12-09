@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.15](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.14...v0.19.15) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** bump foundation to v0.42.2 (truststore untrusted-cert removal) ([#1223](https://github.com/MustardSeedNetworks/trellis/issues/1223)) ([e55fdc6](https://github.com/MustardSeedNetworks/trellis/commit/e55fdc67d1523b6e3084771c67a6919c02f6272b))
+
 ## [0.19.14](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.13...v0.19.14) (2026-12-09)
 
 
