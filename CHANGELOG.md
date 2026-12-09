@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.19.11](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.10...v0.19.11) (2026-12-09)
+
+
+### Code Refactoring
+
+* **trellisd:** log through foundation pkg/logsetup ([#1208](https://github.com/MustardSeedNetworks/trellis/issues/1208)) ([7a8bd9f](https://github.com/MustardSeedNetworks/trellis/commit/7a8bd9ff76727775f8b25e6d0253cd4eea8d3f22)), closes [#1201](https://github.com/MustardSeedNetworks/trellis/issues/1201)
+
+
+### Miscellaneous
+
+* **deps:** update actions/setup-node action to v7.2.0 ([#1210](https://github.com/MustardSeedNetworks/trellis/issues/1210)) ([bb91597](https://github.com/MustardSeedNetworks/trellis/commit/bb915972cf01cffeb44f0cfc3242f2d428e1d490))
+* **deps:** update dependency @testing-library/user-event to v14.6.14 ([#1211](https://github.com/MustardSeedNetworks/trellis/issues/1211)) ([ab9f28e](https://github.com/MustardSeedNetworks/trellis/commit/ab9f28e1306ee8229585fc9c41a49239682a6c73))
+
 ## [0.19.10](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.9...v0.19.10) (2026-12-09)
 
 
