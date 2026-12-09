@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.12](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.11...v0.19.12) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** move to Go 1.27.5 for stdlib CVE-2026-97047 / CVE-2026-97044 ([#1213](https://github.com/MustardSeedNetworks/trellis/issues/1213)) ([#1214](https://github.com/MustardSeedNetworks/trellis/issues/1214)) ([8823be2](https://github.com/MustardSeedNetworks/trellis/commit/8823be2fa1afc9fe9b50501ea4113d217823284b))
+
 ## [0.19.11](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.10...v0.19.11) (2026-12-09)
 
 
