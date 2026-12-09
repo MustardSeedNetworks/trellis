@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.16](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.15...v0.19.16) (2026-12-09)
+
+
+### Miscellaneous
+
+* **deps:** update frontend toolchain ([#1203](https://github.com/MustardSeedNetworks/trellis/issues/1203)) ([6a08e98](https://github.com/MustardSeedNetworks/trellis/commit/6a08e984f4cc0cc4ee40da5b671a0beec347f4b0))
+
 ## [0.19.15](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.14...v0.19.15) (2026-12-09)
 
 
