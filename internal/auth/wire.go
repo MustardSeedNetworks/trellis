@@ -101,13 +101,6 @@ func (g *Gate) fault(err error, message string) *apierr.Error {
 	return apierr.Wrap(err, apierr.Internal, message, g.faultHint)
 }
 
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	// Encoding these fixed shapes cannot fail, and the status is already written.
-	_ = json.NewEncoder(w).Encode(body)
-}
-
 // clientAddr is the rate-limiter key. It is the transport peer, never a
 // forwarded header: Trellis sits in front of no proxy, so a header here would
 // be an attacker-chosen limiter key.
