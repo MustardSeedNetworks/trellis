@@ -230,6 +230,10 @@ jobs:
           echo "${COSIGN_SHA256}  $cosign_dir/cosign-linux-amd64" | sha256sum -c -
           install -m 0755 "$cosign_dir/cosign-linux-amd64" /usr/local/bin/cosign
 
+      - name: Assert release toolchain matches go.mod
+        shell: bash
+        run: scripts/assert-release-go.sh
+
       - name: Run goreleaser (snapshot/dry-run)
         if: inputs.dry_run
         env:
@@ -247,6 +251,10 @@ jobs:
         # otherwise flag as "git is in a dirty state". PR-level CI validates
         # the same content via the dry-run snapshot.
         run: goreleaser release --clean --skip=validate
+
+      - name: Assert release binaries were built with the go.mod toolchain
+        shell: bash
+        run: scripts/assert-release-go.sh dist
 
       - name: Hand the darwin archive and checksums to macos-pkg
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
