@@ -106,11 +106,14 @@ describe('App daemon status', () => {
       'fetch',
       vi
         .fn()
-        .mockResolvedValue(
-          new Response(
-            JSON.stringify({ version: '9.8.7', commit: 'c', buildTime: 't', uiBuildHash: 'h' }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          ),
+        // A fresh Response per call, as a real fetch gives: the version read and
+        // the connection check each consume their own body.
+        .mockImplementation(
+          async () =>
+            new Response(
+              JSON.stringify({ version: '9.8.7', commit: 'c', buildTime: 't', uiBuildHash: 'h' }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
+            ),
         ),
     );
     renderAt('/');
