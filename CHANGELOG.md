@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.19.10](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.9...v0.19.10) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ui:** cancel the /__version body after each connection check ([#1199](https://github.com/MustardSeedNetworks/trellis/issues/1199)) ([ce7191e](https://github.com/MustardSeedNetworks/trellis/commit/ce7191e1bb2f6c9717fdefb92e0100c3d8e37995))
+
+
+### Code Refactoring
+
+* **auth:** login rate limit from foundation pkg/ratelimit ([#1209](https://github.com/MustardSeedNetworks/trellis/issues/1209)) ([2c04747](https://github.com/MustardSeedNetworks/trellis/commit/2c04747f1fd2748b045c31103c34b4c5568ed72d))
+
+
+### Miscellaneous
+
+* **deps:** adopt foundation v0.38.0 and apierr.WriteJSON ([#1202](https://github.com/MustardSeedNetworks/trellis/issues/1202)) ([b48c24a](https://github.com/MustardSeedNetworks/trellis/commit/b48c24a09c4bd7aee9a1a5685155973edaa7b9e6)), closes [#1200](https://github.com/MustardSeedNetworks/trellis/issues/1200)
+
 ## [0.19.9](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.8...v0.19.9) (2026-12-08)
 
 
