@@ -17,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
@@ -70,7 +71,7 @@ type Gate struct {
 	store    *credstore.Store
 	sessions *session.Manager
 	csrf     *csrf.Manager
-	limiter  *RateLimiter
+	limiter  *ratelimit.Limiter
 	guard    *lockout.Guard
 	setup    *setupcode.Manager
 	recovery *recovery.Manager
@@ -137,7 +138,7 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 		store:     store,
 		sessions:  sessions,
 		csrf:      csrfManager,
-		limiter:   NewRateLimiter(LoginAttemptLimit, LoginAttemptWindow),
+		limiter:   ratelimit.New(ratelimit.Config{Limit: LoginAttemptLimit, Window: LoginAttemptWindow}),
 		guard:     guard,
 		setup:     setup,
 		recovery:  rec,
@@ -262,10 +263,19 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// allowAttempt spends one of client's attempts and, when none is left, writes
+// the 429 with the wait until the next one frees up.
+func (g *Gate) allowAttempt(w http.ResponseWriter, r *http.Request, client string) bool {
+	d := g.limiter.Allow(client)
+	if !d.Allowed {
+		writeError(w, r, errRateLimited.WithRetryAfter(d.RetryAfter))
+	}
+	return d.Allowed
+}
+
 func (g *Gate) handleSetup(w http.ResponseWriter, r *http.Request) {
 	client := clientAddr(r)
-	if !g.limiter.Allow(client) {
-		writeError(w, r, errRateLimited)
+	if !g.allowAttempt(w, r, client) {
 		return
 	}
 	if g.claimed() {
@@ -311,11 +321,10 @@ func (g *Gate) handleSetup(w http.ResponseWriter, r *http.Request) {
 
 func (g *Gate) handleLogin(w http.ResponseWriter, r *http.Request) {
 	client := clientAddr(r)
-	if !g.limiter.Allow(client) {
+	if !g.allowAttempt(w, r, client) {
 		// Deliberately not reset on success: a client inside a rate-limited
 		// window is refused even with the right password, or the limit only
 		// slows an attacker until they guess.
-		writeError(w, r, errRateLimited)
 		return
 	}
 	var body struct {
@@ -362,8 +371,7 @@ func (g *Gate) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 func (g *Gate) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	client := clientAddr(r)
-	if !g.limiter.Allow(client) {
-		writeError(w, r, errRateLimited)
+	if !g.allowAttempt(w, r, client) {
 		return
 	}
 	token, _ := g.sessions.RefreshToken(r)
@@ -408,8 +416,7 @@ func (g *Gate) handleLogout(w http.ResponseWriter, r *http.Request) {
 // ends every session.
 func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 	client := clientAddr(r)
-	if !g.limiter.Allow(client) {
-		writeError(w, r, errRateLimited)
+	if !g.allowAttempt(w, r, client) {
 		return
 	}
 	var body struct {

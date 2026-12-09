@@ -95,6 +95,9 @@ func TestLoginIsRateLimited(t *testing.T) {
 	if rec.Code != http.StatusTooManyRequests || refusal(t, rec).Code != apierr.RateLimited {
 		t.Fatalf("attempt over the limit = %d %q, want 429 rate_limited", rec.Code, rec.Body)
 	}
+	if got := rec.Header().Get("Retry-After"); got == "" || got == "0" {
+		t.Fatalf("429 Retry-After = %q, want the seconds until an attempt frees up", got)
+	}
 }
 
 // The per-client budget slows one address; the account lockout is what stops

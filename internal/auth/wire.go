@@ -7,12 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
+	"github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 )
 
 // maxAuthBody bounds an auth request body. Credentials are small; anything
@@ -103,11 +103,8 @@ func (g *Gate) fault(err error, message string) *apierr.Error {
 
 // clientAddr is the rate-limiter key. It is the transport peer, never a
 // forwarded header: Trellis sits in front of no proxy, so a header here would
-// be an attacker-chosen limiter key.
+// be an attacker-chosen limiter key. The zero TrustedProxies trusts no one and
+// canonicalises the peer, so one client has one key.
 func clientAddr(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
+	return ratelimit.TrustedProxies{}.ClientIP(r)
 }
