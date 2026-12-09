@@ -14,7 +14,7 @@ Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Versions are pinned by the repository; use these, not newer or older ones.
 
-- Go 1.27.4 (`go.mod`)
+- Go 1.27.5 (`go.mod`)
 - Node.js 26.13.0 and npm 12.2.1 (`.nvmrc`, `engines` in `ui/package.json`)
 - Git
 - GNU Make
