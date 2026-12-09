@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
@@ -224,7 +225,7 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, g.fault(err, "The daemon could not write the setup code."))
 			return
 		}
-		writeJSON(w, http.StatusOK, sessionResponse{
+		apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{
 			SetupCodePath:      issued.Path,
 			SetupCodeExpiresAt: issued.ExpiresAt.UTC().Format(time.RFC3339),
 		})
@@ -239,7 +240,7 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 				writeError(w, r, g.fault(err, "The daemon could not renew this session's security token."))
 				return
 			}
-			writeJSON(w, http.StatusOK, sessionResponse{
+			apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{
 				Claimed: true, Authenticated: true, Username: claims.Username, CSRFToken: token,
 			})
 			return
@@ -254,7 +255,7 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 		slog.Info("password recovery token written; read it on this host",
 			"path", issued.Path, "expires", issued.ExpiresAt.UTC().Format(time.RFC3339))
 	}
-	writeJSON(w, http.StatusOK, sessionResponse{
+	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{
 		Claimed:             true,
 		RecoveryTriggerPath: g.recovery.TriggerPath(),
 		RecoveryTokenPath:   g.recoveryTokenPath(),
@@ -519,7 +520,7 @@ func (g *Gate) sendSession(w http.ResponseWriter, r *http.Request, tokens sessio
 	}
 	g.limiter.Reset(client)
 	g.sessions.SetCookies(w, tokens)
-	writeJSON(w, http.StatusOK, map[string]string{"username": username, "csrfToken": csrfToken})
+	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, map[string]string{"username": username, "csrfToken": csrfToken})
 }
 
 // faultHint names where the cause of a daemon fault is: the log file when the
