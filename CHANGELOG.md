@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.13](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.12...v0.19.13) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ci:** fail the release unless it builds with the go.mod Go version ([#1216](https://github.com/MustardSeedNetworks/trellis/issues/1216)) ([#1217](https://github.com/MustardSeedNetworks/trellis/issues/1217)) ([bf48ee4](https://github.com/MustardSeedNetworks/trellis/commit/bf48ee4ecc66b9f776f3a7c3bb3631552c66b784))
+* **deps:** update dependency lucide-react to v1.86.0 ([#1218](https://github.com/MustardSeedNetworks/trellis/issues/1218)) ([d2ee886](https://github.com/MustardSeedNetworks/trellis/commit/d2ee886d3edc12733505bd0b7af6ec5d0f054f49))
+
 ## [0.19.12](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.11...v0.19.12) (2026-12-09)
 
 
