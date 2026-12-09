@@ -3,10 +3,13 @@
 package main
 
 import (
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 )
 
 func TestOpenLogFileCreatesOwnerOnlyFileAndRotates(t *testing.T) {
@@ -44,5 +47,22 @@ func TestOpenLogFileCreatesOwnerOnlyFileAndRotates(t *testing.T) {
 		if info.Mode().Perm() != want {
 			t.Errorf("%s mode = %o, want %o", p, info.Mode().Perm(), want)
 		}
+	}
+}
+
+// The daemon's logger redacts: a survey log records network names and the
+// operator's credentials must never sit beside them.
+func TestInstallLoggerRedacts(t *testing.T) {
+	previous := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	closeLog, err := installLogger()
+	if err != nil {
+		t.Fatalf("installLogger: %v", err)
+	}
+	t.Cleanup(func() { _ = closeLog() })
+
+	if _, ok := slog.Default().Handler().(*redact.Handler); !ok {
+		t.Errorf("default handler is %T, want the redacting handler", slog.Default().Handler())
 	}
 }
