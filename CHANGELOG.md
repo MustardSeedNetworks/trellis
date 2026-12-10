@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.19.17](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.16...v0.19.17) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** update module golang.org/x/sys to v0.51.0 ([#1227](https://github.com/MustardSeedNetworks/trellis/issues/1227)) ([965391a](https://github.com/MustardSeedNetworks/trellis/commit/965391aad6925e510964390c69b3866c7ee530a6))
+
+
+### Miscellaneous
+
+* **deps:** update dependency @babel/core to v7.29.17 ([#1226](https://github.com/MustardSeedNetworks/trellis/issues/1226)) ([f8ad1ad](https://github.com/MustardSeedNetworks/trellis/commit/f8ad1ad46a55a65b0a5e9a0859eb46670fd43d7a))
+
 ## [0.19.16](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.15...v0.19.16) (2026-12-09)
 
 
