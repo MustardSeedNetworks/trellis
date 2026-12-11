@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.19.18](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.17...v0.19.18) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.87.0 ([#1231](https://github.com/MustardSeedNetworks/trellis/issues/1231)) ([976062f](https://github.com/MustardSeedNetworks/trellis/commit/976062fd38f591e6a80ddbdd7176e9623217fbb5))
+
+
+### Miscellaneous
+
+* **deps:** update dependency @biomejs/biome to v2.6.10 ([#1229](https://github.com/MustardSeedNetworks/trellis/issues/1229)) ([d8ed3c9](https://github.com/MustardSeedNetworks/trellis/commit/d8ed3c9e36f3e95373bebb9290805126af558abb))
+* **deps:** update module github.com/bufbuild/buf/cmd/buf to v1.76.0 ([#1230](https://github.com/MustardSeedNetworks/trellis/issues/1230)) ([c98c4e5](https://github.com/MustardSeedNetworks/trellis/commit/c98c4e5b1722e3eb89a279c0be642b46b707f7dc))
+
 ## [0.19.17](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.16...v0.19.17) (2026-12-10)
 
 
