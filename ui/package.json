@@ -38,7 +38,7 @@
     "@mustardseednetworks/auth-ui": "https://github.com/MustardSeedNetworks/foundation/releases/download/auth-ui-v0.3.0/mustardseednetworks-auth-ui-0.3.0.tgz",
     "@tanstack/react-query": "5.108.4",
     "cmdk": "1.1.1",
-    "i18next": "26.7.2",
+    "i18next": "27.2.11",
     "i18next-browser-languagedetector": "8.3.1",
     "lucide-react": "1.87.0",
     "react": "19.3.1",
