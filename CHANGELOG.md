@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.20](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.19...v0.19.20) (2026-12-11)
+
+
+### Bug Fixes
+
+* **release:** let productbuild use the Developer ID Installer key ([#1235](https://github.com/MustardSeedNetworks/trellis/issues/1235)) ([577575b](https://github.com/MustardSeedNetworks/trellis/commit/577575b501b0a5bc5d6f9abe4906c9e52b863873))
+
 ## [0.19.19](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.18...v0.19.19) (2026-12-11)
 
 
