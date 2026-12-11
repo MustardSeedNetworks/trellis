@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.19](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.18...v0.19.19) (2026-12-11)
+
+
+### Miscellaneous
+
+* **deps:** update goreleaser/goreleaser-cross docker tag to v1.27.3-5-v2.20.4 ([#1233](https://github.com/MustardSeedNetworks/trellis/issues/1233)) ([a53c184](https://github.com/MustardSeedNetworks/trellis/commit/a53c1844a92375d6d062b9a34bbf0b5edb7bfef9))
+
 ## [0.19.18](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.17...v0.19.18) (2026-12-11)
 
 
