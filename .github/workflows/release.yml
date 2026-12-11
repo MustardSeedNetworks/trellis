@@ -326,7 +326,7 @@ jobs:
           security set-keychain-settings -lut 3600 "${keychain}"
           security unlock-keychain -p "${keychain_password}" "${keychain}"
           security import "${RUNNER_TEMP}/signing.p12" -k "${keychain}" -P "${P12_PASSWORD}" \
-            -T /usr/bin/codesign -T /usr/bin/productsign -T /usr/bin/pkgbuild
+            -T /usr/bin/codesign -T /usr/bin/productsign -T /usr/bin/productbuild -T /usr/bin/pkgbuild
           rm -f "${RUNNER_TEMP}/signing.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "${keychain_password}" "${keychain}" > /dev/null
           security list-keychains -d user -s "${keychain}" login.keychain-db
@@ -378,6 +378,10 @@ jobs:
           echo "TRELLIS_PREBUILT_APP=${signed}/Trellis.app" >> "$GITHUB_ENV"
 
       - name: Build the .pkg
+        # productbuild signs the distribution package; a keychain access
+        # prompt nobody can answer would otherwise hang it until the job
+        # timeout, leaving the release a draft with no error.
+        timeout-minutes: 10
         shell: bash
         env:
           REAL_SIGN: ${{ !inputs.dry_run || inputs.sign_macos }}
