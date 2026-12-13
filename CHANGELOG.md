@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.19.21](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.20...v0.19.21) (2026-12-13)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @fontsource-variable/manrope to v5.3.1 ([#1242](https://github.com/MustardSeedNetworks/trellis/issues/1242)) ([d4e0499](https://github.com/MustardSeedNetworks/trellis/commit/d4e0499cf382d70631a4affb96386e1a9c238e56))
+* **deps:** update dependency @tanstack/react-query to v5.108.5 ([#1240](https://github.com/MustardSeedNetworks/trellis/issues/1240)) ([7add9d9](https://github.com/MustardSeedNetworks/trellis/commit/7add9d9ca07147fe8c69438c5312ea77f7d179c8))
+* **deps:** update dependency @tanstack/react-query to v5.108.6 ([#1243](https://github.com/MustardSeedNetworks/trellis/issues/1243)) ([59f42f4](https://github.com/MustardSeedNetworks/trellis/commit/59f42f4515bf4d6888f97c6a37902b833c07e7b1))
+* **deps:** update dependency lucide-react to v1.88.0 ([#1238](https://github.com/MustardSeedNetworks/trellis/issues/1238)) ([a6c7188](https://github.com/MustardSeedNetworks/trellis/commit/a6c7188b30765c2e8d64a71df49586a1387c9ca3))
+* **deps:** update fontsource monorepo ([#1244](https://github.com/MustardSeedNetworks/trellis/issues/1244)) ([d525026](https://github.com/MustardSeedNetworks/trellis/commit/d525026ab331eedf69142b2a815e1f98c5c66d0e))
+
+
+### Miscellaneous
+
+* **deps:** update goreleaser/goreleaser-cross docker tag to v1.27.3-6-v2.20.5 ([#1241](https://github.com/MustardSeedNetworks/trellis/issues/1241)) ([e6231db](https://github.com/MustardSeedNetworks/trellis/commit/e6231db212a35b557c0f294591223713b3342801))
+
 ## [0.19.20](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.19...v0.19.20) (2026-12-11)
 
 
