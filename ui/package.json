@@ -34,7 +34,7 @@
     "@connectrpc/connect": "2.3.0",
     "@connectrpc/connect-web": "2.3.0",
     "@fontsource-variable/jetbrains-mono": "5.3.0",
-    "@fontsource-variable/manrope": "5.3.0",
+    "@fontsource-variable/manrope": "5.3.1",
     "@mustardseednetworks/auth-ui": "https://github.com/MustardSeedNetworks/foundation/releases/download/auth-ui-v0.3.0/mustardseednetworks-auth-ui-0.3.0.tgz",
     "@tanstack/react-query": "5.108.5",
     "cmdk": "1.1.1",
