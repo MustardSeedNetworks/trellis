@@ -135,10 +135,11 @@ minutes; the page renews it after that.
 
 The browser warns about the daemon's self-signed certificate until you trust
 it, or until you set `TRELLIS_TLS_CERT` and `TRELLIS_TLS_KEY` to a certificate
-it already trusts. To trust it, open Settings > Daemon > Trust this certificate (or the link under the sign-in form) in the web UI on the computer you
-browse from, which may be another machine: it downloads a profile for macOS or a
-`.crt` for Windows and Linux, with one sentence of install steps for each, and
-needs no `sudo`. `trellisd install-ca` remains for this host's own system store,
+it already trusts. To trust it, open Settings > Daemon > Trust this
+certificate (or the link under the sign-in form) in the web UI on the computer
+you browse from, which may be another machine: it downloads a profile for macOS
+or a `.crt` for Windows and Linux, with one sentence of install steps for each,
+and needs no `sudo`. `trellisd install-ca` remains for this host's own system store,
 which command-line clients such as curl read; `trellisd install-ca
 --print-fingerprint` and the `tlsFingerprint` in
 `https://127.0.0.1:8446/__version` must match.
