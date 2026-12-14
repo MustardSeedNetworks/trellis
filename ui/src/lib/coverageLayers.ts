@@ -54,6 +54,8 @@ export function heatmapOptions(
   floorId: string,
   bssid: string,
   band: Band,
+  /** False while the answer is already known: a survey with no samples has no measured layer. */
+  enabled = true,
 ) {
   const forBand = isPredictedLayer(metric) ? { band } : {};
   return {
@@ -66,6 +68,6 @@ export function heatmapOptions(
         ...forBand,
         ...apField(bssid),
       }),
-    enabled: surveyId !== undefined,
+    enabled: surveyId !== undefined && enabled,
   };
 }

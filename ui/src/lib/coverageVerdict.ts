@@ -15,15 +15,20 @@ export function isUnmeasured(error: unknown): boolean {
   return error != null && ConnectError.from(error).code === Code.FailedPrecondition;
 }
 
-/** What an unmeasured layer says, on the surface and in the findings alike. */
+/**
+ * What an unmeasured layer says, on the surface and in the findings alike. The
+ * SNR body explains a walk whose adapter reported no noise floor, so it is
+ * only true of a survey that was walked.
+ */
 export function unmeasuredCopy(
   metric: Metric,
   metricLabel: string,
   t: TFunction<['common', 'pages']>,
+  walked = true,
 ) {
   return {
     headline: t('pages:coverage.layerUnmeasured', { metric: metricLabel }),
-    body: metric === 'snr' ? t('pages:coverage.snrUnmeasuredBody') : undefined,
+    body: walked && metric === 'snr' ? t('pages:coverage.snrUnmeasuredBody') : undefined,
   };
 }
 
@@ -33,6 +38,8 @@ interface CoverageState {
   threshold: number;
   unit: string;
   hasSurvey: boolean;
+  /** The survey holds no samples, so no measured layer was asked for. */
+  unwalked: boolean;
   loading: boolean;
   error: unknown;
   coverage: { coverageScore: number; deadZoneCount: number; recommendations: string[] } | undefined;
@@ -55,6 +62,7 @@ export function describeCoverage(
     threshold,
     unit,
     hasSurvey,
+    unwalked,
     loading,
     error,
     coverage,
@@ -71,10 +79,10 @@ export function describeCoverage(
       recommendations: [],
     };
   }
-  if (isUnmeasured(error)) {
+  if (unwalked || isUnmeasured(error)) {
     return {
       state: 'unknown',
-      ...unmeasuredCopy(metric, metricLabel, t),
+      ...unmeasuredCopy(metric, metricLabel, t, !unwalked),
       figures: [],
       recommendations: [],
     };

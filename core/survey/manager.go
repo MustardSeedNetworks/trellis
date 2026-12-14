@@ -1,11 +1,13 @@
 package survey
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -163,6 +165,16 @@ func (m *Manager) ListSurveys() []*Survey {
 	for _, survey := range m.surveys {
 		surveys = append(surveys, survey.snapshot())
 	}
+	// Newest first, in the same order on every call. Map order is random per
+	// iteration: the Surveys table, which polls every two seconds during a
+	// walk, reshuffled its rows on every poll, and Coverage and Reports, which
+	// open on the first survey listed, opened on a different one each visit.
+	slices.SortFunc(surveys, func(a, b *Survey) int {
+		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
 
 	return surveys
 }
