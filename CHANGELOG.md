@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.19.22](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.21...v0.19.22) (2026-12-14)
+
+
+### Bug Fixes
+
+* **capture:** keep a walk running through an adapter drop ([#1248](https://github.com/MustardSeedNetworks/trellis/issues/1248)) ([88b15f1](https://github.com/MustardSeedNetworks/trellis/commit/88b15f1e87db46fd944bbc26a458635660529509)), closes [#1247](https://github.com/MustardSeedNetworks/trellis/issues/1247)
+
+
+### Tests
+
+* **e2e:** click every control on every page, idle and during a walk ([#1252](https://github.com/MustardSeedNetworks/trellis/issues/1252)) ([8bd10c8](https://github.com/MustardSeedNetworks/trellis/commit/8bd10c80ad9b3b2b628922639814310539157265))
+
+
+### Miscellaneous
+
+* **deps:** update node.js to v26.15.0 ([#1246](https://github.com/MustardSeedNetworks/trellis/issues/1246)) ([7a6a0e2](https://github.com/MustardSeedNetworks/trellis/commit/7a6a0e22c96db9b72d120cf4969cd1c95412cadd))
+
 ## [0.19.21](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.20...v0.19.21) (2026-12-13)
 
 
