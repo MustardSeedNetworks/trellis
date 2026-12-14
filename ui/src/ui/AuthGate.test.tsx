@@ -97,18 +97,16 @@ describe('AuthGate', () => {
   it('shows the setup form, with the code path, on an unclaimed daemon', async () => {
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          session({
-            claimed: false,
-            setupCode: {
-              file: '/data/setup/setup-code',
-              command: 'sudo -u surveyor cat /data/setup/setup-code',
-              shell: 'posix',
-            },
-          }),
-        ),
+      vi.fn().mockResolvedValue(
+        session({
+          claimed: false,
+          setupCode: {
+            file: '/data/setup/setup-code',
+            command: 'sudo -u surveyor cat /data/setup/setup-code',
+            shell: 'posix',
+          },
+        }),
+      ),
     );
     render(
       <AuthGate>
