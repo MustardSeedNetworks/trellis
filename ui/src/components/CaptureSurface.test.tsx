@@ -5,7 +5,7 @@
  * read back rather than a memory of clicks, and that a failure names itself
  * instead of leaving a gap.
  */
-import { create } from '@bufbuild/protobuf';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -58,7 +58,7 @@ function sample(
 }
 
 /** A survey's continuous capture as the summary reports it. */
-function captureStatus(over: Partial<CaptureStatus> = {}): CaptureStatus {
+function captureStatus(over: MessageInitShape<typeof CaptureStatusSchema> = {}): CaptureStatus {
   return create(CaptureStatusSchema, { running: true, x: 100, y: 200, lastError: '', ...over });
 }
 
@@ -307,6 +307,15 @@ describe('continuous capture', () => {
     const status = await screen.findByTestId('capture-status');
     expect(status).toHaveTextContent('no Wi-Fi interface');
     expect(status).toHaveClass('text-status-error');
+  });
+
+  it('says a running walk is waiting for its radio', async () => {
+    renderSurface(true, captureStatus({ interruption: 'capture: no Wi-Fi interface' }));
+
+    const status = await screen.findByTestId('capture-status');
+    expect(status).toHaveTextContent('waiting for the radio');
+    expect(status).toHaveTextContent('no Wi-Fi interface');
+    expect(status).toHaveClass('text-status-warning');
   });
 
   // The surface marked itself failed and said nothing: `failed` read both walk

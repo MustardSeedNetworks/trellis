@@ -52,9 +52,14 @@ type CaptureStatus struct {
 	// LastError is the radio's own message from the sweep that ended the walk,
 	// empty while it is running or when it was stopped deliberately.
 	LastError string
+	// Interruption is the radio's own message while a running walk's sweeps
+	// are failing -- an adapter unplugged, a radio reset -- and empty once
+	// they succeed again.
+	Interruption string
 }
 
-// captureFailureLimit is how many consecutive failed sweeps end a walk.
+// captureFailureLimit is how many consecutive failed sweeps end a walk that
+// has not yet measured anything.
 //
 // Some failures heal — an adapter that was busy for one sweep — and ending a
 // building walk on the first of those would lose everything after it. Others
@@ -64,6 +69,10 @@ type CaptureStatus struct {
 // it counts instead. Three sweeps is long enough that a transient is not
 // mistaken for a dead radio and short enough that a dead one is not warned
 // about once a second until somebody reads the log.
+//
+// A walk that has measured is different: the radio has proved it works on this
+// host, so its failing later is an adapter pulled, a radio reset or a driver
+// reloading. That walk reports the interruption and waits it out (D-TRL-34).
 const captureFailureLimit = 3
 
 // captureRestartLimit is how many times a panicking capture loop is restarted
@@ -88,6 +97,10 @@ type continuousCapture struct {
 	markedAt  time.Time
 	running   bool
 	lastError string
+	// measured is set by the first sweep that succeeds; interruption holds the
+	// radio's message while a measured walk's sweeps are failing.
+	measured     bool
+	interruption string
 	// lastSweep identifies the airspace the previous stored point was taken
 	// from, so a cached repeat of it is not stored as a second measurement.
 	lastSweep string
@@ -113,7 +126,32 @@ func (c *continuousCapture) mark(p Position, now time.Time) (from Position, mark
 func (c *continuousCapture) status() CaptureStatus {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return CaptureStatus{Position: c.pos, Running: c.running, LastError: c.lastError}
+	return CaptureStatus{
+		Position: c.pos, Running: c.running, LastError: c.lastError, Interruption: c.interruption,
+	}
+}
+
+// swept records a sweep that succeeded and reports whether it ended an
+// interruption.
+func (c *continuousCapture) swept() (resumed bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	resumed = c.interruption != ""
+	c.measured, c.interruption = true, ""
+	return resumed
+}
+
+// interrupted records a failed sweep on a walk that has measured, reporting
+// whether it has and whether this failure began the interruption.
+func (c *continuousCapture) interrupted(reason string) (waiting, began bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.measured {
+		return false, false
+	}
+	began = c.interruption == ""
+	c.interruption = reason
+	return true, began
 }
 
 // freshSweep reports whether these networks are a new measurement rather than
@@ -300,6 +338,9 @@ func (m *Manager) captureLoop(ctx context.Context, surveyID string, capture *con
 		switch {
 		case err == nil:
 			failures = 0
+			if capture.swept() {
+				slog.Info("continuous capture resumed: the radio is back", "survey", surveyID)
+			}
 
 		case ctx.Err() != nil:
 			// Stopped deliberately. StopContinuousCapture has already taken the
@@ -311,6 +352,13 @@ func (m *Manager) captureLoop(ctx context.Context, surveyID string, capture *con
 			return
 
 		default:
+			if waiting, began := capture.interrupted(err.Error()); waiting {
+				if began {
+					slog.Warn("continuous capture interrupted: waiting for the radio",
+						"survey", surveyID, "error", err)
+				}
+				break
+			}
 			failures++
 			if failures >= captureFailureLimit {
 				slog.Error("continuous capture stopped: the radio kept failing",

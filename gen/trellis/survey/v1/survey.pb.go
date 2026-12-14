@@ -4363,7 +4363,11 @@ type CaptureStatus struct {
 	// Why the walk stopped, when it stopped itself. Empty while it is running and
 	// when it was stopped deliberately. A walk whose points simply cease, with
 	// nothing saying why, is worse than either.
-	LastError     string `protobuf:"bytes,4,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	LastError string `protobuf:"bytes,4,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	// The radio's message while a running walk's sweeps are failing: an adapter
+	// unplugged or a radio reset. The walk waits it out and resumes when the
+	// radio is back; empty while sweeps succeed.
+	Interruption  string `protobuf:"bytes,5,opt,name=interruption,proto3" json:"interruption,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4422,6 +4426,13 @@ func (x *CaptureStatus) GetY() int32 {
 func (x *CaptureStatus) GetLastError() string {
 	if x != nil {
 		return x.LastError
+	}
+	return ""
+}
+
+func (x *CaptureStatus) GetInterruption() string {
+	if x != nil {
+		return x.Interruption
 	}
 	return ""
 }
@@ -5137,13 +5148,14 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\acapture\x18\x01 \x01(\v2 .trellis.survey.v1.CaptureStatusR\acapture\";\n" +
 	"\x1cStopContinuousCaptureRequest\x12\x1b\n" +
 	"\tsurvey_id\x18\x01 \x01(\tR\bsurveyId\"\x1f\n" +
-	"\x1dStopContinuousCaptureResponse\"d\n" +
+	"\x1dStopContinuousCaptureResponse\"\x88\x01\n" +
 	"\rCaptureStatus\x12\x18\n" +
 	"\arunning\x18\x01 \x01(\bR\arunning\x12\f\n" +
 	"\x01x\x18\x02 \x01(\x05R\x01x\x12\f\n" +
 	"\x01y\x18\x03 \x01(\x05R\x01y\x12\x1d\n" +
 	"\n" +
-	"last_error\x18\x04 \x01(\tR\tlastError\"\x1d\n" +
+	"last_error\x18\x04 \x01(\tR\tlastError\x12\"\n" +
+	"\finterruption\x18\x05 \x01(\tR\finterruption\"\x1d\n" +
 	"\x1bGetCaptureCapabilityRequest\"l\n" +
 	"\x1cGetCaptureCapabilityResponse\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x16\n" +
