@@ -23,8 +23,16 @@ const SIGNED_IN = { claimed: true, authenticated: true, username: 'surveyor', cs
 const ANONYMOUS = {
   claimed: true,
   authenticated: false,
-  recoveryTriggerPath: '/data/recovery/recover',
-  recoveryTokenPath: '/data/recovery/recovery-token',
+  recoveryTrigger: {
+    file: '/data/recovery/recover',
+    command: 'sudo -u surveyor touch /data/recovery/recover',
+    shell: 'posix',
+  },
+  recoveryToken: {
+    file: '/data/recovery/recovery-token',
+    command: 'sudo -u surveyor cat /data/recovery/recovery-token',
+    shell: 'posix',
+  },
 };
 
 describe('AuthGate', () => {
@@ -91,7 +99,16 @@ describe('AuthGate', () => {
       'fetch',
       vi
         .fn()
-        .mockResolvedValue(session({ claimed: false, setupCodePath: '/data/setup/setup-code' })),
+        .mockResolvedValue(
+          session({
+            claimed: false,
+            setupCode: {
+              file: '/data/setup/setup-code',
+              command: 'sudo -u surveyor cat /data/setup/setup-code',
+              shell: 'posix',
+            },
+          }),
+        ),
     );
     render(
       <AuthGate>
@@ -99,7 +116,9 @@ describe('AuthGate', () => {
       </AuthGate>,
     );
     expect(await screen.findByTestId('setup-form')).toBeInTheDocument();
-    expect(screen.getByTestId('setup-code-path')).toHaveTextContent('/data/setup/setup-code');
+    expect(screen.getByTestId('setup-code-command')).toHaveTextContent(
+      'sudo -u surveyor cat /data/setup/setup-code',
+    );
     expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
   });
 

@@ -6,7 +6,13 @@
       "mismatch": "The two passwords do not match."
     },
     "newPassword": "New password",
-    "passwordHint": "At least 12 characters. A long passphrase is stronger than a short mix of symbols."
+    "passwordHint": "At least 12 characters. A long passphrase is stronger than a short mix of symbols.",
+    "hostCommand": {
+      "copied": "Copied",
+      "copy": "Copy",
+      "powershell": "On the computer running Trellis, run this in PowerShell as administrator:",
+      "terminal": "On the computer running Trellis, run this in a terminal:"
+    }
   },
   "capture": {
     "stillUsable": "Surveys still open, import, analyse and report here — only a new walk needs a radio.",
@@ -173,8 +179,8 @@
     "cancel": "Back to sign in",
     "clearsFactors": "Resetting the password also removes any authenticator and passkeys, and signs out every session.",
     "done": "Password reset. Sign in with the new password.",
-    "stepToken": "Within a few seconds Trellis writes a one-time token to this file. Copy it here:",
-    "stepTrigger": "On the computer running Trellis, create an empty file named:",
+    "stepToken": "Within a few seconds Trellis writes a one-time token. Read it, then enter it below.",
+    "stepTrigger": "First, create the file that asks Trellis for a recovery token.",
     "submit": "Reset password",
     "title": "Reset your password",
     "token": "Recovery token"
@@ -203,7 +209,7 @@
     "code": "Setup code",
     "submit": "Create account",
     "submitting": "Creating account…",
-    "subtitle": "Trellis has no account yet. On the computer running it, open this file and copy the setup code. Trellis also wrote the path to its log.",
+    "subtitle": "Trellis has no account yet. Read the setup code on the computer running it, then enter it below. Trellis also wrote the file's path to its log.",
     "title": "Set up Trellis"
   },
   "signOutFailed": {
