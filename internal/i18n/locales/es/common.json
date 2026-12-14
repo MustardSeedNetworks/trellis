@@ -97,6 +97,19 @@
       "disconnected": "No se puede acceder al daemon de Trellis."
     }
   },
+  "restart": {
+    "cancel": "Cancelar",
+    "confirm": "Reiniciar",
+    "open": "Reiniciar Trellis…",
+    "password": "Tu contraseña",
+    "passwordHint": "Reiniciar cambia el equipo donde se ejecuta Trellis, así que confírmalo con tu contraseña.",
+    "restarting": "Reiniciando…",
+    "timedOut": "Trellis no volvió en 90 segundos. Comprueba que se está ejecutando y recarga esta página.",
+    "title": "Reiniciar Trellis",
+    "waiting": "Esperando a que Trellis vuelva a arrancar. Después esta página te pedirá iniciar sesión.",
+    "warning": "Reiniciar cierra la sesión de todos en Trellis y detiene un recorrido en curso. Los estudios guardados se conservan.",
+    "what": "Detén Trellis y vuelve a arrancarlo en su sitio, por ejemplo después de una actualización. Se cierra la sesión de todos."
+  },
   "settings": {
     "about": "Acerca de",
     "aboutHint": "Lo que este daemon informa de sí mismo. Solo lectura.",

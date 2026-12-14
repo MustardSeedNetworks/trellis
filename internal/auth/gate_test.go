@@ -21,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
+	fsession "github.com/MustardSeedNetworks/foundation/pkg/session"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
@@ -141,12 +142,12 @@ func TestAuthenticateAcceptsALiveSession(t *testing.T) {
 	t.Parallel()
 	g, mux := newGateMux(t)
 	_, s := login(t, mux, testUsername, testPassword)
-	user, err := g.Authenticate(s.header())
+	claims, err := g.Authenticate(s.header())
 	if err != nil {
 		t.Fatalf("Authenticate on a fresh session: %v", err)
 	}
-	if user != testUsername {
-		t.Fatalf("Authenticate returned %q, want %s", user, testUsername)
+	if claims.Username != testUsername || claims.Kind != fsession.KindBrowser || claims.SessionID == "" {
+		t.Fatalf("Authenticate returned %+v, want a browser session for %s", claims, testUsername)
 	}
 }
 

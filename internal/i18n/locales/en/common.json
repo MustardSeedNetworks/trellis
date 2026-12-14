@@ -97,6 +97,19 @@
       "disconnected": "The Trellis daemon cannot be reached."
     }
   },
+  "restart": {
+    "cancel": "Cancel",
+    "confirm": "Restart",
+    "open": "Restart Trellis…",
+    "password": "Your password",
+    "passwordHint": "Restarting changes the computer Trellis runs on, so confirm it with your password.",
+    "restarting": "Restarting…",
+    "timedOut": "Trellis did not come back within 90 seconds. Check that it is running, then reload this page.",
+    "title": "Restart Trellis",
+    "waiting": "Waiting for Trellis to start again. This page then asks you to sign in.",
+    "warning": "Restarting signs everyone out of Trellis and stops a walk in progress. Saved surveys are kept.",
+    "what": "Stop Trellis and start it again in place, for example after an upgrade. Everyone is signed out."
+  },
   "settings": {
     "about": "About",
     "aboutHint": "What this daemon reports about itself. Read only.",

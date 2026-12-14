@@ -143,7 +143,7 @@ func runService() error {
 	}
 	defer func() { _ = closeLog() }()
 
-	return svc.Run(serviceName, serviceHandler{preflight: checkDataDir, run: run})
+	return svc.Run(serviceName, serviceHandler{preflight: checkDataDir, run: runRestartable})
 }
 
 // checkDataDir refuses to start on a data directory the service cannot trust,

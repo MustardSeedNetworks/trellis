@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
 )
 
@@ -18,15 +19,23 @@ type DaemonConfig struct {
 	DataDir     string
 	CaptureMode string
 	LogFile     string
+	// StartedAt is when this run of the daemon started, as /__version
+	// reports it (foundation buildinfo.StartedAt).
+	StartedAt string
+	// Restart asks the daemon to shut down gracefully and start again. It
+	// returns at once; the shutdown waits for the answer to be sent. Nil
+	// means this daemon cannot restart itself.
+	Restart func()
 }
 
-// DaemonServiceHandler serves the daemon's own configuration, read-only.
+// DaemonServiceHandler serves the daemon's own configuration, read-only, and
+// restarts it on request.
 type DaemonServiceHandler struct {
 	cfg DaemonConfig
 }
 
-// NewDaemonServiceHandler reports cfg, which is fixed for the life of the
-// process: nothing about it changes after the listener is bound.
+// NewDaemonServiceHandler reports cfg, which is fixed for the life of this
+// run: nothing about it changes after the listener is bound.
 func NewDaemonServiceHandler(cfg DaemonConfig) *DaemonServiceHandler {
 	return &DaemonServiceHandler{cfg: cfg}
 }
@@ -42,4 +51,24 @@ func (h *DaemonServiceHandler) GetConfig(
 		CaptureMode: h.cfg.CaptureMode,
 		LogFile:     h.cfg.LogFile,
 	}, nil
+}
+
+// errNoRestart answers a daemon composed without a restart hook, which only a
+// test or a tool builds.
+var errNoRestart = apierr.New(apierr.Unavailable, "This Trellis cannot restart itself.",
+	"Restart it the way it was started: quit and reopen Trellis, or restart its service.")
+
+// RestartDaemon restarts the daemon in place. The step-up and the session are
+// the gate's to check before this runs (cmd/trellisd lists it as a host
+// action); here it only answers with this run's startedAt and asks for the
+// restart, which the graceful shutdown lets this answer finish before.
+func (h *DaemonServiceHandler) RestartDaemon(
+	_ context.Context,
+	_ *daemonv1.RestartDaemonRequest,
+) (*daemonv1.RestartDaemonResponse, error) {
+	if h.cfg.Restart == nil {
+		return nil, errNoRestart
+	}
+	h.cfg.Restart()
+	return &daemonv1.RestartDaemonResponse{StartedAt: h.cfg.StartedAt}, nil
 }

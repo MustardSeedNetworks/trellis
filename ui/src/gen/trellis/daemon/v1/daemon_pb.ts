@@ -17,7 +17,40 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file trellis/daemon/v1/daemon.proto.
  */
 export const file_trellis_daemon_v1_daemon: GenFile = /*@__PURE__*/
-  fileDesc("Ch50cmVsbGlzL2RhZW1vbi92MS9kYWVtb24ucHJvdG8SEXRyZWxsaXMuZGFlbW9uLnYxIhIKEEdldENvbmZpZ1JlcXVlc3QiigEKEUdldENvbmZpZ1Jlc3BvbnNlEhMKC2xpc3Rlbl9hZGRyGAEgASgJEhAKCGRhdGFfZGlyGAIgASgJEhQKDGNhcHR1cmVfbW9kZRgDIAEoCRIQCghsb2dfZmlsZRgGIAEoCUoECAQQBUoECAUQBlILdGxzX2VuYWJsZWRSDWF1dGhfcmVxdWlyZWQyZwoNRGFlbW9uU2VydmljZRJWCglHZXRDb25maWcSIy50cmVsbGlzLmRhZW1vbi52MS5HZXRDb25maWdSZXF1ZXN0GiQudHJlbGxpcy5kYWVtb24udjEuR2V0Q29uZmlnUmVzcG9uc2VCR1pFZ2l0aHViLmNvbS9NdXN0YXJkU2VlZE5ldHdvcmtzL3RyZWxsaXMvZ2VuL3RyZWxsaXMvZGFlbW9uL3YxO2RhZW1vbnYxYgZwcm90bzM");
+  fileDesc("Ch50cmVsbGlzL2RhZW1vbi92MS9kYWVtb24ucHJvdG8SEXRyZWxsaXMuZGFlbW9uLnYxIhYKFFJlc3RhcnREYWVtb25SZXF1ZXN0IisKFVJlc3RhcnREYWVtb25SZXNwb25zZRISCgpzdGFydGVkX2F0GAEgASgJIhIKEEdldENvbmZpZ1JlcXVlc3QiigEKEUdldENvbmZpZ1Jlc3BvbnNlEhMKC2xpc3Rlbl9hZGRyGAEgASgJEhAKCGRhdGFfZGlyGAIgASgJEhQKDGNhcHR1cmVfbW9kZRgDIAEoCRIQCghsb2dfZmlsZRgGIAEoCUoECAQQBUoECAUQBlILdGxzX2VuYWJsZWRSDWF1dGhfcmVxdWlyZWQyywEKDURhZW1vblNlcnZpY2USVgoJR2V0Q29uZmlnEiMudHJlbGxpcy5kYWVtb24udjEuR2V0Q29uZmlnUmVxdWVzdBokLnRyZWxsaXMuZGFlbW9uLnYxLkdldENvbmZpZ1Jlc3BvbnNlEmIKDVJlc3RhcnREYWVtb24SJy50cmVsbGlzLmRhZW1vbi52MS5SZXN0YXJ0RGFlbW9uUmVxdWVzdBooLnRyZWxsaXMuZGFlbW9uLnYxLlJlc3RhcnREYWVtb25SZXNwb25zZUJHWkVnaXRodWIuY29tL011c3RhcmRTZWVkTmV0d29ya3MvdHJlbGxpcy9nZW4vdHJlbGxpcy9kYWVtb24vdjE7ZGFlbW9udjFiBnByb3RvMw");
+
+/**
+ * @generated from message trellis.daemon.v1.RestartDaemonRequest
+ */
+export type RestartDaemonRequest = Message<"trellis.daemon.v1.RestartDaemonRequest"> & {
+};
+
+/**
+ * Describes the message trellis.daemon.v1.RestartDaemonRequest.
+ * Use `create(RestartDaemonRequestSchema)` to create a new message.
+ */
+export const RestartDaemonRequestSchema: GenMessage<RestartDaemonRequest> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 0);
+
+/**
+ * @generated from message trellis.daemon.v1.RestartDaemonResponse
+ */
+export type RestartDaemonResponse = Message<"trellis.daemon.v1.RestartDaemonResponse"> & {
+  /**
+   * started_at is when the daemon that is restarting started, as
+   * /__version reports it. The restarted daemon reports a different one.
+   *
+   * @generated from field: string started_at = 1;
+   */
+  startedAt: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.RestartDaemonResponse.
+ * Use `create(RestartDaemonResponseSchema)` to create a new message.
+ */
+export const RestartDaemonResponseSchema: GenMessage<RestartDaemonResponse> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 1);
 
 /**
  * @generated from message trellis.daemon.v1.GetConfigRequest
@@ -30,7 +63,7 @@ export type GetConfigRequest = Message<"trellis.daemon.v1.GetConfigRequest"> & {
  * Use `create(GetConfigRequestSchema)` to create a new message.
  */
 export const GetConfigRequestSchema: GenMessage<GetConfigRequest> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 0);
+  messageDesc(file_trellis_daemon_v1_daemon, 2);
 
 /**
  * @generated from message trellis.daemon.v1.GetConfigResponse
@@ -72,7 +105,7 @@ export type GetConfigResponse = Message<"trellis.daemon.v1.GetConfigResponse"> &
  * Use `create(GetConfigResponseSchema)` to create a new message.
  */
 export const GetConfigResponseSchema: GenMessage<GetConfigResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 1);
+  messageDesc(file_trellis_daemon_v1_daemon, 3);
 
 /**
  * DaemonService describes the running daemon to its own UI.
@@ -89,6 +122,20 @@ export const DaemonService: GenService<{
     methodKind: "unary";
     input: typeof GetConfigRequestSchema;
     output: typeof GetConfigResponseSchema;
+  },
+  /**
+   * RestartDaemon shuts the daemon down gracefully and starts it again in
+   * place: the same process on macOS and Linux, a fresh run inside the
+   * service on Windows, so the service manager sees no failed exit. Every
+   * session ends with it. It changes the host, so it needs a password
+   * step-up (X-Trellis-Step-Up) as well as a session.
+   *
+   * @generated from rpc trellis.daemon.v1.DaemonService.RestartDaemon
+   */
+  restartDaemon: {
+    methodKind: "unary";
+    input: typeof RestartDaemonRequestSchema;
+    output: typeof RestartDaemonResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_trellis_daemon_v1_daemon, 0);

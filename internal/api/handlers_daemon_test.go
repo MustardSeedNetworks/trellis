@@ -3,6 +3,7 @@
 package api_test
 
 import (
+	"errors"
 	"regexp"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 )
@@ -93,5 +95,35 @@ func TestDaemonGetConfigNeverEchoesSecretsFromTheEnvironment(t *testing.T) {
 		if strings.Contains(string(wire), secret) {
 			t.Errorf("response %s contains %q", wire, secret)
 		}
+	}
+}
+
+// RestartDaemon asks for the restart and answers with this run's startedAt,
+// which the UI waits to see change on /__version.
+func TestDaemonRestartAsksForTheRestart(t *testing.T) {
+	asked := 0
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{
+		StartedAt: "2026-12-14T20:00:00.123456789Z",
+		Restart:   func() { asked++ },
+	})
+	resp, err := h.RestartDaemon(t.Context(), &daemonv1.RestartDaemonRequest{})
+	if err != nil {
+		t.Fatalf("RestartDaemon: %v", err)
+	}
+	if resp.GetStartedAt() != "2026-12-14T20:00:00.123456789Z" {
+		t.Errorf("startedAt = %q, want this run's", resp.GetStartedAt())
+	}
+	if asked != 1 {
+		t.Errorf("restart asked %d times, want 1", asked)
+	}
+}
+
+// A daemon composed without a restart hook says so rather than pretending.
+func TestDaemonRestartWithoutAHookIsUnavailable(t *testing.T) {
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{})
+	_, err := h.RestartDaemon(t.Context(), &daemonv1.RestartDaemonRequest{})
+	var e *apierr.Error
+	if !errors.As(err, &e) || e.Code != apierr.Unavailable {
+		t.Fatalf("RestartDaemon without a hook = %v, want unavailable", err)
 	}
 }

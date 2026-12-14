@@ -1,0 +1,61 @@
+import { responseToApiError } from '@mustardseednetworks/auth-ui/errors';
+import { waitForRestart } from '@mustardseednetworks/auth-ui/restart';
+import { isStepUpGrant } from '@mustardseednetworks/auth-ui/stepup';
+import { AuthError, currentCsrfToken, DaemonUnreachableError } from '@/lib/auth';
+import { daemonClient } from '@/lib/client';
+
+/**
+ * Actions that change the computer trellisd runs on rather than survey data
+ * (msn-owner-decisions §29). Each needs the operator's password again: it is
+ * traded at /auth/step-up for one token, good for one action within five
+ * minutes, which the action carries in this header. Neither request is
+ * retried: a retried password check counts as another failure toward the
+ * sign-in lock, and a retried action presents a token already spent.
+ */
+export const STEP_UP_HEADER = 'X-Trellis-Step-Up';
+
+const STEP_UP_URL = '/auth/step-up';
+const VERSION_URL = '/__version';
+
+/** stepUp trades the password for a token for one host action. */
+export async function stepUp(password: string): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(STEP_UP_URL, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': currentCsrfToken() },
+      body: JSON.stringify({ password }),
+    });
+  } catch {
+    throw new DaemonUnreachableError();
+  }
+  if (!response.ok) {
+    throw new AuthError(await responseToApiError(response));
+  }
+  const body: unknown = await response.json();
+  if (!isStepUpGrant(body)) {
+    throw new AuthError({
+      code: 'internal',
+      message: 'The daemon answered the confirmation without a token.',
+    });
+  }
+  return body.token;
+}
+
+/**
+ * restartTrellis asks the daemon to restart, confirmed by token, and resolves
+ * once the restarted daemon answers /__version. Every session ends with the
+ * old run, so the caller then sends the operator to sign in.
+ */
+export async function restartTrellis(token: string, signal: AbortSignal): Promise<void> {
+  const { startedAt } = await daemonClient.restartDaemon(
+    {},
+    { headers: { [STEP_UP_HEADER]: token } },
+  );
+  await waitForRestart({
+    since: startedAt,
+    probe: (probeSignal) => fetch(VERSION_URL, { cache: 'no-store', signal: probeSignal }),
+    signal,
+  });
+}

@@ -22,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
+	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
 )
 
 // HeaderCSRFToken is the header carrying the per-session CSRF token, the same
@@ -75,6 +76,7 @@ type Gate struct {
 	guard    *lockout.Guard
 	setup    *setupcode.Manager
 	recovery *recovery.Manager
+	stepups  *stepup.Store
 	paths    Paths
 	// hash is password.Hash; a test swaps it to count and time what reaches
 	// it. Setup and recovery call it through cappedHash.
@@ -142,6 +144,7 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 		guard:     guard,
 		setup:     setup,
 		recovery:  rec,
+		stepups:   stepup.New(guard, nil),
 		paths:     paths,
 		hash:      password.Hash,
 		faultHint: faultHint(logFile),
@@ -174,26 +177,27 @@ func (g *Gate) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/logout", g.handleLogout)
 	mux.HandleFunc("POST /auth/refresh", g.handleRefresh)
 	mux.HandleFunc("POST /auth/recover", g.handleRecover)
+	mux.HandleFunc("POST /auth/step-up", g.handleStepUp)
 }
 
-// Authenticate checks the session a request carries and returns its username.
+// Authenticate checks the session a request carries and returns its claims.
 //
 // It takes the header rather than an *http.Request so the Connect
 // interceptor, which sees only headers, can call the same code the HTTP routes
 // do.
-func (g *Gate) Authenticate(h http.Header) (string, error) {
+func (g *Gate) Authenticate(h http.Header) (session.Claims, error) {
 	access, ok := g.sessions.AccessToken(&http.Request{Header: h})
 	if !ok {
-		return "", ErrUnauthenticated
+		return session.Claims{}, ErrUnauthenticated
 	}
 	claims, err := g.sessions.Authenticate(access)
 	if err != nil {
-		return "", ErrUnauthenticated
+		return session.Claims{}, ErrUnauthenticated
 	}
 	if err := g.csrf.Validate(csrf.SessionKey(access), h.Get(HeaderCSRFToken)); err != nil {
-		return "", ErrCSRF
+		return session.Claims{}, ErrCSRF
 	}
-	return claims.Username, nil
+	return claims, nil
 }
 
 // sessionResponse is what /auth/session answers. The paths are where the

@@ -27,6 +27,9 @@ type muxDeps struct {
 	ui     http.Handler
 	// tlsFingerprint is the served certificate's, for /__version.
 	tlsFingerprint string
+	// startedAt is when this run started, for /__version: the UI waits for it
+	// to change to know a restart has finished.
+	startedAt string
 }
 
 // newMux builds the daemon's routing, including the auth interceptor the
@@ -51,7 +54,7 @@ func newMux(deps muxDeps) *http.ServeMux {
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.Handle(buildinfo.Path, buildinfo.Handler(version.Build, func() map[string]string {
-		return map[string]string{"tlsFingerprint": deps.tlsFingerprint}
+		return map[string]string{"tlsFingerprint": deps.tlsFingerprint, buildinfo.StartedAtKey: deps.startedAt}
 	}))
 	mux.Handle("/", deps.ui)
 
@@ -68,7 +71,14 @@ func newMux(deps muxDeps) *http.ServeMux {
 // options of its own (#520), and a procedure registered through anything else
 // would assert nothing about what the daemon actually serves.
 func newRPCServer(gate *auth.Gate) *connect.Server {
-	return connect.NewServer(rpcerr.Interceptor(slog.Default()), gate.Interceptor())
+	return connect.NewServer(rpcerr.Interceptor(slog.Default()), gate.Interceptor(hostActions...))
+}
+
+// hostActions are the RPCs that change the computer trellisd runs on rather
+// than survey data. Each needs a password step-up on top of the session
+// (msn-owner-decisions §29); the gate enforces it, this list is the policy.
+var hostActions = []string{
+	daemonv1connect.DaemonServiceRestartDaemonProcedure,
 }
 
 func mountRPC(mux *http.ServeMux, server *connect.Server) {

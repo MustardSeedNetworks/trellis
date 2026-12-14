@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import { daemonClient } from '@/lib/client';
 import { Skeleton } from '@/shared/Skeleton';
+import { RestartTrellis } from '@/ui/RestartTrellis';
 import { SettingsFacts } from '@/ui/SettingsFacts';
 
 /**
@@ -55,6 +56,7 @@ export function DaemonSettings() {
           ]}
         />
       )}
+      <RestartTrellis />
     </div>
   );
 }

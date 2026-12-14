@@ -15,7 +15,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
+	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
 	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
@@ -54,6 +56,10 @@ const (
 
 	envAddr    = "TRELLIS_ADDR"
 	envDataDir = "TRELLIS_DATA_DIR"
+	// envRestarted marks a process image that a restart the operator asked
+	// for started (reexec keeps the environment), so a bundle launch does not
+	// open a second browser tab on the page the operator already has.
+	envRestarted = "TRELLIS_RESTARTED"
 )
 
 func main() {
@@ -68,16 +74,27 @@ func main() {
 	}
 	defer func() { _ = closeLog() }()
 
-	if err := run(context.Background()); err != nil {
+	if err := runRestartable(context.Background()); err != nil {
 		reportExit(err, os.Stderr)
 		os.Exit(1)
 	}
 }
 
-// run serves until ctx is cancelled or the process is signalled. The Windows
-// service passes a context its Stop request cancels; everything else passes
-// context.Background and stops on a signal.
+// runRestartable runs the daemon until it stops for good. A restart the operator asks
+// for from the UI ends a run gracefully with reexec.ErrRestart; reexec then
+// starts the same executable again in place (same PID, so launchd and systemd
+// count no restart), or, on Windows, runs it again inside the service.
+func runRestartable(ctx context.Context) error {
+	return reexec.Run(os.Args[1:], func() error { return run(ctx) })
+}
+
+// run serves until ctx is cancelled, the process is signalled, or the
+// operator asks for a restart, which it reports as reexec.ErrRestart once it
+// has shut down and released the port, the instance lock and the store. The
+// Windows service passes a context its Stop request cancels; everything else
+// passes context.Background and stops on a signal.
 func run(parent context.Context) error {
+	runStart := time.Now()
 	dataDir, err := resolveDataDir()
 	if err != nil {
 		return err
@@ -120,8 +137,11 @@ func run(parent context.Context) error {
 		return err
 	}
 
-	ctx, stop := signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
+	signalled, stop := signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	ctx, requestRestart := context.WithCancelCause(signalled)
+	defer requestRestart(nil)
+	startedAt := buildinfo.StartedAt(runStart)
 
 	// Capture is linked in rather than run as a helper process (ADR-0006), and
 	// the survey engine consumes it directly rather than through an adapter:
@@ -195,6 +215,8 @@ func run(parent context.Context) error {
 		DataDir:     dataDir,
 		CaptureMode: captureModeName(scannerErr),
 		LogFile:     logFile,
+		StartedAt:   startedAt,
+		Restart:     func() { requestRestart(reexec.ErrRestart) },
 	})
 	tlsFingerprint, err := servedFingerprint(dataDir)
 	if err != nil {
@@ -202,7 +224,7 @@ func run(parent context.Context) error {
 	}
 	mux := newMux(muxDeps{
 		survey: surveyHandler, daemon: daemonHandler, gate: gate, ui: uiHandler,
-		tlsFingerprint: tlsFingerprint,
+		tlsFingerprint: tlsFingerprint, startedAt: startedAt,
 	})
 
 	// Published now rather than at Acquire: the port is not known until the
@@ -234,7 +256,8 @@ func run(parent context.Context) error {
 	}()
 
 	// After Serve has the listener, so the page the browser asks for is served.
-	if exe, err := os.Executable(); err == nil {
+	// Not after a restart: the operator's page is open and waiting for it.
+	if exe, err := os.Executable(); err == nil && os.Getenv(envRestarted) == "" {
 		if target, ok := bundleLaunchURL(exe, ln.Addr()); ok {
 			if err := openBrowser(ctx, target); err != nil {
 				slog.Warn("could not open the browser; open the address by hand", "url", target, "error", err)
@@ -244,14 +267,28 @@ func run(parent context.Context) error {
 
 	select {
 	case <-ctx.Done():
-		slog.Info("shutting down trellisd")
+		restarting := errors.Is(context.Cause(ctx), reexec.ErrRestart)
+		slog.Info("shutting down trellisd", "restart", restarting)
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownGracePeriod)
 		defer cancel()
 		if err := srv.Shutdown(shutdownCtx); err != nil {
-			return stoppedError{err}
+			if !restarting {
+				return stoppedError{err}
+			}
+			// A walk's stream outlived the grace period. The operator was
+			// told every session ends, so close it rather than turn a
+			// restart into a failed exit.
+			slog.Warn("closing connections still open after the restart grace period", "error", err)
+			_ = srv.Close()
 		}
 		if err := <-serveErr; err != nil {
 			return stoppedError{err}
+		}
+		if restarting {
+			if err := os.Setenv(envRestarted, "1"); err != nil {
+				return stoppedError{err}
+			}
+			return reexec.ErrRestart
 		}
 		return nil
 	case err := <-serveErr:

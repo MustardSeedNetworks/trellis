@@ -14,6 +14,21 @@ option go_package = "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v
 service DaemonService {
   // GetConfig returns the daemon's effective non-secret configuration.
   rpc GetConfig(GetConfigRequest) returns (GetConfigResponse);
+
+  // RestartDaemon shuts the daemon down gracefully and starts it again in
+  // place: the same process on macOS and Linux, a fresh run inside the
+  // service on Windows, so the service manager sees no failed exit. Every
+  // session ends with it. It changes the host, so it needs a password
+  // step-up (X-Trellis-Step-Up) as well as a session.
+  rpc RestartDaemon(RestartDaemonRequest) returns (RestartDaemonResponse);
+}
+
+message RestartDaemonRequest {}
+
+message RestartDaemonResponse {
+  // started_at is when the daemon that is restarting started, as
+  // /__version reports it. The restarted daemon reports a different one.
+  string started_at = 1;
 }
 
 message GetConfigRequest {}
