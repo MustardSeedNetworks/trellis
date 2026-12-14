@@ -238,6 +238,26 @@ describe('CoveragePage', () => {
     expect(surface).not.toHaveClass('text-status-error');
   });
 
+  it('does not ask for a measured layer of a survey nobody walked', async () => {
+    listSurveys.mockResolvedValue({ surveys: [{ ...survey, sampleCount: 0 }] });
+    // Named in the URL, so the page knows which survey before the list answers.
+    renderPage('/coverage?survey=svy-1');
+
+    const findings = await screen.findByTestId('coverage-findings');
+    expect(findings).toHaveTextContent('No RSSI measured on this floor');
+    expect(screen.getByTestId('surface-message')).toHaveTextContent(
+      'No RSSI measured on this floor',
+    );
+
+    // The SNR body explains an adapter with no noise floor, which is not why
+    // a survey nobody walked has no SNR.
+    chooseMetric('SNR');
+    await waitFor(() => expect(findings).toHaveTextContent('No SNR measured on this floor'));
+    expect(findings).not.toHaveTextContent('reports no noise floor');
+    expect(getHeatmap).not.toHaveBeenCalled();
+    expect(getCoverage).not.toHaveBeenCalled();
+  });
+
   it('keeps a real heatmap failure an error on the SNR layer', async () => {
     renderPage();
     await screen.findByTestId('coverage-findings');
