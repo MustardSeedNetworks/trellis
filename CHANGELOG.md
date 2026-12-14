@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.23](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.22...v0.19.23) (2026-12-14)
+
+
+### Bug Fixes
+
+* **survey:** stable survey order; skip layers of unwalked surveys ([#1254](https://github.com/MustardSeedNetworks/trellis/issues/1254)) ([4fa2dfe](https://github.com/MustardSeedNetworks/trellis/commit/4fa2dfe8929638dfc4103ae3a063b52d19c15b15)), closes [#1253](https://github.com/MustardSeedNetworks/trellis/issues/1253) [#1251](https://github.com/MustardSeedNetworks/trellis/issues/1251)
+
 ## [0.19.22](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.21...v0.19.22) (2026-12-14)
 
 
