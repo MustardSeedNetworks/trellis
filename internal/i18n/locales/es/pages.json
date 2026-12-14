@@ -5,14 +5,14 @@
       "empty": "Rellena todos los campos.",
       "mismatch": "Las dos contraseñas no coinciden."
     },
-    "newPassword": "Nueva contraseña",
-    "passwordHint": "Al menos 12 caracteres. Una frase larga es más segura que una mezcla corta de símbolos.",
     "hostCommand": {
       "copied": "Copiado",
       "copy": "Copiar",
       "powershell": "En el equipo donde se ejecuta Trellis, ejecuta esto en PowerShell como administrador:",
       "terminal": "En el equipo donde se ejecuta Trellis, ejecuta esto en una terminal:"
-    }
+    },
+    "newPassword": "Nueva contraseña",
+    "passwordHint": "Al menos 12 caracteres. Una frase larga es más segura que una mezcla corta de símbolos."
   },
   "capture": {
     "stillUsable": "Los estudios se abren, importan, analizan y se informan igual: solo un recorrido nuevo necesita una radio.",
@@ -213,8 +213,8 @@
     "title": "Configurar Trellis"
   },
   "signOutFailed": {
-    "message": "No se completó el cierre de sesión, así que tu sesión puede seguir activa. Inténtalo de nuevo o cierra el navegador.",
-    "dismiss": "Descartar"
+    "dismiss": "Descartar",
+    "message": "No se completó el cierre de sesión, así que tu sesión puede seguir activa. Inténtalo de nuevo o cierra el navegador."
   },
   "surveys": {
     "addFloor": "Añadir planta",
