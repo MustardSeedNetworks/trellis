@@ -155,7 +155,11 @@ export function SurveyDetail({ survey, onDeleted }: SurveyDetailProps) {
         >
           {t('pages:surveys.plotCoverage')}
         </ButtonLink>
-        <Button onClick={() => reportMutation.mutate()} loading={reportMutation.isPending}>
+        <Button
+          onClick={() => reportMutation.mutate()}
+          loading={reportMutation.isPending}
+          data-testid="download-report"
+        >
           {reportMutation.isPending
             ? t('common:buttons.generating')
             : t('pages:surveys.downloadReport')}

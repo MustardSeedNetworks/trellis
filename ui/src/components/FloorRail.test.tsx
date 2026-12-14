@@ -85,13 +85,15 @@ describe('FloorRail', () => {
     });
   });
 
-  it('refuses to submit an unnamed floor without calling the service', () => {
+  it('offers Add floor only once the floor has a name', () => {
     renderRail();
 
+    // The handler rejects an unnamed floor too; a disabled button says so
+    // before the press, where a swallowed press said nothing at all.
+    expect(screen.getByTestId('create-floor')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('floor-name-input'), { target: { value: '   ' } });
+    expect(screen.getByTestId('create-floor')).toBeDisabled();
     fireEvent.click(screen.getByTestId('create-floor'));
-
-    // The handler rejects it too; not sending it keeps the refusal immediate
-    // rather than a round trip that says the same thing.
     expect(createFloor).not.toHaveBeenCalled();
   });
 

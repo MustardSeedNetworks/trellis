@@ -8,7 +8,7 @@ import { createSurvey, uniqueName, walkThreePoints } from './helpers';
  * then that it drew from that AP's readings rather than the strongest AP's.
  *
  * The scripted radio hears three BSSs at every point: 02:…:01 fading from
- * -48 dBm, 02:…:02 steady at -62 dBm, and an unnamed 02:…:03 at -79 dBm.
+ * -48 dBm, 02:…:02 steady at -62 dBm, and an unnamed 02:…:03 at -79 to -81 dBm.
  */
 const STEADY_AP = '02:00:00:00:00:02';
 
