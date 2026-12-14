@@ -5,6 +5,12 @@
       "empty": "Rellena todos los campos.",
       "mismatch": "Las dos contraseñas no coinciden."
     },
+    "hostCommand": {
+      "copied": "Copiado",
+      "copy": "Copiar",
+      "powershell": "En el equipo donde se ejecuta Trellis, ejecuta esto en PowerShell como administrador:",
+      "terminal": "En el equipo donde se ejecuta Trellis, ejecuta esto en una terminal:"
+    },
     "newPassword": "Nueva contraseña",
     "passwordHint": "Al menos 12 caracteres. Una frase larga es más segura que una mezcla corta de símbolos."
   },
@@ -173,8 +179,8 @@
     "cancel": "Volver a iniciar sesión",
     "clearsFactors": "Restablecer la contraseña también elimina cualquier autenticador y llaves de acceso, y cierra todas las sesiones.",
     "done": "Contraseña restablecida. Inicia sesión con la nueva contraseña.",
-    "stepToken": "En unos segundos Trellis escribe un token de un solo uso en este archivo. Cópialo aquí:",
-    "stepTrigger": "En el equipo donde se ejecuta Trellis, crea un archivo vacío llamado:",
+    "stepToken": "En unos segundos Trellis escribe un token de un solo uso. Léelo y escríbelo abajo.",
+    "stepTrigger": "Primero, crea el archivo que pide a Trellis un token de recuperación.",
     "submit": "Restablecer contraseña",
     "title": "Restablece tu contraseña",
     "token": "Token de recuperación"
@@ -203,12 +209,12 @@
     "code": "Código de configuración",
     "submit": "Crear cuenta",
     "submitting": "Creando cuenta…",
-    "subtitle": "Trellis aún no tiene cuenta. En el equipo donde se ejecuta, abre este archivo y copia el código de configuración. Trellis también escribió la ruta en su registro.",
+    "subtitle": "Trellis aún no tiene cuenta. Lee el código de configuración en el equipo donde se ejecuta y escríbelo abajo. Trellis también escribió la ruta del archivo en su registro.",
     "title": "Configurar Trellis"
   },
   "signOutFailed": {
-    "message": "No se completó el cierre de sesión, así que tu sesión puede seguir activa. Inténtalo de nuevo o cierra el navegador.",
-    "dismiss": "Descartar"
+    "dismiss": "Descartar",
+    "message": "No se completó el cierre de sesión, así que tu sesión puede seguir activa. Inténtalo de nuevo o cierra el navegador."
   },
   "surveys": {
     "addFloor": "Añadir planta",

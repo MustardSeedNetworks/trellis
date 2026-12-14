@@ -128,7 +128,7 @@ Assert-That ($Rpc -eq "401") "an anonymous RPC is refused with 401 (got $Rpc)"
 $Session = Invoke-RestMethod -Uri "$Url/auth/session" -TimeoutSec 5 -SkipCertificateCheck
 Assert-That (-not $Session.claimed) "the fresh service is unclaimed"
 $CodeFile = Join-Path $DataDir "setup\setup-code"
-Assert-That ($Session.setupCodePath -eq $CodeFile) "the probe names the setup code file ($($Session.setupCodePath))"
+Assert-That ($Session.setupCode.file -eq $CodeFile) "the probe names the setup code file ($($Session.setupCode.file))"
 Assert-That (Test-Path -LiteralPath $CodeFile) "the setup code file exists"
 # The operator is an administrator, and the setup page is the only way to an
 # account on the service, so an administrator must be able to read the code.

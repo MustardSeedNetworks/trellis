@@ -127,7 +127,7 @@ func TestSetupCodeFileIsPrivate(t *testing.T) {
 		t.Skip("unix permission bits; securedir's own tests cover the Windows DACL")
 	}
 	f := newFixture(t)
-	info, err := os.Stat(probe(t, f.mux, session{}).SetupCodePath)
+	info, err := os.Stat(probe(t, f.mux, session{}).SetupCode.File)
 	if err != nil {
 		t.Fatalf("stat the setup code: %v", err)
 	}

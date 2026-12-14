@@ -141,14 +141,14 @@ func refresh(t *testing.T, mux *http.ServeMux, s session) *httptest.ResponseReco
 
 // probeResponse is /auth/session's answer.
 type probeResponse struct {
-	Claimed             bool   `json:"claimed"`
-	Authenticated       bool   `json:"authenticated"`
-	Username            string `json:"username"`
-	CSRFToken           string `json:"csrfToken"`
-	SetupCodePath       string `json:"setupCodePath"`
-	SetupCodeExpiresAt  string `json:"setupCodeExpiresAt"`
-	RecoveryTriggerPath string `json:"recoveryTriggerPath"`
-	RecoveryTokenPath   string `json:"recoveryTokenPath"`
+	Claimed            bool                `json:"claimed"`
+	Authenticated      bool                `json:"authenticated"`
+	Username           string              `json:"username"`
+	CSRFToken          string              `json:"csrfToken"`
+	SetupCode          *securedir.HostStep `json:"setupCode"`
+	SetupCodeExpiresAt string              `json:"setupCodeExpiresAt"`
+	RecoveryTrigger    *securedir.HostStep `json:"recoveryTrigger"`
+	RecoveryToken      *securedir.HostStep `json:"recoveryToken"`
 }
 
 func probe(t *testing.T, mux *http.ServeMux, s session) probeResponse {

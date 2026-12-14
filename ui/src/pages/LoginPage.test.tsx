@@ -29,8 +29,16 @@ const rateLimited = () =>
   });
 
 const paths = {
-  recoveryTriggerPath: '/data/recovery/recover',
-  recoveryTokenPath: '/data/recovery/recovery-token',
+  recoveryTrigger: {
+    file: '/data/recovery/recover',
+    command: 'sudo -u surveyor touch /data/recovery/recover',
+    shell: 'posix',
+  } as const,
+  recoveryToken: {
+    file: '/data/recovery/recovery-token',
+    command: 'sudo -u surveyor cat /data/recovery/recovery-token',
+    shell: 'posix',
+  } as const,
 };
 
 describe('LoginPage', () => {
@@ -200,17 +208,20 @@ describe('LoginPage', () => {
     expect(await screen.findByTestId('login-error')).toBeInTheDocument();
   });
 
-  // Recovery needs the host, so the form says exactly which files to use.
-  it('shows the recovery files and resets the password with the token', async () => {
+  // Recovery needs the host, so the form gives the exact commands to run there.
+  it('shows the recovery commands and resets the password with the token', async () => {
     const send = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', send);
     render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
 
     await userEvent.click(screen.getByTestId('login-forgot'));
-    expect(screen.getByTestId('recovery-trigger-path')).toHaveTextContent(
-      paths.recoveryTriggerPath,
+    expect(screen.getByTestId('recovery-trigger-command')).toHaveTextContent(
+      paths.recoveryTrigger.command,
     );
-    expect(screen.getByTestId('recovery-token-path')).toHaveTextContent(paths.recoveryTokenPath);
+    expect(screen.getByTestId('recovery-token-command')).toHaveTextContent(
+      paths.recoveryToken.command,
+    );
+    expect(screen.getByTestId('recovery-trigger-command-shell')).toHaveTextContent(/terminal/);
 
     await userEvent.type(screen.getByTestId('recovery-token'), 'TOKEN-1234');
     await userEvent.type(screen.getByTestId('recovery-password'), 'a-new-long-passphrase');

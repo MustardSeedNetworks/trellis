@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { currentCsrfToken, resetCsrfToken } from '@/lib/auth';
 import { SetupPage } from './SetupPage';
 
-const CODE_PATH = '/data/setup/setup-code';
+const SETUP_CODE = {
+  file: '/data/setup/setup-code',
+  command: 'sudo -u surveyor cat /data/setup/setup-code',
+  shell: 'posix',
+} as const;
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -25,11 +29,38 @@ describe('SetupPage', () => {
   beforeEach(() => resetCsrfToken());
   afterEach(() => vi.unstubAllGlobals());
 
-  // The operator has to find the file on the host; the page names it.
-  it('shows where the setup code is', () => {
-    render(<SetupPage setupCodePath={CODE_PATH} onAuthenticated={vi.fn()} />);
+  // The operator has to read the file on the host; the page gives the command.
+  it('shows the command that reads the setup code', () => {
+    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
     expect(screen.getByTestId('setup-form')).toHaveAccessibleName('Set up Trellis');
-    expect(screen.getByTestId('setup-code-path')).toHaveTextContent(CODE_PATH);
+    expect(screen.getByTestId('setup-code-command')).toHaveTextContent(SETUP_CODE.command);
+    expect(screen.getByTestId('setup-code-command-shell')).toHaveTextContent(/terminal/);
+  });
+
+  // A Windows daemon's command runs in an elevated PowerShell, and the page says so.
+  it('says where a Windows command runs', () => {
+    render(
+      <SetupPage
+        setupCode={{
+          file: 'C:\\ProgramData\\Trellis\\setup\\setup-code',
+          command: "Get-Content -LiteralPath 'C:\\ProgramData\\Trellis\\setup\\setup-code'",
+          shell: 'powershell-admin',
+        }}
+        onAuthenticated={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('setup-code-command-shell')).toHaveTextContent(
+      /PowerShell as administrator/,
+    );
+  });
+
+  it('copies the command', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
+    await userEvent.click(screen.getByTestId('setup-code-command-copy'));
+    expect(writeText).toHaveBeenCalledWith(SETUP_CODE.command);
+    expect(await screen.findByTestId('setup-code-command-copy')).toHaveTextContent('Copied');
   });
 
   it('claims the daemon and signs the operator in', async () => {
@@ -38,7 +69,7 @@ describe('SetupPage', () => {
       .mockResolvedValue(jsonResponse(200, { username: 'surveyor', csrfToken: 'tok' }));
     vi.stubGlobal('fetch', send);
     const onAuthenticated = vi.fn();
-    render(<SetupPage setupCodePath={CODE_PATH} onAuthenticated={onAuthenticated} />);
+    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={onAuthenticated} />);
 
     await fill('ABCD-EFGH', 'surveyor', 'a-long-passphrase');
 
@@ -51,7 +82,7 @@ describe('SetupPage', () => {
   it('refuses mismatched passwords without calling the daemon', async () => {
     const send = vi.fn();
     vi.stubGlobal('fetch', send);
-    render(<SetupPage setupCodePath={CODE_PATH} onAuthenticated={vi.fn()} />);
+    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
 
     await fill('ABCD', 'surveyor', 'a-long-passphrase', 'a-different-one');
 
@@ -97,7 +128,7 @@ describe('SetupPage', () => {
       'fetch',
       vi.fn().mockImplementation(async () => jsonResponse(status, body)),
     );
-    render(<SetupPage setupCodePath={CODE_PATH} onAuthenticated={vi.fn()} />);
+    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
 
     await fill('ABCD', 'surveyor', 'a-long-passphrase');
 
@@ -122,7 +153,7 @@ describe('SetupPage', () => {
         }),
       ),
     );
-    render(<SetupPage setupCodePath={CODE_PATH} onAuthenticated={vi.fn()} />);
+    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
 
     await fill('OLD-CODE', 'surveyor', 'a-long-passphrase');
 
@@ -143,7 +174,7 @@ describe('SetupPage', () => {
           jsonResponse(422, { code: 'precondition', message: 'Not yet.', field: 'password' }),
         ),
     );
-    render(<SetupPage setupCodePath={CODE_PATH} onAuthenticated={vi.fn()} />);
+    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
 
     await fill('KEEP-ME', 'surveyor', 'a-long-passphrase');
 

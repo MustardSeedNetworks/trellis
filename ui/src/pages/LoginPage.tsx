@@ -1,3 +1,4 @@
+import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
@@ -7,7 +8,7 @@ import { Alert } from '@/shared/Alert';
 import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
 import { Input } from '@/shared/Input';
-import { AuthCard, HostPath } from './AuthCard';
+import { AuthCard, HostCommand } from './AuthCard';
 import { useLocalFailure, useSignInFailure } from './authFailure';
 
 /**
@@ -17,14 +18,14 @@ import { useLocalFailure, useSignInFailure } from './authFailure';
 export function LoginPage({
   onAuthenticated,
   sessionExpired = false,
-  recoveryTriggerPath,
-  recoveryTokenPath,
+  recoveryTrigger,
+  recoveryToken,
 }: {
   onAuthenticated: (username: string) => void;
   /** The daemon refused to renew a session that was live: say so before asking again. */
   sessionExpired?: boolean;
-  recoveryTriggerPath: string;
-  recoveryTokenPath: string;
+  recoveryTrigger: HostStep | null;
+  recoveryToken: HostStep | null;
 }) {
   const [recovering, setRecovering] = useState(false);
   const [recovered, setRecovered] = useState(false);
@@ -32,8 +33,8 @@ export function LoginPage({
   if (recovering) {
     return (
       <RecoveryForm
-        triggerPath={recoveryTriggerPath}
-        tokenPath={recoveryTokenPath}
+        trigger={recoveryTrigger}
+        token={recoveryToken}
         onCancel={() => setRecovering(false)}
         onRecovered={() => {
           setRecovered(true);
@@ -190,13 +191,13 @@ export const RECOVERY_POLL_MS = 2_000;
  * seconds" true.
  */
 function RecoveryForm({
-  triggerPath,
-  tokenPath,
+  trigger,
+  token: tokenStep,
   onCancel,
   onRecovered,
 }: {
-  triggerPath: string;
-  tokenPath: string;
+  trigger: HostStep | null;
+  token: HostStep | null;
   onCancel: () => void;
   onRecovered: () => void;
 }) {
@@ -252,9 +253,9 @@ function RecoveryForm({
       subtitle={
         <>
           <p>{t('recovery.stepTrigger')}</p>
-          <HostPath path={triggerPath} testId="recovery-trigger-path" />
+          <HostCommand step={trigger} testId="recovery-trigger-command" />
           <p className="mt-2">{t('recovery.stepToken')}</p>
-          <HostPath path={tokenPath} testId="recovery-token-path" />
+          <HostCommand step={tokenStep} testId="recovery-token-command" />
           <p className="mt-2">{t('recovery.clearsFactors')}</p>
         </>
       }
