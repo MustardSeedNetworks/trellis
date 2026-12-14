@@ -312,8 +312,11 @@ async function discard(page: Page, name: string) {
 
 test('the rail lists exactly the pages this sweep covers', async ({ page }) => {
   await page.goto('/');
-  const ids = await page
-    .getByTestId('sidebar')
+  const rail = page.getByTestId('sidebar');
+  // The rail renders once the session check settles; read it after that, not
+  // during the sign-in screen that precedes it on a worker's first page.
+  await expect(rail.getByTestId('nav-surveys')).toBeVisible();
+  const ids = await rail
     .locator('[data-testid^="nav-"]')
     .evaluateAll((items) => items.map((item) => item.getAttribute('data-testid') ?? ''));
   expect(ids.map((id) => id.replace(/^nav-/, ''))).toEqual([...RAIL_PAGES]);
