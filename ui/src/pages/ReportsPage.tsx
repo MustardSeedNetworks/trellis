@@ -152,6 +152,7 @@ export function ReportsPage() {
             value={surveyId ?? ''}
             disabled={surveys.length === 0}
             onValueChange={(value) => setSearchParams({ survey: value })}
+            data-testid="report-survey"
             options={surveys.map((survey) => ({ value: survey.id, label: survey.name }))}
           />
         )}

@@ -141,8 +141,9 @@ export function SurveyImport() {
             </FormField>
 
             <div>
+              {/* Secondary: Surveys has one primary action, Create survey or
+                  the selected survey's Start, and this panel sits between them. */}
               <Button
-                variant="primary"
                 onClick={() => void handleImport()}
                 loading={importMutation.isPending}
                 disabled={!file || name.trim() === ''}

@@ -254,12 +254,13 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
           )}
         </FormField>
         <Button
-          // An unnamed floor is refused by the handler too; stopping here makes
-          // the refusal immediate instead of a round trip that says the same.
+          // An unnamed floor is refused by the handler too. Disabled rather
+          // than swallowing the press: a click that does nothing reads as a
+          // broken button, as Create survey already avoids.
           onClick={() =>
-            trimmed !== '' &&
             createMutation.mutate({ name: trimmed, level: Number.parseInt(level, 10) || 0 })
           }
+          disabled={trimmed === ''}
           loading={createMutation.isPending}
           data-testid="create-floor"
         >

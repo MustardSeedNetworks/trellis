@@ -92,6 +92,13 @@ const (
 	fadePerScanDBm   = 6
 	fadeSteps        = 4
 	labNoiseFloorDBm = -87
+	// hiddenSteps is a second cycle, on the unnamed BSS, of a length coprime
+	// with fadeSteps. A continuous walk stores a sweep only when it differs
+	// from the walk's previous one, and every walk shares this counter: with
+	// four walks scanning in turn, each one drew the same fade step on every
+	// scan and stopped storing points. Together the two cycles repeat only
+	// every twelve scans.
+	hiddenSteps = 3
 	// Busy enough to be a real reading, quiet enough that the live view's
 	// verdict is decided by the SNR the fade drives rather than by congestion.
 	scriptedUtilizationPercent = 18
@@ -101,7 +108,9 @@ func (s *scriptedScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, erro
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	fade := int((s.scans.Add(1)-1)%fadeSteps) * fadePerScanDBm
+	scan := s.scans.Add(1) - 1
+	fade := int(scan%fadeSteps) * fadePerScanDBm
+	hiddenFade := int(scan % hiddenSteps)
 	seen := time.Now().UTC()
 	// One BSS is associated and advertises a BSS Load element: the live view
 	// reads the connection and the channel it sits on, and a scripted airspace
@@ -118,7 +127,7 @@ func (s *scriptedScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, erro
 		// Heard without a noise figure, as every nl80211 scan and Native Wifi
 		// BSS is: no floor and no SNR (#600). It is never the strongest, so
 		// the survey's SNR layer is still decided by the measured APs above.
-		{SSID: "", BSSID: "02:00:00:00:00:03", Signal: -79,
+		{SSID: "", BSSID: "02:00:00:00:00:03", Signal: -79 - hiddenFade,
 			Channel: 100, Frequency: 5500, Security: "WPA2", ChannelWidth: 40,
 			HTMode: "HT40", IsDFS: true, LastSeen: seen},
 	}, nil
