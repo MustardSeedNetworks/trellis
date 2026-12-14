@@ -167,6 +167,7 @@
     "subtitle": "Inicia sesión como operador de este Trellis.",
     "tagline": "Estudio y planificación de Wi-Fi",
     "title": "Iniciar sesión",
+    "trustCertificate": "¿El navegador avisa de que la conexión no es privada? Confía en el certificado de Trellis",
     "username": "Usuario"
   },
   "recovery": {
@@ -207,8 +208,8 @@
     "title": "Configurar Trellis"
   },
   "signOutFailed": {
-    "message": "No se completó el cierre de sesión, así que tu sesión puede seguir activa. Inténtalo de nuevo o cierra el navegador.",
-    "dismiss": "Descartar"
+    "dismiss": "Descartar",
+    "message": "No se completó el cierre de sesión, así que tu sesión puede seguir activa. Inténtalo de nuevo o cierra el navegador."
   },
   "surveys": {
     "addFloor": "Añadir planta",

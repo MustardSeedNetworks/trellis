@@ -143,6 +143,15 @@
     "selectAll": "Seleccionar todas las filas",
     "selectRow": "Seleccionar fila"
   },
+  "trustCertificate": {
+    "downloadCrt": "Descargar certificado (.crt)",
+    "downloadMacos": "Descargar para macOS",
+    "stepsLinux": "Linux: importa trellis.crt como autoridad de confianza en la configuración de certificados del navegador y recarga esta página.",
+    "stepsMacos": "macOS: abre el perfil descargado, apruébalo en Configuración del Sistema > General > Gestión de dispositivos (Perfiles) y recarga esta página.",
+    "stepsWindows": "Windows: abre trellis.crt, elige Instalar certificado > Equipo local > Entidades de certificación raíz de confianza y recarga esta página.",
+    "title": "Confiar en este certificado",
+    "what": "Instala el certificado de Trellis en el equipo desde el que navegas para que el navegador deje de avisar de que la conexión no es privada. No se ejecuta nada en el equipo de Trellis."
+  },
   "values": {
     "none": "Ninguno",
     "present": "Presente"

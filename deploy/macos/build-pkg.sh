@@ -89,7 +89,7 @@ SCRIPT
 chmod 755 "$WORK/scripts/preinstall"
 
 # The trust choice. It never fails the install: the app is what was asked for,
-# and `trellisd install-ca` remains for later. With no one at the console (an
+# and Trust this certificate in the web UI remains for later. With no one at the console (an
 # MDM push, a remote install) there is no data directory to hand the pair to.
 cat > "$WORK/trust-scripts/postinstall" <<'SCRIPT'
 #!/bin/bash
@@ -97,12 +97,12 @@ user="$(/usr/bin/stat -f %Su /dev/console 2>/dev/null || true)"
 case "$user" in
     "" | root | loginwindow | _mbsetupuser)
         echo "Trellis: no one is signed in at the console, so the certificate was not trusted."
-        echo "Trellis: run 'trellisd install-ca' after the first start to trust it."
+        echo "Trellis: after the first start, use Settings > Daemon > Trust this certificate in the web UI."
         exit 0
         ;;
 esac
 if ! /Applications/Trellis.app/Contents/MacOS/trellisd install-ca --for-user "$user"; then
-    echo "Trellis: the certificate was not trusted; run 'trellisd install-ca' as $user later."
+    echo "Trellis: the certificate was not trusted; use Settings > Daemon > Trust this certificate in the web UI."
 fi
 exit 0
 SCRIPT

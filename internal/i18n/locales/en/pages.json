@@ -167,6 +167,7 @@
     "subtitle": "Sign in as the operator of this Trellis.",
     "tagline": "Wi-Fi survey and planning",
     "title": "Sign in",
+    "trustCertificate": "Browser warns this connection is not private? Trust Trellis's certificate",
     "username": "Username"
   },
   "recovery": {
@@ -207,8 +208,8 @@
     "title": "Set up Trellis"
   },
   "signOutFailed": {
-    "message": "Sign-out did not complete, so your session may still be active. Try again, or close the browser.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "message": "Sign-out did not complete, so your session may still be active. Try again, or close the browser."
   },
   "surveys": {
     "addFloor": "Add floor",
