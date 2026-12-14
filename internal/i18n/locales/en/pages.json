@@ -296,6 +296,7 @@
     "transitionFailed": "The survey did not change state: {{error}}",
     "uncalibrated": "The plan has no scale yet. Distances derived from it — a dead zone's radius most of all — are in pixels until it has one.",
     "uploadPlan": "Upload a plan",
+    "walkInterrupted": "The walk is waiting for the radio and records nothing until it is back: {{error}}",
     "walkStartFailed": "The walk did not start: {{error}}",
     "walkStopFailed": "The walk did not stop: {{error}}",
     "walkStopped": "The walk stopped: {{error}}",

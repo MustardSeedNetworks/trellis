@@ -162,7 +162,29 @@ func (monitorScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
 	}
 	defer func() { _ = unix.Close(fd) }()
 
-	return sweep(ctx, conn, family, fd, monIndex, freqs)
+	networks, err := sweep(ctx, conn, family, fd, monIndex, freqs)
+	if err != nil {
+		return nil, err
+	}
+	if err := radioStayed(monitorIfName, monIndex); err != nil {
+		return nil, err
+	}
+	return networks, nil
+}
+
+// radioStayed fails a sweep whose radio went away while it ran.
+//
+// A sweep skips a channel the radio refuses and ends a dwell on any read
+// error, both deliberately, so an adapter unplugged halfway through a sweep
+// produced no error at all: the sweep returned what it heard before, and a
+// survey stored that as a complete reading of the airspace (D-TRL-34, seen on
+// mac80211_hwsim removed 1.5 s into a sweep). The monitor interface dies with
+// its radio, and one that came back is a new interface with a new index.
+func radioStayed(name string, index int) error {
+	if current, err := interfaceIndex(name); err != nil || current != index {
+		return fmt.Errorf("%w: the adapter went away during the sweep", ErrNoInterface)
+	}
+	return nil
 }
 
 // sweep dwells on each channel in turn and merges what it hears.

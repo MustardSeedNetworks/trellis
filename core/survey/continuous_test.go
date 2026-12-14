@@ -302,6 +302,65 @@ func TestContinuousCaptureSurvivesOneBadSweep(t *testing.T) {
 	}
 }
 
+// TestContinuousCaptureWaitsOutAnAdapterThatComesBack is a USB adapter pulled
+// and replugged mid-walk (D-TRL-34). Once a walk has measured, the radio has
+// proved it works here, so its failing is an interruption the walk reports and
+// waits out rather than a reason to end the survey: three sweeps is six
+// seconds, far shorter than a replug.
+func TestContinuousCaptureWaitsOutAnAdapterThatComesBack(t *testing.T) {
+	t.Parallel()
+
+	scanner := &droppingScanner{measureFirst: 2, dropFor: 10}
+	mgr, id := walkingSurvey(t, scanner)
+	if err := mgr.StartContinuousCapture(id, 1, 1); err != nil {
+		t.Fatalf("StartContinuousCapture: %v", err)
+	}
+	t.Cleanup(func() { mgr.StopContinuousCapture(id) })
+
+	deadline := time.Now().Add(5 * time.Second)
+	// Two measured sweeps, then more failures than the three that end a walk
+	// which never measured.
+	for scanner.calls.Load() < 7 {
+		if time.Now().After(deadline) {
+			t.Fatalf("only %d sweeps after 5s", scanner.calls.Load())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	status := mgr.CapturingAt(id)
+	if status == nil || !status.Running {
+		t.Fatalf("capture = %+v, want it still running while the adapter is away", status)
+	}
+	if !strings.Contains(status.Interruption, "no Wi-Fi interface") {
+		t.Errorf("Interruption = %q, want the radio's own message", status.Interruption)
+	}
+
+	waitForSamples(t, mgr, id, 3)
+	if status := mgr.CapturingAt(id); status == nil || !status.Running || status.Interruption != "" {
+		t.Fatalf("capture = %+v, want it running with the interruption cleared", status)
+	}
+}
+
+// droppingScanner measures measureFirst sweeps, fails the next dropFor with
+// the error the capture backend gives for a missing adapter, then measures
+// again.
+type droppingScanner struct {
+	measureFirst, dropFor int32
+	calls                 atomic.Int32
+}
+
+func (s *droppingScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	n := s.calls.Add(1)
+	if n > s.measureFirst && n <= s.measureFirst+s.dropFor {
+		return nil, errors.New("capture: no Wi-Fi interface")
+	}
+	return []wifi.ScannedNetwork{
+		{SSID: "lab", BSSID: "aa:bb:cc:00:00:01", Signal: -40 - int(n), Channel: 36, Frequency: 5180},
+	}, nil
+}
+
 // failingScanner fails its first failFirst sweeps, or every sweep when
 // failFirst is zero.
 type failingScanner struct {

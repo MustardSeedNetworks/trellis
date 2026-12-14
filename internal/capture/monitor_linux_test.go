@@ -5,6 +5,7 @@
 package capture
 
 import (
+	"errors"
 	"net"
 	"testing"
 	"time"
@@ -253,6 +254,31 @@ func TestHtons(t *testing.T) {
 func TestInterfaceIndexUnknown(t *testing.T) {
 	if _, err := interfaceIndex("trellis-no-such-interface"); err == nil {
 		t.Fatal("interfaceIndex succeeded for a missing interface")
+	}
+}
+
+func TestRadioStayed(t *testing.T) {
+	lo, err := interfaceIndex("lo")
+	if err != nil {
+		t.Fatalf("interfaceIndex(lo): %v", err)
+	}
+	tests := []struct {
+		name    string
+		iface   string
+		index   int
+		missing bool
+	}{
+		{"still there", "lo", lo, false},
+		{"came back as a new interface", "lo", lo + 1000, true},
+		{"gone", "trellis-gone0", lo, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := radioStayed(tt.iface, tt.index)
+			if got := errors.Is(err, ErrNoInterface); got != tt.missing {
+				t.Fatalf("radioStayed() = %v, want ErrNoInterface %v", err, tt.missing)
+			}
+		})
 	}
 }
 

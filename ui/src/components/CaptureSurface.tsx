@@ -262,6 +262,9 @@ export function CaptureSurface({
   // A walk that stopped by itself says why. Points that simply cease appearing,
   // with a calm surface above them, is the failure this reading exists for.
   const walkStopped = capture !== undefined && !capture.running && capture.lastError !== '';
+  // A walk whose radio went away keeps running and waits for it; the operator
+  // needs to know their steps are not being recorded until it is back.
+  const walkInterrupted = capture?.running === true && capture.interruption !== '';
   const status = throughputMutation.data
     ? t('pages:surveys.measured', {
         download: throughputMutation.data.reading?.downloadMbps.toFixed(1) ?? '0',
@@ -269,20 +272,22 @@ export function CaptureSurface({
       })
     : walkStopped
       ? t('pages:surveys.walkStopped', { error: capture.lastError })
-      : capturing
-        ? t('pages:surveys.walkingAt', { x: capture.x, y: capture.y, count: pins.length })
-        : captureMutation.isPending
-          ? t('pages:surveys.capturing')
-          : captured && capturedAt
-            ? t('pages:surveys.captured', {
-                count: captured.networks.length,
-                x: capturedAt.x,
-                y: capturedAt.y,
-                signal: signalText(captured.networks[0]?.signalDbm),
-              })
-            : pins.length === 0
-              ? t('pages:surveys.noSamples')
-              : '';
+      : walkInterrupted
+        ? t('pages:surveys.walkInterrupted', { error: capture.interruption })
+        : capturing
+          ? t('pages:surveys.walkingAt', { x: capture.x, y: capture.y, count: pins.length })
+          : captureMutation.isPending
+            ? t('pages:surveys.capturing')
+            : captured && capturedAt
+              ? t('pages:surveys.captured', {
+                  count: captured.networks.length,
+                  x: capturedAt.x,
+                  y: capturedAt.y,
+                  signal: signalText(captured.networks[0]?.signalDbm),
+                })
+              : pins.length === 0
+                ? t('pages:surveys.noSamples')
+                : '';
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="capture-title">
@@ -421,7 +426,7 @@ export function CaptureSurface({
         <ActionFailure error={failure.error} phrase={failure.phrase} data-testid="capture-error" />
       ) : status ? (
         <p
-          className={`text-sm ${walkStopped ? 'text-status-error' : 'text-text-secondary'}`}
+          className={`text-sm ${walkStopped ? 'text-status-error' : walkInterrupted ? 'text-status-warning' : 'text-text-secondary'}`}
           data-testid="capture-status"
         >
           {status}

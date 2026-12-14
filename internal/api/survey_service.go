@@ -515,10 +515,11 @@ func captureStatusOf(status *survey.CaptureStatus) *surveyv1.CaptureStatus {
 		return nil
 	}
 	return &surveyv1.CaptureStatus{
-		Running:   status.Running,
-		X:         int32Of(status.X),
-		Y:         int32Of(status.Y),
-		LastError: status.LastError,
+		Running:      status.Running,
+		X:            int32Of(status.X),
+		Y:            int32Of(status.Y),
+		LastError:    status.LastError,
+		Interruption: status.Interruption,
 	}
 }
 

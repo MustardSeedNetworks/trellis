@@ -795,6 +795,11 @@ message CaptureStatus {
   // when it was stopped deliberately. A walk whose points simply cease, with
   // nothing saying why, is worse than either.
   string last_error = 4;
+
+  // The radio's message while a running walk's sweeps are failing: an adapter
+  // unplugged or a radio reset. The walk waits it out and resumes when the
+  // radio is back; empty while sweeps succeed.
+  string interruption = 5;
 }
 
 message GetCaptureCapabilityRequest {}
