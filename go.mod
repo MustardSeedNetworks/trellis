@@ -50,3 +50,8 @@ require (
 )
 
 tool honnef.co/go/tools/cmd/staticcheck
+
+// node_modules can ship Go packages (ui/node_modules/flatted does); keep
+// them out of ./... so vet, build, test and the reachability gate see only
+// this module.
+ignore ./ui/node_modules
