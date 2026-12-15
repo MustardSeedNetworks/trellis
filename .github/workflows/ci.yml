@@ -440,15 +440,23 @@ jobs:
       - name: Theme contract (semantic classes resolve)
         run: python3 scripts/check-theme-contract.py
 
+      # package-reachability runs `go list -deps`, so it needs the go.mod
+      # toolchain rather than whatever the runner image carries.
+      - uses: ./.github/actions/setup-go
+
       # The fleet's shared gates, one copy in .github (G-21): the vocabulary
       # policy, variants on `@layer components` classes (Tailwind compiles
-      # `sm:` on one to nothing, .github#80) and the TypeScript strictness
-      # contract. scripts/shared-check.sh reads this pin to run the same copy
+      # `sm:` on one to nothing, .github#80), the Playwright npm/image pin, the
+      # TypeScript strictness contract, and package reachability. Reachability
+      # gated only in the weekly Dead Code workflow until G-36, so a test-only
+      # package merged green and the schedule stayed red for seven weeks with
+      # nobody's PR to fail; here the PR that adds an unreachable package
+      # fails. scripts/shared-check.sh reads this pin to run the same copy
       # locally.
       - name: Shared repo checks
         uses: MustardSeedNetworks/.github/.github/actions/repo-checks@651ee0a11ed904bdc2771e33776eb3ceacfcdab9 # .github#388, untagged
         with:
-          checks: banned-vocabulary component-variants playwright-pin tsconfig-flags
+          checks: banned-vocabulary component-variants playwright-pin tsconfig-flags package-reachability
 
       # The inner loop's selection: a reverse dependency it misses is a test
       # that silently stops running between edits.

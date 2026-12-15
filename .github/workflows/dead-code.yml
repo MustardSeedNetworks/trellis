@@ -14,7 +14,9 @@
 #
 # One step gates: "Check package reachability" fails the job when any non-main
 # package — core/ as well as internal/ — is reachable from no binary and is not
-# recorded in scripts/package-reachability-baseline.txt.
+# recorded in scripts/package-reachability-baseline.txt. ci.yml's quality job
+# runs the same check on every PR (G-36); this weekly run catches drift from a
+# moved .github pin.
 #
 # Every other step in this workflow is advisory by design — staticcheck's
 # unused checks produce false positives on interfaces, generated code and
