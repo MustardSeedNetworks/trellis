@@ -47,8 +47,8 @@ PKGS = {
 }
 
 
-def plan_for(touched: list[str], host_goos: str = "linux") -> vt.Plan:
-    return vt.build_plan(touched, PKGS, "golangci-lint", "0.0.0", host_goos)
+def plan_for(touched: list[str], host_goos: str = "linux", hook: bool = False) -> vt.Plan:
+    return vt.build_plan(touched, PKGS, "golangci-lint", "0.0.0", host_goos, hook)
 
 
 def steps(plan: vt.Plan, prefix: str) -> list[vt.Step]:
@@ -153,6 +153,32 @@ def check_gate_table() -> list[str]:
     return failures
 
 
+def check_hook_mode() -> list[str]:
+    """The pre-push stage runs no test suite: vet for Go, related Vitest only."""
+    failures = []
+    leaf = plan_for(["core/leaf/leaf.go"], hook=True)
+    if steps(leaf, "go test"):
+        failures.append("--hook must not run go test")
+    vet = [s.cmd for s in steps(leaf, "go vet")]
+    want = ["go", "vet", *sorted(f"{M}/{p}" for p in ("core/leaf", "internal/mid", "cmd/trellisd", "internal/harness"))]
+    if vet != [want]:
+        failures.append(f"--hook vetted {vet}, want {want}")
+    if not steps(leaf, "golangci-lint"):
+        failures.append("--hook must still lint the touched package")
+    if any(s.cmd == ["npm", "test"] for s in plan_for(["ui/package.json"], hook=True).steps):
+        failures.append("--hook must leave the whole Vitest suite to CI")
+    related = steps(plan_for(["ui/src/App.test.tsx"], hook=True), "vitest")
+    if not related or related[0].cmd[:4] != ["npx", "vitest", "related", "--run"]:
+        failures.append("--hook must run Vitest related to the touched files")
+    if steps(plan_for(["docs/x.md"], hook=True), "markdownlint"):
+        failures.append("--hook leaves markdown to the commit stage")
+    if not steps(plan_for(["ui/package.json"], hook=True), "gate playwright-pin"):
+        failures.append("a package.json change must run the playwright-pin gate")
+    if not steps(plan_for(["go.mod"], hook=True), "go mod tidy"):
+        failures.append("a go.mod change must check go mod tidy")
+    return failures
+
+
 def main() -> int:
     failures = (
         check_reverse_dependencies()
@@ -160,6 +186,7 @@ def main() -> int:
         + check_file_ownership()
         + check_scope_triggers()
         + check_gate_table()
+        + check_hook_mode()
     )
     for failure in failures:
         print(f"FAIL: {failure}")
