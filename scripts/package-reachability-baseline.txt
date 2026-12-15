@@ -2,4 +2,3 @@
 # shrink and must not grow. The package path is the first field; the rest of
 # the line says why it is here.
 
-core/internal/linkliveoracle  Test-only by design: it reads the Link-Live oracle directory, vendor data that is never committed, so only the G1 and calibration tests import it, and only when TRELLIS_LL_ORACLE is set (docs/12-CROSS-PRODUCT-ORACLE.md).
