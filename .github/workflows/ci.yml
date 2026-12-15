@@ -1035,6 +1035,11 @@ jobs:
       - windows-service
     if: ${{ !cancelled() }}
     steps:
+      - name: Ejection guard probe (never merges)
+        if: github.event_name == 'merge_group'
+        run: |
+          echo "::error::Deliberate merge-queue failure to prove the ejection guard (G-17)."
+          exit 1
       - name: Verify upstream results
         env:
           RESULTS: ${{ toJSON(needs) }}
