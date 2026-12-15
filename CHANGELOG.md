@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.20.2](https://github.com/MustardSeedNetworks/trellis/compare/v0.20.1...v0.20.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **ci:** pass the App secrets to the merge-queue ejection guard ([#1264](https://github.com/MustardSeedNetworks/trellis/issues/1264)) ([8cae8c5](https://github.com/MustardSeedNetworks/trellis/commit/8cae8c550cc1aa8ccad58fe1200dc0df03b9511f)), closes [#1263](https://github.com/MustardSeedNetworks/trellis/issues/1263)
+* **ci:** pin the ejection guard that labels before mutating ([#1272](https://github.com/MustardSeedNetworks/trellis/issues/1272)) ([30d7c03](https://github.com/MustardSeedNetworks/trellis/commit/30d7c034ef90541bbd1fff871168ac3eb0f34b15))
+
+
+### Continuous Integration
+
+* **gates:** run race and E2E on PRs that touch CI, E2E or shared UI ([#1271](https://github.com/MustardSeedNetworks/trellis/issues/1271)) ([4117b61](https://github.com/MustardSeedNetworks/trellis/commit/4117b61fdc2180db92b94eb6f908a50b59b8a6f5)), closes [#1270](https://github.com/MustardSeedNetworks/trellis/issues/1270)
+
 ## [0.20.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.20.0...v0.20.1) (2026-12-15)
 
 
