@@ -2,13 +2,20 @@
 # Pre-commit Hooks Configuration - Trellis
 # =============================================================================
 #
-# Install: pip install pre-commit && pre-commit install
+# Install: pip install pre-commit && pre-commit install --install-hooks
+#   (installs both stages: default_install_hook_types below)
 # Manual run: pre-commit run --all-files
+#             pre-commit run --hook-stage pre-push --from-ref origin/main --to-ref HEAD
 # Skip hooks: git commit --no-verify (NOT RECOMMENDED)
 #
-# Deliberately lighter than niac-go's: the whole Go suite runs under -race in
-# ~2 minutes there and blocks every commit. Here `go test` is a pre-push hook,
-# so a commit stays cheap and the suite still gates the push.
+# Two stages, one budget each (fleet hook contract, CI audit G-37):
+#   commit, seconds: gofmt, Biome on the staged files, gitleaks, actionlint
+#     and zizmor on changed workflows, plus file hygiene, shellcheck and
+#     markdownlint on what is staged.
+#   push, 1-3 minutes: `validate-touched.py --hook`, which vets and lints the
+#     changed Go packages, typechecks, runs the Vitest files related to the
+#     change, and runs the gates those files feed (Playwright pin included).
+# No full test suite runs in a hook. CI runs them, and `make test` before a PR.
 #
 # =============================================================================
 
@@ -20,9 +27,9 @@ repos:
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
-        exclude: ^(internal/api/ui/|gen/)
+        exclude: ^(internal/api/ui/|gen/|ui/src/gen/)
       - id: end-of-file-fixer
-        exclude: ^(internal/api/ui/|gen/)
+        exclude: ^(internal/api/ui/|gen/|ui/src/gen/)
       - id: check-yaml
         args: [--allow-multiple-documents]
       - id: check-json
@@ -52,50 +59,38 @@ repos:
     rev: v0.5.1
     hooks:
       - id: go-fmt
-      # go-vet from this repo is deliberately NOT used: it invokes `go vet` per
-      # directory including the repo root, which holds no .go files, so it
-      # fails with "no Go files in ..." on every run here. The local hook below
-      # vets the module the way CI does.
-      - id: go-mod-tidy
-
-  - repo: local
-    hooks:
-      - id: go-vet
-        name: go vet
-        entry: bash -c 'go vet ./...'
-        language: system
-        types: [go]
-        pass_filenames: false
-
-      # `make lint` rather than a bare `golangci-lint run`: the linux and
-      # windows GOOS passes are what CI runs, and a host-tag-only run never
-      # inspects capture_linux.go or capture_windows.go. It also installs the
-      # pinned version, so a stale copy on PATH cannot false-clear.
-      - id: golangci-lint
-        name: golangci-lint (all GOOS passes)
-        entry: make lint
-        language: system
-        types: [go]
-        pass_filenames: false
+      # vet, golangci-lint and `go mod tidy` are the push stage's, through
+      # validate-touched.py --hook below.
 
   # ===========================================================================
   # Frontend Checks (Biome for linting and formatting)
   # ===========================================================================
+  # The staged files only, with the repo's own Biome from ui/node_modules.
+  # tsc is the push stage's: it builds the whole project, so it is not a
+  # seconds check.
   - repo: local
     hooks:
       - id: frontend-biome
-        name: Biome lint and format
-        entry: bash -c 'cd ui && npm run lint'
+        name: Biome (staged files)
+        entry: bash -c 'cd ui && exec npx --no-install biome check --no-errors-on-unmatched "${@#ui/}"' --
         language: system
-        files: ^ui/.*\.(ts|tsx|js|jsx|json)$
-        pass_filenames: false
+        files: ^ui/.*\.(ts|tsx|js|jsx|json|css)$
 
-      - id: frontend-typecheck
-        name: TypeScript check
-        entry: bash -c 'cd ui && npm run typecheck'
-        language: system
-        files: ^ui/.*\.(ts|tsx)$
-        pass_filenames: false
+  # ===========================================================================
+  # Workflow Checks (changed workflows only)
+  # ===========================================================================
+  # The versions CI's workflow-lint job installs (ci.yml); move them together.
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+        args: [-ignore, SC2129]
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.30.1
+    hooks:
+      - id: zizmor
+        args: [--no-progress, --offline, --min-severity, high]
 
   # ===========================================================================
   # Shell Script Checks
@@ -128,25 +123,24 @@ repos:
       - id: markdownlint-cli2
 
   # ===========================================================================
-  # Push-time Verification
+  # Push-time Verification (1-3 minutes, no test suites)
   # ===========================================================================
+  # The inner loop's selection without its tests: the changed packages and
+  # their reverse dependencies are vetted, the changed ones linted under every
+  # GOOS pass `make lint` runs, the UI typechecked, the related Vitest files
+  # run, and each gate the changed files feed (Playwright pin, reachability,
+  # layering, output escaping, ...). It diffs against origin/main itself.
   - repo: local
     hooks:
-      - id: go-test
-        name: go test (race)
-        entry: bash -c 'go test -race -short ./...'
+      - id: validate-touched
+        name: validate-touched --hook (vet, lint, tsc, related Vitest, gates)
+        entry: make validate-touched-hook
         language: system
-        types: [go]
+        always_run: true
         pass_filenames: false
         stages: [pre-push]
 
-      - id: build-check
-        name: Build verification
-        entry: bash -c 'make build'
-        language: system
-        pass_filenames: false
-        stages: [pre-push]
-
+default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit]
 fail_fast: false
 minimum_pre_commit_version: "3.0.0"

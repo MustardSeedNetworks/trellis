@@ -6,7 +6,7 @@
 import { create } from '@bufbuild/protobuf';
 import { Code } from '@connectrpc/connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SurveySummarySchema } from '@/gen/trellis/survey/v1/survey_pb';
@@ -121,5 +121,32 @@ describe('SurveyLifecycle', () => {
       'Finish or stop the running survey first.',
     );
     expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-start');
+  });
+
+  // Not a toast: the refusal stays until the operator acts again, however long
+  // they take to read it. A timer that dismissed it would fire here.
+  it('keeps a refused transition on screen with no timeout', async () => {
+    startSurvey.mockRejectedValue(
+      connectFailure('survey already in progress', Code.FailedPrecondition, {
+        code: 'precondition',
+        hint: 'Finish or stop the running survey first.',
+        requestId: 'req-start',
+      }),
+    );
+    renderLifecycle('created');
+    fireEvent.click(screen.getByTestId('survey-start'));
+    await screen.findByTestId('survey-lifecycle-error');
+
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        vi.advanceTimersByTime(10 * 60_000);
+      });
+      expect(screen.getByTestId('survey-lifecycle-error')).toHaveTextContent(
+        'survey already in progress',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

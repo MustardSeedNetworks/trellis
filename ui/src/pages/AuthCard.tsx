@@ -1,5 +1,7 @@
-import { type FormEvent, type ReactNode, useId } from 'react';
+import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/shared/Button';
 import { ProductMark } from '@/ui/ProductMark';
 
 /**
@@ -52,14 +54,46 @@ export function AuthCard({
   );
 }
 
-/** A host path the operator must find, shown so it can be selected and copied. */
-export function HostPath({ path, testId }: { path: string; testId: string }) {
+/**
+ * A step only an administrator on the daemon's host can take: where to run
+ * the command, then the exact command for that host, selectable and with a
+ * Copy button. Where the clipboard is missing or refuses, the text can still be
+ * selected by hand. A daemon that named no step leaves nothing to show.
+ */
+export function HostCommand({ step, testId }: { step: HostStep | null; testId: string }) {
+  const { t } = useTranslation('pages');
+  const [copied, setCopied] = useState(false);
+  if (!step) return null;
+  const copy = () => {
+    navigator.clipboard?.writeText(step.command).then(
+      () => setCopied(true),
+      () => undefined,
+    );
+  };
   return (
-    <code
-      className="mt-2 block break-all rounded bg-surface-sunken px-2 py-1 font-mono text-xs text-text-primary select-all"
-      data-testid={testId}
-    >
-      {path}
-    </code>
+    <div className="mt-2">
+      <p data-testid={`${testId}-shell`}>
+        {step.shell === 'powershell-admin'
+          ? t('auth.hostCommand.powershell')
+          : t('auth.hostCommand.terminal')}
+      </p>
+      <div className="mt-1 flex min-w-0 items-center gap-2 rounded bg-surface-sunken px-2 py-1">
+        <code
+          className="min-w-0 flex-1 break-all font-mono text-xs text-text-primary select-all"
+          data-testid={testId}
+        >
+          {step.command}
+        </code>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={copy}
+          data-testid={`${testId}-copy`}
+        >
+          {copied ? t('auth.hostCommand.copied') : t('auth.hostCommand.copy')}
+        </Button>
+      </div>
+    </div>
   );
 }

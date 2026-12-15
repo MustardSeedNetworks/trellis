@@ -183,13 +183,13 @@ function SessionProbe({
         </div>
       );
     case 'unclaimed':
-      return <SetupPage setupCodePath={view.setupCodePath} onAuthenticated={signedIn} />;
+      return <SetupPage setupCode={view.setupCode} onAuthenticated={signedIn} />;
     case 'anonymous':
       return (
         <LoginPage
           sessionExpired={expired}
-          recoveryTriggerPath={view.recoveryTriggerPath}
-          recoveryTokenPath={view.recoveryTokenPath}
+          recoveryTrigger={view.recoveryTrigger}
+          recoveryToken={view.recoveryToken}
           onAuthenticated={signedIn}
         />
       );

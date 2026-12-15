@@ -21,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
+	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
@@ -315,11 +316,18 @@ func TestSessionProbe(t *testing.T) {
 		if got.Claimed || got.Authenticated || got.CSRFToken != "" {
 			t.Fatalf("unclaimed probe = %+v", got)
 		}
-		if got.SetupCodePath == "" || got.SetupCodeExpiresAt == "" {
+		if got.SetupCode == nil || got.SetupCodeExpiresAt == "" {
 			t.Fatalf("unclaimed probe names no setup code: %+v", got)
 		}
+		// The page shows the exact command, so it must be this host's.
+		if want := securedir.ReadStep(got.SetupCode.File); *got.SetupCode != want {
+			t.Fatalf("setup code step = %+v, want %+v", *got.SetupCode, want)
+		}
+		if got.RecoveryTrigger != nil || got.RecoveryToken != nil {
+			t.Fatalf("unclaimed probe names recovery steps: %+v", got)
+		}
 		// The path, never the code.
-		if code := readFile(t, got.SetupCodePath); code == "" {
+		if code := readFile(t, got.SetupCode.File); code == "" {
 			t.Fatal("the setup code file is empty")
 		}
 	})
@@ -328,11 +336,17 @@ func TestSessionProbe(t *testing.T) {
 		t.Parallel()
 		_, mux := newGateMux(t)
 		got := probe(t, mux, session{})
-		if !got.Claimed || got.Authenticated || got.CSRFToken != "" || got.SetupCodePath != "" {
+		if !got.Claimed || got.Authenticated || got.CSRFToken != "" || got.SetupCode != nil {
 			t.Fatalf("anonymous probe = %+v", got)
 		}
-		if got.RecoveryTriggerPath == "" || got.RecoveryTokenPath == "" {
-			t.Fatalf("anonymous probe names no recovery paths: %+v", got)
+		if got.RecoveryTrigger == nil || got.RecoveryToken == nil {
+			t.Fatalf("anonymous probe names no recovery steps: %+v", got)
+		}
+		if want := securedir.CreateStep(got.RecoveryTrigger.File); *got.RecoveryTrigger != want {
+			t.Fatalf("recovery trigger step = %+v, want %+v", *got.RecoveryTrigger, want)
+		}
+		if want := securedir.ReadStep(got.RecoveryToken.File); *got.RecoveryToken != want {
+			t.Fatalf("recovery token step = %+v, want %+v", *got.RecoveryToken, want)
 		}
 	})
 
@@ -363,7 +377,7 @@ func setupBody(code, username, password string) string {
 func TestSetupClaimsTheDaemonWithTheCodeFromTheFile(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	path := probe(t, f.mux, session{}).SetupCodePath
+	path := probe(t, f.mux, session{}).SetupCode.File
 	code := readFile(t, path)
 
 	rec := post(t, f.mux, "/auth/setup", setupBody(code, testUsername, testPassword), "127.0.0.1", nil)
@@ -395,7 +409,7 @@ func TestSetupClaimsTheDaemonWithTheCodeFromTheFile(t *testing.T) {
 func TestSetupRefusalsKeepTheCode(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	code := readFile(t, probe(t, f.mux, session{}).SetupCodePath)
+	code := readFile(t, probe(t, f.mux, session{}).SetupCode.File)
 
 	tests := []struct {
 		name, code, username, password string
@@ -479,7 +493,7 @@ func TestRecoveryResetsThePasswordAndClearsSecondFactors(t *testing.T) {
 	if rec, _ := login(t, f.mux, testUsername, otherPassword); rec.Code != http.StatusOK {
 		t.Errorf("the recovered password does not log in: %d", rec.Code)
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(anon.RecoveryTokenPath), recovery.TokenName)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(filepath.Dir(anon.RecoveryToken.File), recovery.TokenName)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the spent recovery token file is still there: %v", err)
 	}
 }
@@ -502,11 +516,11 @@ func TestRecoveryRefusesAWrongToken(t *testing.T) {
 func requestRecoveryToken(t *testing.T, f *fixture) string {
 	t.Helper()
 	anon := probe(t, f.mux, session{})
-	if err := os.WriteFile(anon.RecoveryTriggerPath, nil, 0o600); err != nil {
+	if err := os.WriteFile(anon.RecoveryTrigger.File, nil, 0o600); err != nil {
 		t.Fatalf("create the recovery trigger: %v", err)
 	}
 	probe(t, f.mux, session{})
-	return readFile(t, anon.RecoveryTokenPath)
+	return readFile(t, anon.RecoveryToken.File)
 }
 
 // Without the outstanding token nothing costly runs: no zxcvbn score and no
@@ -595,7 +609,7 @@ func TestSetupChecksTheCodeBeforeAnyHashing(t *testing.T) {
 	if n := hashed.Load(); n != 0 {
 		t.Fatalf("refused setups reached the hasher %d times, want 0", n)
 	}
-	code := readFile(t, probe(t, f.mux, session{}).SetupCodePath)
+	code := readFile(t, probe(t, f.mux, session{}).SetupCode.File)
 	if rec := post(t, f.mux, "/auth/setup", setupBody(code, testUsername, testPassword), "10.8.1.1", nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup with the code = %d", rec.Code)
 	}
