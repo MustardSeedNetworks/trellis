@@ -121,32 +121,65 @@ jobs:
           - '.pre-commit-config.yaml'
 
   # ===========================================================================
-  # UI bundle shared with the E2E daemon
+  # Build: the one UI bundle per run, shared with the jobs that need it
   # ===========================================================================
-  # ci-frontend typechecks and tests. It does not produce the production
-  # bundle. The Playwright image has no Go toolchain, so the daemon is built
-  # on ubuntu-24.04 from this artifact rather than by `make build-e2e` inside
-  # the browser job. backend and race compile against the tracked .gitkeep
-  # stub and do not download it.
+  # The only job that builds the production UI (G-31). It runs `make build`
+  # from a clean checkout, which is the release recipe: the UI, then trellisd
+  # with the ldflags. Universal Build Contract rule 6: a CI build must mirror
+  # the Makefile recipe, or the binary reports uiBuildHash "unknown". There is
+  # no separate UI step, so this job fails on a Makefile that stops building
+  # the UI, which is how #405 stayed invisible while a clean checkout embedded
+  # "unknown".
+  #
+  # The bundle it embeds is uploaded for the E2E daemon (the Playwright image
+  # has no Go toolchain) and the Windows service test. frontend typechecks and
+  # tests but does not bundle; backend and race compile against the tracked
+  # .gitkeep stub.
   build-ui:
-    name: Build UI (shared artifact)
+    name: Build (make build, shared UI artifact)
     runs-on: ubuntu-latest
     needs: changes
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true' || fromJSON(needs.changes.outputs.filters).windows_service == 'true'
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # `make build` derives VERSION from `git describe --tags`; a shallow
+          # clone has no tags and would silently stamp "dev".
+          fetch-depth: 0
 
-      - name: Set up Node.js
-        uses: ./.github/actions/setup-node
+      - uses: ./.github/actions/setup-go
+      - uses: ./.github/actions/setup-node
 
-      - name: Build the UI bundle
-        # `make ui` is the bundle `make build` embeds. A raw `npm run build`
-        # skips the clean of internal/api/ui, and a dirty directory changes
-        # the hash the daemon stamps.
-        run: make ui
+      - name: Build (make build — UI, ldflags and all)
+        run: make build
+
+      - name: Assert the build contract is satisfied
+        # A binary built outside the make pipeline reports uiBuildHash
+        # "unknown" and /__version cannot prove the UI was embedded. Read the
+        # values back out of the binary rather than trusting that the recipe
+        # ran.
+        run: |
+          set -euo pipefail
+          test -x bin/trellisd
+          expected=$(./scripts/ui-build-hash.sh)
+          echo "expected uiBuildHash: ${expected}"
+          if [ -z "${expected}" ] || [ "${expected}" = "unknown" ]; then
+            echo "::error::ui-build-hash.sh produced no hash — the UI was not embedded"
+            exit 1
+          fi
+          # Written to a file rather than piped into `grep -q`: grep exits as
+          # soon as it matches, strings takes SIGPIPE, and under `pipefail`
+          # that pipeline reports 141 — a PASS would have failed this job.
+          # (`go version -m` is not an option here: -trimpath strips the
+          # ldflags from the build info.)
+          strings bin/trellisd > /tmp/trellisd.strings
+          if ! grep -qF "${expected}" /tmp/trellisd.strings; then
+            echo "::error::bin/trellisd does not carry uiBuildHash ${expected}"
+            exit 1
+          fi
+          echo "uiBuildHash ${expected} is embedded in bin/trellisd"
 
       - name: Upload built UI assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -278,10 +311,8 @@ jobs:
   # Frontend — fleet-shared ci-frontend.yml
   # ===========================================================================
   # Defaults are `npx tsc --build --noEmit` and `npm run lint`. Token
-  # discipline runs before the tests. `npm run build` stays in the test
-  # command so a Vite failure is still this job's, including when the build
-  # job is waiting on a red backend. The build job separately runs `make
-  # build`, which is the release recipe, not a second copy of this one.
+  # discipline runs before the tests. No `npm run build`: build-ui owns the one
+  # bundle per run (G-31), so a Vite failure fails that job.
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
@@ -291,9 +322,7 @@ jobs:
     with:
       timeout-minutes: 15
       extra-command: ../scripts/check-token-discipline.sh
-      test-command: |
-        npm run test:coverage
-        npm run build
+      test-command: npm run test:coverage
 
   # ===========================================================================
   # Storybook — fleet-shared ci-storybook.yml
@@ -323,8 +352,8 @@ jobs:
   # Drafts still run the suite. skip-drafts defaults to true in the called
   # workflow; this repo's gate did not skip them.
   #
-  # The hash grep that used to live in this job is the build job's assertion
-  # on `make build`. This daemon is build-e2e, and /__version is what the
+  # The hash grep that used to live in this job is build-ui's assertion on
+  # `make build`. This daemon is build-e2e, and /__version is what the
   # handshake spec reads.
   e2e:
     needs: [changes, build-ui, backend, frontend]
@@ -799,72 +828,6 @@ jobs:
           globs: |
             **/*.md
 
-  # ===========================================================================
-  # Build Verification
-  # ===========================================================================
-  # The backend job runs a bare `go build ./...`, which proves the tree
-  # compiles but produces no daemon and injects no ldflags. Universal Build
-  # Contract rule 6: a CI build must mirror the Makefile recipe, or the binary
-  # it produces reports uiBuildHash "unknown". This job builds trellisd the way
-  # `make build` does and asserts the version metadata is actually embedded —
-  # the assertion is the point, since a missing ldflag fails nothing on its own.
-  build:
-    name: Build Verification
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs: [changes, backend, frontend]
-    # always() lets this evaluate when an upstream was skipped; a skipped
-    # backend or frontend on a docs-only change must not drag this to failed.
-    if: |
-      always() &&
-      (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' ||
-       needs.changes.outputs.ci_infra == 'true') &&
-      (needs.backend.result == 'success' || needs.backend.result == 'skipped') &&
-      (needs.frontend.result == 'success' || needs.frontend.result == 'skipped')
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # `make build` derives VERSION from `git describe --tags`; a shallow
-          # clone has no tags and would silently stamp "dev".
-          fetch-depth: 0
-
-      - uses: ./.github/actions/setup-go
-      - uses: ./.github/actions/setup-node
-
-      # No separate UI step: `make build` builds the UI itself (#405). Leaving
-      # one here would mean this job could pass on a Makefile that never builds
-      # the UI at all — which is exactly how #405 stayed invisible in CI while
-      # a clean checkout embedded "unknown".
-      - name: Build (make build — UI, ldflags and all)
-        run: make build
-
-      - name: Assert the build contract is satisfied
-        # `make build` writes bin/trellisd; a binary built outside the make
-        # pipeline reports uiBuildHash "unknown" and /__version cannot prove
-        # the UI was embedded. Read the values back out of the binary rather
-        # than trusting that the recipe ran.
-        run: |
-          set -euo pipefail
-          test -x bin/trellisd
-          expected=$(./scripts/ui-build-hash.sh)
-          echo "expected uiBuildHash: ${expected}"
-          if [ -z "${expected}" ] || [ "${expected}" = "unknown" ]; then
-            echo "::error::ui-build-hash.sh produced no hash — the UI was not embedded"
-            exit 1
-          fi
-          # Written to a file rather than piped into `grep -q`: grep exits as
-          # soon as it matches, strings takes SIGPIPE, and under `pipefail`
-          # that pipeline reports 141 — a PASS would have failed this job.
-          # (`go version -m` is not an option here: -trimpath strips the
-          # ldflags from the build info.)
-          strings bin/trellisd > /tmp/trellisd.strings
-          if ! grep -qF "${expected}" /tmp/trellisd.strings; then
-            echo "::error::bin/trellisd does not carry uiBuildHash ${expected}"
-            exit 1
-          fi
-          echo "uiBuildHash ${expected} is embedded in bin/trellisd"
-
   # The fleet's 390x844 check (owner 2026-09-15: everything works at phone
   # width). Trellis is the one product whose routes render without a session,
   # so it serves the built bundle statically instead of booting trellisd.
@@ -1046,7 +1009,6 @@ jobs:
       - actionable-errors
       - codeql-alert-gate
       - docs-quality
-      - build
       - phone-width
       - windows-service
     if: ${{ !cancelled() }}

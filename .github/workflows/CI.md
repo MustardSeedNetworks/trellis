@@ -28,11 +28,11 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | Job | Description | Checks |
 | --- | --- | --- |
 | `changes` | Changed-path filter | Shared `ci-changes.yml`; every expensive job keys its `if:` off this |
-| `build-ui` | UI bundle artifact | `make ui`, uploaded for the E2E daemon |
+| `build-ui` | Build verification + UI artifact | The run's one UI build: `make build` from a clean checkout, asserts `uiBuildHash` is embedded, uploads the bundle for the E2E daemon and Windows service test |
 | `backend` | Go checks | Shared `ci-backend.yml`: build, vet, gofmt, golangci-lint, buf lint, `make check-generated`, coverage floor; macOS and Windows included |
 | `race` | Go race detector | Shared `ci-race.yml`: `go test -race ./...` |
 | `govulncheck` | Go vulnerability scan | `govulncheck` (hard gate), local |
-| `frontend` | React/TS checks | Shared `ci-frontend.yml`: Biome, Vitest coverage, `tsc --build`, token discipline, Vite build |
+| `frontend` | React/TS checks | Shared `ci-frontend.yml`: Biome, Vitest coverage, `tsc --build`, token discipline (no bundle; `build-ui` owns it) |
 | `e2e` | Browser tests | Shared `ci-e2e.yml`: Playwright chromium + webkit, sharded, against `trellisd-e2e` |
 | `i18n` | Internationalization | Fleet-shared i18n validator, local job |
 | `quality` | Code quality gates | banned vocabulary, file-size ratchet, output escaping, theme contract |
@@ -40,7 +40,6 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `workflow-lint` | Workflow lint | actionlint and zizmor, local |
 | `storybook` | Component interactions and a11y | Shared `ci-storybook.yml` |
 | `docs-quality` | Markdown gate | `markdownlint-cli2` over the **whole** tree |
-| `build` | Build verification | `make build`, then asserts `uiBuildHash` is embedded |
 | `phone-width` | Phone width | Reusable 390x844 gate |
 | `security` | Security scans | npm audit, gitleaks, Trivy |
 | `semgrep` | SAST | Fleet-shared Semgrep rules (`MustardSeedNetworks/.github`) |
