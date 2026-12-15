@@ -173,6 +173,7 @@
     "subtitle": "Inicia sesión como operador de este Trellis.",
     "tagline": "Estudio y planificación de Wi-Fi",
     "title": "Iniciar sesión",
+    "trustCertificate": "¿El navegador avisa de que la conexión no es privada? Confía en el certificado de Trellis",
     "username": "Usuario"
   },
   "recovery": {

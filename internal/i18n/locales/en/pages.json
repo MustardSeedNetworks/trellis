@@ -173,6 +173,7 @@
     "subtitle": "Sign in as the operator of this Trellis.",
     "tagline": "Wi-Fi survey and planning",
     "title": "Sign in",
+    "trustCertificate": "Browser warns this connection is not private? Trust Trellis's certificate",
     "username": "Username"
   },
   "recovery": {

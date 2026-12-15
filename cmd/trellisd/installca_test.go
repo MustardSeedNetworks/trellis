@@ -49,12 +49,15 @@ func TestInstallCAArgs(t *testing.T) {
 	}
 }
 
-// The reason install-ca is offered at all must be what --help leads with.
+// The reason install-ca is offered at all must be what --help says, and it
+// must send a browser user to the web UI's download, which needs no sudo.
 func TestInstallCAHelpSaysWhy(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	installCACommand(t.Context(), []string{"--help"}, &stdout, &stderr)
-	if !strings.Contains(stdout.String(), "Lets your browser open Trellis without a security warning") {
-		t.Errorf("help does not say why:\n%s", stdout.String())
+	for _, want := range []string{"system\ntrust store", "Settings > Daemon > Trust this\ncertificate"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("help does not say %q:\n%s", want, stdout.String())
+		}
 	}
 }
 
@@ -135,7 +138,7 @@ func TestServedFingerprintMatchesInstallCA(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = ln.Close() })
 
-	served, err := servedFingerprint(dataDir)
+	served, err := servedFingerprint(servedCertPath(dataDir))
 	if err != nil {
 		t.Fatalf("servedFingerprint: %v", err)
 	}

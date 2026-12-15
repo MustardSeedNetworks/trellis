@@ -196,13 +196,14 @@ func run(parent context.Context) error {
 		CaptureMode: captureModeName(scannerErr),
 		LogFile:     logFile,
 	})
-	tlsFingerprint, err := servedFingerprint(dataDir)
+	certPath := servedCertPath(dataDir)
+	tlsFingerprint, err := servedFingerprint(certPath)
 	if err != nil {
 		return err
 	}
 	mux := newMux(muxDeps{
 		survey: surveyHandler, daemon: daemonHandler, gate: gate, ui: uiHandler,
-		tlsFingerprint: tlsFingerprint,
+		tlsFingerprint: tlsFingerprint, certPath: certPath,
 	})
 
 	// Published now rather than at Acquire: the port is not known until the

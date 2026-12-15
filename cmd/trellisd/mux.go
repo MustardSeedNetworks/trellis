@@ -27,6 +27,9 @@ type muxDeps struct {
 	ui     http.Handler
 	// tlsFingerprint is the served certificate's, for /__version.
 	tlsFingerprint string
+	// certPath is the served certificate's file, for the Trust this
+	// certificate download.
+	certPath string
 }
 
 // newMux builds the daemon's routing, including the auth interceptor the
@@ -45,14 +48,16 @@ func newMux(deps muxDeps) *http.ServeMux {
 	deps.gate.RegisterRoutes(mux)
 
 	// Outside the gate on purpose: a deployment check reads the version and a
-	// health probe reads /healthz without credentials, and the operator has to
-	// be able to load the setup and login pages.
+	// health probe reads /healthz without credentials, the operator has to be
+	// able to load the setup and login pages, and the certificate a browser is
+	// warned about has to be downloadable before anyone signs in.
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.Handle(buildinfo.Path, buildinfo.Handler(version.Build, func() map[string]string {
 		return map[string]string{"tlsFingerprint": deps.tlsFingerprint}
 	}))
+	mux.Handle("GET "+certificatePath, certificateHandler(deps.certPath))
 	mux.Handle("/", deps.ui)
 
 	return mux

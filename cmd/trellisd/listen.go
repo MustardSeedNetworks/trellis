@@ -145,15 +145,20 @@ func cleanPath(p string) string {
 	return filepath.Clean(p)
 }
 
-// servedFingerprint is the SHA-256 fingerprint of the certificate listen
-// serves, read back from the file it loaded or generated. /__version reports
-// it, and install-ca prints the same digest, so an operator can check that the
-// certificate they trusted is the one the daemon serves.
-func servedFingerprint(dataDir string) (string, error) {
-	path := cleanPath(os.Getenv(envTLSCert))
-	if path == "" {
-		path = certLocator(dataDir).Resolve().CertPath
+// servedCertPath is the file of the certificate listen serves: the operator's
+// TRELLIS_TLS_CERT, or the one it generated under the data directory.
+func servedCertPath(dataDir string) string {
+	if path := cleanPath(os.Getenv(envTLSCert)); path != "" {
+		return path
 	}
+	return certLocator(dataDir).Resolve().CertPath
+}
+
+// servedFingerprint is the SHA-256 fingerprint of the certificate at path,
+// the one listen serves. /__version reports it, and install-ca prints the same
+// digest, so an operator can check that the certificate they trusted is the
+// one the daemon serves.
+func servedFingerprint(path string) (string, error) {
 	fp, err := httpserver.FingerprintFile(path)
 	if err != nil {
 		return "", fmt.Errorf("fingerprint the served certificate %s: %w", path, err)

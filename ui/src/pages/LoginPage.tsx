@@ -8,6 +8,7 @@ import { Alert } from '@/shared/Alert';
 import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
 import { Input } from '@/shared/Input';
+import { TrustCertificate } from '@/ui/TrustCertificate';
 import { AuthCard, HostCommand } from './AuthCard';
 import { useLocalFailure, useSignInFailure } from './authFailure';
 
@@ -173,6 +174,12 @@ function SignInForm({
       >
         {t('login.forgot')}
       </Button>
+      <details className="mt-4 text-xs text-text-muted" data-testid="sign-in-trust-certificate">
+        <summary className="cursor-pointer">{t('login.trustCertificate')}</summary>
+        <div className="mt-2">
+          <TrustCertificate />
+        </div>
+      </details>
     </AuthCard>
   );
 }
