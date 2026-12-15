@@ -44,9 +44,7 @@ test('a refused survey change stays beside the buttons with its next step and re
   await expect(failure).not.toContainText('[already_exists]');
   await expect(failure.getByTestId('action-error-hint')).toContainText('keep walking');
   await expect(failure.getByTestId('action-error-request-id')).toHaveText(/^[A-Z2-7]{26}$/);
-  // Not a toast: it is still there after a toast would have gone.
-  await page.waitForTimeout(6_000);
-  await expect(failure).toBeVisible();
+  // That it stays (not a toast) is SurveyLifecycle.test.tsx's, on a fake clock.
 });
 
 test('a denied capture names the OS setting to change', async ({ page }) => {

@@ -1,5 +1,12 @@
 import { expect, test } from './fixtures';
-import { createSurvey, surveyRow, uniqueName, walkThreePoints } from './helpers';
+import {
+  createSurvey,
+  surveyIdOf,
+  surveyRow,
+  surveyService,
+  uniqueName,
+  walkThreePoints,
+} from './helpers';
 
 /**
  * The measured walk, end to end through the daemon.
@@ -112,14 +119,18 @@ test('walks continuously and stops when told', async ({ page }) => {
   expect(xs).toEqual([...xs].sort((a, b) => a - b));
   expect(Math.max(...xs)).toBeLessThanOrEqual(641);
 
-  const walked = await page.getByTestId('capture-pin').count();
   await page.getByTestId('toggle-continuous').click();
   await expect(page.getByTestId('toggle-continuous')).toHaveText('Start walking');
 
   // Stopped means stopped: the daemon must not still be holding the radio for a
-  // walk nobody is on. Completing the survey also releases it for the rest of
-  // the suite, which shares one daemon and one radio.
-  await page.waitForTimeout(6000);
-  expect(await page.getByTestId('capture-pin').count()).toBe(walked);
+  // walk nobody is on. StopContinuousCapture returns only once the loop has
+  // ended, so the server reports no capture and every point it stored is drawn.
+  // Completing the survey also releases it for the rest of the suite, which
+  // shares one daemon and one radio.
+  const { survey } = await surveyService<{
+    survey: { sampleCount?: number; capture?: { running?: boolean } };
+  }>(page, 'GetSurvey', { id: await surveyIdOf(page) });
+  expect(survey.capture?.running ?? false).toBe(false);
+  await expect(page.getByTestId('capture-pin')).toHaveCount(survey.sampleCount ?? 0);
   await page.getByTestId('survey-complete').click();
 });

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { createSurvey, surveyRow, uniqueName, walkThreePoints } from './helpers';
+import { createSurvey, surveyIdOf, surveyRow, uniqueName, walkThreePoints } from './helpers';
 
 /**
  * Every page, every control (D-TRL-36), on the pattern of niac-go#3428.
@@ -303,16 +303,6 @@ function targetFor(railPage: RailPage, name: string, surveyId: string): Target {
   }
 }
 
-/** The id the Coverage link carries, which is the only place the UI shows it. */
-async function surveyIdOf(page: Page): Promise<string> {
-  const href = await page.getByTestId('plot-coverage').getAttribute('href');
-  const id = new URL(href ?? '', 'https://trellis.invalid').searchParams.get('survey');
-  if (!id) {
-    throw new Error('the survey detail no longer links its coverage by id');
-  }
-  return id;
-}
-
 /** Starts the selected survey walking and waits until it has stored points. */
 async function startWalking(page: Page) {
   await page.getByTestId('survey-start').click();
@@ -341,6 +331,9 @@ async function discard(page: Page, name: string) {
   await expect(page.getByTestId('survey-detail')).toHaveCount(0);
 }
 
+// The rail the owner approved on 2026-11-30: four destinations and no group
+// headers, because no group has two items. Import is an action on Surveys, so
+// it has no rail entry (handshake.spec.ts checks its old route is not a page).
 test('the rail lists exactly the pages this sweep covers', async ({ page }) => {
   await page.goto('/');
   const rail = page.getByTestId('sidebar');
@@ -351,6 +344,15 @@ test('the rail lists exactly the pages this sweep covers', async ({ page }) => {
     .locator('[data-testid^="nav-"]')
     .evaluateAll((items) => items.map((item) => item.getAttribute('data-testid') ?? ''));
   expect(ids.map((id) => id.replace(/^nav-/, ''))).toEqual([...RAIL_PAGES]);
+  await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
+    'Surveys',
+    'Coverage',
+    'Live scan',
+    'Reports',
+  ]);
+  for (const retired of ['Capture', 'Analysis', 'Deliver']) {
+    await expect(rail.getByText(retired, { exact: true })).toHaveCount(0);
+  }
 });
 
 for (const state of ['idle', 'walking'] as const) {
