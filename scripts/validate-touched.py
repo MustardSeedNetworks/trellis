@@ -17,6 +17,11 @@ Every command is printed before it runs, and a failing step does not stop the
 others: the exit status is non-zero when any step failed.
 
 Run locally: make validate-touched. --dry-run prints the plan and runs nothing.
+
+--hook is the pre-push stage (.pre-commit-config.yaml): the same selection with
+no test suite in it. Go is vetted and linted, not tested; Vitest runs only the
+files related to the change, and a change that puts the whole UI suite in scope
+leaves it to CI. Markdown is the commit stage's. It stays within 1-3 minutes.
 """
 
 from __future__ import annotations
@@ -154,6 +159,7 @@ SHARED_GATES = (
     SharedGate("banned-vocabulary", ("*",)),
     SharedGate("component-variants", ("ui/src/*",)),
     SharedGate("package-reachability", ("*.go", "go.mod")),
+    SharedGate("playwright-pin", ("ui/package.json", "ui/package-lock.json")),
     SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
 )
 
@@ -271,19 +277,29 @@ def lint_steps(golangci: str, dirs: list[str], host_goos: str) -> list[Step]:
     return steps
 
 
+def go_check_step(hook: bool, dirs: list[str], packages: list[str]) -> Step:
+    """The hook vets what the inner loop tests: vet is the push stage's Go check."""
+    if hook:
+        return Step("go vet", ["go", "vet", *dirs])
+    return Step("go test", ["go", "test", "-race", *packages])
+
+
 def plan_go(
     touched: list[str],
     pkgs: dict[str, GoPackage],
     plan: Plan,
     golangci: str,
     host_goos: str,
+    hook: bool = False,
 ) -> None:
+    if any(f in ("go.mod", "go.sum") for f in touched):
+        plan.steps.append(Step("go mod tidy", ["go", "mod", "tidy", "-diff"]))
     whole = [f for f in touched if f in WHOLE_MODULE]
     if whole:
         plan.notes.append(f"Go: {', '.join(whole)} changed, so every package is in scope")
         dirs = sorted({f"./{p.rel_dir}" for p in pkgs.values()})
         plan.steps.extend(lint_steps(golangci, dirs, host_goos))
-        plan.steps.append(Step("go test", ["go", "test", "-race", "./..."]))
+        plan.steps.append(go_check_step(hook, ["./..."], ["./..."]))
         return
     by_dir = {p.rel_dir: p.import_path for p in pkgs.values()}
     changed = set()
@@ -303,10 +319,10 @@ def plan_go(
     )
     dirs = sorted(f"./{pkgs[p].rel_dir}" for p in changed)
     plan.steps.extend(lint_steps(golangci, dirs, host_goos))
-    plan.steps.append(Step("go test", ["go", "test", "-race", *sorted(affected)]))
+    plan.steps.append(go_check_step(hook, sorted(affected), sorted(affected)))
 
 
-def plan_ui(touched: list[str], plan: Plan) -> None:
+def plan_ui(touched: list[str], plan: Plan, hook: bool = False) -> None:
     whole = [f for f in touched if matches_any(f, WHOLE_UI)]
     sources = [
         f
@@ -315,7 +331,10 @@ def plan_ui(touched: list[str], plan: Plan) -> None:
     ]
     deleted = [f for f in sources if not (ROOT / f).exists()]
     present = [os.path.relpath(f, "ui") for f in sources if f not in deleted]
-    if whole or deleted:
+    if (whole or deleted) and hook:
+        reason = whole or [f"{f} (deleted)" for f in deleted]
+        plan.notes.append(f"UI: {', '.join(reason)} changed; the whole Vitest suite is CI's")
+    elif whole or deleted:
         reason = whole or [f"{f} (deleted)" for f in deleted]
         plan.notes.append(f"UI: {', '.join(reason)} changed, so the whole Vitest suite runs")
         plan.steps.append(Step("vitest", ["npm", "test"], cwd="ui"))
@@ -375,11 +394,13 @@ def build_plan(
     golangci: str,
     markdownlint: str,
     host_goos: str,
+    hook: bool = False,
 ) -> Plan:
     plan = Plan()
-    plan_go(touched, pkgs, plan, golangci, host_goos)
-    plan_ui(touched, plan)
-    plan_docs(touched, plan, markdownlint)
+    plan_go(touched, pkgs, plan, golangci, host_goos, hook)
+    plan_ui(touched, plan, hook)
+    if not hook:
+        plan_docs(touched, plan, markdownlint)
     plan_gates(touched, plan, host_goos)
     return plan
 
@@ -412,6 +433,9 @@ def golangci_binary() -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="print the plan, run nothing")
+    parser.add_argument(
+        "--hook", action="store_true", help="the pre-push stage: no test suites, no markdown"
+    )
     args = parser.parse_args()
 
     touched = touched_files()
@@ -424,6 +448,7 @@ def main() -> int:
         "golangci-lint" if args.dry_run else golangci_binary(),
         make_pin("mk/lint.mk", "MARKDOWNLINT_CLI2_VERSION"),
         run_capture(["go", "env", "GOOS"]).strip(),
+        args.hook,
     )
     for note in plan.notes:
         print(f"  {note}")
