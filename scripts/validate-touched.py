@@ -442,14 +442,16 @@ def main() -> int:
     print(f"validate-touched: {len(touched)} path(s) differ from {BASE}")
     if not touched:
         return 0
-    plan = build_plan(
+    inputs = (
         touched,
         go_packages(),
         "golangci-lint" if args.dry_run else golangci_binary(),
         make_pin("mk/lint.mk", "MARKDOWNLINT_CLI2_VERSION"),
         run_capture(["go", "env", "GOOS"]).strip(),
-        args.hook,
     )
+    # The flag picks a plan; it is never data inside one, so nothing from the
+    # command line reaches the commands this runs.
+    plan = build_plan(*inputs, hook=True) if args.hook else build_plan(*inputs)
     for note in plan.notes:
         print(f"  {note}")
 
