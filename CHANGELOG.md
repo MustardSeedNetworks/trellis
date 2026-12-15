@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.23...v0.20.0) (2026-12-15)
+
+
+### Features
+
+* **auth:** setup and recovery pages show the exact host command ([#1256](https://github.com/MustardSeedNetworks/trellis/issues/1256)) ([bdee44a](https://github.com/MustardSeedNetworks/trellis/commit/bdee44af2fd5e79da6321050accb51ef66356396))
+
 ## [0.19.23](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.22...v0.19.23) (2026-12-14)
 
 
