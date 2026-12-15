@@ -14,7 +14,9 @@
 #
 # One step gates: "Check package reachability" fails the job when any non-main
 # package — core/ as well as internal/ — is reachable from no binary and is not
-# recorded in scripts/package-reachability-baseline.txt.
+# recorded in scripts/package-reachability-baseline.txt. ci.yml's quality job
+# runs the same check on every PR (G-36); this weekly run catches drift from a
+# moved .github pin.
 #
 # Every other step in this workflow is advisory by design — staticcheck's
 # unused checks produce false positives on interfaces, generated code and
@@ -60,7 +62,7 @@ jobs:
       # identifiers inside a package being compiled, and a package nobody
       # imports still looks used from within its own tests.
       - name: Check package reachability
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@ac322c3ed131b623f15df0e1e939e5a093673e00 # .github#192, untagged
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@e139e1fd49e96723c6408bebf02df74370979084 # v1.15.1
         with:
           checks: package-reachability
 

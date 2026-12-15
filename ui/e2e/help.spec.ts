@@ -3,6 +3,9 @@ import enPages from '../../internal/i18n/locales/en/pages.json' with { type: 'js
 import esPages from '../../internal/i18n/locales/es/pages.json' with { type: 'json' };
 import { expect, test } from './fixtures';
 
+/** CLOSE_DELAY_MS in ui/src/shared/Tooltip.tsx, the pointer's grace period. */
+const TOOLTIP_CLOSE_DELAY_MS = 120;
+
 const routes = [
   { path: '/', key: 'surveys' },
   { path: '/coverage', key: 'coverage' },
@@ -88,6 +91,8 @@ for (const language of ['en', 'es'] as const) {
 }
 
 test('collapsed rail tooltips support hover, keyboard focus and Escape', async ({ page }) => {
+  // The grace period below is a timer of the page's; run it on the page's clock.
+  await page.clock.install();
   await page.goto('/');
   await page.getByTestId('rail-collapse').click();
   const link = page.getByTestId('nav-reports');
@@ -102,7 +107,7 @@ test('collapsed rail tooltips support hover, keyboard focus and Escape', async (
   await page.mouse.move(700, 700);
   // Dismissed stays dismissed until pointer and focus have both left, and the
   // tooltip lets the pointer go after a short grace period.
-  await page.waitForTimeout(300);
+  await page.clock.runFor(TOOLTIP_CLOSE_DELAY_MS);
   await link.focus();
   await expect(tooltip).toBeVisible();
   await expect(link).toHaveAttribute('aria-describedby', (await tooltip.getAttribute('id')) ?? '');
