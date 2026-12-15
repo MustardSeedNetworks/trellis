@@ -109,8 +109,10 @@ test('walks continuously and stops when told', async ({ page }) => {
   // Marking a second position places every reading taken on the way there
   // along the segment. They are drawn as placed rather than as marks, because
   // their positions were worked out and not recorded.
+  // At least the three pins seen before the move: how many more depends on how
+  // many sweeps landed between that count and the click, which is timing.
   const placed = page.locator('[data-testid="capture-pin"][data-interpolated="true"]');
-  await expect(placed).toHaveCount(3, { timeout: 30000 });
+  await expect.poll(() => placed.count(), { timeout: 30000 }).toBeGreaterThanOrEqual(3);
   const xs = await placed.evaluateAll((nodes) =>
     nodes.map((node) => Number(node.querySelector('circle')?.getAttribute('cx') ?? '0')),
   );

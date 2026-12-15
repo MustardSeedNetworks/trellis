@@ -229,11 +229,19 @@ test('reads the live airspace and stops taking the radio when paused', async ({ 
   // of the page's own timers rather than a wall-clock wait (G-33).
   await page.clock.install();
   const scans: Request[] = [];
+  let scansSettled = 0;
   page.on('request', (request) => {
     if (request.url().endsWith(SCAN_RPC)) {
       scans.push(request);
     }
   });
+  const settle = (request: Request) => {
+    if (request.url().endsWith(SCAN_RPC)) {
+      scansSettled++;
+    }
+  };
+  page.on('requestfinished', settle);
+  page.on('requestfailed', settle);
   await page.goto('/live');
 
   const rollup = page.getByTestId('verdict');
@@ -276,11 +284,15 @@ test('reads the live airspace and stops taking the radio when paused', async ({ 
   // adapter is what a walk captures with. The joined AP is the one that fades,
   // so its reading is what would move if a poll got through.
   const signal = associated.locator('xpath=ancestor::tr').locator('td').nth(3);
-  const held = await signal.textContent();
   await page.getByTestId('toggle-polling').click();
   await expect(page.getByTestId('toggle-polling')).toHaveText('Resume scanning');
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  // A scan sent just before the click may still be on its way; the reading to
+  // hold is the one on screen once it has landed.
   const scansWhenPaused = scans.length;
+  await expect.poll(() => scansSettled).toBe(scansWhenPaused);
+  await expect(page.getByTestId('neighbour-row').first()).toBeVisible();
+  const held = await signal.textContent();
   await page.clock.runFor(LIVE_POLL_MS * 3);
   await expect(signal).toHaveText(held ?? '');
 
