@@ -1,5 +1,6 @@
+import { ConnectError } from '@connectrpc/connect';
 import { responseToApiError } from '@mustardseednetworks/auth-ui/errors';
-import { waitForRestart } from '@mustardseednetworks/auth-ui/restart';
+import { startedAtFrom, waitForRestart } from '@mustardseednetworks/auth-ui/restart';
 import { isStepUpGrant } from '@mustardseednetworks/auth-ui/stepup';
 import { AuthError, currentCsrfToken, DaemonUnreachableError } from '@/lib/auth';
 import { daemonClient } from '@/lib/client';
@@ -47,17 +48,34 @@ export async function stepUp(password: string): Promise<string> {
  * restartTrellis asks the daemon to restart, confirmed by token, and resolves
  * once the restarted daemon answers /__version. Every session ends with the
  * old run, so the caller then sends the operator to sign in.
+ *
+ * The run it waits out is read from /__version first rather than from the
+ * restart's answer: the restart closes the connection that answer rides on,
+ * and a browser can lose it (WebKit reports "Load failed"). A call that got no
+ * response is therefore the restart under way; only an answer is a refusal.
  */
 export async function restartTrellis(token: string, signal: AbortSignal): Promise<void> {
-  const { startedAt } = await daemonClient.restartDaemon(
-    {},
-    { headers: { [STEP_UP_HEADER]: token } },
-  );
-  await waitForRestart({
-    since: startedAt,
-    probe: (probeSignal) => fetch(VERSION_URL, { cache: 'no-store', signal: probeSignal }),
-    signal,
-  });
+  const probe = (probeSignal: AbortSignal) =>
+    fetch(VERSION_URL, { cache: 'no-store', signal: probeSignal });
+  let current: Response;
+  try {
+    current = await probe(signal);
+  } catch {
+    throw new DaemonUnreachableError();
+  }
+  const before = await startedAtFrom(current);
+  if (before === null) {
+    throw new AuthError({
+      code: 'internal',
+      message: 'The daemon did not report when its current run started.',
+    });
+  }
+  try {
+    await daemonClient.restartDaemon({}, { headers: { [STEP_UP_HEADER]: token }, signal });
+  } catch (error) {
+    if (!(error instanceof ConnectError && error.cause instanceof TypeError)) throw error;
+  }
+  await waitForRestart({ since: before, probe, signal });
 }
 
 /**

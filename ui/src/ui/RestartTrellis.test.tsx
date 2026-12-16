@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,18 +39,19 @@ describe('RestartTrellis', () => {
     expect(screen.getByTestId('restart-trellis-confirm')).toBeDisabled();
   });
 
-  it('steps up, restarts with the token and waits for the new run', async () => {
-    let version = 0;
-    const send = vi.fn((url: string) => {
+  // The version probes see the run before the restart, then nothing at all,
+  // then the run it started.
+  function daemonAcrossARestart() {
+    let probes = 0;
+    return vi.fn((url: string) => {
       if (url === '/auth/step-up') return Promise.resolve(json(200, GRANT));
-      version += 1;
-      // The first probes still see the old run, or nothing at all.
-      if (version === 1) return Promise.reject(new TypeError('connection refused'));
-      return Promise.resolve(json(200, { startedAt: version < 3 ? 'old' : 'new' }));
+      probes += 1;
+      if (probes === 2) return Promise.reject(new TypeError('connection refused'));
+      return Promise.resolve(json(200, { startedAt: probes < 4 ? 'old' : 'new' }));
     });
-    vi.stubGlobal('fetch', send);
-    restartDaemon.mockResolvedValue({ startedAt: 'old' });
-    const onRestarted = vi.fn();
+  }
+
+  async function confirmAndWait(onRestarted: () => void) {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       render(<RestartTrellis onRestarted={onRestarted} />);
@@ -58,12 +60,50 @@ describe('RestartTrellis', () => {
     } finally {
       vi.useRealTimers();
     }
+  }
+
+  it('steps up, restarts with the token and waits for the new run', async () => {
+    const send = daemonAcrossARestart();
+    vi.stubGlobal('fetch', send);
+    restartDaemon.mockResolvedValue({ startedAt: 'old' });
+    const onRestarted = vi.fn();
+    await confirmAndWait(onRestarted);
 
     expect(send.mock.calls[0]?.[0]).toBe('/auth/step-up');
     expect(restartDaemon).toHaveBeenCalledWith(
       {},
-      { headers: { 'X-Trellis-Step-Up': GRANT.token } },
+      expect.objectContaining({ headers: { 'X-Trellis-Step-Up': GRANT.token } }),
     );
+  });
+
+  // The restart closes the connection its answer rides on; WebKit then
+  // rejects the call with "Load failed" though the daemon is restarting.
+  it('waits for the new run when the restart answer is lost', async () => {
+    vi.stubGlobal('fetch', daemonAcrossARestart());
+    restartDaemon.mockRejectedValue(
+      new ConnectError(
+        'Load failed',
+        Code.Unknown,
+        undefined,
+        undefined,
+        new TypeError('Load failed'),
+      ),
+    );
+    const onRestarted = vi.fn();
+    await confirmAndWait(onRestarted);
+  });
+
+  it('shows a restart the daemon refused', async () => {
+    vi.stubGlobal('fetch', daemonAcrossARestart());
+    restartDaemon.mockRejectedValue(
+      new ConnectError('Trellis cannot restart itself.', Code.Unavailable),
+    );
+    const onRestarted = vi.fn();
+    render(<RestartTrellis onRestarted={onRestarted} />);
+    await openAndConfirm('right-password');
+
+    expect(await screen.findByTestId('restart-trellis-error')).toBeVisible();
+    expect(onRestarted).not.toHaveBeenCalled();
   });
 
   // A wrong password keeps the operator signed in and the daemon untouched.
