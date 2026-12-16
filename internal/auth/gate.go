@@ -121,15 +121,8 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 		Issuer:       sessionIssuer,
 		CookiePrefix: cookiePrefix,
 		Lifetime:     SessionLifetime,
-		Epoch: func() uint64 {
-			// 0 matches no token, which is what an unreadable store must mean.
-			account, err := store.Account()
-			if err != nil {
-				return 0
-			}
-			return account.Epoch
-		},
-		CSRF: csrfManager,
+		Epoch:        accountEpoch(store),
+		CSRF:         csrfManager,
 	})
 	if err != nil {
 		csrfManager.Stop()
@@ -161,6 +154,18 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 		}
 	}
 	return g, nil
+}
+
+// accountEpoch is the session epoch for a name: the account's own, or 0 for
+// any other name or an unreadable store, which no token matches.
+func accountEpoch(store *credstore.Store) func(name string) uint64 {
+	return func(name string) uint64 {
+		account, err := store.Account()
+		if err != nil || !sameUsername(name, account.Username) {
+			return 0
+		}
+		return account.Epoch
+	}
 }
 
 // Close releases the gate's background workers.
