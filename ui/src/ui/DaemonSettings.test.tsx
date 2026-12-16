@@ -8,7 +8,10 @@ import { DaemonSettings } from './DaemonSettings';
 const getConfig = vi.fn();
 
 vi.mock('@/lib/client', () => ({
-  daemonClient: { getConfig: (req: unknown) => getConfig(req) },
+  daemonClient: {
+    getConfig: (req: unknown) => getConfig(req),
+    listCaptureAdapters: () => Promise.resolve({ adapters: [] }),
+  },
 }));
 
 function renderTab() {

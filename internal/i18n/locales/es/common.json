@@ -26,6 +26,27 @@
   "buttons": {
     "generating": "Generando…"
   },
+  "captureAdapter": {
+    "allow": "Permitir",
+    "allowTitle": "¿Permitir que Trellis haga estudios con {{adapter}}?",
+    "allowWhat": "Trellis todavía no tiene permiso para usar {{adapter}} de esta forma. El permiso se conserva, así que volver a elegirlo más tarde no lo pide otra vez.",
+    "auto": "Detectado automáticamente",
+    "cancel": "Cancelar",
+    "inUse": "En uso: {{mode}}",
+    "listFailed": "Los adaptadores Wi-Fi no llegan: {{error}}",
+    "modes": {
+      "monitor": "modo monitor",
+      "scan": "escaneo del sistema"
+    },
+    "monitorWarning": "El modo monitor desconecta {{adapter}} de su red en cada barrido, así que este equipo pierde esa conexión Wi-Fi mientras un estudio lo lee.",
+    "none": "No se encontró ningún adaptador Wi-Fi en este equipo.",
+    "password": "Tu contraseña",
+    "passwordHint": "Permitir un adaptador cambia lo que puede hacer la radio de este equipo, así que confírmalo con tu contraseña.",
+    "title": "Adaptador Wi-Fi",
+    "use": "Usar para {{mode}}",
+    "useNeedsApproval": "Usar para {{mode}} (requiere permiso)",
+    "what": "El adaptador con el que Trellis hace estudios. Un cambio se aplica al momento, sin reiniciar."
+  },
   "commandPalette": {
     "actions": "Acciones",
     "closeAriaLabel": "Cerrar la paleta de comandos",
