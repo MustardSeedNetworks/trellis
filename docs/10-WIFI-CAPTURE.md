@@ -180,8 +180,9 @@ sudo setcap cap_net_admin,cap_net_raw+ep /usr/bin/trellisd
 — and without it Trellis still imports, analyses and reports; it just cannot
 trigger a sweep. Choosing an adapter in Settings that the process lacks the
 capability for is refused with the line for the running binary's own path;
-restart Trellis after running it, since a file capability applies at exec. Running `trellisd` under `sudo` is the other way, at the cost
-of writing surveys into root's data directory.
+restart Trellis after running it, since a file capability applies at exec.
+Running `trellisd` under `sudo` is the other way, at the cost of writing
+surveys into root's data directory.
 
 **One implementation note that cost real time.** The scan-complete notification
 must be received on a _second_ netlink socket. Multicast notifications carry
