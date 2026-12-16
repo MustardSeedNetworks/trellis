@@ -118,7 +118,9 @@ func callStreamWith(t *testing.T, g *auth.Gate, h http.Header) (reached bool, er
 
 // call opens an RPC of the given stream type carrying h over HTTP to a server
 // behind the gate's interceptor, the transport the daemon serves, and reports
-// whether the call reached the handler.
+// whether the call reached the handler. The handler refuses a call served
+// for anyone but the signed-in operator, which is how every admitting test
+// also checks that auth.Username reaches handlers for their audit lines.
 // hostActions lists procedures the interceptor must also hold to a step-up.
 func call(t *testing.T, g *auth.Gate, h http.Header, streamType connect.StreamType, hostActions ...string) (reached bool, err error) {
 	t.Helper()
@@ -127,9 +129,12 @@ func call(t *testing.T, g *auth.Gate, h http.Header, streamType connect.StreamTy
 	rpc := connect.NewServer(rpcerr.Interceptor(slog.New(slog.DiscardHandler)), g.Interceptor(hostActions...))
 	rpc.Register(connect.Method{
 		Spec: spec,
-		Handler: func(_ context.Context, _ connect.Spec, stream connect.ServerStream) error {
+		Handler: func(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 			if err := stream.Receive(&emptypb.Empty{}); err != nil {
 				return err
+			}
+			if got := auth.Username(ctx); got != testUsername {
+				return connect.NewError(connect.CodeInternal, "served for "+got+", not the signed-in operator")
 			}
 			reached = true
 			return stream.Send(&emptypb.Empty{})
