@@ -12,6 +12,6 @@ package capture
 // third-party driver (Npcap in monitor mode), which is a packaging decision
 // rather than a port. Both are recorded in docs/10-WIFI-CAPTURE.md so the
 // limitation is written down rather than discovered.
-func NewMonitor() (Scanner, error) {
+func NewMonitor(string) (Scanner, error) {
 	return nil, ErrUnsupported
 }

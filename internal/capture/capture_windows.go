@@ -35,7 +35,11 @@ import (
 // So this is a per-user consent in an interactive session, not a privilege —
 // which is why linking capture into the user-session daemon (ADR-0006) is right
 // on Windows for the same reason it is on macOS.
-type nativeWifiScanner struct{}
+type nativeWifiScanner struct {
+	// name is the selected interface's GUID, or empty for the first
+	// interface the WLAN service reports.
+	name string
+}
 
 var (
 	wlanapi                   = windows.NewLazySystemDLL("wlanapi.dll")
@@ -180,19 +184,46 @@ var scanCallback = syscall.NewCallback(func(data *wlanNotificationData, context 
 	return 0
 })
 
-// New returns the host's capture backend, failing if the host has no Wi-Fi
-// interface for the WLAN service to report.
-func New() (Scanner, error) {
+// New returns the capture backend on the interface whose GUID is name, or on
+// the first one the WLAN service reports when name is empty, failing if the
+// host has no such interface.
+func New(name string) (Scanner, error) {
 	handle, err := openHandle()
 	if err != nil {
 		return nil, err
 	}
 	defer closeHandle(handle)
 
-	if _, err := firstInterface(handle); err != nil {
+	if _, err := wlanInterface(handle, name); err != nil {
 		return nil, err
 	}
-	return nativeWifiScanner{}, nil
+	return nativeWifiScanner{name: name}, nil
+}
+
+// Adapters lists the interfaces the WLAN service reports, named by GUID: the
+// description is what an operator recognises, but it is not unique, and two
+// identical USB adapters would otherwise be one name.
+func Adapters() ([]Adapter, error) {
+	handle, err := openHandle()
+	if err != nil {
+		return nil, err
+	}
+	defer closeHandle(handle)
+
+	infos, err := wlanInterfaces(handle)
+	if err != nil {
+		return nil, err
+	}
+	adapters := make([]Adapter, 0, len(infos))
+	for i, info := range infos {
+		adapters = append(adapters, Adapter{
+			Name:         info.InterfaceGUID.String(),
+			Label:        windows.UTF16ToString(info.InterfaceDescription[:]),
+			AutoDetected: i == 0,
+			Modes:        []Mode{ModeScan},
+		})
+	}
+	return adapters, nil
 }
 
 // Authorize has nothing to ask for. Windows does gate scanning, on the Location
@@ -207,7 +238,7 @@ func Authorize() error { return nil }
 // The interface is resolved on every scan rather than cached at construction,
 // so a USB adapter plugged in after trellisd started is picked up without a
 // restart — which is how survey adapters are actually used.
-func (nativeWifiScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s nativeWifiScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -218,7 +249,7 @@ func (nativeWifiScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error
 	}
 	defer closeHandle(handle)
 
-	guid, err := firstInterface(handle)
+	guid, err := wlanInterface(handle, s.name)
 	if err != nil {
 		return nil, err
 	}
@@ -294,28 +325,45 @@ func closeHandle(handle windows.Handle) {
 	_, _, _ = procWlanCloseHandle.Call(uintptr(handle), 0)
 }
 
-// firstInterface returns the GUID of the first Wi-Fi interface the WLAN service
-// reports.
-func firstInterface(handle windows.Handle) (windows.GUID, error) {
+// wlanInterfaces lists the Wi-Fi interfaces the WLAN service reports.
+func wlanInterfaces(handle windows.Handle) ([]wlanInterfaceInfo, error) {
 	// Held as unsafe.Pointer rather than uintptr throughout: wlanapi owns this
 	// memory, and a uintptr that is converted back to a pointer later is a
 	// misuse go vet rejects, correctly.
 	var list unsafe.Pointer
 	ret, _, _ := procWlanEnumInterfaces.Call(uintptr(handle), 0, uintptr(unsafe.Pointer(&list)))
 	if ret != 0 {
-		return windows.GUID{}, fmt.Errorf("capture: enumerate WLAN interfaces: %w", windows.Errno(ret))
+		return nil, fmt.Errorf("capture: enumerate WLAN interfaces: %w", windows.Errno(ret))
 	}
 	defer freeMemory(list)
 
-	count := *(*uint32)(list)
-	if count == 0 {
-		return windows.GUID{}, ErrNoInterface
-	}
-
-	// WLAN_INTERFACE_INFO_LIST is two DWORDs followed by the array.
+	// WLAN_INTERFACE_INFO_LIST is two DWORDs followed by the array. The
+	// entries are copied out before the list is freed.
 	const interfacesOffset = 8
-	info := (*wlanInterfaceInfo)(unsafe.Add(list, interfacesOffset))
-	return info.InterfaceGUID, nil
+	count := *(*uint32)(list)
+	infos := make([]wlanInterfaceInfo, count)
+	for i := range infos {
+		infos[i] = *(*wlanInterfaceInfo)(unsafe.Add(list, interfacesOffset+uintptr(i)*unsafe.Sizeof(wlanInterfaceInfo{})))
+	}
+	return infos, nil
+}
+
+// wlanInterface returns the GUID of the interface named name, or of the first
+// one the WLAN service reports when name is empty.
+func wlanInterface(handle windows.Handle, name string) (windows.GUID, error) {
+	infos, err := wlanInterfaces(handle)
+	if err != nil {
+		return windows.GUID{}, err
+	}
+	for _, info := range infos {
+		if name == "" || info.InterfaceGUID.String() == name {
+			return info.InterfaceGUID, nil
+		}
+	}
+	if name != "" {
+		return windows.GUID{}, fmt.Errorf("%w: %s is not a Wi-Fi interface", ErrNoInterface, name)
+	}
+	return windows.GUID{}, ErrNoInterface
 }
 
 // scanAndWait asks the radio to sweep and waits for the service to say it

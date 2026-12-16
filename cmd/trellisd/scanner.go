@@ -20,9 +20,9 @@ import (
 func newScanner() (survey.Scanner, error) {
 	switch mode := os.Getenv(captureModeEnv); mode {
 	case "", captureModeScan:
-		return capture.New()
+		return capture.New("")
 	case captureModeMonitor:
-		return capture.NewMonitor()
+		return capture.NewMonitor("")
 	default:
 		return nil, fmt.Errorf(
 			"%s=%q: want %q or %q", captureModeEnv, mode, captureModeScan, captureModeMonitor)

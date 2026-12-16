@@ -11,6 +11,7 @@ package capture
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
@@ -30,6 +31,64 @@ var (
 	// ErrNoInterface means the host reported no Wi-Fi adapter.
 	ErrNoInterface = errors.New("capture: no Wi-Fi interface")
 )
+
+// Mode is how an adapter is read.
+type Mode string
+
+const (
+	// ModeScan asks the OS for its own scan: the default, and the only mode
+	// macOS and Windows offer.
+	ModeScan Mode = "scan"
+	// ModeMonitor listens in monitor mode, which attributes every reading to
+	// a channel and a moment but takes the adapter off its network for the
+	// sweep. Linux only.
+	ModeMonitor Mode = "monitor"
+)
+
+// Adapter is one Wi-Fi adapter on the host.
+type Adapter struct {
+	// Name is what Trellis selects the adapter by: the interface name, or
+	// the interface GUID on Windows.
+	Name string
+	// Label is what an operator recognises it by: the name, or the
+	// adapter's description on Windows.
+	Label string
+	// AutoDetected marks the adapter Trellis surveys with when none is
+	// selected.
+	AutoDetected bool
+	// Modes are the modes this platform can read the adapter in; empty
+	// when it cannot read it at all.
+	Modes []Mode
+	// Unsupported says why Modes is empty.
+	Unsupported string
+}
+
+// Open returns the backend reading the named adapter in mode; an empty name is
+// the auto-detected adapter, resolved on every scan.
+func Open(name string, mode Mode) (Scanner, error) {
+	switch mode {
+	case ModeScan:
+		return New(name)
+	case ModeMonitor:
+		return NewMonitor(name)
+	default:
+		return nil, fmt.Errorf("capture: unknown mode %q", mode)
+	}
+}
+
+// CapabilityError is a mode this process lacks the Linux capabilities for.
+// Linux grants them to the executable, which takes effect at its next start.
+type CapabilityError struct {
+	Mode    Mode
+	Missing []string
+	// Command is the exact line that grants what the mode needs.
+	Command string
+}
+
+func (e *CapabilityError) Error() string {
+	return fmt.Sprintf("capture: %s mode needs %s, which trellisd does not hold",
+		e.Mode, strings.Join(e.Missing, " and "))
+}
 
 // Frequency of the first channel in each band, in MHz.
 const (

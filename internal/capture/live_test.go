@@ -33,7 +33,7 @@ func TestLiveScan(t *testing.T) {
 		t.Skip("set TRELLIS_LIVE_SCAN=1 on a host with a Wi-Fi adapter to run this")
 	}
 
-	scanner, err := New()
+	scanner, err := New("")
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestLiveScanCadence(t *testing.T) {
 		cadenceWindow  = 60 * time.Second
 	)
 
-	scanner, err := New()
+	scanner, err := New("")
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

@@ -25,9 +25,55 @@ import (
 // airspace.
 type coreWLANScanner struct{}
 
-// New returns the host's capture backend.
-func New() (Scanner, error) {
-	return coreWLANScanner{}, nil
+// New returns the host's capture backend. CoreWLAN scans with the default
+// Wi-Fi interface only, so name may be empty or that interface's.
+func New(name string) (Scanner, error) {
+	if name == "" {
+		return coreWLANScanner{}, nil
+	}
+	adapters, err := Adapters()
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range adapters {
+		if a.Name != name {
+			continue
+		}
+		if a.Unsupported != "" {
+			return nil, fmt.Errorf("%w: %s: %s", ErrUnsupported, name, a.Unsupported)
+		}
+		return coreWLANScanner{}, nil
+	}
+	return nil, fmt.Errorf("%w: %s is not a Wi-Fi interface", ErrNoInterface, name)
+}
+
+// notDefaultReason is why a second Wi-Fi adapter on a Mac is listed but cannot
+// be chosen.
+const notDefaultReason = "macOS scans with the default Wi-Fi adapter only"
+
+// Adapters lists the host's Wi-Fi interfaces. CoreWLAN's scan runs on the
+// default interface and offers no way to name another, so every other adapter
+// is listed as unable to scan rather than scanned with the default behind its
+// name.
+//
+// The default is taken to be the first name CoreWLAN lists: foundation's
+// corewlan exposes the names and a scan of the default, not the default's
+// name. A Mac has one built-in adapter, so the two only differ with a second
+// adapter whose driver registers with CoreWLAN.
+func Adapters() ([]Adapter, error) {
+	names, err := corewlan.Interfaces()
+	if err != nil {
+		return nil, fmt.Errorf("capture: list Wi-Fi interfaces: %w", err)
+	}
+	adapters := make([]Adapter, 0, len(names))
+	for i, name := range names {
+		a := Adapter{Name: name, Label: name, AutoDetected: i == 0, Modes: []Mode{ModeScan}}
+		if i > 0 {
+			a.Modes, a.Unsupported = nil, notDefaultReason
+		}
+		adapters = append(adapters, a)
+	}
+	return adapters, nil
 }
 
 // Scan implements [Scanner].
