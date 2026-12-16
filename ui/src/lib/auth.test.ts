@@ -28,42 +28,66 @@ describe('auth', () => {
     vi.unstubAllGlobals();
   });
 
-  it('reads an unclaimed daemon as setup, with the code path and never a token', async () => {
+  it('reads an unclaimed daemon as setup, with the setup-code step and never a token', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
         jsonResponse(200, {
           claimed: false,
           authenticated: false,
-          setupCodePath: '/data/setup/setup-code',
+          setupCode: {
+            file: '/data/setup/setup-code',
+            command: 'sudo -u surveyor cat /data/setup/setup-code',
+            shell: 'posix',
+          },
           setupCodeExpiresAt: '2026-11-28T12:00:00Z',
         }),
       ),
     );
     await expect(fetchSession()).resolves.toEqual({
       state: 'unclaimed',
-      setupCodePath: '/data/setup/setup-code',
+      setupCode: {
+        file: '/data/setup/setup-code',
+        command: 'sudo -u surveyor cat /data/setup/setup-code',
+        shell: 'posix',
+      },
       setupCodeExpiresAt: '2026-11-28T12:00:00Z',
     });
     expect(currentCsrfToken()).toBe('');
   });
 
-  it('reads a claimed daemon without a session as sign-in, with the recovery paths', async () => {
+  it('reads a claimed daemon without a session as sign-in, with the recovery steps', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
         jsonResponse(200, {
           claimed: true,
           authenticated: false,
-          recoveryTriggerPath: '/data/recovery/recover',
-          recoveryTokenPath: '/data/recovery/recovery-token',
+          recoveryTrigger: {
+            file: '/data/recovery/recover',
+            command: 'sudo -u surveyor touch /data/recovery/recover',
+            shell: 'posix',
+          },
+          recoveryToken: {
+            file: '/data/recovery/recovery-token',
+            command: 'sudo -u surveyor cat /data/recovery/recovery-token',
+            shell: 'posix',
+          },
         }),
       ),
     );
     await expect(fetchSession()).resolves.toEqual({
       state: 'anonymous',
-      recoveryTriggerPath: '/data/recovery/recover',
-      recoveryTokenPath: '/data/recovery/recovery-token',
+      recoveryTrigger: {
+        file: '/data/recovery/recover',
+        command: 'sudo -u surveyor touch /data/recovery/recover',
+        shell: 'posix',
+      },
+      recoveryToken: {
+        file: '/data/recovery/recovery-token',
+        command: 'sudo -u surveyor cat /data/recovery/recovery-token',
+        shell: 'posix',
+      },
     });
   });
 

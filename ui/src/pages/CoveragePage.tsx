@@ -89,7 +89,8 @@ export function CoveragePage() {
   /* Floors are only fetched for a survey that has more than one. A
      single-floor survey is the common case and its one floor is the active
      one, which is what the service reads when a request names none. */
-  const floorCount = surveys.find((survey) => survey.id === surveyId)?.floorCount ?? 0;
+  const listedSurvey = surveys.find((survey) => survey.id === surveyId);
+  const floorCount = listedSurvey?.floorCount ?? 0;
   const floorsQuery = useQuery({
     queryKey: ['floors', surveyId],
     queryFn: () => surveyClient.listFloors({ surveyId: surveyId ?? '' }),
@@ -124,11 +125,21 @@ export function CoveragePage() {
   const [apChoice, setApChoice] = useState({ floorKey: '', bssid: '' });
   const bssid = analysable && apChoice.floorKey === floorKey ? apChoice.bssid : '';
 
-  const heatmapQuery = useQuery(heatmapOptions(surveyId, metric, floorId, bssid, band));
+  /* A survey nobody has walked has nothing on any measured layer, and the list
+     already says so. Asking would only be refused as a precondition, three
+     requests each time the page opens, so nothing is asked until the list has
+     answered. A predicted layer needs no walk. A survey the URL names that is
+     not listed is still asked about, so the reply can say it was not found. */
+  const listKnown = surveysQuery.isSuccess;
+  const unwalked = listKnown && listedSurvey?.sampleCount === 0 && !predicted;
+  const walked = listKnown && listedSurvey?.sampleCount !== 0;
+  const heatmapQuery = useQuery(
+    heatmapOptions(surveyId, metric, floorId, bssid, band, listKnown && !unwalked),
+  );
   /* Every reply lists the floor's heard APs. They are read from the
      whole-floor RSSI map the page opens on, not the map on screen: an AP with
      no SNR reading fails to draw, and the way back must not go with it. */
-  const heardQuery = useQuery(heatmapOptions(surveyId, 'rssi', floorId, '', band));
+  const heardQuery = useQuery(heatmapOptions(surveyId, 'rssi', floorId, '', band, walked));
 
   const coverageQuery = useQuery({
     queryKey: ['coverage', surveyId, metric, threshold, floorId, bssid],
@@ -140,7 +151,7 @@ export function CoveragePage() {
         floorId,
         ...apField(bssid),
       }),
-    enabled: surveyId !== undefined && analysable,
+    enabled: surveyId !== undefined && analysable && walked,
   });
 
   const accessPoints = heardQuery.data?.accessPoints ?? [];
@@ -156,6 +167,7 @@ export function CoveragePage() {
       threshold,
       unit,
       hasSurvey: surveyId !== undefined,
+      unwalked,
       loading: coverageQuery.isLoading,
       error: coverageQuery.error,
       coverage: coverageQuery.data,
@@ -360,6 +372,7 @@ export function CoveragePage() {
             <Card className="flex min-w-0 flex-col gap-4">
               {renderSurface(
                 {
+                  unwalked,
                   heatmapLoading: heatmapQuery.isLoading,
                   heatmapError: heatmapQuery.error,
                   heatmap,
@@ -403,6 +416,7 @@ export function CoveragePage() {
 }
 
 interface SurfaceState {
+  unwalked: boolean;
   heatmapLoading: boolean;
   heatmapError: unknown;
   heatmap:
@@ -426,11 +440,11 @@ interface SurfaceState {
  * read as "this floor has no coverage" in every one of them.
  */
 function renderSurface(
-  { heatmapLoading, heatmapError, heatmap, metric, metricLabel, unit }: SurfaceState,
+  { unwalked, heatmapLoading, heatmapError, heatmap, metric, metricLabel, unit }: SurfaceState,
   t: TFunction<['common', 'pages']>,
 ) {
-  if (isUnmeasured(heatmapError)) {
-    const copy = unmeasuredCopy(metric, metricLabel, t);
+  if (unwalked || isUnmeasured(heatmapError)) {
+    const copy = unmeasuredCopy(metric, metricLabel, t, !unwalked);
     /* A delta can be missing for several reasons — no scale, no BSSID placed,
        a walk that never heard one — and only the service knows which. */
     const body =

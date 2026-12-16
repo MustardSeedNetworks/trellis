@@ -103,3 +103,26 @@ export async function surveyRow(page: Page, name: string) {
   }
   return row;
 }
+
+/** The id the Coverage link carries, which is the only place the UI shows it. */
+export async function surveyIdOf(page: Page): Promise<string> {
+  const href = await page.getByTestId('plot-coverage').getAttribute('href');
+  const id = new URL(href ?? '', 'https://trellis.invalid').searchParams.get('survey');
+  if (!id) {
+    throw new Error('the survey detail no longer links its coverage by id');
+  }
+  return id;
+}
+
+/** A SurveyService call on the page's own session, CSRF token included. */
+export async function surveyService<T>(page: Page, method: string, data: object): Promise<T> {
+  const session = (await (await page.request.get('/auth/session')).json()) as {
+    csrfToken: string;
+  };
+  const response = await page.request.post(`/trellis.survey.v1.SurveyService/${method}`, {
+    data,
+    headers: { 'X-CSRF-Token': session.csrfToken },
+  });
+  expect(response.ok(), `${method} answered ${response.status()}`).toBe(true);
+  return (await response.json()) as T;
+}

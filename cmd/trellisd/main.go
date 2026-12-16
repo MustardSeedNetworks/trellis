@@ -218,13 +218,14 @@ func run(parent context.Context) error {
 		StartedAt:   startedAt,
 		Restart:     func() { requestRestart(reexec.ErrRestart) },
 	})
-	tlsFingerprint, err := servedFingerprint(dataDir)
+	certPath := servedCertPath(dataDir)
+	tlsFingerprint, err := servedFingerprint(certPath)
 	if err != nil {
 		return err
 	}
 	mux := newMux(muxDeps{
 		survey: surveyHandler, daemon: daemonHandler, gate: gate, ui: uiHandler,
-		tlsFingerprint: tlsFingerprint, startedAt: startedAt,
+		tlsFingerprint: tlsFingerprint, certPath: certPath, startedAt: startedAt,
 	})
 
 	// Published now rather than at Acquire: the port is not known until the

@@ -317,6 +317,24 @@ func TestListSurveys(t *testing.T) {
 	for name := range want {
 		t.Errorf("survey %q was created but not returned by ListSurveys()", name)
 	}
+
+	// Newest first, and the same order every call: the UI polls this list and
+	// opens Coverage and Reports on its first entry.
+	for i := 1; i < len(surveys); i++ {
+		if surveys[i].CreatedAt.After(surveys[i-1].CreatedAt) {
+			t.Errorf("survey %q (created %v) is listed after older %q (created %v)",
+				surveys[i].Name, surveys[i].CreatedAt, surveys[i-1].Name, surveys[i-1].CreatedAt)
+		}
+	}
+	for range 20 {
+		again := mgr.ListSurveys()
+		for i := range surveys {
+			if again[i].ID != surveys[i].ID {
+				t.Fatalf("ListSurveys() order changed between calls at index %d: %s then %s",
+					i, surveys[i].ID, again[i].ID)
+			}
+		}
+	}
 }
 
 func TestDeleteSurvey(t *testing.T) {

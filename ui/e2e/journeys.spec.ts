@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { createSurvey, surveyRow, uniqueName, walkThreePoints } from './helpers';
 
@@ -8,6 +8,10 @@ import { createSurvey, surveyRow, uniqueName, walkThreePoints } from './helpers'
  * product's defects have lived, and each asserts a value the service computed
  * rather than that a control rendered.
  */
+
+const SCAN_RPC = '/trellis.survey.v1.SurveyService/Scan';
+/** LivePage's pollMs. */
+const LIVE_POLL_MS = 5000;
 
 /** The layer is a select: pick it by the name the operator reads. */
 async function chooseLayer(page: Page, name: string) {
@@ -221,6 +225,23 @@ test('reads a measured value off the heatmap and zooms it', async ({ page }) => 
 });
 
 test('reads the live airspace and stops taking the radio when paused', async ({ page }) => {
+  // The page's clock, so "paused for three poll intervals" is three intervals
+  // of the page's own timers rather than a wall-clock wait (G-33).
+  await page.clock.install();
+  const scans: Request[] = [];
+  let scansSettled = 0;
+  page.on('request', (request) => {
+    if (request.url().endsWith(SCAN_RPC)) {
+      scans.push(request);
+    }
+  });
+  const settle = (request: Request) => {
+    if (request.url().endsWith(SCAN_RPC)) {
+      scansSettled++;
+    }
+  };
+  page.on('requestfinished', settle);
+  page.on('requestfailed', settle);
   await page.goto('/live');
 
   const rollup = page.getByTestId('verdict');
@@ -263,11 +284,25 @@ test('reads the live airspace and stops taking the radio when paused', async ({ 
   // adapter is what a walk captures with. The joined AP is the one that fades,
   // so its reading is what would move if a poll got through.
   const signal = associated.locator('xpath=ancestor::tr').locator('td').nth(3);
-  const held = await signal.textContent();
   await page.getByTestId('toggle-polling').click();
   await expect(page.getByTestId('toggle-polling')).toHaveText('Resume scanning');
-  await page.waitForTimeout(6000);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  // A scan sent just before the click may still be on its way; the reading to
+  // hold is the one on screen once it has landed.
+  const scansWhenPaused = scans.length;
+  await expect.poll(() => scansSettled).toBe(scansWhenPaused);
+  await expect(page.getByTestId('neighbour-row').first()).toBeVisible();
+  const held = await signal.textContent();
+  await page.clock.runFor(LIVE_POLL_MS * 3);
   await expect(signal).toHaveText(held ?? '');
+
+  // Resuming is the barrier: requests are reported in the order the page
+  // made them, so if a scan had slipped out while paused it would be counted
+  // before the one resuming sends.
+  const resumed = page.waitForRequest((request) => request.url().endsWith(SCAN_RPC));
+  await page.getByTestId('toggle-polling').click();
+  await page.clock.runFor(LIVE_POLL_MS);
+  expect(scans.indexOf(await resumed)).toBe(scansWhenPaused);
 });
 
 test('measures throughput at a point and maps it as its own layer', async ({ page }) => {

@@ -25,9 +25,13 @@ const installCAUsage = `Usage: trellisd install-ca [--cert FILE]
        trellisd install-ca --uninstall [--cert FILE]
        trellisd install-ca --print-fingerprint [--cert FILE]
 
-Lets your browser open Trellis without a security warning: trusts the HTTPS
-certificate trellisd generated in this computer's trust store. Trusting needs
-an administrator (sudo on macOS and Linux, an elevated prompt on Windows).
+Trusts the HTTPS certificate trellisd generated in this computer's system
+trust store, which command-line clients such as curl read. Trusting needs an
+administrator (sudo on macOS and Linux, an elevated prompt on Windows).
+
+For a browser, the web UI is simpler: Settings > Daemon > Trust this
+certificate (or the link under the sign-in form) downloads the certificate for
+the computer you browse from, with no sudo, and works from a remote browser.
 
 Run it first as yourself: it finds the certificate in your Trellis data
 directory and prints the exact administrator command, with the certificate's

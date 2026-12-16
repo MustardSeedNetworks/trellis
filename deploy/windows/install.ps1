@@ -236,10 +236,10 @@ if (-not $SkipTrust) {
         # trusted, and recorded; an earlier recorded trust is removed first.
         & $InstalledBinary install-ca --service --cert $CertFile
         if ($LASTEXITCODE -ne 0) {
-            Write-Warning "The certificate was not trusted. Run 'trellisd install-ca --cert $CertFile' from an elevated prompt."
+            Write-Warning "The certificate was not trusted. In the web UI, use Settings > Daemon > Trust this certificate."
         }
     } else {
-        Write-Warning "The service did not write its certificate. After it has started once, run 'trellisd install-ca --cert $CertFile' from an elevated prompt."
+        Write-Warning "The service did not write its certificate. After it has started once, use Settings > Daemon > Trust this certificate in the web UI."
     }
 }
 

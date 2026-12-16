@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { isHostStep } from '@mustardseednetworks/auth-ui/hoststep';
 import { expect, test } from '@playwright/test';
 import { FIRST_RUN_PORTS } from './daemons';
 
@@ -6,9 +7,11 @@ import { FIRST_RUN_PORTS } from './daemons';
  * First run and recovery, end to end, against a daemon nobody has claimed.
  *
  * Each browser gets its own unclaimed daemon (playwright.config.ts): claiming
- * is one-shot. The test reads the setup code from the file the setup page
- * names, as an operator on the host would. The runner and the daemon share a
- * machine, so the path the page shows is readable here.
+ * is one-shot. The page shows the exact command that reads the setup code on
+ * the host; the test checks it is the one the daemon reported and reads the
+ * file that command names, as an operator on the host would. The runner and
+ * the daemon share a machine and an account, so the file is readable here
+ * without the command's sudo.
  *
  * It imports test from @playwright/test, not ./fixtures: the point is to start
  * with no session at all.
@@ -29,8 +32,10 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   // An unclaimed daemon shows setup, never the app and never a sign-in form.
   await expect(page.getByTestId('setup-form')).toBeVisible();
   await expect(page.getByTestId('page-header-title')).toHaveCount(0);
-  const codePath = (await page.getByTestId('setup-code-path').textContent())?.trim() ?? '';
-  expect(codePath).not.toBe('');
+  const setupStep = await hostStep(page, 'setupCode');
+  await expect(page.getByTestId('setup-code-command')).toHaveText(setupStep.command);
+  await expect(page.getByTestId('setup-code-command-shell')).not.toBeEmpty();
+  const codePath = setupStep.file;
   const code = readFileSync(codePath, 'utf8').trim();
 
   // A wrong code is refused and keeps the form.
@@ -67,9 +72,12 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   // the token the daemon writes, and set a new password.
   await signOut(page);
   await page.getByTestId('login-forgot').click();
-  const triggerPath = (await page.getByTestId('recovery-trigger-path').textContent())?.trim() ?? '';
-  const tokenPath = (await page.getByTestId('recovery-token-path').textContent())?.trim() ?? '';
-  writeFileSync(triggerPath, '');
+  const trigger = await hostStep(page, 'recoveryTrigger');
+  const token = await hostStep(page, 'recoveryToken');
+  await expect(page.getByTestId('recovery-trigger-command')).toHaveText(trigger.command);
+  await expect(page.getByTestId('recovery-token-command')).toHaveText(token.command);
+  const tokenPath = token.file;
+  writeFileSync(trigger.file, '');
   await expect.poll(() => existsSync(tokenPath), { timeout: 15_000 }).toBe(true);
   await page.getByTestId('recovery-token').fill(readFileSync(tokenPath, 'utf8').trim());
   await page.getByTestId('recovery-password').fill(RECOVERED);
@@ -119,6 +127,17 @@ async function startedAt(page: import('@playwright/test').Page): Promise<string>
   const { startedAt: at } = (await response.json()) as { startedAt?: string };
   expect(at).toBeTruthy();
   return at ?? '';
+}
+
+type StepName = 'setupCode' | 'recoveryTrigger' | 'recoveryToken';
+
+/** The host step the daemon reports on its session probe, which the page renders. */
+async function hostStep(page: import('@playwright/test').Page, name: StepName) {
+  const response = await page.request.get(new URL('/auth/session', page.url()).href);
+  expect(response.ok()).toBe(true);
+  const step: unknown = (await response.json())[name];
+  if (!isHostStep(step)) throw new Error(`the session probe has no ${name} step`);
+  return step;
 }
 
 async function signOut(page: import('@playwright/test').Page) {

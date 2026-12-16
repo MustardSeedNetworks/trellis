@@ -200,18 +200,19 @@ func (g *Gate) Authenticate(h http.Header) (session.Claims, error) {
 	return claims, nil
 }
 
-// sessionResponse is what /auth/session answers. The paths are where the
-// operator, on the host, finds the setup code or asks for a recovery token;
-// the secrets themselves never travel over the network.
+// sessionResponse is what /auth/session answers. The host steps are how the
+// operator, on the host, reads the setup code or asks for a recovery token:
+// the file, the exact command for this platform and account, and the shell it
+// runs in. The secrets themselves never travel over the network.
 type sessionResponse struct {
-	Claimed             bool   `json:"claimed"`
-	Authenticated       bool   `json:"authenticated"`
-	Username            string `json:"username,omitempty"`
-	CSRFToken           string `json:"csrfToken,omitempty"`
-	SetupCodePath       string `json:"setupCodePath,omitempty"`
-	SetupCodeExpiresAt  string `json:"setupCodeExpiresAt,omitempty"`
-	RecoveryTriggerPath string `json:"recoveryTriggerPath,omitempty"`
-	RecoveryTokenPath   string `json:"recoveryTokenPath,omitempty"`
+	Claimed            bool                `json:"claimed"`
+	Authenticated      bool                `json:"authenticated"`
+	Username           string              `json:"username,omitempty"`
+	CSRFToken          string              `json:"csrfToken,omitempty"`
+	SetupCode          *securedir.HostStep `json:"setupCode,omitempty"`
+	SetupCodeExpiresAt string              `json:"setupCodeExpiresAt,omitempty"`
+	RecoveryTrigger    *securedir.HostStep `json:"recoveryTrigger,omitempty"`
+	RecoveryToken      *securedir.HostStep `json:"recoveryToken,omitempty"`
 }
 
 // handleSession tells the UI which screen to show: setup on an unclaimed
@@ -231,7 +232,7 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{
-			SetupCodePath:      issued.Path,
+			SetupCode:          new(securedir.ReadStep(issued.Path)),
 			SetupCodeExpiresAt: issued.ExpiresAt.UTC().Format(time.RFC3339),
 		})
 		return
@@ -261,9 +262,9 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 			"path", issued.Path, "expires", issued.ExpiresAt.UTC().Format(time.RFC3339))
 	}
 	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{
-		Claimed:             true,
-		RecoveryTriggerPath: g.recovery.TriggerPath(),
-		RecoveryTokenPath:   g.recoveryTokenPath(),
+		Claimed:         true,
+		RecoveryTrigger: new(securedir.CreateStep(g.recovery.TriggerPath())),
+		RecoveryToken:   new(securedir.ReadStep(g.recoveryTokenPath())),
 	})
 }
 

@@ -1,3 +1,4 @@
+import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
 import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
@@ -6,20 +7,20 @@ import { failureOf } from '@/lib/failure';
 import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
 import { Input } from '@/shared/Input';
-import { AuthCard, HostPath } from './AuthCard';
+import { AuthCard, HostCommand } from './AuthCard';
 import { useLocalFailure } from './authFailure';
 
 /**
  * First run. An unclaimed daemon wrote a one-time setup code to a private file
- * on its host and logged where; this form shows that path, takes the code and
+ * on its host and logged where; this form shows the command that reads it, takes the code and
  * the operator's chosen name and password, and signs the browser in. Reading
  * the file is the proof that whoever claims the daemon controls its host.
  */
 export function SetupPage({
-  setupCodePath,
+  setupCode,
   onAuthenticated,
 }: {
-  setupCodePath: string;
+  setupCode: HostStep | null;
   onAuthenticated: (username: string) => void;
 }) {
   const { t } = useTranslation('pages');
@@ -66,7 +67,7 @@ export function SetupPage({
       subtitle={
         <>
           <p>{t('setup.subtitle')}</p>
-          <HostPath path={setupCodePath} testId="setup-code-path" />
+          <HostCommand step={setupCode} testId="setup-code-command" />
         </>
       }
       onSubmit={handleSubmit}

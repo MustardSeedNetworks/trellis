@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.20.2](https://github.com/MustardSeedNetworks/trellis/compare/v0.20.1...v0.20.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **ci:** pass the App secrets to the merge-queue ejection guard ([#1264](https://github.com/MustardSeedNetworks/trellis/issues/1264)) ([8cae8c5](https://github.com/MustardSeedNetworks/trellis/commit/8cae8c550cc1aa8ccad58fe1200dc0df03b9511f)), closes [#1263](https://github.com/MustardSeedNetworks/trellis/issues/1263)
+* **ci:** pin the ejection guard that labels before mutating ([#1272](https://github.com/MustardSeedNetworks/trellis/issues/1272)) ([30d7c03](https://github.com/MustardSeedNetworks/trellis/commit/30d7c034ef90541bbd1fff871168ac3eb0f34b15))
+
+
+### Continuous Integration
+
+* **gates:** run race and E2E on PRs that touch CI, E2E or shared UI ([#1271](https://github.com/MustardSeedNetworks/trellis/issues/1271)) ([4117b61](https://github.com/MustardSeedNetworks/trellis/commit/4117b61fdc2180db92b94eb6f908a50b59b8a6f5)), closes [#1270](https://github.com/MustardSeedNetworks/trellis/issues/1270)
+
+## [0.20.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.20.0...v0.20.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.89.0 ([#1261](https://github.com/MustardSeedNetworks/trellis/issues/1261)) ([716dac6](https://github.com/MustardSeedNetworks/trellis/commit/716dac663767930c8c73d24f10f5bae6eee7ec8a))
+
+## [0.20.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.23...v0.20.0) (2026-12-15)
+
+
+### Features
+
+* **auth:** setup and recovery pages show the exact host command ([#1256](https://github.com/MustardSeedNetworks/trellis/issues/1256)) ([bdee44a](https://github.com/MustardSeedNetworks/trellis/commit/bdee44af2fd5e79da6321050accb51ef66356396))
+
+## [0.19.23](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.22...v0.19.23) (2026-12-14)
+
+
+### Bug Fixes
+
+* **survey:** stable survey order; skip layers of unwalked surveys ([#1254](https://github.com/MustardSeedNetworks/trellis/issues/1254)) ([4fa2dfe](https://github.com/MustardSeedNetworks/trellis/commit/4fa2dfe8929638dfc4103ae3a063b52d19c15b15)), closes [#1253](https://github.com/MustardSeedNetworks/trellis/issues/1253) [#1251](https://github.com/MustardSeedNetworks/trellis/issues/1251)
+
+## [0.19.22](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.21...v0.19.22) (2026-12-14)
+
+
+### Bug Fixes
+
+* **capture:** keep a walk running through an adapter drop ([#1248](https://github.com/MustardSeedNetworks/trellis/issues/1248)) ([88b15f1](https://github.com/MustardSeedNetworks/trellis/commit/88b15f1e87db46fd944bbc26a458635660529509)), closes [#1247](https://github.com/MustardSeedNetworks/trellis/issues/1247)
+
+
+### Tests
+
+* **e2e:** click every control on every page, idle and during a walk ([#1252](https://github.com/MustardSeedNetworks/trellis/issues/1252)) ([8bd10c8](https://github.com/MustardSeedNetworks/trellis/commit/8bd10c80ad9b3b2b628922639814310539157265))
+
+
+### Miscellaneous
+
+* **deps:** update node.js to v26.15.0 ([#1246](https://github.com/MustardSeedNetworks/trellis/issues/1246)) ([7a6a0e2](https://github.com/MustardSeedNetworks/trellis/commit/7a6a0e22c96db9b72d120cf4969cd1c95412cadd))
+
 ## [0.19.21](https://github.com/MustardSeedNetworks/trellis/compare/v0.19.20...v0.19.21) (2026-12-13)
 
 

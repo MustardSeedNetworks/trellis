@@ -5,6 +5,7 @@ import { daemonClient } from '@/lib/client';
 import { Skeleton } from '@/shared/Skeleton';
 import { RestartTrellis } from '@/ui/RestartTrellis';
 import { SettingsFacts } from '@/ui/SettingsFacts';
+import { TrustCertificate } from '@/ui/TrustCertificate';
 
 /**
  * What the running daemon was started with, read from its own API. Read only
@@ -56,6 +57,12 @@ export function DaemonSettings() {
           ]}
         />
       )}
+      <section className="flex flex-col gap-2" aria-labelledby="trust-certificate-title">
+        <h3 id="trust-certificate-title" className="text-sm font-semibold">
+          {t('trustCertificate.title')}
+        </h3>
+        <TrustCertificate />
+      </section>
       <RestartTrellis />
     </div>
   );

@@ -1,4 +1,4 @@
-.PHONY: generate generate-ts check-generated ui build build-e2e ui-build-hash lint lint-md golangci-lint buf vet test test-e2e fmt fmt-check security check-stale-tests validate-touched packages pr-check
+.PHONY: generate generate-ts check-generated ui build build-e2e ui-build-hash lint lint-md golangci-lint buf vet test test-e2e fmt fmt-check security check-stale-tests validate-touched validate-touched-hook packages pr-check
 
 include mk/lint.mk
 include mk/deploy.mk
@@ -131,6 +131,11 @@ test: check-stale-tests
 # has the selection rules. `make test` still runs once before the PR.
 validate-touched: check-stale-tests golangci-lint
 	@./scripts/validate-touched.py
+
+# The pre-push hook: the same selection with no test suite (--hook), so a push
+# stays within 1-3 minutes. CI and `make test` run the suites.
+validate-touched-hook: golangci-lint
+	@./scripts/validate-touched.py --hook
 
 # The Playwright suite in ui/, against the daemon its webServer builds with
 # `make build-e2e` (E2E_BASE_URL points it at a live daemon instead).

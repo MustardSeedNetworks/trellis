@@ -48,7 +48,10 @@ test('navigates to every built page, and says so when a path is not one', async 
 
   // And the other half: a mistyped address is a mistake, not a feature on its
   // way. This used to render the same "not built yet" panel as three rail
-  // items that had no page behind them.
-  await page.goto('/interferance');
-  await expect(page.getByTestId('not-found')).toBeVisible();
+  // items that had no page behind them. /import was a page until Import became
+  // an action on Surveys.
+  for (const path of ['/interferance', '/import']) {
+    await page.goto(path);
+    await expect(page.getByTestId('not-found'), `${path} is a page`).toBeVisible();
+  }
 });

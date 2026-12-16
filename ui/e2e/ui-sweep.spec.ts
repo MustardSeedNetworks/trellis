@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { createSurvey, surveyRow, uniqueName, walkThreePoints } from './helpers';
+import { createSurvey, surveyIdOf, surveyRow, uniqueName, walkThreePoints } from './helpers';
 
 /**
  * Every page, every control (D-TRL-36), on the pattern of niac-go#3428.
@@ -22,7 +22,13 @@ import { createSurvey, surveyRow, uniqueName, walkThreePoints } from './helpers'
  * their own specs, named against each below.
  */
 
-test.use({ viewport: { width: 1280, height: 900 } });
+// Bounded, so a control or row that never settles fails in seconds with its
+// locator named, and the finally blocks still have time to delete the survey.
+test.use({
+  viewport: { width: 1280, height: 900 },
+  actionTimeout: 10_000,
+  navigationTimeout: 30_000,
+});
 
 /** Every page in the rail, by its `nav-*` id. A new page fails here until the sweep covers it. */
 const RAIL_PAGES = ['surveys', 'coverage', 'live', 'reports'] as const;
@@ -55,10 +61,11 @@ const CONTROLS = [
 ].join(', ');
 
 /**
- * A floor nobody has walked has nothing to draw, and the service says so as a
+ * A floor with no samples has nothing to draw, and the service says so as a
  * precondition (layerError) that Coverage shows as "No RSSI measured on this
- * floor". Connect sends a precondition as a 400. The page could know from
- * the survey list that nothing was walked and not ask; trellis#1251.
+ * floor"; Connect sends a precondition as a 400. Coverage no longer asks about
+ * a survey nobody walked, so this arises only for a walked survey whose active
+ * floor holds none, which another spec's survey can be.
  */
 const UNWALKED_FLOOR = /^400 POST \/trellis\.survey\.v1\.SurveyService\/Get(Heatmap|Coverage)$/;
 
@@ -165,16 +172,29 @@ async function readControls(page: Page): Promise<ControlFacts[]> {
     );
 }
 
-/** Presses one control the way an operator would for its kind. */
-async function press(page: Page, index: number) {
+/**
+ * Presses the control of this kind the way an operator would. It is found
+ * again by kind rather than by its earlier position, because the list under
+ * a walk re-renders every two seconds; a kind that has gone is not pressed.
+ */
+async function press(page: Page, kind: string) {
+  const index = (await readControls(page)).findIndex(
+    (control) => control.kind === kind && !control.skip,
+  );
+  if (index === -1) {
+    return;
+  }
   const control = page.getByTestId('page-frame').locator(CONTROLS).nth(index);
-  const tag = await control.evaluate((node) => node.tagName);
+  const tag = await control.evaluate((node) => node.tagName, undefined, { timeout: 10_000 });
   if (tag === 'SELECT') {
     // The option the control is not on, so the change is a real one.
-    const values = await control.evaluate((node) =>
-      node instanceof HTMLSelectElement
-        ? Array.from(node.options, (option) => option.value).filter((v) => v !== node.value)
-        : [],
+    const values = await control.evaluate(
+      (node) =>
+        node instanceof HTMLSelectElement
+          ? Array.from(node.options, (option) => option.value).filter((v) => v !== node.value)
+          : [],
+      undefined,
+      { timeout: 10_000 },
     );
     if (values[0] !== undefined) {
       await control.selectOption(values[0]);
@@ -220,13 +240,13 @@ async function crawl(page: Page, target: Target) {
         findings.push(`a control with no accessible name on ${target.path}: ${control.kind}`);
       }
     }
-    const next = controls.findIndex(
+    const next = controls.find(
       (control) => !control.skip && !pressed.has(control.kind) && !NOT_CRAWLED.test(control.testId),
     );
-    if (next === -1) {
+    if (next === undefined) {
       break;
     }
-    const { kind } = controls[next] ?? { kind: '' };
+    const { kind } = next;
     pressed.add(kind);
     // A page has a few dozen kinds of control. More means a control's name
     // changes on every press, and the crawl would never finish.
@@ -235,7 +255,7 @@ async function crawl(page: Page, target: Target) {
         `more than ${MAX_KINDS} kinds of control on ${target.path}: ${[...pressed].join('; ')}`,
       );
     }
-    await press(page, next);
+    await press(page, kind);
     await expectNoBoundary(page, `${target.path} after "${kind}"`);
     await page.keyboard.press('Escape');
   }
@@ -266,20 +286,21 @@ function targetFor(railPage: RailPage, name: string, surveyId: string): Target {
         },
       };
     case 'live':
-      return { path: '/live', arrange: async () => {} };
+      return {
+        path: '/live',
+        // A scan has answered: the table holds the scripted radio's networks.
+        arrange: async (page) => {
+          await expect(page.getByTestId('neighbour-row').first()).toBeVisible();
+        },
+      };
     case 'reports':
-      return { path: `/reports${own}`, arrange: async () => {} };
+      return {
+        path: `/reports${own}`,
+        arrange: async (page) => {
+          await expect(page.getByTestId('report-survey')).toHaveValue(surveyId);
+        },
+      };
   }
-}
-
-/** The id the Coverage link carries, which is the only place the UI shows it. */
-async function surveyIdOf(page: Page): Promise<string> {
-  const href = await page.getByTestId('plot-coverage').getAttribute('href');
-  const id = new URL(href ?? '', 'https://trellis.invalid').searchParams.get('survey');
-  if (!id) {
-    throw new Error('the survey detail no longer links its coverage by id');
-  }
-  return id;
 }
 
 /** Starts the selected survey walking and waits until it has stored points. */
@@ -310,6 +331,9 @@ async function discard(page: Page, name: string) {
   await expect(page.getByTestId('survey-detail')).toHaveCount(0);
 }
 
+// The rail the owner approved on 2026-11-30: four destinations and no group
+// headers, because no group has two items. Import is an action on Surveys, so
+// it has no rail entry (handshake.spec.ts checks its old route is not a page).
 test('the rail lists exactly the pages this sweep covers', async ({ page }) => {
   await page.goto('/');
   const rail = page.getByTestId('sidebar');
@@ -320,13 +344,23 @@ test('the rail lists exactly the pages this sweep covers', async ({ page }) => {
     .locator('[data-testid^="nav-"]')
     .evaluateAll((items) => items.map((item) => item.getAttribute('data-testid') ?? ''));
   expect(ids.map((id) => id.replace(/^nav-/, ''))).toEqual([...RAIL_PAGES]);
+  await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
+    'Surveys',
+    'Coverage',
+    'Live scan',
+    'Reports',
+  ]);
+  for (const retired of ['Capture', 'Analysis', 'Deliver']) {
+    await expect(rail.getByText(retired, { exact: true })).toHaveCount(0);
+  }
 });
 
 for (const state of ['idle', 'walking'] as const) {
   test.describe(`with the survey ${state}`, () => {
     for (const railPage of RAIL_PAGES) {
       test(`every control on ${railPage} works`, async ({ page }) => {
-        test.setTimeout(3 * 60_000);
+        // The walk's setup waits up to 30 s for its first three points.
+        test.setTimeout(90_000);
         const name = uniqueName(`Sweep ${railPage} ${state}`);
         await createSurvey(page, name);
         const surveyId = await surveyIdOf(page);
@@ -335,10 +369,6 @@ for (const state of ['idle', 'walking'] as const) {
             await startWalking(page);
           }
           const watch = guard(page);
-          if (state === 'idle') {
-            // Coverage, reached directly or through Plot coverage.
-            watch.allow(UNWALKED_FLOOR);
-          }
           await crawl(page, targetFor(railPage, name, surveyId));
           if (state === 'walking') {
             // The crawl must not have stopped the walk it was meant to run inside.

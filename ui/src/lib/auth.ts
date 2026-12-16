@@ -4,6 +4,7 @@ import {
   responseToApiError,
   toApiError,
 } from '@mustardseednetworks/auth-ui/errors';
+import { type HostStep, isHostStep } from '@mustardseednetworks/auth-ui/hoststep';
 
 /**
  * The operator's session with trellisd.
@@ -36,16 +37,16 @@ const RECOVER_URL = '/auth/recover';
 export type Session =
   | {
       state: 'unclaimed';
-      /** The file on the daemon's host that holds the setup code. Never the code. */
-      setupCodePath: string;
+      /** How to read the setup code on the daemon's host. Never the code; null if the daemon named none. */
+      setupCode: HostStep | null;
       setupCodeExpiresAt: string;
     }
   | {
       state: 'anonymous';
-      /** The file the operator creates on the host to ask for a recovery token. */
-      recoveryTriggerPath: string;
-      /** Where the daemon then writes the token. */
-      recoveryTokenPath: string;
+      /** How to create the file that asks the host for a recovery token. */
+      recoveryTrigger: HostStep | null;
+      /** How to read the token the daemon then writes. */
+      recoveryToken: HostStep | null;
     }
   | { state: 'authenticated'; username: string };
 
@@ -66,10 +67,10 @@ interface SessionResponse {
   authenticated?: boolean;
   username?: string;
   csrfToken?: string;
-  setupCodePath?: string;
+  setupCode?: unknown;
   setupCodeExpiresAt?: string;
-  recoveryTriggerPath?: string;
-  recoveryTokenPath?: string;
+  recoveryTrigger?: unknown;
+  recoveryToken?: unknown;
 }
 
 /**
@@ -115,7 +116,7 @@ function toSession(body: SessionResponse): Session {
   if (!body.claimed) {
     return {
       state: 'unclaimed',
-      setupCodePath: body.setupCodePath ?? '',
+      setupCode: hostStep(body.setupCode),
       setupCodeExpiresAt: body.setupCodeExpiresAt ?? '',
     };
   }
@@ -124,9 +125,13 @@ function toSession(body: SessionResponse): Session {
   }
   return {
     state: 'anonymous',
-    recoveryTriggerPath: body.recoveryTriggerPath ?? '',
-    recoveryTokenPath: body.recoveryTokenPath ?? '',
+    recoveryTrigger: hostStep(body.recoveryTrigger),
+    recoveryToken: hostStep(body.recoveryToken),
   };
+}
+
+function hostStep(value: unknown): HostStep | null {
+  return isHostStep(value) ? value : null;
 }
 
 /**

@@ -156,6 +156,15 @@
     "selectAll": "Select all rows",
     "selectRow": "Select row"
   },
+  "trustCertificate": {
+    "downloadCrt": "Download certificate (.crt)",
+    "downloadMacos": "Download for macOS",
+    "stepsLinux": "Linux: import trellis.crt as a trusted authority in your browser's certificate settings, then reload this page.",
+    "stepsMacos": "macOS: open the downloaded profile, approve it in System Settings > General > Device Management (Profiles), then reload this page.",
+    "stepsWindows": "Windows: open trellis.crt, choose Install Certificate > Local Machine > Trusted Root Certification Authorities, then reload this page.",
+    "title": "Trust this certificate",
+    "what": "Install Trellis's certificate on the computer you browse from, so the browser stops warning that the connection is not private. Nothing runs on the Trellis computer."
+  },
   "values": {
     "none": "None",
     "present": "Present"
