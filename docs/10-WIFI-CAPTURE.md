@@ -173,11 +173,16 @@ acceptable —
 
 ```bash
 sudo setcap cap_net_admin+ep /usr/bin/trellisd
+# monitor mode also opens a raw packet socket:
+sudo setcap cap_net_admin,cap_net_raw+ep /usr/bin/trellisd
 ```
 
 — and without it Trellis still imports, analyses and reports; it just cannot
-trigger a sweep. Running `trellisd` under `sudo` is the other way, at the cost
-of writing surveys into root's data directory.
+trigger a sweep. Choosing an adapter in Settings that the process lacks the
+capability for is refused with the line for the running binary's own path;
+restart Trellis after running it, since a file capability applies at exec.
+Running `trellisd` under `sudo` is the other way, at the cost of writing
+surveys into root's data directory.
 
 **One implementation note that cost real time.** The scan-complete notification
 must be received on a _second_ netlink socket. Multicast notifications carry
@@ -241,8 +246,9 @@ Retry rates and airtime are **not obtainable** from any Tier 1 API on any
 platform. They require monitor mode.
 
 Monitor-mode _acquisition_ has landed on **Linux** (2.4 GHz). It is opt-in:
-set `TRELLIS_CAPTURE_MODE=monitor`, and leave it unset for the OS scan that
-remains the default. What it buys is control of time and channel — the radio
+choose the adapter's monitor mode in Settings > Daemon > Wi-Fi adapter, which
+asks for the administrator's password once and applies without a restart
+(ADR-0014). The OS scan remains the default. What it buys is control of time and channel — the radio
 dwells on one channel for a known interval, so every reading is attributable
 to a channel and a moment, where an OS scan returns a merged cache on the
 driver's own schedule. What it costs is the association: monitor mode takes
@@ -263,8 +269,9 @@ to come from the AP's own BSS Load element in both modes.
   on the adapter's PHY via nl80211, the 2.4 GHz channel plan is read from the
   kernel's own band list (so the regulatory domain is already applied), and
   frames are read from an `AF_PACKET` socket and decoded from radiotap.
-  Requires `CAP_NET_ADMIN`. 5 and 6 GHz wait on hardware: the only adapter
-  with proven monitor mode is 2.4 GHz-only (#11).
+  Requires `CAP_NET_ADMIN` and `CAP_NET_RAW`; choosing monitor mode without
+  them is refused with the exact `setcap` command. 5 and 6 GHz wait on
+  hardware: the only adapter with proven monitor mode is 2.4 GHz-only (#11).
 - **Windows:** not attempted. Native Wifi exposes no monitor mode through the
   documented API, so it would mean shipping Npcap — a packaging decision, not
   a port.
@@ -309,8 +316,8 @@ is linked into `trellisd` today rather than split out.
   from the last, so the stored points are measurements rather than repeats — an
   earlier version stored 94 points holding two distinct readings. Not a fast
   continuous walk on either platform, and slower on macOS than on Linux.
-- Monitor-mode acquisition: **Linux only, 2.4 GHz only**, opt-in via
-  `TRELLIS_CAPTURE_MODE=monitor`. Validated against the OS scan on the same
+- Monitor-mode acquisition: **Linux only, 2.4 GHz only**, opt-in from
+  Settings (ADR-0014). Validated against the OS scan on the same
   adapter in the same minute — both reported the same 11 BSSs, with no
   disagreement in either direction. macOS cannot do it at all; Windows would
   need Npcap.

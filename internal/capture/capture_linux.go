@@ -29,7 +29,11 @@ import (
 // stale by an unknown amount and empty on a host where nothing else scans, so a
 // survey built from it would record measurements that were never taken at the
 // point they are attributed to.
-type nl80211Scanner struct{}
+type nl80211Scanner struct {
+	// name is the interface selected, or empty for the first station the
+	// kernel reports.
+	name string
+}
 
 // nl80211 generic-netlink family and the multicast group that announces a
 // finished scan.
@@ -80,19 +84,20 @@ const scanTimeout = 20 * time.Second
 // carry fractions in an integer.
 const mBmPerDBm = 100
 
-// New returns the host's capture backend, failing if this kernel has no
-// nl80211 or the host has no wireless interface to survey from.
-func New() (Scanner, error) {
+// New returns the OS-scan backend on the named interface, or on the first
+// station interface when name is empty, failing if this kernel has no nl80211
+// or the host has no such interface.
+func New(name string) (Scanner, error) {
 	conn, family, err := dial()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
 
-	if _, _, err := wirelessInterface(conn, family); err != nil {
+	if _, err := wirelessInterface(conn, family, name); err != nil {
 		return nil, err
 	}
-	return nl80211Scanner{}, nil
+	return nl80211Scanner{name: name}, nil
 }
 
 // Authorize has nothing to ask for: Linux gates scanning on CAP_NET_ADMIN,
@@ -105,7 +110,7 @@ func Authorize() error { return nil }
 // The interface is resolved on every scan rather than cached at construction,
 // so a USB adapter plugged in after trellisd started is picked up without a
 // restart — which is how survey adapters are actually used.
-func (nl80211Scanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s nl80211Scanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -116,15 +121,15 @@ func (nl80211Scanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
 	}
 	defer func() { _ = conn.Close() }()
 
-	ifIndex, ifName, err := wirelessInterface(conn, family)
+	iface, err := wirelessInterface(conn, family, s.name)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := triggerScan(ctx, conn, family, ifIndex, ifName); err != nil {
+	if err := triggerScan(ctx, conn, family, iface.index, iface.name); err != nil {
 		return nil, err
 	}
-	return scanResults(conn, family, ifIndex)
+	return scanResults(conn, family, iface.index)
 }
 
 // dial opens generic netlink and resolves the nl80211 family.
@@ -147,27 +152,36 @@ func dial() (*genetlink.Conn, genetlink.Family, error) {
 	return conn, family, nil
 }
 
-// wirelessInterface returns the first station-mode interface the kernel
-// reports, which is the one a survey walks with.
-func wirelessInterface(conn *genetlink.Conn, family genetlink.Family) (uint32, string, error) {
+// station is one station-mode interface the kernel reports, with the PHY it
+// lives on: a monitor interface has to be created on the same PHY, since that
+// is the radio.
+type station struct {
+	index uint32
+	name  string
+	wiphy uint32
+}
+
+// stations lists the station-mode interfaces in the order the kernel reports
+// them. The first is the one Trellis surveys with when no adapter is selected.
+func stations(conn *genetlink.Conn, family genetlink.Family) ([]station, error) {
 	msgs, err := conn.Execute(
 		genetlink.Message{Header: genetlink.Header{Command: nl80211CmdGetInterface, Version: family.Version}},
 		family.ID,
 		netlink.Request|netlink.Dump,
 	)
 	if err != nil {
-		return 0, "", fmt.Errorf("capture: list wireless interfaces: %w", err)
+		return nil, fmt.Errorf("capture: list wireless interfaces: %w", err)
 	}
 
+	var found []station
 	for _, msg := range msgs {
 		ad, err := netlink.NewAttributeDecoder(msg.Data)
 		if err != nil {
-			return 0, "", fmt.Errorf("capture: decode interface: %w", err)
+			return nil, fmt.Errorf("capture: decode interface: %w", err)
 		}
 
 		var (
-			index  uint32
-			name   string
+			s      station
 			ifType uint32
 			// Absent NL80211_ATTR_IFTYPE is treated as a station rather than
 			// skipped: some drivers omit it, and refusing those would report
@@ -177,22 +191,72 @@ func wirelessInterface(conn *genetlink.Conn, family genetlink.Family) (uint32, s
 		for ad.Next() {
 			switch ad.Type() {
 			case nl80211AttrIfindex:
-				index = ad.Uint32()
+				s.index = ad.Uint32()
 			case nl80211AttrIfname:
-				name = ad.String()
+				s.name = ad.String()
 			case nl80211AttrIftype:
 				ifType, haveType = ad.Uint32(), true
+			case nl80211AttrWiphy:
+				s.wiphy = ad.Uint32()
 			}
 		}
 		if err := ad.Err(); err != nil {
-			return 0, "", fmt.Errorf("capture: decode interface: %w", err)
+			return nil, fmt.Errorf("capture: decode interface: %w", err)
 		}
 
-		if index != 0 && (!haveType || ifType == nl80211IftypeStation) {
-			return index, name, nil
+		if s.index != 0 && (!haveType || ifType == nl80211IftypeStation) {
+			found = append(found, s)
 		}
 	}
-	return 0, "", ErrNoInterface
+	return found, nil
+}
+
+// wirelessInterface returns the station interface named name, or the first one
+// the kernel reports when name is empty.
+func wirelessInterface(conn *genetlink.Conn, family genetlink.Family, name string) (station, error) {
+	found, err := stations(conn, family)
+	if err != nil {
+		return station{}, err
+	}
+	for _, s := range found {
+		if name == "" || s.name == name {
+			return s, nil
+		}
+	}
+	if name != "" {
+		return station{}, fmt.Errorf("%w: %s is not a Wi-Fi station interface", ErrNoInterface, name)
+	}
+	return station{}, ErrNoInterface
+}
+
+// Adapters lists the host's Wi-Fi station interfaces. Each can be read in
+// either mode; whether its driver really has a monitor mode is learned on the
+// first sweep, since nl80211 only says so per PHY and brcmfmac, among others,
+// advertises none.
+func Adapters() ([]Adapter, error) {
+	conn, family, err := dial()
+	if errors.Is(err, ErrNoInterface) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = conn.Close() }()
+
+	found, err := stations(conn, family)
+	if err != nil {
+		return nil, err
+	}
+	adapters := make([]Adapter, 0, len(found))
+	for i, s := range found {
+		adapters = append(adapters, Adapter{
+			Name:         s.name,
+			Label:        s.name,
+			AutoDetected: i == 0,
+			Modes:        []Mode{ModeScan, ModeMonitor},
+		})
+	}
+	return adapters, nil
 }
 
 // triggerScan asks the kernel to sweep every supported channel and waits for it

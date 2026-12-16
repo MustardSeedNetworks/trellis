@@ -69,19 +69,18 @@ func TestServiceEnvironment(t *testing.T) {
 		{
 			name: "settings are copied in a fixed order",
 			env: map[string]string{
-				envTLSKey: "k.pem", envTLSCert: "c.pem", captureModeEnv: "monitor", envAddr: "127.0.0.1:9000",
+				envTLSKey: "k.pem", envTLSCert: "c.pem", envAddr: "127.0.0.1:9000",
 			},
 			want: []string{
 				defaultData,
 				envAddr + "=127.0.0.1:9000",
-				captureModeEnv + "=monitor",
 				envTLSCert + "=c.pem",
 				envTLSKey + "=k.pem",
 			},
 		},
 		{
 			name: "unrelated variables are ignored",
-			env:  map[string]string{"PATH": "x", "TRELLIS_UNKNOWN": "y"},
+			env:  map[string]string{"PATH": "x", "TRELLIS_UNKNOWN": "y", "TRELLIS_CAPTURE_MODE": "monitor"},
 			want: []string{defaultData},
 		},
 	}

@@ -15,9 +15,12 @@ package capture
 // builds set CGO_ENABLED=1 for darwin (.goreleaser.yml); this constraint exists
 // so `CGO_ENABLED=0 go build ./...` still compiles the tree, which is how CI
 // proves cgo stays confined to this package (docs/07-RISKS R5).
-func New() (Scanner, error) {
+func New(string) (Scanner, error) {
 	return nil, ErrUnsupported
 }
+
+// Adapters lists none: this build has no backend to read one with.
+func Adapters() ([]Adapter, error) { return nil, nil }
 
 // Authorize has nothing to ask for: without a backend there is no radio to
 // read, and [New] already reports that.

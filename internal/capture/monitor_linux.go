@@ -76,28 +76,33 @@ const monitorFrameBuffer = 4096
 // The cost is the radio: monitor mode takes the adapter away from its
 // association, so this backend cannot run during an active (throughput)
 // survey and is wrong for a host whose only radio is also its uplink.
-type monitorScanner struct{}
+type monitorScanner struct {
+	// name is the interface selected, or empty for the first station the
+	// kernel reports.
+	name string
+}
 
-// NewMonitor returns a monitor-mode scanner.
+// NewMonitor returns a monitor-mode scanner on the named interface, or on the
+// first station interface when name is empty.
 //
 // It reports [ErrUnsupported] when the adapter's driver has no monitor mode —
 // which is not exotic: brcmfmac, the driver behind a great many built-in
 // adapters, offers none at all.
-func NewMonitor() (Scanner, error) {
+func NewMonitor(name string) (Scanner, error) {
 	conn, family, err := dial()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
 
-	if _, _, _, err := managedInterface(conn, family); err != nil {
+	if _, err := wirelessInterface(conn, family, name); err != nil {
 		return nil, err
 	}
-	return monitorScanner{}, nil
+	return monitorScanner{name: name}, nil
 }
 
 // Scan implements [Scanner] with one full sweep of the 2.4 GHz channel plan.
-func (monitorScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s monitorScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -108,10 +113,11 @@ func (monitorScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
 	}
 	defer func() { _ = conn.Close() }()
 
-	_, managedName, wiphy, err := managedInterface(conn, family)
+	managed, err := wirelessInterface(conn, family, s.name)
 	if err != nil {
 		return nil, err
 	}
+	managedName, wiphy := managed.name, managed.wiphy
 
 	// Recover from a run that was killed before it could clean up.
 	//
@@ -309,47 +315,6 @@ func networkFromFrame(frame []byte, seen time.Time) (wifi.ScannedNetwork, bool) 
 		LastSeen:           seen,
 		ChannelUtilization: utilization,
 	}, true
-}
-
-// managedInterface returns the station interface a survey walks with, along
-// with the PHY it lives on — the monitor interface has to be created on the
-// same PHY, since that is the radio.
-func managedInterface(
-	conn *genetlink.Conn, family genetlink.Family,
-) (uint32, string, uint32, error) {
-	index, name, err := wirelessInterface(conn, family)
-	if err != nil {
-		return 0, "", 0, err
-	}
-
-	msgs, err := conn.Execute(
-		genetlink.Message{Header: genetlink.Header{Command: nl80211CmdGetInterface, Version: family.Version}},
-		family.ID,
-		netlink.Request|netlink.Dump,
-	)
-	if err != nil {
-		return 0, "", 0, fmt.Errorf("capture: list wireless interfaces: %w", err)
-	}
-
-	for _, msg := range msgs {
-		ad, decErr := netlink.NewAttributeDecoder(msg.Data)
-		if decErr != nil {
-			return 0, "", 0, fmt.Errorf("capture: decode interface: %w", decErr)
-		}
-		var thisIndex, wiphy uint32
-		for ad.Next() {
-			switch ad.Type() {
-			case nl80211AttrIfindex:
-				thisIndex = ad.Uint32()
-			case nl80211AttrWiphy:
-				wiphy = ad.Uint32()
-			}
-		}
-		if thisIndex == index {
-			return index, name, wiphy, nil
-		}
-	}
-	return 0, "", 0, ErrNoInterface
 }
 
 // addMonitorInterface creates the monitor interface on the adapter's PHY.

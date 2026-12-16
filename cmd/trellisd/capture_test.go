@@ -9,7 +9,10 @@ package main
 import (
 	"context"
 	"errors"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
@@ -104,5 +107,73 @@ func TestManagerWithoutAScannerSaysSoOnItsOwn(t *testing.T) {
 	// itself is what answers — and it must not claim a radio it does not hold.
 	if got := capabilityOf(t, handlerForTest(t, nil)); got.GetAvailable() {
 		t.Error("a manager with no scanner reported an available radio")
+	}
+}
+
+// managerForTest is a survey store with no backend, and the API over it.
+func managerForTest(t *testing.T) (*survey.Manager, *api.SurveyServiceHandler) {
+	t.Helper()
+	mgr, err := survey.NewManager(t.TempDir(), nil, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	t.Cleanup(func() { _ = mgr.Close() })
+	return mgr, api.NewSurveyServiceHandler(mgr)
+}
+
+// Choosing another adapter checks the new radio: a backend that fails to open
+// is reported with its reason, and one that opens is scanned again.
+func TestReadinessFollowsTheAdapterInUse(t *testing.T) {
+	mgr, h := managerForTest(t)
+	r := &captureReadiness{ctx: t.Context(), radio: mgr, handler: h}
+	t.Cleanup(r.stop)
+
+	r.use(capture.ErrNoInterface)
+	if got := capabilityOf(t, h); got.GetAvailable() || got.GetReason() == "" {
+		t.Fatalf("a backend that did not open = %+v, want unavailable with its reason", got)
+	}
+
+	mgr.SetScanner(fixedScanner{err: capture.ErrPermission})
+	r.use(nil)
+	waitFor(t, "the new radio's readiness scan", func() bool {
+		return capabilityOf(t, h).GetRemedy() == capture.PermissionRemedy
+	})
+}
+
+// exclusiveRadio fails a sweep that starts while another is running, which is
+// what two monitor sweeps on one adapter amount to.
+type exclusiveRadio struct {
+	inFlight, overlaps, sweeps atomic.Int32
+}
+
+func (r *exclusiveRadio) Scan(context.Context) ([]wifi.ScannedNetwork, error) {
+	if r.inFlight.Add(1) > 1 {
+		r.overlaps.Add(1)
+	}
+	defer r.inFlight.Add(-1)
+	r.sweeps.Add(1)
+	time.Sleep(20 * time.Millisecond)
+	return []wifi.ScannedNetwork{{SSID: "lab", BSSID: "aa:bb:cc:00:00:01"}}, nil
+}
+
+// The readiness scan of a newly chosen adapter waits its turn behind a walk
+// or the live view rather than sweeping beside them.
+func TestReadinessTakesItsTurnAtTheRadio(t *testing.T) {
+	mgr, h := managerForTest(t)
+	radio := &exclusiveRadio{}
+	mgr.SetScanner(radio)
+	r := &captureReadiness{ctx: t.Context(), radio: mgr, handler: h}
+	t.Cleanup(r.stop)
+
+	const liveScans = 4
+	var wg sync.WaitGroup
+	r.use(nil)
+	for range liveScans {
+		wg.Go(func() { _, _ = mgr.Scan(t.Context()) })
+	}
+	wg.Wait()
+	waitFor(t, "the readiness scan", func() bool { return radio.sweeps.Load() == liveScans+1 })
+	if n := radio.overlaps.Load(); n != 0 {
+		t.Errorf("%d sweeps started while another was running", n)
 	}
 }

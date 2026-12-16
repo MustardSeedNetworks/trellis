@@ -18,11 +18,11 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
 	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
-	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
+	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
 )
 
 const (
@@ -143,17 +143,7 @@ func run(parent context.Context) error {
 	defer requestRestart(nil)
 	startedAt := buildinfo.StartedAt(runStart)
 
-	// Capture is linked in rather than run as a helper process (ADR-0006), and
-	// the survey engine consumes it directly rather than through an adapter:
-	// capture.Scanner and survey.Scanner are deliberately the same shape. A
-	// host with no backend still serves imported surveys, so a missing backend
-	// is reported and not fatal.
-	scanner, scannerErr := newScanner()
-	if scannerErr != nil {
-		slog.Warn("no Wi-Fi capture backend on this host; imported surveys only", "error", scannerErr)
-	}
-
-	manager, err := survey.NewManager(dataDir, scanner, nil, newThroughputMeter(), nil)
+	manager, err := survey.NewManager(dataDir, nil, nil, newThroughputMeter(), nil)
 	if err != nil {
 		return fmt.Errorf("open survey store %s: %w", dataDir, err)
 	}
@@ -163,24 +153,23 @@ func run(parent context.Context) error {
 	}
 	slog.Info("loaded surveys", "count", len(manager.ListSurveys()), "data_dir", dataDir)
 
-	// What this host can measure, said once here from what building the
-	// scanner reported, and again by the readiness scan below when it learns
-	// something the constructor could not — a permission the OS has not
-	// granted, for instance.
+	// Capture is linked in rather than run as a helper process (ADR-0006).
+	// The adapter it reads is the operator's choice and changes without a
+	// restart (ADR-0014): each choice swaps the survey engine's backend and
+	// checks the new radio, saying once what this host can measure and again
+	// when the readiness scan learns something opening it could not — a
+	// permission the OS has not granted, for instance. A host with no backend
+	// still serves imported surveys, so a missing backend is reported and not
+	// fatal.
 	surveyHandler := api.NewSurveyServiceHandler(manager)
-	var readiness *supervise.Group
-	if scannerErr != nil {
-		surveyHandler.SetCaptureCapability(api.CaptureCapability{Reason: scannerErr.Error()})
-	} else {
-		readiness = superviseCaptureReadiness(ctx, scanner, surveyHandler)
-		defer func() {
-			stopCtx, cancel := context.WithTimeout(context.Background(), readinessStopGrace)
-			defer cancel()
-			if err := readiness.Stop(stopCtx); err != nil {
-				slog.Debug("readiness scan outlived its stop grace", "error", err)
-			}
-		}()
-	}
+	readiness := &captureReadiness{ctx: ctx, radio: manager, handler: surveyHandler}
+	defer readiness.stop()
+	adapters := captureadapter.NewController(captureadapter.Open(dataDir), captureHost(),
+		func(scanner survey.Scanner, err error) {
+			manager.SetScanner(scanner)
+			readiness.use(err)
+		})
+	adapters.Start()
 
 	// Every RPC is authenticated and CSRF-checked, loopback included: there
 	// is no default credential and no unauthenticated mode (ADR-0012). An
@@ -211,13 +200,12 @@ func run(parent context.Context) error {
 		return err
 	}
 	daemonHandler := api.NewDaemonServiceHandler(api.DaemonConfig{
-		ListenAddr:  boundAddr,
-		DataDir:     dataDir,
-		CaptureMode: captureModeName(scannerErr),
-		LogFile:     logFile,
-		StartedAt:   startedAt,
-		Restart:     func() { requestRestart(reexec.ErrRestart) },
-	})
+		ListenAddr: boundAddr,
+		DataDir:    dataDir,
+		LogFile:    logFile,
+		StartedAt:  startedAt,
+		Restart:    func() { requestRestart(reexec.ErrRestart) },
+	}, adapters)
 	certPath := servedCertPath(dataDir)
 	tlsFingerprint, err := servedFingerprint(certPath)
 	if err != nil {

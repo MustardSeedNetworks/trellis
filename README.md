@@ -12,8 +12,9 @@ Wi-Fi analysis; Trellis owns survey/planning** (decided 2026-09-03, superseding 
 > survey engine migrated from Seed (`core/survey`, ~92% covered), the survey Connect/gRPC
 > API (`proto/trellis/survey/v1`), a four-page UI (Surveys, Coverage, Live scan, Reports; Import is an action on Surveys)
 > wired to the live measured-survey workflow, and per-OS scan capture (macOS CoreWLAN,
-> Linux nl80211, Windows Native WiFi — passive/active scan on all three, plus opt-in
-> monitor-mode acquisition on Linux 2.4 GHz only; see `docs/10-WIFI-CAPTURE.md`).
+> Linux nl80211, Windows Native WiFi — passive/active scan on all three, plus
+> monitor-mode acquisition on Linux 2.4 GHz only, opted into from Settings; see
+> `docs/10-WIFI-CAPTURE.md`).
 > **Does not exist:** the predictive C++/GPU RF engine — Gate G1 ran 2026-09-07 and
 > failed its original thresholds, and the owner re-scoped it on 2026-09-08 to 10 dB mean
 > error against the Link-Live oracle, which the corrected run of 2026-10-15 passes
@@ -111,8 +112,8 @@ sc config Trellis start= auto  # optional: start with Windows
 The service serves imported surveys and reports but **cannot scan Wi-Fi**:
 Windows gates WLAN scanning on a per-user Location grant in an interactive
 session, which a service never has (#152). To survey with a live adapter, run
-`trellisd.exe` from your own session. `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`,
-`TRELLIS_CAPTURE_MODE` and `TRELLIS_TLS_*` set in the shell that runs
+`trellisd.exe` from your own session. `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`
+and `TRELLIS_TLS_*` set in the shell that runs
 `trellisd service install` are copied into the service; none of them is a
 secret, since a service's environment is readable by every local user. A
 routable `TRELLIS_ADDR` is refused at install: a fresh service is unclaimed,

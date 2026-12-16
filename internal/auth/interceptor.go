@@ -58,9 +58,18 @@ func (g *Gate) Interceptor(hostActions ...string) connect.ServerInterceptor {
 					return err
 				}
 			}
-			return next(ctx, spec, stream)
+			return next(context.WithValue(ctx, usernameKey{}, claims.Username), spec, stream)
 		}
 	}
+}
+
+type usernameKey struct{}
+
+// Username is the signed-in operator an RPC is served for, for the audit
+// line a handler writes; empty outside the interceptor.
+func Username(ctx context.Context) string {
+	name, _ := ctx.Value(usernameKey{}).(string)
+	return name
 }
 
 // refusal maps an authentication failure to the operator's error, without

@@ -17,7 +17,238 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file trellis/daemon/v1/daemon.proto.
  */
 export const file_trellis_daemon_v1_daemon: GenFile = /*@__PURE__*/
-  fileDesc("Ch50cmVsbGlzL2RhZW1vbi92MS9kYWVtb24ucHJvdG8SEXRyZWxsaXMuZGFlbW9uLnYxIhYKFFJlc3RhcnREYWVtb25SZXF1ZXN0IisKFVJlc3RhcnREYWVtb25SZXNwb25zZRISCgpzdGFydGVkX2F0GAEgASgJIhIKEEdldENvbmZpZ1JlcXVlc3QiigEKEUdldENvbmZpZ1Jlc3BvbnNlEhMKC2xpc3Rlbl9hZGRyGAEgASgJEhAKCGRhdGFfZGlyGAIgASgJEhQKDGNhcHR1cmVfbW9kZRgDIAEoCRIQCghsb2dfZmlsZRgGIAEoCUoECAQQBUoECAUQBlILdGxzX2VuYWJsZWRSDWF1dGhfcmVxdWlyZWQyywEKDURhZW1vblNlcnZpY2USVgoJR2V0Q29uZmlnEiMudHJlbGxpcy5kYWVtb24udjEuR2V0Q29uZmlnUmVxdWVzdBokLnRyZWxsaXMuZGFlbW9uLnYxLkdldENvbmZpZ1Jlc3BvbnNlEmIKDVJlc3RhcnREYWVtb24SJy50cmVsbGlzLmRhZW1vbi52MS5SZXN0YXJ0RGFlbW9uUmVxdWVzdBooLnRyZWxsaXMuZGFlbW9uLnYxLlJlc3RhcnREYWVtb25SZXNwb25zZUJHWkVnaXRodWIuY29tL011c3RhcmRTZWVkTmV0d29ya3MvdHJlbGxpcy9nZW4vdHJlbGxpcy9kYWVtb24vdjE7ZGFlbW9udjFiBnByb3RvMw");
+  fileDesc("Ch50cmVsbGlzL2RhZW1vbi92MS9kYWVtb24ucHJvdG8SEXRyZWxsaXMuZGFlbW9uLnYxIhwKGkxpc3RDYXB0dXJlQWRhcHRlcnNSZXF1ZXN0IlIKG0xpc3RDYXB0dXJlQWRhcHRlcnNSZXNwb25zZRIzCghhZGFwdGVycxgBIAMoCzIhLnRyZWxsaXMuZGFlbW9uLnYxLkNhcHR1cmVBZGFwdGVyIpYBCg5DYXB0dXJlQWRhcHRlchIMCgRuYW1lGAEgASgJEg0KBWxhYmVsGAIgASgJEhUKDWF1dG9fZGV0ZWN0ZWQYAyABKAgSNAoFbW9kZXMYBCADKAsyJS50cmVsbGlzLmRhZW1vbi52MS5DYXB0dXJlQWRhcHRlck1vZGUSGgoSdW5zdXBwb3J0ZWRfcmVhc29uGAUgASgJIl4KEkNhcHR1cmVBZGFwdGVyTW9kZRIMCgRtb2RlGAEgASgJEhAKCGFwcHJvdmVkGAIgASgIEhYKDm5lZWRzX2FwcHJvdmFsGAMgASgIEhAKCHNlbGVjdGVkGAQgASgIIjkKG1NlbGVjdENhcHR1cmVBZGFwdGVyUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBG1vZGUYAiABKAkiOgocQXBwcm92ZUNhcHR1cmVBZGFwdGVyUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBG1vZGUYAiABKAkiagodQXBwcm92ZUNhcHR1cmVBZGFwdGVyUmVzcG9uc2USMwoIYWRhcHRlcnMYASADKAsyIS50cmVsbGlzLmRhZW1vbi52MS5DYXB0dXJlQWRhcHRlchIUCgxjYXB0dXJlX21vZGUYAiABKAkiaQocU2VsZWN0Q2FwdHVyZUFkYXB0ZXJSZXNwb25zZRIzCghhZGFwdGVycxgBIAMoCzIhLnRyZWxsaXMuZGFlbW9uLnYxLkNhcHR1cmVBZGFwdGVyEhQKDGNhcHR1cmVfbW9kZRgCIAEoCSIWChRSZXN0YXJ0RGFlbW9uUmVxdWVzdCIrChVSZXN0YXJ0RGFlbW9uUmVzcG9uc2USEgoKc3RhcnRlZF9hdBgBIAEoCSISChBHZXRDb25maWdSZXF1ZXN0IooBChFHZXRDb25maWdSZXNwb25zZRITCgtsaXN0ZW5fYWRkchgBIAEoCRIQCghkYXRhX2RpchgCIAEoCRIUCgxjYXB0dXJlX21vZGUYAyABKAkSEAoIbG9nX2ZpbGUYBiABKAlKBAgEEAVKBAgFEAZSC3Rsc19lbmFibGVkUg1hdXRoX3JlcXVpcmVkMrYECg1EYWVtb25TZXJ2aWNlElYKCUdldENvbmZpZxIjLnRyZWxsaXMuZGFlbW9uLnYxLkdldENvbmZpZ1JlcXVlc3QaJC50cmVsbGlzLmRhZW1vbi52MS5HZXRDb25maWdSZXNwb25zZRJiCg1SZXN0YXJ0RGFlbW9uEicudHJlbGxpcy5kYWVtb24udjEuUmVzdGFydERhZW1vblJlcXVlc3QaKC50cmVsbGlzLmRhZW1vbi52MS5SZXN0YXJ0RGFlbW9uUmVzcG9uc2USdAoTTGlzdENhcHR1cmVBZGFwdGVycxItLnRyZWxsaXMuZGFlbW9uLnYxLkxpc3RDYXB0dXJlQWRhcHRlcnNSZXF1ZXN0Gi4udHJlbGxpcy5kYWVtb24udjEuTGlzdENhcHR1cmVBZGFwdGVyc1Jlc3BvbnNlEncKFFNlbGVjdENhcHR1cmVBZGFwdGVyEi4udHJlbGxpcy5kYWVtb24udjEuU2VsZWN0Q2FwdHVyZUFkYXB0ZXJSZXF1ZXN0Gi8udHJlbGxpcy5kYWVtb24udjEuU2VsZWN0Q2FwdHVyZUFkYXB0ZXJSZXNwb25zZRJ6ChVBcHByb3ZlQ2FwdHVyZUFkYXB0ZXISLy50cmVsbGlzLmRhZW1vbi52MS5BcHByb3ZlQ2FwdHVyZUFkYXB0ZXJSZXF1ZXN0GjAudHJlbGxpcy5kYWVtb24udjEuQXBwcm92ZUNhcHR1cmVBZGFwdGVyUmVzcG9uc2VCR1pFZ2l0aHViLmNvbS9NdXN0YXJkU2VlZE5ldHdvcmtzL3RyZWxsaXMvZ2VuL3RyZWxsaXMvZGFlbW9uL3YxO2RhZW1vbnYxYgZwcm90bzM");
+
+/**
+ * @generated from message trellis.daemon.v1.ListCaptureAdaptersRequest
+ */
+export type ListCaptureAdaptersRequest = Message<"trellis.daemon.v1.ListCaptureAdaptersRequest"> & {
+};
+
+/**
+ * Describes the message trellis.daemon.v1.ListCaptureAdaptersRequest.
+ * Use `create(ListCaptureAdaptersRequestSchema)` to create a new message.
+ */
+export const ListCaptureAdaptersRequestSchema: GenMessage<ListCaptureAdaptersRequest> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 0);
+
+/**
+ * @generated from message trellis.daemon.v1.ListCaptureAdaptersResponse
+ */
+export type ListCaptureAdaptersResponse = Message<"trellis.daemon.v1.ListCaptureAdaptersResponse"> & {
+  /**
+   * @generated from field: repeated trellis.daemon.v1.CaptureAdapter adapters = 1;
+   */
+  adapters: CaptureAdapter[];
+};
+
+/**
+ * Describes the message trellis.daemon.v1.ListCaptureAdaptersResponse.
+ * Use `create(ListCaptureAdaptersResponseSchema)` to create a new message.
+ */
+export const ListCaptureAdaptersResponseSchema: GenMessage<ListCaptureAdaptersResponse> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 1);
+
+/**
+ * CaptureAdapter is one Wi-Fi adapter on the host.
+ *
+ * @generated from message trellis.daemon.v1.CaptureAdapter
+ */
+export type CaptureAdapter = Message<"trellis.daemon.v1.CaptureAdapter"> & {
+  /**
+   * name is what SelectCaptureAdapter takes: the interface name, or the
+   * interface GUID on Windows.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * label is what an operator recognises it by: the name, or the adapter's
+   * description on Windows.
+   *
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * auto_detected marks the adapter Trellis surveys with when none is
+   * chosen; it needs no approval in scan mode.
+   *
+   * @generated from field: bool auto_detected = 3;
+   */
+  autoDetected: boolean;
+
+  /**
+   * modes are the modes this platform can read the adapter in. Monitor is
+   * offered on Linux only.
+   *
+   * @generated from field: repeated trellis.daemon.v1.CaptureAdapterMode modes = 4;
+   */
+  modes: CaptureAdapterMode[];
+
+  /**
+   * unsupported_reason says why modes is empty: on macOS, an adapter other
+   * than the default cannot scan.
+   *
+   * @generated from field: string unsupported_reason = 5;
+   */
+  unsupportedReason: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.CaptureAdapter.
+ * Use `create(CaptureAdapterSchema)` to create a new message.
+ */
+export const CaptureAdapterSchema: GenMessage<CaptureAdapter> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 2);
+
+/**
+ * CaptureAdapterMode is one way an adapter can be read.
+ *
+ * @generated from message trellis.daemon.v1.CaptureAdapterMode
+ */
+export type CaptureAdapterMode = Message<"trellis.daemon.v1.CaptureAdapterMode"> & {
+  /**
+   * mode is "scan" (OS scan) or "monitor" (monitor-mode capture).
+   *
+   * @generated from field: string mode = 1;
+   */
+  mode: string;
+
+  /**
+   * approved means the administrator's approval of this mode is recorded.
+   *
+   * @generated from field: bool approved = 2;
+   */
+  approved: boolean;
+
+  /**
+   * needs_approval means choosing it takes ApproveCaptureAdapter, which asks
+   * for the password; otherwise SelectCaptureAdapter switches to it.
+   *
+   * @generated from field: bool needs_approval = 3;
+   */
+  needsApproval: boolean;
+
+  /**
+   * selected means Trellis surveys with this adapter in this mode now.
+   *
+   * @generated from field: bool selected = 4;
+   */
+  selected: boolean;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.CaptureAdapterMode.
+ * Use `create(CaptureAdapterModeSchema)` to create a new message.
+ */
+export const CaptureAdapterModeSchema: GenMessage<CaptureAdapterMode> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 3);
+
+/**
+ * @generated from message trellis.daemon.v1.SelectCaptureAdapterRequest
+ */
+export type SelectCaptureAdapterRequest = Message<"trellis.daemon.v1.SelectCaptureAdapterRequest"> & {
+  /**
+   * name is a CaptureAdapter.name.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * mode is "scan" or "monitor".
+   *
+   * @generated from field: string mode = 2;
+   */
+  mode: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.SelectCaptureAdapterRequest.
+ * Use `create(SelectCaptureAdapterRequestSchema)` to create a new message.
+ */
+export const SelectCaptureAdapterRequestSchema: GenMessage<SelectCaptureAdapterRequest> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 4);
+
+/**
+ * @generated from message trellis.daemon.v1.ApproveCaptureAdapterRequest
+ */
+export type ApproveCaptureAdapterRequest = Message<"trellis.daemon.v1.ApproveCaptureAdapterRequest"> & {
+  /**
+   * name is a CaptureAdapter.name.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * mode is "scan" or "monitor".
+   *
+   * @generated from field: string mode = 2;
+   */
+  mode: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.ApproveCaptureAdapterRequest.
+ * Use `create(ApproveCaptureAdapterRequestSchema)` to create a new message.
+ */
+export const ApproveCaptureAdapterRequestSchema: GenMessage<ApproveCaptureAdapterRequest> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 5);
+
+/**
+ * @generated from message trellis.daemon.v1.ApproveCaptureAdapterResponse
+ */
+export type ApproveCaptureAdapterResponse = Message<"trellis.daemon.v1.ApproveCaptureAdapterResponse"> & {
+  /**
+   * adapters is the list after the change, as ListCaptureAdapters reports it.
+   *
+   * @generated from field: repeated trellis.daemon.v1.CaptureAdapter adapters = 1;
+   */
+  adapters: CaptureAdapter[];
+
+  /**
+   * capture_mode is the mode now running, as GetConfig reports it.
+   *
+   * @generated from field: string capture_mode = 2;
+   */
+  captureMode: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.ApproveCaptureAdapterResponse.
+ * Use `create(ApproveCaptureAdapterResponseSchema)` to create a new message.
+ */
+export const ApproveCaptureAdapterResponseSchema: GenMessage<ApproveCaptureAdapterResponse> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 6);
+
+/**
+ * @generated from message trellis.daemon.v1.SelectCaptureAdapterResponse
+ */
+export type SelectCaptureAdapterResponse = Message<"trellis.daemon.v1.SelectCaptureAdapterResponse"> & {
+  /**
+   * adapters is the list after the change, as ListCaptureAdapters reports it.
+   *
+   * @generated from field: repeated trellis.daemon.v1.CaptureAdapter adapters = 1;
+   */
+  adapters: CaptureAdapter[];
+
+  /**
+   * capture_mode is the mode now running, as GetConfig reports it.
+   *
+   * @generated from field: string capture_mode = 2;
+   */
+  captureMode: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.SelectCaptureAdapterResponse.
+ * Use `create(SelectCaptureAdapterResponseSchema)` to create a new message.
+ */
+export const SelectCaptureAdapterResponseSchema: GenMessage<SelectCaptureAdapterResponse> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 7);
 
 /**
  * @generated from message trellis.daemon.v1.RestartDaemonRequest
@@ -30,7 +261,7 @@ export type RestartDaemonRequest = Message<"trellis.daemon.v1.RestartDaemonReque
  * Use `create(RestartDaemonRequestSchema)` to create a new message.
  */
 export const RestartDaemonRequestSchema: GenMessage<RestartDaemonRequest> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 0);
+  messageDesc(file_trellis_daemon_v1_daemon, 8);
 
 /**
  * @generated from message trellis.daemon.v1.RestartDaemonResponse
@@ -50,7 +281,7 @@ export type RestartDaemonResponse = Message<"trellis.daemon.v1.RestartDaemonResp
  * Use `create(RestartDaemonResponseSchema)` to create a new message.
  */
 export const RestartDaemonResponseSchema: GenMessage<RestartDaemonResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 1);
+  messageDesc(file_trellis_daemon_v1_daemon, 9);
 
 /**
  * @generated from message trellis.daemon.v1.GetConfigRequest
@@ -63,7 +294,7 @@ export type GetConfigRequest = Message<"trellis.daemon.v1.GetConfigRequest"> & {
  * Use `create(GetConfigRequestSchema)` to create a new message.
  */
 export const GetConfigRequestSchema: GenMessage<GetConfigRequest> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 2);
+  messageDesc(file_trellis_daemon_v1_daemon, 10);
 
 /**
  * @generated from message trellis.daemon.v1.GetConfigResponse
@@ -85,7 +316,8 @@ export type GetConfigResponse = Message<"trellis.daemon.v1.GetConfigResponse"> &
   dataDir: string;
 
   /**
-   * capture_mode is "scan" (OS scan), "monitor" (monitor-mode capture), or
+   * capture_mode is the mode the survey engine reads the chosen adapter in
+   * now: "scan" (OS scan), "monitor" (monitor-mode capture), or
    * "unavailable" when this host has no capture backend.
    *
    * @generated from field: string capture_mode = 3;
@@ -105,7 +337,7 @@ export type GetConfigResponse = Message<"trellis.daemon.v1.GetConfigResponse"> &
  * Use `create(GetConfigResponseSchema)` to create a new message.
  */
 export const GetConfigResponseSchema: GenMessage<GetConfigResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 3);
+  messageDesc(file_trellis_daemon_v1_daemon, 11);
 
 /**
  * DaemonService describes the running daemon to its own UI.
@@ -136,6 +368,46 @@ export const DaemonService: GenService<{
     methodKind: "unary";
     input: typeof RestartDaemonRequestSchema;
     output: typeof RestartDaemonResponseSchema;
+  },
+  /**
+   * ListCaptureAdapters returns every Wi-Fi adapter on the host and, for
+   * each mode it can be read in, whether choosing it needs the
+   * administrator's approval and whether it is in use.
+   *
+   * @generated from rpc trellis.daemon.v1.DaemonService.ListCaptureAdapters
+   */
+  listCaptureAdapters: {
+    methodKind: "unary";
+    input: typeof ListCaptureAdaptersRequestSchema;
+    output: typeof ListCaptureAdaptersResponseSchema;
+  },
+  /**
+   * SelectCaptureAdapter surveys with one adapter in one mode from the next
+   * scan on, with no restart. It needs only a session, so it switches only
+   * to the auto-detected adapter in scan mode or to an adapter and mode the
+   * administrator has approved, and refuses anything else with
+   * interface_not_approved.
+   *
+   * @generated from rpc trellis.daemon.v1.DaemonService.SelectCaptureAdapter
+   */
+  selectCaptureAdapter: {
+    methodKind: "unary";
+    input: typeof SelectCaptureAdapterRequestSchema;
+    output: typeof SelectCaptureAdapterResponseSchema;
+  },
+  /**
+   * ApproveCaptureAdapter records the administrator's approval of an adapter
+   * in a mode (any adapter but the auto-detected one, and monitor mode on
+   * any adapter), kept in the data directory, then selects it as
+   * SelectCaptureAdapter does. It changes what the host's radio may do, so
+   * it needs a password step-up (X-Trellis-Step-Up) as well as a session.
+   *
+   * @generated from rpc trellis.daemon.v1.DaemonService.ApproveCaptureAdapter
+   */
+  approveCaptureAdapter: {
+    methodKind: "unary";
+    input: typeof ApproveCaptureAdapterRequestSchema;
+    output: typeof ApproveCaptureAdapterResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_trellis_daemon_v1_daemon, 0);

@@ -21,6 +21,102 @@ service DaemonService {
   // session ends with it. It changes the host, so it needs a password
   // step-up (X-Trellis-Step-Up) as well as a session.
   rpc RestartDaemon(RestartDaemonRequest) returns (RestartDaemonResponse);
+
+  // ListCaptureAdapters returns every Wi-Fi adapter on the host and, for
+  // each mode it can be read in, whether choosing it needs the
+  // administrator's approval and whether it is in use.
+  rpc ListCaptureAdapters(ListCaptureAdaptersRequest) returns (ListCaptureAdaptersResponse);
+
+  // SelectCaptureAdapter surveys with one adapter in one mode from the next
+  // scan on, with no restart. It needs only a session, so it switches only
+  // to the auto-detected adapter in scan mode or to an adapter and mode the
+  // administrator has approved, and refuses anything else with
+  // interface_not_approved.
+  rpc SelectCaptureAdapter(SelectCaptureAdapterRequest) returns (SelectCaptureAdapterResponse);
+
+  // ApproveCaptureAdapter records the administrator's approval of an adapter
+  // in a mode (any adapter but the auto-detected one, and monitor mode on
+  // any adapter), kept in the data directory, then selects it as
+  // SelectCaptureAdapter does. It changes what the host's radio may do, so
+  // it needs a password step-up (X-Trellis-Step-Up) as well as a session.
+  rpc ApproveCaptureAdapter(ApproveCaptureAdapterRequest) returns (ApproveCaptureAdapterResponse);
+}
+
+message ListCaptureAdaptersRequest {}
+
+message ListCaptureAdaptersResponse {
+  repeated CaptureAdapter adapters = 1;
+}
+
+// CaptureAdapter is one Wi-Fi adapter on the host.
+message CaptureAdapter {
+  // name is what SelectCaptureAdapter takes: the interface name, or the
+  // interface GUID on Windows.
+  string name = 1;
+
+  // label is what an operator recognises it by: the name, or the adapter's
+  // description on Windows.
+  string label = 2;
+
+  // auto_detected marks the adapter Trellis surveys with when none is
+  // chosen; it needs no approval in scan mode.
+  bool auto_detected = 3;
+
+  // modes are the modes this platform can read the adapter in. Monitor is
+  // offered on Linux only.
+  repeated CaptureAdapterMode modes = 4;
+
+  // unsupported_reason says why modes is empty: on macOS, an adapter other
+  // than the default cannot scan.
+  string unsupported_reason = 5;
+}
+
+// CaptureAdapterMode is one way an adapter can be read.
+message CaptureAdapterMode {
+  // mode is "scan" (OS scan) or "monitor" (monitor-mode capture).
+  string mode = 1;
+
+  // approved means the administrator's approval of this mode is recorded.
+  bool approved = 2;
+
+  // needs_approval means choosing it takes ApproveCaptureAdapter, which asks
+  // for the password; otherwise SelectCaptureAdapter switches to it.
+  bool needs_approval = 3;
+
+  // selected means Trellis surveys with this adapter in this mode now.
+  bool selected = 4;
+}
+
+message SelectCaptureAdapterRequest {
+  // name is a CaptureAdapter.name.
+  string name = 1;
+
+  // mode is "scan" or "monitor".
+  string mode = 2;
+}
+
+message ApproveCaptureAdapterRequest {
+  // name is a CaptureAdapter.name.
+  string name = 1;
+
+  // mode is "scan" or "monitor".
+  string mode = 2;
+}
+
+message ApproveCaptureAdapterResponse {
+  // adapters is the list after the change, as ListCaptureAdapters reports it.
+  repeated CaptureAdapter adapters = 1;
+
+  // capture_mode is the mode now running, as GetConfig reports it.
+  string capture_mode = 2;
+}
+
+message SelectCaptureAdapterResponse {
+  // adapters is the list after the change, as ListCaptureAdapters reports it.
+  repeated CaptureAdapter adapters = 1;
+
+  // capture_mode is the mode now running, as GetConfig reports it.
+  string capture_mode = 2;
 }
 
 message RestartDaemonRequest {}
@@ -41,7 +137,8 @@ message GetConfigResponse {
   // data_dir holds the survey store and, when generated, the TLS certificate.
   string data_dir = 2;
 
-  // capture_mode is "scan" (OS scan), "monitor" (monitor-mode capture), or
+  // capture_mode is the mode the survey engine reads the chosen adapter in
+  // now: "scan" (OS scan), "monitor" (monitor-mode capture), or
   // "unavailable" when this host has no capture backend.
   string capture_mode = 3;
 

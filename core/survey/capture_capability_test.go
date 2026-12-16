@@ -3,6 +3,7 @@
 package survey_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -20,6 +21,22 @@ func TestHasScannerSaysWhetherTheStoreCanMeasure(t *testing.T) {
 	withRadio := mustManager(t, t.TempDir(), &scriptedScanner{}, nil, nil, nil)
 	if !withRadio.HasScanner() {
 		t.Error("a manager built with a scanner denies it")
+	}
+}
+
+// A manager started with no backend gains one when an adapter is chosen, and
+// its next scan reads the backend it was given.
+func TestSetScannerSwapsTheBackend(t *testing.T) {
+	mgr := mustManager(t, t.TempDir(), nil, nil, nil, nil)
+	if _, err := mgr.Scan(t.Context()); !errors.Is(err, survey.ErrNoScanner) {
+		t.Fatalf("Scan with no backend = %v, want ErrNoScanner", err)
+	}
+	mgr.SetScanner(&scriptedScanner{})
+	if !mgr.HasScanner() {
+		t.Fatal("a manager given a scanner denies it")
+	}
+	if _, err := mgr.Scan(t.Context()); err != nil {
+		t.Fatalf("Scan after SetScanner: %v", err)
 	}
 }
 

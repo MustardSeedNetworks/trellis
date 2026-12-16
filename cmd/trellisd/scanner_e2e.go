@@ -12,20 +12,52 @@ import (
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
+	"github.com/MustardSeedNetworks/trellis/internal/capture"
+	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
 )
 
-// newScanner returns a scripted radio for the Playwright suite.
+// captureHost returns scripted radios for the Playwright suite.
 //
 // The suite drives trellisd as it ships, but the runners that execute it have
 // no Wi-Fi adapter, and the Mac that runs it locally withholds every identifier
 // from a process outside the entitled bundle. A walk cannot be exercised end to
 // end against either, so this build tag substitutes the one component the
 // machine cannot supply and leaves everything downstream of it — the survey
-// store, the handlers, the heatmap — as the real thing. It is a compile-time
-// choice rather than a runtime switch so the shipping binary carries no knob
-// that only a test would ever set.
-func newScanner() (survey.Scanner, error) {
-	return &scriptedScanner{}, nil
+// store, the adapter approvals, the handlers, the heatmap — as the real thing.
+// It is a compile-time choice rather than a runtime switch so the shipping
+// binary carries no knob that only a test would ever set.
+func captureHost() captureadapter.Host {
+	return &scriptedRadios{scanner: &scriptedScanner{}}
+}
+
+// scriptedRadios is a host with five adapters, each readable in both modes
+// whatever the OS running the suite: wlan0 is found automatically and the rest
+// need approval. Approvals persist in the daemon both browsers share, so each
+// browser project has two of its own: one per attempt, a first run and its
+// retry, so a retry never meets an adapter its first attempt approved.
+//
+// Every adapter answers with the one scriptedScanner: its shared counter is
+// what keeps parallel walks storing points, and a fresh one per choice would
+// restart the cycle under a walk in progress.
+type scriptedRadios struct {
+	scanner *scriptedScanner
+}
+
+func (*scriptedRadios) Adapters() ([]capture.Adapter, error) {
+	modes := []capture.Mode{capture.ModeScan, capture.ModeMonitor}
+	return []capture.Adapter{
+		{Name: "wlan0", Label: "wlan0", AutoDetected: true, Modes: modes},
+		{Name: "wlan1", Label: "wlan1", Modes: modes},
+		{Name: "wlan2", Label: "wlan2", Modes: modes},
+		{Name: "wlan3", Label: "wlan3", Modes: modes},
+		{Name: "wlan4", Label: "wlan4", Modes: modes},
+	}, nil
+}
+
+func (*scriptedRadios) RequireCapabilities(capture.Mode) error { return nil }
+
+func (r *scriptedRadios) Open(string, capture.Mode) (survey.Scanner, error) {
+	return r.scanner, nil
 }
 
 // newThroughputMeter returns a scripted iperf3 for the Playwright suite.

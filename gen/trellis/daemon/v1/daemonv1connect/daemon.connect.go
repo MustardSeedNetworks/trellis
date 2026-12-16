@@ -36,6 +36,15 @@ const (
 	// DaemonServiceRestartDaemonProcedure is the procedure name of the DaemonService's RestartDaemon
 	// RPC.
 	DaemonServiceRestartDaemonProcedure = "/trellis.daemon.v1.DaemonService/RestartDaemon"
+	// DaemonServiceListCaptureAdaptersProcedure is the procedure name of the DaemonService's
+	// ListCaptureAdapters RPC.
+	DaemonServiceListCaptureAdaptersProcedure = "/trellis.daemon.v1.DaemonService/ListCaptureAdapters"
+	// DaemonServiceSelectCaptureAdapterProcedure is the procedure name of the DaemonService's
+	// SelectCaptureAdapter RPC.
+	DaemonServiceSelectCaptureAdapterProcedure = "/trellis.daemon.v1.DaemonService/SelectCaptureAdapter"
+	// DaemonServiceApproveCaptureAdapterProcedure is the procedure name of the DaemonService's
+	// ApproveCaptureAdapter RPC.
+	DaemonServiceApproveCaptureAdapterProcedure = "/trellis.daemon.v1.DaemonService/ApproveCaptureAdapter"
 )
 
 var (
@@ -53,6 +62,27 @@ var (
 			Procedure:  DaemonServiceRestartDaemonProcedure,
 		}
 	})
+	daemonServiceListCaptureAdaptersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_daemon_v1_daemon_proto.Services().ByName("DaemonService").Methods().ByName("ListCaptureAdapters"),
+			Procedure:  DaemonServiceListCaptureAdaptersProcedure,
+		}
+	})
+	daemonServiceSelectCaptureAdapterSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_daemon_v1_daemon_proto.Services().ByName("DaemonService").Methods().ByName("SelectCaptureAdapter"),
+			Procedure:  DaemonServiceSelectCaptureAdapterProcedure,
+		}
+	})
+	daemonServiceApproveCaptureAdapterSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_daemon_v1_daemon_proto.Services().ByName("DaemonService").Methods().ByName("ApproveCaptureAdapter"),
+			Procedure:  DaemonServiceApproveCaptureAdapterProcedure,
+		}
+	})
 )
 
 // DaemonServiceClient is a client for the trellis.daemon.v1.DaemonService service.
@@ -65,6 +95,22 @@ type DaemonServiceClient interface {
 	// session ends with it. It changes the host, so it needs a password
 	// step-up (X-Trellis-Step-Up) as well as a session.
 	RestartDaemon(context.Context, *v1.RestartDaemonRequest) (*v1.RestartDaemonResponse, error)
+	// ListCaptureAdapters returns every Wi-Fi adapter on the host and, for
+	// each mode it can be read in, whether choosing it needs the
+	// administrator's approval and whether it is in use.
+	ListCaptureAdapters(context.Context, *v1.ListCaptureAdaptersRequest) (*v1.ListCaptureAdaptersResponse, error)
+	// SelectCaptureAdapter surveys with one adapter in one mode from the next
+	// scan on, with no restart. It needs only a session, so it switches only
+	// to the auto-detected adapter in scan mode or to an adapter and mode the
+	// administrator has approved, and refuses anything else with
+	// interface_not_approved.
+	SelectCaptureAdapter(context.Context, *v1.SelectCaptureAdapterRequest) (*v1.SelectCaptureAdapterResponse, error)
+	// ApproveCaptureAdapter records the administrator's approval of an adapter
+	// in a mode (any adapter but the auto-detected one, and monitor mode on
+	// any adapter), kept in the data directory, then selects it as
+	// SelectCaptureAdapter does. It changes what the host's radio may do, so
+	// it needs a password step-up (X-Trellis-Step-Up) as well as a session.
+	ApproveCaptureAdapter(context.Context, *v1.ApproveCaptureAdapterRequest) (*v1.ApproveCaptureAdapterResponse, error)
 }
 
 // NewDaemonServiceClient constructs a client for the trellis.daemon.v1.DaemonService service.
@@ -83,6 +129,22 @@ type DaemonServiceHandler interface {
 	// session ends with it. It changes the host, so it needs a password
 	// step-up (X-Trellis-Step-Up) as well as a session.
 	RestartDaemon(context.Context, *v1.RestartDaemonRequest) (*v1.RestartDaemonResponse, error)
+	// ListCaptureAdapters returns every Wi-Fi adapter on the host and, for
+	// each mode it can be read in, whether choosing it needs the
+	// administrator's approval and whether it is in use.
+	ListCaptureAdapters(context.Context, *v1.ListCaptureAdaptersRequest) (*v1.ListCaptureAdaptersResponse, error)
+	// SelectCaptureAdapter surveys with one adapter in one mode from the next
+	// scan on, with no restart. It needs only a session, so it switches only
+	// to the auto-detected adapter in scan mode or to an adapter and mode the
+	// administrator has approved, and refuses anything else with
+	// interface_not_approved.
+	SelectCaptureAdapter(context.Context, *v1.SelectCaptureAdapterRequest) (*v1.SelectCaptureAdapterResponse, error)
+	// ApproveCaptureAdapter records the administrator's approval of an adapter
+	// in a mode (any adapter but the auto-detected one, and monitor mode on
+	// any adapter), kept in the data directory, then selects it as
+	// SelectCaptureAdapter does. It changes what the host's radio may do, so
+	// it needs a password step-up (X-Trellis-Step-Up) as well as a session.
+	ApproveCaptureAdapter(context.Context, *v1.ApproveCaptureAdapterRequest) (*v1.ApproveCaptureAdapterResponse, error)
 }
 
 // RegisterDaemonServiceHandler registers svc as the trellis.daemon.v1.DaemonService implementation
@@ -92,6 +154,9 @@ func RegisterDaemonServiceHandler(server *connect.Server, svc DaemonServiceHandl
 	server.Register(
 		connect.Method{Spec: daemonServiceGetConfigSpec(), Handler: adapter.getConfig},
 		connect.Method{Spec: daemonServiceRestartDaemonSpec(), Handler: adapter.restartDaemon},
+		connect.Method{Spec: daemonServiceListCaptureAdaptersSpec(), Handler: adapter.listCaptureAdapters},
+		connect.Method{Spec: daemonServiceSelectCaptureAdapterSpec(), Handler: adapter.selectCaptureAdapter},
+		connect.Method{Spec: daemonServiceApproveCaptureAdapterSpec(), Handler: adapter.approveCaptureAdapter},
 	)
 }
 
@@ -104,6 +169,18 @@ func (UnimplementedDaemonServiceHandler) GetConfig(context.Context, *v1.GetConfi
 
 func (UnimplementedDaemonServiceHandler) RestartDaemon(context.Context, *v1.RestartDaemonRequest) (*v1.RestartDaemonResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.RestartDaemon is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) ListCaptureAdapters(context.Context, *v1.ListCaptureAdaptersRequest) (*v1.ListCaptureAdaptersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.ListCaptureAdapters is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) SelectCaptureAdapter(context.Context, *v1.SelectCaptureAdapterRequest) (*v1.SelectCaptureAdapterResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.SelectCaptureAdapter is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) ApproveCaptureAdapter(context.Context, *v1.ApproveCaptureAdapterRequest) (*v1.ApproveCaptureAdapterResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.ApproveCaptureAdapter is not implemented")
 }
 
 type daemonServiceClient struct {
@@ -121,6 +198,30 @@ func (c *daemonServiceClient) GetConfig(ctx context.Context, req *v1.GetConfigRe
 func (c *daemonServiceClient) RestartDaemon(ctx context.Context, req *v1.RestartDaemonRequest) (*v1.RestartDaemonResponse, error) {
 	var res v1.RestartDaemonResponse
 	if err := c.client.CallUnary(ctx, daemonServiceRestartDaemonSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) ListCaptureAdapters(ctx context.Context, req *v1.ListCaptureAdaptersRequest) (*v1.ListCaptureAdaptersResponse, error) {
+	var res v1.ListCaptureAdaptersResponse
+	if err := c.client.CallUnary(ctx, daemonServiceListCaptureAdaptersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) SelectCaptureAdapter(ctx context.Context, req *v1.SelectCaptureAdapterRequest) (*v1.SelectCaptureAdapterResponse, error) {
+	var res v1.SelectCaptureAdapterResponse
+	if err := c.client.CallUnary(ctx, daemonServiceSelectCaptureAdapterSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) ApproveCaptureAdapter(ctx context.Context, req *v1.ApproveCaptureAdapterRequest) (*v1.ApproveCaptureAdapterResponse, error) {
+	var res v1.ApproveCaptureAdapterResponse
+	if err := c.client.CallUnary(ctx, daemonServiceApproveCaptureAdapterSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -146,6 +247,42 @@ func (h daemonServiceHandler) restartDaemon(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.RestartDaemon(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) listCaptureAdapters(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListCaptureAdaptersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListCaptureAdapters(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) selectCaptureAdapter(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SelectCaptureAdapterRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SelectCaptureAdapter(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) approveCaptureAdapter(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ApproveCaptureAdapterRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ApproveCaptureAdapter(ctx, &req)
 	if err != nil {
 		return err
 	}

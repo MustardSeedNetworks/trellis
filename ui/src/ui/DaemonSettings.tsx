@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import { daemonClient } from '@/lib/client';
 import { Skeleton } from '@/shared/Skeleton';
+import { CaptureAdapters } from '@/ui/CaptureAdapters';
 import { RestartTrellis } from '@/ui/RestartTrellis';
 import { SettingsFacts } from '@/ui/SettingsFacts';
 import { TrustCertificate } from '@/ui/TrustCertificate';
 
 /**
- * What the running daemon was started with, read from its own API. Read only
- * and non-secret: the daemon does not send the credential or key material, so
- * there is nothing here to hide.
+ * What the running daemon was started with, read from its own API, and the
+ * host actions an administrator takes on it. The facts are non-secret: the
+ * daemon does not send the credential or key material, so there is nothing
+ * here to hide.
  */
 export function DaemonSettings() {
   const { t } = useTranslation('common');
@@ -57,6 +59,7 @@ export function DaemonSettings() {
           ]}
         />
       )}
+      <CaptureAdapters />
       <section className="flex flex-col gap-2" aria-labelledby="trust-certificate-title">
         <h3 id="trust-certificate-title" className="text-sm font-semibold">
           {t('trustCertificate.title')}

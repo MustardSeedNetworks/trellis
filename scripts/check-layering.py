@@ -34,6 +34,9 @@ LAYERS: dict[str, tuple[str, ...]] = {
     "core": ("core",),
     "gen": ("gen",),
     "internal/capture": ("core/wifi",),
+    # captureadapter is the approved and selected capture adapter: it opens
+    # backends from capture and hands them to the survey engine.
+    "internal/captureadapter": ("core", "internal/capture"),
     "internal/throughput": ("core",),
     "internal/apppaths": (),
     # rpcerr shapes failed RPCs and imports nothing in the module. The API
@@ -41,7 +44,7 @@ LAYERS: dict[str, tuple[str, ...]] = {
     "internal/rpcerr": (),
     "internal/auth": ("internal/rpcerr",),
     "internal/version": (),
-    "internal/api": ("core", "gen", "internal/capture", "internal/throughput", "internal/version", "internal/rpcerr"),
+    "internal/api": ("core", "gen", "internal/auth", "internal/capture", "internal/captureadapter", "internal/throughput", "internal/version", "internal/rpcerr"),
     "tools": ("core",),
     "cmd": ("core", "gen", "internal"),
 }

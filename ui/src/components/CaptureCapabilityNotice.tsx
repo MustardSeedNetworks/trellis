@@ -23,9 +23,10 @@ export function useCaptureCapability() {
   return useQuery({
     queryKey: ['capture-capability'],
     queryFn: () => surveyClient.getCaptureCapability({}),
-    // A radio does not appear and disappear while a page is open, and the
-    // daemon revises this once after its readiness scan; a refetch on mount is
-    // enough to pick that up without polling for a fact that does not move.
+    // The daemon revises this once after each readiness scan: at start, and
+    // when the adapter is changed in Settings, which also invalidates it. The
+    // verdict that scan reaches seconds later is picked up on the next mount,
+    // without polling for a fact that otherwise does not move.
     staleTime: 60_000,
   });
 }

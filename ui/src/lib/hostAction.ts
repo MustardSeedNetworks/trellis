@@ -77,3 +77,14 @@ export async function restartTrellis(token: string, signal: AbortSignal): Promis
   }
   await waitForRestart({ since: before, probe, signal });
 }
+
+/**
+ * approveCaptureAdapter approves an adapter in a mode, confirmed by token, and
+ * surveys with it. The daemon answers with the adapter list as it now stands.
+ */
+export function approveCaptureAdapter(token: string, name: string, mode: string) {
+  return daemonClient.approveCaptureAdapter(
+    { name, mode },
+    { headers: { [STEP_UP_HEADER]: token } },
+  );
+}

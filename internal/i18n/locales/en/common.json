@@ -26,6 +26,27 @@
   "buttons": {
     "generating": "Generating…"
   },
+  "captureAdapter": {
+    "allow": "Allow",
+    "allowTitle": "Allow Trellis to survey with {{adapter}}?",
+    "allowWhat": "Trellis has not been allowed to use {{adapter}} this way yet. Allowing it is kept, so switching back to it later does not ask again.",
+    "auto": "Detected automatically",
+    "cancel": "Cancel",
+    "inUse": "In use: {{mode}}",
+    "listFailed": "The Wi-Fi adapters are not arriving: {{error}}",
+    "modes": {
+      "monitor": "monitor mode",
+      "scan": "OS scan"
+    },
+    "monitorWarning": "Monitor mode takes {{adapter}} off its network for each sweep, so this computer loses that Wi-Fi connection while a survey reads it.",
+    "none": "No Wi-Fi adapter was found on this computer.",
+    "password": "Your password",
+    "passwordHint": "Allowing an adapter changes what this computer's radio may do, so confirm it with your password.",
+    "title": "Wi-Fi adapter",
+    "use": "Use for {{mode}}",
+    "useNeedsApproval": "Use for {{mode}} (needs approval)",
+    "what": "The adapter Trellis surveys with. A change applies at once, without a restart."
+  },
   "commandPalette": {
     "actions": "Actions",
     "closeAriaLabel": "Close command palette",

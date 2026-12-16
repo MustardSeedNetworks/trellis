@@ -19,6 +19,7 @@ vi.mock('@/lib/client', () => ({
       captureMode: 'scan',
       logFile: '',
     }),
+    listCaptureAdapters: vi.fn().mockResolvedValue({ adapters: [] }),
   },
   surveyClient: {
     listSurveys: vi.fn().mockResolvedValue({ surveys: [] }),
