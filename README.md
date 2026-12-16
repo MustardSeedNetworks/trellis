@@ -58,8 +58,10 @@ trellisd                                            # or, to have it come back a
 systemctl --user enable --now trellisd
 ```
 
-Then open <https://127.0.0.1:8446> and [set it up](#first-run). Triggering a
-Wi-Fi scan on Linux needs one more opt-in step — see [docs/10-WIFI-CAPTURE.md](docs/10-WIFI-CAPTURE.md).
+Then open <https://127.0.0.1:8446> and [set it up](#first-run). Linux lets a
+process trigger a Wi-Fi scan only with a capability Trellis cannot grant itself;
+when it is missing, Settings > Daemon > Wi-Fi adapter shows the one command to
+run ([docs/10-WIFI-CAPTURE.md](docs/10-WIFI-CAPTURE.md)).
 
 ### macOS (Apple silicon only)
 
@@ -160,6 +162,25 @@ password reset the account, remove any authenticator and passkeys, and sign out
 every session.
 
 `TRELLIS_ADDR` may name a non-loopback address only once the account exists.
+
+### Commands that remain, and why
+
+Normal operation happens in the web UI: setup, sign-in, password recovery,
+trusting the certificate (Settings > Daemon > Trust this certificate), choosing
+and allowing a Wi-Fi adapter, including Linux monitor mode (Settings > Daemon >
+Wi-Fi adapter), and restarting (Settings > Daemon > Restart Trellis). Allowing
+an adapter and restarting ask for your password again. These steps still use a
+terminal:
+
+| Step | Why it stays a command |
+| --- | --- |
+| Installing the package (`sudo apt`/`dnf install`, the macOS `.pkg`, `install.ps1` from an elevated PowerShell) | Installing software is the operating system's privileged step, and Trellis is not running yet. The macOS package can also be double-clicked. |
+| Starting Trellis (`trellisd`, `systemctl --user enable --now trellisd`, `open -a Trellis`, `trellisd service start`) | A daemon that is not running cannot offer a button. None of these needs `sudo`. Login Items on macOS and `sc config Trellis start= auto` on Windows are optional, one-time choices. |
+| Reading the setup code, and creating the recovery file | These are the security boundary: they prove you control the computer Trellis runs on. The setup and recovery pages show the exact command for each operating system. |
+| Granting the Linux scan capability (`sudo setcap ... trellisd`) | Trellis runs as you, so it cannot raise its own privileges. Packages do not grant the capability at install ([ADR-0007](docs/adr/ADR-0007-linux-packaging-and-service-contract.md)). When an adapter needs it, Settings shows the exact command, and Trellis restarts from Settings afterwards. |
+| `trellisd install-ca` | Only for command-line clients such as curl on the Trellis computer, which read the system store. Browsers use the Trust this certificate download. |
+| `trellisd setup --username NAME ...` | Only for headless or scripted installs. The setup page is the normal path. |
+| Uninstalling (`sudo .../uninstall.sh` on macOS, `install.ps1 -Uninstall` on Windows, the package manager on Linux) | A running Trellis cannot remove its own files, and removing the certificate trust the installer added needs administrator rights. |
 
 ## Docs (read in order)
 
