@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.21.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.20.2...v0.21.0) (2026-12-16)
+
+
+### Features
+
+* **auth:** password step-up for host actions; restart Trellis from Settings ([#1288](https://github.com/MustardSeedNetworks/trellis/issues/1288)) ([9eed159](https://github.com/MustardSeedNetworks/trellis/commit/9eed159826a2e73e4b8e60a625c8ad4b8bb431b1))
+* **ui:** download trellisd's certificate to trust it from the browser ([#1259](https://github.com/MustardSeedNetworks/trellis/issues/1259)) ([6ac283e](https://github.com/MustardSeedNetworks/trellis/commit/6ac283eb5243d6bfbb3bcc039f930219025589b5))
+
+
+### Bug Fixes
+
+* **build:** keep ui/node_modules out of ./... ([#1287](https://github.com/MustardSeedNetworks/trellis/issues/1287)) ([577dc7d](https://github.com/MustardSeedNetworks/trellis/commit/577dc7d43fd11b09e158f4726c7aae2236371660)), closes [#1286](https://github.com/MustardSeedNetworks/trellis/issues/1286)
+
+
+### Tests
+
+* **e2e:** apply the CI-audit E2E triage ([#1285](https://github.com/MustardSeedNetworks/trellis/issues/1285)) ([aaa3f1a](https://github.com/MustardSeedNetworks/trellis/commit/aaa3f1a3eccf4e84b8ebe0cf4f05a62b5da1b9db))
+
+
+### Continuous Integration
+
+* **build:** build the UI bundle once per CI run ([#1274](https://github.com/MustardSeedNetworks/trellis/issues/1274)) ([aae052c](https://github.com/MustardSeedNetworks/trellis/commit/aae052c08fd8c393bf11fba421b1d631384bea60)), closes [#1273](https://github.com/MustardSeedNetworks/trellis/issues/1273)
+* **checks:** run the Playwright pin check on every PR ([#1269](https://github.com/MustardSeedNetworks/trellis/issues/1269)) ([2b3580c](https://github.com/MustardSeedNetworks/trellis/commit/2b3580c0426b1f8a5b5ccfe9f861aae9ef7149a4)), closes [#1268](https://github.com/MustardSeedNetworks/trellis/issues/1268)
+* pin every .github ref to the v1.15.1 release ([#1281](https://github.com/MustardSeedNetworks/trellis/issues/1281)) ([c8cf31f](https://github.com/MustardSeedNetworks/trellis/commit/c8cf31f61d5caf744fed12bb1e50b05624a1cb90))
+* **quality:** gate package reachability on every PR ([#1279](https://github.com/MustardSeedNetworks/trellis/issues/1279)) ([e958233](https://github.com/MustardSeedNetworks/trellis/commit/e958233398952c5cfe4c9657f7f7b80f336a3762))
+* **release:** release at most once a day and skip CodeQL/License on release PRs ([#1283](https://github.com/MustardSeedNetworks/trellis/issues/1283)) ([81c9179](https://github.com/MustardSeedNetworks/trellis/commit/81c91798fb65543d71182c70c6ee6ba331cb41a6))
+
+
+### Miscellaneous
+
+* **hooks:** split hooks into a commit and a push stage ([#1277](https://github.com/MustardSeedNetworks/trellis/issues/1277)) ([66cce38](https://github.com/MustardSeedNetworks/trellis/commit/66cce38c462fbed12fb8e879d72fe85c0357d4f8)), closes [#1275](https://github.com/MustardSeedNetworks/trellis/issues/1275)
+
 ## [0.20.2](https://github.com/MustardSeedNetworks/trellis/compare/v0.20.1...v0.20.2) (2026-12-15)
 
 
