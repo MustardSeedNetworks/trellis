@@ -6,7 +6,9 @@ import (
 	"context"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
+	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
 )
 
 // DaemonConfig is the effective, non-secret configuration the daemon reports
@@ -15,10 +17,9 @@ import (
 // environment: the credential, the TLS key and the session secrets have no
 // field to travel in.
 type DaemonConfig struct {
-	ListenAddr  string
-	DataDir     string
-	CaptureMode string
-	LogFile     string
+	ListenAddr string
+	DataDir    string
+	LogFile    string
 	// StartedAt is when this run of the daemon started, as /__version
 	// reports it (foundation buildinfo.StartedAt).
 	StartedAt string
@@ -28,16 +29,19 @@ type DaemonConfig struct {
 	Restart func()
 }
 
-// DaemonServiceHandler serves the daemon's own configuration, read-only, and
-// restarts it on request.
+// DaemonServiceHandler serves the daemon's own configuration, restarts it on
+// request, and chooses the Wi-Fi adapter it surveys with.
 type DaemonServiceHandler struct {
-	cfg DaemonConfig
+	cfg      DaemonConfig
+	adapters *captureadapter.Controller
 }
 
 // NewDaemonServiceHandler reports cfg, which is fixed for the life of this
-// run: nothing about it changes after the listener is bound.
-func NewDaemonServiceHandler(cfg DaemonConfig) *DaemonServiceHandler {
-	return &DaemonServiceHandler{cfg: cfg}
+// run: nothing about it changes after the listener is bound. The capture
+// adapter, and so the capture mode, is adapters' and changes when the
+// operator chooses another.
+func NewDaemonServiceHandler(cfg DaemonConfig, adapters *captureadapter.Controller) *DaemonServiceHandler {
+	return &DaemonServiceHandler{cfg: cfg, adapters: adapters}
 }
 
 // GetConfig returns the daemon's effective non-secret configuration.
@@ -48,7 +52,7 @@ func (h *DaemonServiceHandler) GetConfig(
 	return &daemonv1.GetConfigResponse{
 		ListenAddr:  h.cfg.ListenAddr,
 		DataDir:     h.cfg.DataDir,
-		CaptureMode: h.cfg.CaptureMode,
+		CaptureMode: h.adapters.Mode(),
 		LogFile:     h.cfg.LogFile,
 	}, nil
 }

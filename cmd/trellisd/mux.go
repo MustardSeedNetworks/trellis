@@ -84,6 +84,7 @@ func newRPCServer(gate *auth.Gate) *connect.Server {
 // (msn-owner-decisions §29); the gate enforces it, this list is the policy.
 var hostActions = []string{
 	daemonv1connect.DaemonServiceRestartDaemonProcedure,
+	daemonv1connect.DaemonServiceApproveCaptureAdapterProcedure,
 }
 
 func mountRPC(mux *http.ServeMux, server *connect.Server) {

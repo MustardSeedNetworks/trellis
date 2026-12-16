@@ -57,9 +57,7 @@ func validateServiceInstall(lookup func(string) string) error {
 // installing shell into the service's environment. None is a secret: a
 // service's Environment lives in the registry under HKLM, which every local
 // user can read, and the operator account is in the sealed credential store.
-// TRELLIS_CAPTURE_MODE is spelled out because scanner.go, which owns its constant,
-// is not part of the e2e build that also compiles this file.
-var serviceEnvNames = []string{envAddr, "TRELLIS_CAPTURE_MODE", envTLSCert, envTLSKey}
+var serviceEnvNames = []string{envAddr, envTLSCert, envTLSKey}
 
 // serviceEnvironment builds the service's environment block. The data
 // directory is always explicit: the service runs as a virtual account whose

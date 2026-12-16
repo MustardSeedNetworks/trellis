@@ -14,29 +14,33 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
+	"github.com/MustardSeedNetworks/trellis/internal/capture"
+	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
 )
 
 func TestDaemonGetConfigReportsEffectiveConfig(t *testing.T) {
 	tests := []struct {
-		name string
-		cfg  api.DaemonConfig
-		want *daemonv1.GetConfigResponse
+		name   string
+		cfg    api.DaemonConfig
+		host   captureadapter.Host
+		choose capture.Mode
+		want   *daemonv1.GetConfigResponse
 	}{
 		{
 			name: "loopback desktop daemon",
-			cfg: api.DaemonConfig{
-				ListenAddr: "127.0.0.1:8446", DataDir: "/data/trellis", CaptureMode: "scan",
-			},
+			cfg:  api.DaemonConfig{ListenAddr: "127.0.0.1:8446", DataDir: "/data/trellis"},
+			host: linuxHost(),
 			want: &daemonv1.GetConfigResponse{
 				ListenAddr: "127.0.0.1:8446", DataDir: "/data/trellis", CaptureMode: "scan",
 			},
 		},
 		{
-			name: "routable daemon with a log file",
+			name: "routable daemon with a log file, surveying in monitor mode",
 			cfg: api.DaemonConfig{
-				ListenAddr: "0.0.0.0:8446", DataDir: "/srv/trellis", CaptureMode: "monitor",
-				LogFile: "/var/log/trellis.log",
+				ListenAddr: "0.0.0.0:8446", DataDir: "/srv/trellis", LogFile: "/var/log/trellis.log",
 			},
+			host:   linuxHost(),
+			choose: capture.ModeMonitor,
 			want: &daemonv1.GetConfigResponse{
 				ListenAddr: "0.0.0.0:8446", DataDir: "/srv/trellis", CaptureMode: "monitor",
 				LogFile: "/var/log/trellis.log",
@@ -44,13 +48,20 @@ func TestDaemonGetConfigReportsEffectiveConfig(t *testing.T) {
 		},
 		{
 			name: "host with no capture backend",
-			cfg:  api.DaemonConfig{ListenAddr: "127.0.0.1:8447", DataDir: "/d", CaptureMode: "unavailable"},
+			cfg:  api.DaemonConfig{ListenAddr: "127.0.0.1:8447", DataDir: "/d"},
+			host: noRadio{},
 			want: &daemonv1.GetConfigResponse{ListenAddr: "127.0.0.1:8447", DataDir: "/d", CaptureMode: "unavailable"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := api.NewDaemonServiceHandler(tt.cfg).GetConfig(t.Context(), &daemonv1.GetConfigRequest{})
+			adapters := startedController(t, tt.host)
+			if tt.choose != "" {
+				if _, err := adapters.Approve("wlan0", tt.choose); err != nil {
+					t.Fatalf("Approve: %v", err)
+				}
+			}
+			got, err := api.NewDaemonServiceHandler(tt.cfg, adapters).GetConfig(t.Context(), &daemonv1.GetConfigRequest{})
 			if err != nil {
 				t.Fatalf("GetConfig: %v", err)
 			}
@@ -81,8 +92,8 @@ func TestDaemonGetConfigNeverEchoesSecretsFromTheEnvironment(t *testing.T) {
 	t.Setenv("TRELLIS_TLS_KEY", keyPath)
 
 	resp, err := api.NewDaemonServiceHandler(api.DaemonConfig{
-		ListenAddr: "0.0.0.0:8446", DataDir: "/srv/trellis", CaptureMode: "scan",
-	}).GetConfig(t.Context(), &daemonv1.GetConfigRequest{})
+		ListenAddr: "0.0.0.0:8446", DataDir: "/srv/trellis",
+	}, startedController(t, linuxHost())).GetConfig(t.Context(), &daemonv1.GetConfigRequest{})
 	if err != nil {
 		t.Fatalf("GetConfig: %v", err)
 	}
@@ -105,7 +116,7 @@ func TestDaemonRestartAsksForTheRestart(t *testing.T) {
 	h := api.NewDaemonServiceHandler(api.DaemonConfig{
 		StartedAt: "2026-12-14T20:00:00.123456789Z",
 		Restart:   func() { asked++ },
-	})
+	}, nil)
 	resp, err := h.RestartDaemon(t.Context(), &daemonv1.RestartDaemonRequest{})
 	if err != nil {
 		t.Fatalf("RestartDaemon: %v", err)
@@ -120,7 +131,7 @@ func TestDaemonRestartAsksForTheRestart(t *testing.T) {
 
 // A daemon composed without a restart hook says so rather than pretending.
 func TestDaemonRestartWithoutAHookIsUnavailable(t *testing.T) {
-	h := api.NewDaemonServiceHandler(api.DaemonConfig{})
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, nil)
 	_, err := h.RestartDaemon(t.Context(), &daemonv1.RestartDaemonRequest{})
 	var e *apierr.Error
 	if !errors.As(err, &e) || e.Code != apierr.Unavailable {
