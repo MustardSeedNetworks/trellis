@@ -25,6 +25,19 @@ func (m *Manager) HasScanner() bool {
 	return m.scanner != nil
 }
 
+// SetScanner replaces the capture backend, so an operator who chooses another
+// adapter does not restart the daemon. A sweep already in progress finishes on
+// the backend it started on first: a monitor sweep has the adapter's link down
+// and must restore it before another backend touches the radio. A walk keeps
+// going and takes its next reading from the new backend.
+func (m *Manager) SetScanner(scanner Scanner) {
+	m.scanMu.Lock()
+	defer m.scanMu.Unlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.scanner = scanner
+}
+
 // CapturePoint scans the airspace and records what it sees as a passive sample
 // at (x, y) on the survey's active floor. It is the live equivalent of one
 // point in an imported walk.
