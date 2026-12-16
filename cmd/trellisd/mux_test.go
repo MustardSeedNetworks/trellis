@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -139,6 +140,13 @@ func loginThroughMux(t *testing.T, mux *http.ServeMux) ([]*http.Cookie, string) 
 // the header when it is not empty.
 func callWithSession(t *testing.T, mux *http.ServeMux, procedure string, cookies []*http.Cookie, csrf string) string {
 	t.Helper()
+	return callWithStepUp(t, mux, procedure, cookies, csrf, "")
+}
+
+// callWithStepUp is callWithSession with a step-up token as well, when it is
+// not empty.
+func callWithStepUp(t *testing.T, mux *http.ServeMux, procedure string, cookies []*http.Cookie, csrf, stepUp string) string {
+	t.Helper()
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, procedure, strings.NewReader("{}"))
 	req.Header.Set("Content-Type", "application/json")
@@ -147,6 +155,9 @@ func callWithSession(t *testing.T, mux *http.ServeMux, procedure string, cookies
 	}
 	if csrf != "" {
 		req.Header.Set(auth.HeaderCSRFToken, csrf)
+	}
+	if stepUp != "" {
+		req.Header.Set(auth.HeaderStepUp, stepUp)
 	}
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
@@ -176,8 +187,52 @@ func TestGatedMuxRefusesEveryRPCWithoutTheCSRFToken(t *testing.T) {
 		if code := callWithSession(t, mux, procedure, cookies, ""); code != "permission_denied" {
 			t.Errorf("%s with a session and no CSRF token = %q, want \"permission_denied\"", procedure, code)
 		}
+		if slices.Contains(hostActions, procedure) {
+			continue // TestGatedMuxHoldsHostActionsToAStepUp covers the rest.
+		}
 		if code := callWithSession(t, mux, procedure, cookies, csrf); code != "failed_precondition" {
 			t.Errorf("%s with a session and its CSRF token = %q, want the stub's \"failed_precondition\"", procedure, code)
+		}
+	}
+}
+
+// Every host action is refused with a session and its CSRF token alone, and
+// reaches its handler with a step-up token minted for that session, once.
+func TestGatedMuxHoldsHostActionsToAStepUp(t *testing.T) {
+	if len(hostActions) == 0 {
+		t.Fatal("no host actions listed; this test would assert nothing")
+	}
+	mux := gatedMux(t)
+	cookies, csrf := loginThroughMux(t, mux)
+
+	for _, procedure := range hostActions {
+		if !slices.Contains(rpcProcedures(t), procedure) {
+			t.Fatalf("host action %s is not a served RPC", procedure)
+		}
+		if code := callWithSession(t, mux, procedure, cookies, csrf); code != "permission_denied" {
+			t.Errorf("%s without a step-up = %q, want \"permission_denied\"", procedure, code)
+		}
+
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/step-up",
+			strings.NewReader(`{"password":"`+testPassword+`"}`))
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		req.Header.Set(auth.HeaderCSRFToken, csrf)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		var grant struct {
+			Token string `json:"token"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &grant); err != nil || rec.Code != http.StatusOK || grant.Token == "" {
+			t.Fatalf("step-up = %d %q, want 200 with a token", rec.Code, rec.Body.String())
+		}
+
+		if code := callWithStepUp(t, mux, procedure, cookies, csrf, grant.Token); code != "failed_precondition" {
+			t.Errorf("%s with a step-up = %q, want the stub's \"failed_precondition\"", procedure, code)
+		}
+		if code := callWithStepUp(t, mux, procedure, cookies, csrf, grant.Token); code != "permission_denied" {
+			t.Errorf("%s with a spent step-up = %q, want \"permission_denied\"", procedure, code)
 		}
 	}
 }

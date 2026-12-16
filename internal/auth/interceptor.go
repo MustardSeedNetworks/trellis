@@ -29,7 +29,16 @@ import (
 // headers of the request that opened it, before any message is read: its
 // credentials cannot change mid-stream, and a session that expires while it is
 // open is a lifetime question this gate does not answer for unary calls either.
-func (g *Gate) Interceptor() connect.ServerInterceptor {
+//
+// hostActions are the procedures that change the computer the daemon runs on
+// rather than survey data. Each also needs a step-up token (HeaderStepUp)
+// minted for the caller's session; which procedures they are is the caller's
+// policy, the mechanism is the gate's.
+func (g *Gate) Interceptor(hostActions ...string) connect.ServerInterceptor {
+	guarded := make(map[string]bool, len(hostActions))
+	for _, procedure := range hostActions {
+		guarded[procedure] = true
+	}
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 			// A transport that dispatches without call info has no
@@ -40,8 +49,14 @@ func (g *Gate) Interceptor() connect.ServerInterceptor {
 				return refusal(ErrUnauthenticated)
 			}
 			header := http.Header(maps.Collect(info.RequestHeader().All()))
-			if _, err := g.Authenticate(header); err != nil {
+			claims, err := g.Authenticate(header)
+			if err != nil {
 				return refusal(err)
+			}
+			if guarded[spec.Procedure] {
+				if err := g.redeemStepUp(header, claims); err != nil {
+					return err
+				}
 			}
 			return next(ctx, spec, stream)
 		}

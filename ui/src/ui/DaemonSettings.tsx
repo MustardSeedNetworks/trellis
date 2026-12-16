@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import { daemonClient } from '@/lib/client';
 import { Skeleton } from '@/shared/Skeleton';
+import { RestartTrellis } from '@/ui/RestartTrellis';
 import { SettingsFacts } from '@/ui/SettingsFacts';
 import { TrustCertificate } from '@/ui/TrustCertificate';
 
@@ -62,6 +63,7 @@ export function DaemonSettings() {
         </h3>
         <TrustCertificate />
       </section>
+      <RestartTrellis />
     </div>
   );
 }

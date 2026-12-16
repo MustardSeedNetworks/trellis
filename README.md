@@ -144,6 +144,10 @@ which command-line clients such as curl read; `trellisd install-ca
 --print-fingerprint` and the `tlsFingerprint` in
 `https://127.0.0.1:8446/__version` must match.
 
+To restart Trellis, for example after an upgrade, use Settings > Daemon >
+Restart Trellis. It asks for your password again, signs everyone out, and
+restarts the daemon in place, so the service manager records no failure.
+
 For a headless or scripted install, stop the daemon and run
 `trellisd setup --username NAME --generate-password` (prints a password once) or
 `--password-stdin`, with the same `TRELLIS_DATA_DIR` the daemon uses.

@@ -17,6 +17,7 @@ ADR that references the old one — don't edit history.
 | [0010](ADR-0010-auth-gated-routable-bind-keeps-0007.md) | Auth, TLS and CSRF gate a routable bind; ADR-0007's packaging shape stands (amends 0007) | Accepted, amended by 0012 |
 | [0011](ADR-0011-predictive-model-is-core-rf-on-cpu.md) | The predictive model is `core/rf`'s log-distance model, in Go, on the CPU (supersedes 0004, amends 0002) | Accepted |
 | [0012](ADR-0012-every-daemon-signs-in-over-tls.md) | Every daemon signs in, over TLS; the account lives in foundation's credstore (amends 0007, 0010) | Accepted |
+| [0013](ADR-0013-password-step-up-for-host-actions.md) | Host actions need a password step-up; Restart Trellis is the first | Accepted |
 
 Fleet decisions recorded outside this repository: the API style. Trellis stays
 Connect-RPC over its proto contract, and seed, stem and niac stay REST/JSON

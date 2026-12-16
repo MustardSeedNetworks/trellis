@@ -93,7 +93,41 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   await page.getByTestId('login-password').fill(RECOVERED);
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('page-header-title')).toBeVisible();
+
+  // Restart from Settings, on this daemon of the test's own: it signs everyone
+  // out. A wrong password is refused at the step-up and keeps the session; the
+  // right one restarts trellisd in place and the page lands on sign-in.
+  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  const settings = page.getByTestId('settings-drawer');
+  await settings.getByRole('tab', { name: /daemon/i }).click();
+  await settings.getByTestId('restart-trellis-open').click();
+  const dialog = page.getByTestId('restart-trellis-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByTestId('restart-trellis-password').fill('not-the-password');
+  await dialog.getByTestId('restart-trellis-confirm').click();
+  await expect(dialog.getByTestId('restart-trellis-error')).toBeVisible();
+  await expect(page.getByTestId('login-form')).toHaveCount(0);
+
+  const before = await startedAt(page);
+  await dialog.getByTestId('restart-trellis-password').fill(RECOVERED);
+  await dialog.getByTestId('restart-trellis-confirm').click();
+  await expect(page.getByTestId('login-form')).toBeVisible({ timeout: 60_000 });
+  expect(await startedAt(page)).not.toBe(before);
+
+  await page.getByTestId('login-username').fill(USERNAME);
+  await page.getByTestId('login-password').fill(RECOVERED);
+  await page.getByTestId('login-submit').click();
+  await expect(page.getByTestId('page-header-title')).toBeVisible();
 });
+
+/** The startedAt the daemon's /__version reports; a restart changes it. */
+async function startedAt(page: import('@playwright/test').Page): Promise<string> {
+  const response = await page.request.get(new URL('/__version', page.url()).href);
+  expect(response.ok()).toBe(true);
+  const { startedAt: at } = (await response.json()) as { startedAt?: string };
+  expect(at).toBeTruthy();
+  return at ?? '';
+}
 
 type StepName = 'setupCode' | 'recoveryTrigger' | 'recoveryToken';
 

@@ -119,11 +119,12 @@ func callStreamWith(t *testing.T, g *auth.Gate, h http.Header) (reached bool, er
 // call opens an RPC of the given stream type carrying h over HTTP to a server
 // behind the gate's interceptor, the transport the daemon serves, and reports
 // whether the call reached the handler.
-func call(t *testing.T, g *auth.Gate, h http.Header, streamType connect.StreamType) (reached bool, err error) {
+// hostActions lists procedures the interceptor must also hold to a step-up.
+func call(t *testing.T, g *auth.Gate, h http.Header, streamType connect.StreamType, hostActions ...string) (reached bool, err error) {
 	t.Helper()
 
 	spec := connect.Spec{StreamType: streamType, Procedure: testProcedure}
-	rpc := connect.NewServer(rpcerr.Interceptor(slog.New(slog.DiscardHandler)), g.Interceptor())
+	rpc := connect.NewServer(rpcerr.Interceptor(slog.New(slog.DiscardHandler)), g.Interceptor(hostActions...))
 	rpc.Register(connect.Method{
 		Spec: spec,
 		Handler: func(_ context.Context, _ connect.Spec, stream connect.ServerStream) error {

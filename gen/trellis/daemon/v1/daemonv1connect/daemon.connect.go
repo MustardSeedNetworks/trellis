@@ -33,6 +33,9 @@ const (
 const (
 	// DaemonServiceGetConfigProcedure is the procedure name of the DaemonService's GetConfig RPC.
 	DaemonServiceGetConfigProcedure = "/trellis.daemon.v1.DaemonService/GetConfig"
+	// DaemonServiceRestartDaemonProcedure is the procedure name of the DaemonService's RestartDaemon
+	// RPC.
+	DaemonServiceRestartDaemonProcedure = "/trellis.daemon.v1.DaemonService/RestartDaemon"
 )
 
 var (
@@ -43,12 +46,25 @@ var (
 			Procedure:  DaemonServiceGetConfigProcedure,
 		}
 	})
+	daemonServiceRestartDaemonSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_daemon_v1_daemon_proto.Services().ByName("DaemonService").Methods().ByName("RestartDaemon"),
+			Procedure:  DaemonServiceRestartDaemonProcedure,
+		}
+	})
 )
 
 // DaemonServiceClient is a client for the trellis.daemon.v1.DaemonService service.
 type DaemonServiceClient interface {
 	// GetConfig returns the daemon's effective non-secret configuration.
 	GetConfig(context.Context, *v1.GetConfigRequest) (*v1.GetConfigResponse, error)
+	// RestartDaemon shuts the daemon down gracefully and starts it again in
+	// place: the same process on macOS and Linux, a fresh run inside the
+	// service on Windows, so the service manager sees no failed exit. Every
+	// session ends with it. It changes the host, so it needs a password
+	// step-up (X-Trellis-Step-Up) as well as a session.
+	RestartDaemon(context.Context, *v1.RestartDaemonRequest) (*v1.RestartDaemonResponse, error)
 }
 
 // NewDaemonServiceClient constructs a client for the trellis.daemon.v1.DaemonService service.
@@ -61,6 +77,12 @@ func NewDaemonServiceClient(client *connect.Client) DaemonServiceClient {
 type DaemonServiceHandler interface {
 	// GetConfig returns the daemon's effective non-secret configuration.
 	GetConfig(context.Context, *v1.GetConfigRequest) (*v1.GetConfigResponse, error)
+	// RestartDaemon shuts the daemon down gracefully and starts it again in
+	// place: the same process on macOS and Linux, a fresh run inside the
+	// service on Windows, so the service manager sees no failed exit. Every
+	// session ends with it. It changes the host, so it needs a password
+	// step-up (X-Trellis-Step-Up) as well as a session.
+	RestartDaemon(context.Context, *v1.RestartDaemonRequest) (*v1.RestartDaemonResponse, error)
 }
 
 // RegisterDaemonServiceHandler registers svc as the trellis.daemon.v1.DaemonService implementation
@@ -69,6 +91,7 @@ func RegisterDaemonServiceHandler(server *connect.Server, svc DaemonServiceHandl
 	adapter := daemonServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: daemonServiceGetConfigSpec(), Handler: adapter.getConfig},
+		connect.Method{Spec: daemonServiceRestartDaemonSpec(), Handler: adapter.restartDaemon},
 	)
 }
 
@@ -77,6 +100,10 @@ type UnimplementedDaemonServiceHandler struct{}
 
 func (UnimplementedDaemonServiceHandler) GetConfig(context.Context, *v1.GetConfigRequest) (*v1.GetConfigResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.GetConfig is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) RestartDaemon(context.Context, *v1.RestartDaemonRequest) (*v1.RestartDaemonResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.RestartDaemon is not implemented")
 }
 
 type daemonServiceClient struct {
@@ -91,6 +118,14 @@ func (c *daemonServiceClient) GetConfig(ctx context.Context, req *v1.GetConfigRe
 	return &res, nil
 }
 
+func (c *daemonServiceClient) RestartDaemon(ctx context.Context, req *v1.RestartDaemonRequest) (*v1.RestartDaemonResponse, error) {
+	var res v1.RestartDaemonResponse
+	if err := c.client.CallUnary(ctx, daemonServiceRestartDaemonSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type daemonServiceHandler struct{ svc DaemonServiceHandler }
 
 func (h daemonServiceHandler) getConfig(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -99,6 +134,18 @@ func (h daemonServiceHandler) getConfig(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.GetConfig(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) restartDaemon(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RestartDaemonRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RestartDaemon(ctx, &req)
 	if err != nil {
 		return err
 	}
