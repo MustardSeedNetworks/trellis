@@ -14,6 +14,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -61,29 +62,12 @@ func TestInstallCAHelpSaysWhy(t *testing.T) {
 	}
 }
 
-func TestNeedsAdminCommand(t *testing.T) {
-	tests := []struct {
-		goos     string
-		euid     int
-		certFile string
-		want     bool
-	}{
-		{"darwin", 501, "", true},
-		{"linux", 1000, "", true},
-		{"darwin", 0, "", false},
-		{"linux", 1000, "/x/server.crt", false},
-		{"windows", -1, "", false},
-	}
-	for _, tt := range tests {
-		if got := needsAdminCommand(tt.goos, tt.euid, tt.certFile); got != tt.want {
-			t.Errorf("needsAdminCommand(%s, %d, %q) = %v, want %v", tt.goos, tt.euid, tt.certFile, got, tt.want)
-		}
-	}
-}
-
 // Run as the operator, install-ca names the exact file for the sudo run,
 // because sudo would resolve the data directory against root's home.
 func TestInstallCAPrintsTheAdminCommandWithThePath(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("only an unprivileged macOS or Linux run prints the administrator command; this one would change the trust store")
+	}
 	dataDir := t.TempDir() + "/Application Support/Trellis"
 	t.Setenv(envDataDir, dataDir)
 	ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", dataDir: dataDir})
@@ -91,39 +75,34 @@ func TestInstallCAPrintsTheAdminCommandWithThePath(t *testing.T) {
 		t.Fatalf("listen (generates the certificate): %v", err)
 	}
 	_ = ln.Close()
-	opts, err := caOptions("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out bytes.Buffer
-	if err := printAdminCommand(&out, opts, false); err != nil {
-		t.Fatalf("printAdminCommand: %v", err)
-	}
 	certPath := certLocator(dataDir).Resolve().CertPath
-	if want := "install-ca --cert " + shellQuote(certPath); !strings.Contains(out.String(), want) {
-		t.Errorf("output %q does not carry %q", out.String(), want)
-	}
-	if !strings.Contains(out.String(), "sudo ") {
-		t.Errorf("output %q does not say to use sudo", out.String())
-	}
-
-	out.Reset()
-	if err := printAdminCommand(&out, opts, true); err != nil || !strings.Contains(out.String(), "install-ca --uninstall --cert") {
-		t.Errorf("uninstall command = %q (%v)", out.String(), err)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{nil, "install-ca --cert '" + certPath + "'"},
+		{[]string{"--uninstall"}, "install-ca --uninstall --cert '" + certPath + "'"},
+	} {
+		var out, errOut bytes.Buffer
+		if code := installCACommand(t.Context(), tc.args, &out, &errOut); code != exitOK {
+			t.Fatalf("install-ca %v exit %d: %s", tc.args, code, errOut.String())
+		}
+		if !strings.Contains(out.String(), tc.want) || !strings.Contains(out.String(), "sudo ") {
+			t.Errorf("install-ca %v printed %q, want the sudo command carrying %q", tc.args, out.String(), tc.want)
+		}
 	}
 }
 
 // Before Trellis has ever started there is no certificate; the operator is
-// told to start it, not handed a sudo command that will fail.
+// told to start it, not handed a command that will fail.
 func TestInstallCABeforeTheCertificateExists(t *testing.T) {
 	t.Setenv(envDataDir, t.TempDir())
-	opts, err := caOptions("")
-	if err != nil {
-		t.Fatal(err)
+	var errOut bytes.Buffer
+	if code := installCACommand(t.Context(), []string{"--print-fingerprint"}, &bytes.Buffer{}, &errOut); code != exitFailure {
+		t.Fatalf("exit %d, want %d", code, exitFailure)
 	}
-	err = printAdminCommand(&bytes.Buffer{}, opts, false)
-	if err == nil || !strings.Contains(err.Error(), "start "+startHint) {
-		t.Errorf("err = %v, want the start-Trellis-first next step", err)
+	if !strings.Contains(errOut.String(), "start "+startHint) {
+		t.Errorf("stderr %q, want the start-Trellis-first next step", errOut.String())
 	}
 }
 
@@ -152,19 +131,6 @@ func TestServedFingerprintMatchesInstallCA(t *testing.T) {
 	}
 	if strings.TrimSpace(printed.String()) != served || served == "" {
 		t.Errorf("install-ca prints %q, /__version would serve %q", printed.String(), served)
-	}
-}
-
-func TestShellQuote(t *testing.T) {
-	tests := map[string]string{
-		"/usr/local/bin/trellisd": "/usr/local/bin/trellisd",
-		"/Users/op/Library/Application Support/Trellis/certs/server.crt": "'/Users/op/Library/Application Support/Trellis/certs/server.crt'",
-		"/tmp/it's": `'/tmp/it'\''s'`,
-	}
-	for in, want := range tests {
-		if got := shellQuote(in); got != want {
-			t.Errorf("shellQuote(%q) = %q, want %q", in, got, want)
-		}
 	}
 }
 

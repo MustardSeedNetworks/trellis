@@ -13,9 +13,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
-	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
@@ -48,9 +46,8 @@ const startHint = "Trellis (open Trellis.app, or run trellisd)"
 func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("trellisd install-ca", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	certFile := fs.String("cert", "", "the certificate to trust; default: the one in your Trellis data directory")
-	uninstall := fs.Bool("uninstall", false, "remove the certificate from the trust store")
-	fingerprint := fs.Bool("print-fingerprint", false, "print the certificate's SHA-256 fingerprint and change nothing")
+	var f truststore.Flags
+	f.Register(fs)
 	forUser := fs.String("for-user", "", "for an installer running as root: generate the certificate, trust it, and install it for this user")
 	receive := fs.Bool("receive-pair", false, "internal to --for-user: store the pair read on stdin in your data directory")
 	service := fs.Bool("service", false, "for an installer: trust the service's certificate and keep root's record of it (with --uninstall: remove the recorded trust)")
@@ -70,10 +67,6 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		_, _ = fmt.Fprintf(stderr, "trellisd install-ca: unexpected argument %q\n", fs.Arg(0))
 		return exitUsage
 	}
-	if *uninstall && *fingerprint {
-		_, _ = fmt.Fprintln(stderr, "trellisd install-ca: give at most one of --uninstall and --print-fingerprint")
-		return exitUsage
-	}
 	if *receive {
 		dataDir, err := receiveDataDir()
 		if err == nil {
@@ -86,23 +79,23 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		return exitOK
 	}
 	if *service {
-		if *forUser != "" || *fingerprint {
+		if *forUser != "" || f.PrintFingerprint {
 			_, _ = fmt.Fprintln(stderr, "trellisd install-ca: --service takes only --cert and --uninstall")
 			return exitUsage
 		}
-		if err := trustForService(ctx, stdout, *certFile, *uninstall); err != nil {
+		if err := trustForService(ctx, stdout, f.Cert, f.Uninstall); err != nil {
 			_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
 			return exitFailure
 		}
 		return exitOK
 	}
 	if *forUser != "" {
-		if *fingerprint || *certFile != "" {
+		if f.PrintFingerprint || f.Cert != "" {
 			_, _ = fmt.Fprintln(stderr, "trellisd install-ca: --for-user takes no flag but --uninstall")
 			return exitUsage
 		}
 		run := installForUser
-		if *uninstall {
+		if f.Uninstall {
 			run = uninstallForUser
 		}
 		if err := run(ctx, stdout, *forUser); err != nil {
@@ -112,28 +105,23 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		return exitOK
 	}
 
-	opts, err := caOptions(*certFile)
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
-		return exitFailure
-	}
-
+	err := installCACLI.Exec(ctx, stdout, f)
 	switch {
-	case *fingerprint:
-		err = truststore.PrintFingerprint(stdout, opts)
-	case needsAdminCommand(runtime.GOOS, os.Geteuid(), *certFile):
-		err = printAdminCommand(stdout, opts, *uninstall)
-	case *uninstall:
-		err = truststore.UninstallCA(ctx, stdout, opts)
-	default:
-		err = truststore.InstallCA(ctx, stdout, opts)
-	}
-	if err != nil {
+	case errors.Is(err, truststore.ErrUsage):
+		_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
+		return exitUsage
+	case err != nil:
 		_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
 		return exitFailure
 	}
 	return exitOK
 }
+
+// installCACLI runs install-ca's own actions (fingerprint, administrator
+// command, install, uninstall). The certificate lives in the operator's data
+// directory, which a sudo run would resolve against root's home, so an
+// unprivileged run prints the administrator command with its path.
+var installCACLI = truststore.CLI{Program: "trellisd", Options: caOptions, AdminCommand: true}
 
 // caOptions is install-ca's policy: trellis's name and port, and the same
 // Locator the daemon picks its certificate directory with, so the two cannot
@@ -161,54 +149,6 @@ func caOptions(certFile string) (truststore.CAOptions, error) {
 		// trusted (foundation's CheckTrustAnchor).
 		Cert: certOptions(),
 	}, nil
-}
-
-// needsAdminCommand reports whether this run should print the administrator
-// command instead of trusting. On macOS and Linux the certificate lives in the
-// operator's own data directory, which a sudo run resolves against root's home;
-// so the unprivileged run, which can find it, names it for the privileged one.
-// Windows elevates within the operator's own profile and trusts directly.
-func needsAdminCommand(goos string, euid int, certFile string) bool {
-	return goos != "windows" && euid != 0 && certFile == ""
-}
-
-// printAdminCommand finds the certificate as the operator and prints the one
-// command an administrator runs to trust (or untrust) exactly that file.
-func printAdminCommand(stdout io.Writer, opts truststore.CAOptions, uninstall bool) error {
-	// Loading it the way install-ca will (found, one parseable certificate)
-	// means a missing or damaged file is reported now, in install-ca's own
-	// words, rather than after the operator has reached for sudo.
-	if err := truststore.PrintFingerprint(io.Discard, opts); err != nil {
-		return err
-	}
-	loc, err := opts.Locator.Find()
-	if err != nil {
-		return err
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		exe = "trellisd"
-	}
-	verb := ""
-	if uninstall {
-		verb = " --uninstall"
-	}
-	_, err = fmt.Fprintf(stdout, "Trusting a certificate needs an administrator. Run:\n  sudo %s install-ca%s --cert %s\n",
-		shellQuote(exe), verb, shellQuote(loc.CertPath))
-	return err
-}
-
-// shellQuote single-quotes p for a POSIX shell when it holds anything but the
-// characters a path normally needs ("Application Support" has a space).
-func shellQuote(p string) string {
-	plain := func(r rune) bool {
-		return r == '/' || r == '.' || r == '-' || r == '_' ||
-			(r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
-	}
-	if strings.IndexFunc(p, func(r rune) bool { return !plain(r) }) < 0 {
-		return p
-	}
-	return "'" + strings.ReplaceAll(p, "'", `'\''`) + "'"
 }
 
 // checkTrustable refuses, before anything is recorded or trusted, every
