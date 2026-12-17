@@ -20,20 +20,7 @@ function session(body: object): Response {
 }
 
 const SIGNED_IN = { claimed: true, authenticated: true, username: 'surveyor', csrfToken: 'tok-1' };
-const ANONYMOUS = {
-  claimed: true,
-  authenticated: false,
-  recoveryTrigger: {
-    file: '/data/recovery/recover',
-    command: 'sudo -u surveyor touch /data/recovery/recover',
-    shell: 'posix',
-  },
-  recoveryToken: {
-    file: '/data/recovery/recovery-token',
-    command: 'sudo -u surveyor cat /data/recovery/recovery-token',
-    shell: 'posix',
-  },
-};
+const ANONYMOUS = { claimed: true, authenticated: false };
 
 describe('AuthGate', () => {
   afterEach(() => {
@@ -97,15 +84,19 @@ describe('AuthGate', () => {
   it('shows the setup form, with the code path, on an unclaimed daemon', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(
-        session({
-          claimed: false,
-          setupCode: {
-            file: '/data/setup/setup-code',
-            command: 'sudo -u surveyor cat /data/setup/setup-code',
-            shell: 'posix',
-          },
-        }),
+      vi.fn().mockImplementation(async (url: string) =>
+        url === '/api/v1/setup/status'
+          ? session({
+              needsSetup: true,
+              defaultUsername: 'admin',
+              setupCodeStep: {
+                file: '/data/setup/setup-code',
+                command: 'sudo -u surveyor cat /data/setup/setup-code',
+                shell: 'posix',
+              },
+              expiresAt: '2026-11-28T12:00:00Z',
+            })
+          : session({ claimed: false, authenticated: false }),
       ),
     );
     render(
@@ -114,7 +105,7 @@ describe('AuthGate', () => {
       </AuthGate>,
     );
     expect(await screen.findByTestId('setup-form')).toBeInTheDocument();
-    expect(screen.getByTestId('setup-code-command')).toHaveTextContent(
+    expect(await screen.findByTestId('setup-code-command')).toHaveTextContent(
       'sudo -u surveyor cat /data/setup/setup-code',
     );
     expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
@@ -173,7 +164,7 @@ describe('AuthGate', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        if (url === '/auth/refresh') {
+        if (url === '/api/v1/auth/refresh') {
           ended = true;
           return new Response(JSON.stringify({ error: 'invalid' }), { status: 401 });
         }
@@ -205,7 +196,7 @@ describe('AuthGate', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        if (url === '/auth/logout') {
+        if (url === '/api/v1/auth/logout') {
           loggedOut = true;
           return new Response(null, { status: 204 });
         }
@@ -228,10 +219,10 @@ describe('AuthGate', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        if (url === '/auth/logout') {
+        if (url === '/api/v1/auth/logout') {
           return new Response(null, { status: 403 });
         }
-        if (url === '/auth/refresh') {
+        if (url === '/api/v1/auth/refresh') {
           return session({ username: 'surveyor', csrfToken: 'tok-2' });
         }
         return session(SIGNED_IN);

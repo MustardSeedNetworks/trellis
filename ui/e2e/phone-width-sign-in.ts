@@ -29,7 +29,7 @@ const { chromium } = createRequire(resolve(gateModules, '..', 'package.json'))(
 const browser = await chromium.launch();
 try {
   const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
-  const response = await context.request.post('/auth/login', {
+  const response = await context.request.post('/api/v1/auth/login', {
     data: { username: 'phone-width', password: readFileSync(passwordFile, 'utf8').trim() },
   });
   if (!response.ok()) {

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
@@ -21,10 +22,11 @@ func TestClaimRefusesWhatThePolicyRefuses(t *testing.T) {
 		name, username, password string
 		want                     error
 	}{
-		{"empty username", "", testPassword, auth.ErrInvalidUsername},
-		{"padded username", "surveyor ", testPassword, auth.ErrInvalidUsername},
-		{"control character", "sur\nveyor", testPassword, auth.ErrInvalidUsername},
-		{"oversized username", strings.Repeat("a", auth.MaxUsernameLength+1), testPassword, auth.ErrInvalidUsername},
+		{"empty username", "", testPassword, credstore.ErrUsername},
+		{"padded username", "surveyor ", testPassword, credstore.ErrUsername},
+		{"inner space", "site surveyor", testPassword, credstore.ErrUsername},
+		{"control character", "sur\nveyor", testPassword, credstore.ErrUsername},
+		{"oversized username", strings.Repeat("a", credstore.MaxUsernameRunes+1), testPassword, credstore.ErrUsername},
 		{"short password", testUsername, "eleven-char", passwordpolicy.ErrTooShort},
 		{"guessable password", testUsername, "password1234", passwordpolicy.ErrTooWeak},
 		{"product name", testUsername, "trellistrellis", passwordpolicy.ErrTooWeak},
@@ -127,7 +129,7 @@ func TestSetupCodeFileIsPrivate(t *testing.T) {
 		t.Skip("unix permission bits; securedir's own tests cover the Windows DACL")
 	}
 	f := newFixture(t)
-	info, err := os.Stat(probe(t, f.mux, session{}).SetupCode.File)
+	info, err := os.Stat(setupCodeFile(t, f.mux))
 	if err != nil {
 		t.Fatalf("stat the setup code: %v", err)
 	}

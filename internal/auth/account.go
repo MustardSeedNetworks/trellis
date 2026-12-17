@@ -20,8 +20,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
@@ -37,18 +35,9 @@ const (
 	recoveryDirName = "recovery"
 )
 
-// MaxUsernameLength bounds the operator's chosen name. It appears in logs and
-// in the session token, and nothing longer is a name.
-const MaxUsernameLength = 64
-
-var (
-	// ErrAlreadyClaimed means the daemon already has its operator. Setup does
-	// not replace an account; recovery does.
-	ErrAlreadyClaimed = errors.New("trellis is already set up")
-
-	// ErrInvalidUsername means an empty, oversized or non-printable username.
-	ErrInvalidUsername = fmt.Errorf("username must be 1 to %d printable characters", MaxUsernameLength)
-)
+// ErrAlreadyClaimed means the daemon already has its operator. Setup does not
+// replace an account; recovery does.
+var ErrAlreadyClaimed = errors.New("trellis is already set up")
 
 // Paths names the private directories the account machinery lives in.
 type Paths struct {
@@ -117,7 +106,7 @@ func CheckPassword(ctx context.Context, username, candidate string) error {
 // stored hash: password.Hash from the CLI, and the gate's capped hash from the
 // setup page, which anyone can reach before the daemon is claimed.
 func Claim(ctx context.Context, store *credstore.Store, username, plaintext string, hash func(string) (string, error)) error {
-	if err := validUsername(username); err != nil {
+	if err := credstore.ValidateUsername(username); err != nil {
 		return err
 	}
 	if err := CheckPassword(ctx, username, plaintext); err != nil {
@@ -147,19 +136,6 @@ func resetPassword(store *credstore.Store, hash string) error {
 		a.Passkeys = nil
 		return nil
 	})
-}
-
-func validUsername(name string) error {
-	if name == "" || utf8.RuneCountInString(name) > MaxUsernameLength || !utf8.ValidString(name) ||
-		strings.TrimSpace(name) != name {
-		return ErrInvalidUsername
-	}
-	for _, r := range name {
-		if r < 0x20 || r == 0x7f {
-			return ErrInvalidUsername
-		}
-	}
-	return nil
 }
 
 // sameUsername compares in constant time so that a wrong name costs what a

@@ -124,11 +124,11 @@ Assert-That ($Rpc -eq "401") "an anonymous RPC is refused with 401 (got $Rpc)"
 
 # The fresh service is unclaimed and wrote its setup code under its data
 # directory, through securedir with the virtual account trusted. That the file
-# exists and the probe names it is the service-mode proof of the trust model.
-$Session = Invoke-RestMethod -Uri "$Url/auth/session" -TimeoutSec 5 -SkipCertificateCheck
-Assert-That (-not $Session.claimed) "the fresh service is unclaimed"
+# exists and the setup status names it is the service-mode proof of the trust model.
+$Status = Invoke-RestMethod -Uri "$Url/api/v1/setup/status" -TimeoutSec 5 -SkipCertificateCheck
+Assert-That ($Status.needsSetup) "the fresh service is unclaimed"
 $CodeFile = Join-Path $DataDir "setup\setup-code"
-Assert-That ($Session.setupCode.file -eq $CodeFile) "the probe names the setup code file ($($Session.setupCode.file))"
+Assert-That ($Status.setupCodeStep.file -eq $CodeFile) "the setup status names the setup code file ($($Status.setupCodeStep.file))"
 Assert-That (Test-Path -LiteralPath $CodeFile) "the setup code file exists"
 # The operator is an administrator, and the setup page is the only way to an
 # account on the service, so an administrator must be able to read the code.
@@ -139,7 +139,7 @@ Assert-That (-not [string]::IsNullOrEmpty($SetupCode)) "an administrator can rea
 # generated here; this service is torn down at the end of the job.
 $Password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(18))
 $Body = @{ code = $SetupCode; username = "ci-operator"; password = $Password } | ConvertTo-Json
-$Claim = Invoke-WebRequest -Uri "$Url/auth/setup" -Method Post -Body $Body -ContentType "application/json" -SkipCertificateCheck -SkipHttpErrorCheck
+$Claim = Invoke-WebRequest -Uri "$Url/api/v1/setup/complete" -Method Post -Body $Body -ContentType "application/json" -SkipCertificateCheck -SkipHttpErrorCheck
 Assert-That ($Claim.StatusCode -eq 200) "setup with the code claims the service (got $($Claim.StatusCode): $($Claim.Content))"
 
 # --- 5b. Restart: the second start verifies directories the service created --------
@@ -150,14 +150,14 @@ if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service restart exit
 $Session = $null
 for ($i = 0; $i -lt 30 -and $null -eq $Session; $i++) {
     try {
-        $Session = Invoke-RestMethod -Uri "$Url/auth/session" -TimeoutSec 2 -SkipCertificateCheck
+        $Session = Invoke-RestMethod -Uri "$Url/api/v1/auth/session" -TimeoutSec 2 -SkipCertificateCheck
     } catch {
         Start-Sleep -Seconds 1
     }
 }
-if ($null -eq $Session) { Show-ServiceLog; throw "$Url/auth/session never answered after a restart" }
+if ($null -eq $Session) { Show-ServiceLog; throw "$Url/api/v1/auth/session never answered after a restart" }
 Assert-That ($Session.claimed) "the account survives a service restart"
-$Login = Invoke-WebRequest -Uri "$Url/auth/login" -Method Post -ContentType "application/json" -SkipCertificateCheck -SkipHttpErrorCheck `
+$Login = Invoke-WebRequest -Uri "$Url/api/v1/auth/login" -Method Post -ContentType "application/json" -SkipCertificateCheck -SkipHttpErrorCheck `
     -Body (@{ username = "ci-operator"; password = $Password } | ConvertTo-Json)
 Assert-That ($Login.StatusCode -eq 200) "the operator signs in after a restart (got $($Login.StatusCode))"
 
@@ -191,12 +191,12 @@ if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start after 
 $Session = $null
 for ($i = 0; $i -lt 30 -and $null -eq $Session; $i++) {
     try {
-        $Session = Invoke-RestMethod -Uri "$Url/auth/session" -TimeoutSec 2 -SkipCertificateCheck
+        $Session = Invoke-RestMethod -Uri "$Url/api/v1/auth/session" -TimeoutSec 2 -SkipCertificateCheck
     } catch {
         Start-Sleep -Seconds 1
     }
 }
-if ($null -eq $Session) { Show-ServiceLog; throw "$Url/auth/session never answered after the upgrade" }
+if ($null -eq $Session) { Show-ServiceLog; throw "$Url/api/v1/auth/session never answered after the upgrade" }
 Assert-That ($Session.claimed) "the account survives the upgrade"
 
 # --- 5d. -Uninstall removes the trust while the certificate is still there ---------

@@ -180,6 +180,7 @@
     "cancel": "Volver a iniciar sesión",
     "clearsFactors": "Restablecer la contraseña también elimina cualquier autenticador y llaves de acceso, y cierra todas las sesiones.",
     "done": "Contraseña restablecida. Inicia sesión con la nueva contraseña.",
+    "expires": "El token funciona hasta las {{time}}.",
     "stepToken": "En unos segundos Trellis escribe un token de un solo uso. Léelo y escríbelo abajo.",
     "stepTrigger": "Primero, crea el archivo que pide a Trellis un token de recuperación.",
     "submit": "Restablecer contraseña",
@@ -208,6 +209,7 @@
   },
   "setup": {
     "code": "Código de configuración",
+    "expires": "El código funciona hasta las {{time}}.",
     "submit": "Crear cuenta",
     "submitting": "Creando cuenta…",
     "subtitle": "Trellis aún no tiene cuenta. Lee el código de configuración en el equipo donde se ejecuta y escríbelo abajo. Trellis también escribió la ruta del archivo en su registro.",

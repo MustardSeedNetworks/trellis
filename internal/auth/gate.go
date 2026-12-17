@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
@@ -77,7 +76,6 @@ type Gate struct {
 	setup    *setupcode.Manager
 	recovery *recovery.Manager
 	stepups  *stepup.Store
-	paths    Paths
 	// hash is password.Hash; a test swaps it to count and time what reaches
 	// it. Setup and recovery call it through cappedHash.
 	hash func(string) (string, error)
@@ -138,7 +136,6 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 		setup:     setup,
 		recovery:  rec,
 		stepups:   stepup.New(guard, nil),
-		paths:     paths,
 		hash:      password.Hash,
 		faultHint: faultHint(logFile),
 	}
@@ -171,18 +168,21 @@ func accountEpoch(store *credstore.Store) func(name string) uint64 {
 // Close releases the gate's background workers.
 func (g *Gate) Close() { g.csrf.Stop() }
 
-// RegisterRoutes adds the auth surface to mux. These routes are the only ones
-// reachable without a session, along with the UI itself, /healthz and
-// /__version: the operator has to be able to load the setup and login pages
-// and a deployment check has to be able to read the version.
+// RegisterRoutes adds the auth surface to mux, on the first-run and session
+// routes every product serves. These routes are the only ones reachable
+// without a session, along with the UI itself, /healthz and /__version: the
+// operator has to be able to load the setup and login pages and a deployment
+// check has to be able to read the version.
 func (g *Gate) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /auth/session", g.handleSession)
-	mux.HandleFunc("POST /auth/setup", g.handleSetup)
-	mux.HandleFunc("POST /auth/login", g.handleLogin)
-	mux.HandleFunc("POST /auth/logout", g.handleLogout)
-	mux.HandleFunc("POST /auth/refresh", g.handleRefresh)
-	mux.HandleFunc("POST /auth/recover", g.handleRecover)
-	mux.HandleFunc("POST /auth/step-up", g.handleStepUp)
+	mux.HandleFunc("GET /api/v1/setup/status", g.handleSetupStatus)
+	mux.HandleFunc("POST /api/v1/setup/complete", g.handleSetup)
+	mux.HandleFunc("GET /api/v1/recovery/status", g.handleRecoveryStatus)
+	mux.HandleFunc("POST /api/v1/recovery/complete", g.handleRecover)
+	mux.HandleFunc("GET /api/v1/auth/session", g.handleSession)
+	mux.HandleFunc("POST /api/v1/auth/login", g.handleLogin)
+	mux.HandleFunc("POST /api/v1/auth/logout", g.handleLogout)
+	mux.HandleFunc("POST /api/v1/auth/refresh", g.handleRefresh)
+	mux.HandleFunc("POST /api/v1/auth/step-up", g.handleStepUp)
 }
 
 // Authenticate checks the session a request carries and returns its claims.
@@ -205,19 +205,14 @@ func (g *Gate) Authenticate(h http.Header) (session.Claims, error) {
 	return claims, nil
 }
 
-// sessionResponse is what /auth/session answers. The host steps are how the
-// operator, on the host, reads the setup code or asks for a recovery token:
-// the file, the exact command for this platform and account, and the shell it
-// runs in. The secrets themselves never travel over the network.
+// sessionResponse is what /api/v1/auth/session answers. How to read the setup
+// code or ask for a recovery token is the business of the setup and recovery
+// status routes.
 type sessionResponse struct {
-	Claimed            bool                `json:"claimed"`
-	Authenticated      bool                `json:"authenticated"`
-	Username           string              `json:"username,omitempty"`
-	CSRFToken          string              `json:"csrfToken,omitempty"`
-	SetupCode          *securedir.HostStep `json:"setupCode,omitempty"`
-	SetupCodeExpiresAt string              `json:"setupCodeExpiresAt,omitempty"`
-	RecoveryTrigger    *securedir.HostStep `json:"recoveryTrigger,omitempty"`
-	RecoveryToken      *securedir.HostStep `json:"recoveryToken,omitempty"`
+	Claimed       bool   `json:"claimed"`
+	Authenticated bool   `json:"authenticated"`
+	Username      string `json:"username,omitempty"`
+	CSRFToken     string `json:"csrfToken,omitempty"`
 }
 
 // handleSession tells the UI which screen to show: setup on an unclaimed
@@ -231,15 +226,7 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !claimed {
-		issued, err := g.setupCode()
-		if err != nil {
-			writeError(w, r, g.fault(err, "The daemon could not write the setup code."))
-			return
-		}
-		apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{
-			SetupCode:          new(securedir.ReadStep(issued.Path)),
-			SetupCodeExpiresAt: issued.ExpiresAt.UTC().Format(time.RFC3339),
-		})
+		apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{})
 		return
 	}
 
@@ -257,20 +244,56 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{Claimed: true})
+}
 
-	// The login page is where a locked-out operator looks, so this is where a
-	// recovery request is noticed.
-	if issued, requested, err := g.recovery.Poll(); err != nil {
-		slog.Warn("recovery request refused", "error", err)
-	} else if requested {
-		slog.Info("password recovery token written; read it on this host",
-			"path", issued.Path, "expires", issued.ExpiresAt.UTC().Format(time.RFC3339))
+// handleSetupStatus says how the operator, on the host, reads the setup code:
+// the file, the exact command for this platform and account, and the shell it
+// runs in. The code itself never travels over the network, and a claimed
+// daemon answers only {"needsSetup":false}, never the operator's name.
+func (g *Gate) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
+	claimed, err := Claimed(g.store)
+	if err != nil {
+		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
+		return
 	}
-	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{
-		Claimed:         true,
-		RecoveryTrigger: new(securedir.CreateStep(g.recovery.TriggerPath())),
-		RecoveryToken:   new(securedir.ReadStep(g.recoveryTokenPath())),
-	})
+	if claimed {
+		apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, setupcode.Status{})
+		return
+	}
+	issued, err := g.setupCode()
+	if err != nil {
+		writeError(w, r, g.fault(err, "The daemon could not write the setup code."))
+		return
+	}
+	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, setupcode.PendingStatus(issued))
+}
+
+// handleRecoveryStatus is where a locked-out operator's request is noticed:
+// the open recovery form asks every few seconds, and each answer looks for
+// the trigger file and says how to read the token it produced.
+func (g *Gate) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
+	claimed, err := Claimed(g.store)
+	if err != nil {
+		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
+		return
+	}
+	if !claimed {
+		apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, recovery.Status{})
+		return
+	}
+	before, hadToken := g.recovery.Outstanding()
+	status, err := g.recovery.Status()
+	switch {
+	case err != nil:
+		// A refused trigger (a link, a file in an untrusted directory) is the
+		// operator's to fix on the host; the form still shows how to ask.
+		slog.Warn("recovery request refused", "error", err)
+	case status.Active && (!hadToken || !before.ExpiresAt.Equal(*status.ExpiresAt)):
+		slog.Info("password recovery token written; read it on this host",
+			"path", status.TokenStep.File, "expires", status.ExpiresAt.Format(time.RFC3339))
+	}
+	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, status)
 }
 
 // allowAttempt spends one of client's attempts and, when none is left, writes
@@ -292,11 +315,7 @@ func (g *Gate) handleSetup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, errClaimed)
 		return
 	}
-	var body struct {
-		Code     string `json:"code"`
-		Username string `json:"username"`
-		Password string `json:"password"`
-	}
+	var body setupcode.CompleteRequest
 	if !decode(w, r, &body) {
 		return
 	}
@@ -429,10 +448,7 @@ func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 	if !g.allowAttempt(w, r, client) {
 		return
 	}
-	var body struct {
-		Token    string `json:"token"`
-		Password string `json:"password"`
-	}
+	var body recovery.CompleteRequest
 	if !decode(w, r, &body) {
 		return
 	}
@@ -511,10 +527,6 @@ func (g *Gate) setupCode() (setupcode.Issued, error) {
 func (g *Gate) claimed() bool {
 	claimed, err := Claimed(g.store)
 	return err == nil && claimed
-}
-
-func (g *Gate) recoveryTokenPath() string {
-	return filepath.Join(g.paths.Recovery, recovery.TokenName)
 }
 
 // issueSession opens a session after a completed login or setup.

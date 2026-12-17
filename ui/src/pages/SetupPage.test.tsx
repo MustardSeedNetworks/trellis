@@ -10,6 +10,8 @@ const SETUP_CODE = {
   shell: 'posix',
 } as const;
 
+const EXPIRES_AT = '2026-11-28T12:00:00Z';
+
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -17,8 +19,31 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
+function pending(step: object = SETUP_CODE, expiresAt = EXPIRES_AT) {
+  return { needsSetup: true, defaultUsername: 'admin', setupCodeStep: step, expiresAt };
+}
+
+/**
+ * daemon answers the setup status with status and the setup itself with
+ * complete, and records every call.
+ */
+function daemon(complete: () => Response, status: () => object = () => pending()) {
+  const send = vi
+    .fn()
+    .mockImplementation(async (url: string) =>
+      url === '/api/v1/setup/status' ? jsonResponse(200, status()) : complete(),
+    );
+  vi.stubGlobal('fetch', send);
+  return send;
+}
+
+function posts(send: ReturnType<typeof vi.fn>) {
+  return send.mock.calls.filter(([url]) => url !== '/api/v1/setup/status');
+}
+
 async function fill(code: string, username: string, password: string, confirm = password) {
   await userEvent.type(screen.getByTestId('setup-code'), code);
+  await userEvent.clear(screen.getByTestId('setup-username'));
   await userEvent.type(screen.getByTestId('setup-username'), username);
   await userEvent.type(screen.getByTestId('setup-password'), password);
   await userEvent.type(screen.getByTestId('setup-confirm'), confirm);
@@ -29,67 +54,99 @@ describe('SetupPage', () => {
   beforeEach(() => resetCsrfToken());
   afterEach(() => vi.unstubAllGlobals());
 
-  // The operator has to read the file on the host; the page gives the command.
-  it('shows the command that reads the setup code', () => {
-    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
+  // The operator has to read the file on the host; the page gives the command
+  // and how long the code works.
+  it('shows the command that reads the setup code, and when the code expires', async () => {
+    daemon(() => jsonResponse(500, {}));
+    render(<SetupPage onAuthenticated={vi.fn()} />);
     expect(screen.getByTestId('setup-form')).toHaveAccessibleName('Set up Trellis');
-    expect(screen.getByTestId('setup-code-command')).toHaveTextContent(SETUP_CODE.command);
+    expect(await screen.findByTestId('setup-code-command')).toHaveTextContent(SETUP_CODE.command);
     expect(screen.getByTestId('setup-code-command-shell')).toHaveTextContent(/terminal/);
+    expect(screen.getByTestId('setup-code-expires')).toHaveTextContent(
+      new Date(EXPIRES_AT).toLocaleTimeString(),
+    );
+  });
+
+  it('starts the username at the name the daemon suggests', async () => {
+    daemon(() => jsonResponse(500, {}));
+    render(<SetupPage onAuthenticated={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId('setup-username')).toHaveValue('admin'));
   });
 
   // A Windows daemon's command runs in an elevated PowerShell, and the page says so.
-  it('says where a Windows command runs', () => {
-    render(
-      <SetupPage
-        setupCode={{
+  it('says where a Windows command runs', async () => {
+    daemon(
+      () => jsonResponse(500, {}),
+      () =>
+        pending({
           file: 'C:\\ProgramData\\Trellis\\setup\\setup-code',
           command: "Get-Content -LiteralPath 'C:\\ProgramData\\Trellis\\setup\\setup-code'",
           shell: 'powershell-admin',
-        }}
-        onAuthenticated={vi.fn()}
-      />,
+        }),
     );
-    expect(screen.getByTestId('setup-code-command-shell')).toHaveTextContent(
+    render(<SetupPage onAuthenticated={vi.fn()} />);
+    expect(await screen.findByTestId('setup-code-command-shell')).toHaveTextContent(
       /PowerShell as administrator/,
     );
   });
 
+  it('shows why the setup status could not be read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(500, {
+          code: 'internal',
+          message: 'The daemon could not write the setup code.',
+          hint: 'Check the trellisd output.',
+          requestId: 'req-status',
+        }),
+      ),
+    );
+    render(<SetupPage onAuthenticated={vi.fn()} />);
+    expect(await screen.findByTestId('setup-status-error')).toHaveTextContent(
+      'The daemon could not write the setup code.',
+    );
+  });
+
   it('copies the command', async () => {
+    daemon(() => jsonResponse(500, {}));
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
-    await userEvent.click(screen.getByTestId('setup-code-command-copy'));
+    render(<SetupPage onAuthenticated={vi.fn()} />);
+    await userEvent.click(await screen.findByTestId('setup-code-command-copy'));
     expect(writeText).toHaveBeenCalledWith(SETUP_CODE.command);
     expect(await screen.findByTestId('setup-code-command-copy')).toHaveTextContent('Copied');
   });
 
   it('claims the daemon and signs the operator in', async () => {
-    const send = vi
-      .fn()
-      .mockResolvedValue(jsonResponse(200, { username: 'surveyor', csrfToken: 'tok' }));
-    vi.stubGlobal('fetch', send);
+    const send = daemon(() => jsonResponse(200, { username: 'surveyor', csrfToken: 'tok' }));
     const onAuthenticated = vi.fn();
-    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={onAuthenticated} />);
+    render(<SetupPage onAuthenticated={onAuthenticated} />);
+    await screen.findByTestId('setup-code-command');
 
     await fill('ABCD-EFGH', 'surveyor', 'a-long-passphrase');
 
     await waitFor(() => expect(onAuthenticated).toHaveBeenCalledWith('surveyor'));
     expect(currentCsrfToken()).toBe('tok');
-    const [url] = send.mock.calls[0] as [string];
-    expect(url).toBe('/auth/setup');
+    const [url, init] = posts(send)[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/setup/complete');
+    expect(JSON.parse(String(init.body))).toEqual({
+      code: 'ABCD-EFGH',
+      username: 'surveyor',
+      password: 'a-long-passphrase',
+    });
   });
 
   it('refuses mismatched passwords without calling the daemon', async () => {
-    const send = vi.fn();
-    vi.stubGlobal('fetch', send);
-    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
+    const send = daemon(() => jsonResponse(500, {}));
+    render(<SetupPage onAuthenticated={vi.fn()} />);
+    await screen.findByTestId('setup-code-command');
 
     await fill('ABCD', 'surveyor', 'a-long-passphrase', 'a-different-one');
 
     expect(await screen.findByTestId('setup-error')).toHaveTextContent('do not match');
-    expect(send).not.toHaveBeenCalled();
+    expect(posts(send)).toHaveLength(0);
   });
-
   it.each([
     [
       'a wrong setup code',
@@ -124,11 +181,9 @@ describe('SetupPage', () => {
       },
     ],
   ])('shows the daemon message, hint and request id for %s', async (_, status, body) => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation(async () => jsonResponse(status, body)),
-    );
-    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
+    daemon(() => jsonResponse(status, body));
+    render(<SetupPage onAuthenticated={vi.fn()} />);
+    await screen.findByTestId('setup-code-command');
 
     await fill('ABCD', 'surveyor', 'a-long-passphrase');
 
@@ -140,10 +195,11 @@ describe('SetupPage', () => {
   });
 
   // The daemon replaced an expired code in the same file; the typed one is dead.
-  it('clears an expired code and shows the daemon message that a new one is in the file', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation(async () =>
+  it('clears an expired code, shows the daemon message and the new code expiry', async () => {
+    const RENEWED_AT = '2026-11-28T12:30:00Z';
+    let statusReads = 0;
+    daemon(
+      () =>
         jsonResponse(422, {
           code: 'precondition',
           message: 'That setup code expired.',
@@ -151,9 +207,13 @@ describe('SetupPage', () => {
           field: 'code',
           requestId: 'req-expired',
         }),
-      ),
+      () => {
+        statusReads += 1;
+        return pending(SETUP_CODE, statusReads === 1 ? EXPIRES_AT : RENEWED_AT);
+      },
     );
-    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
+    render(<SetupPage onAuthenticated={vi.fn()} />);
+    await screen.findByTestId('setup-code-expires');
 
     await fill('OLD-CODE', 'surveyor', 'a-long-passphrase');
 
@@ -163,18 +223,19 @@ describe('SetupPage', () => {
     );
     expect(screen.getByTestId('setup-code')).toHaveValue('');
     expect(screen.getByTestId('setup-username')).toHaveValue('surveyor');
+    await waitFor(() =>
+      expect(screen.getByTestId('setup-code-expires')).toHaveTextContent(
+        new Date(RENEWED_AT).toLocaleTimeString(),
+      ),
+    );
   });
 
   it('keeps the code when a precondition refusal is about another field', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockImplementation(async () =>
-          jsonResponse(422, { code: 'precondition', message: 'Not yet.', field: 'password' }),
-        ),
+    daemon(() =>
+      jsonResponse(422, { code: 'precondition', message: 'Not yet.', field: 'password' }),
     );
-    render(<SetupPage setupCode={SETUP_CODE} onAuthenticated={vi.fn()} />);
+    render(<SetupPage onAuthenticated={vi.fn()} />);
+    await screen.findByTestId('setup-code-command');
 
     await fill('KEEP-ME', 'surveyor', 'a-long-passphrase');
 

@@ -14,6 +14,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
@@ -125,7 +126,7 @@ func login(t *testing.T, mux *http.ServeMux, user, password string) (*httptest.R
 
 func loginFrom(t *testing.T, mux *http.ServeMux, user, password, client string) (*httptest.ResponseRecorder, session) {
 	t.Helper()
-	rec := post(t, mux, "/auth/login", `{"username":"`+user+`","password":"`+password+`"}`, client, nil)
+	rec := post(t, mux, "/api/v1/auth/login", `{"username":"`+user+`","password":"`+password+`"}`, client, nil)
 	var out struct {
 		CSRFToken string `json:"csrfToken"`
 	}
@@ -136,38 +137,73 @@ func loginFrom(t *testing.T, mux *http.ServeMux, user, password, client string) 
 // refresh sends the refresh request a browser holding s would send.
 func refresh(t *testing.T, mux *http.ServeMux, s session) *httptest.ResponseRecorder {
 	t.Helper()
-	return post(t, mux, "/auth/refresh", "", "10.0.0.1", s.header())
+	return post(t, mux, "/api/v1/auth/refresh", "", "10.0.0.1", s.header())
 }
 
-// probeResponse is /auth/session's answer.
+// probeResponse is /api/v1/auth/session's answer.
 type probeResponse struct {
-	Claimed            bool                `json:"claimed"`
-	Authenticated      bool                `json:"authenticated"`
-	Username           string              `json:"username"`
-	CSRFToken          string              `json:"csrfToken"`
-	SetupCode          *securedir.HostStep `json:"setupCode"`
-	SetupCodeExpiresAt string              `json:"setupCodeExpiresAt"`
-	RecoveryTrigger    *securedir.HostStep `json:"recoveryTrigger"`
-	RecoveryToken      *securedir.HostStep `json:"recoveryToken"`
+	Claimed       bool   `json:"claimed"`
+	Authenticated bool   `json:"authenticated"`
+	Username      string `json:"username"`
+	CSRFToken     string `json:"csrfToken"`
 }
 
 func probe(t *testing.T, mux *http.ServeMux, s session) probeResponse {
 	t.Helper()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/session", nil)
-	req.Header = s.header()
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("session probe returned %d: %s", rec.Code, rec.Body)
-	}
 	var out probeResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+	if err := json.Unmarshal(get(t, mux, "/api/v1/auth/session", s), &out); err != nil {
 		t.Fatalf("session probe response: %v", err)
 	}
 	return out
 }
 
-// probeSession returns the session /auth/session hands back to a caller
+// get sends a GET a browser holding s would send and returns the body of its
+// 200 answer.
+func get(t *testing.T, mux *http.ServeMux, path string, s session) []byte {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+	req.Header = s.header()
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET %s returned %d: %s", path, rec.Code, rec.Body)
+	}
+	return rec.Body.Bytes()
+}
+
+// setupStatus is /api/v1/setup/status's answer.
+func setupStatus(t *testing.T, mux *http.ServeMux) setupcode.Status {
+	t.Helper()
+	var out setupcode.Status
+	if err := json.Unmarshal(get(t, mux, "/api/v1/setup/status", session{}), &out); err != nil {
+		t.Fatalf("setup status response: %v", err)
+	}
+	return out
+}
+
+// setupCodeFile is the file the setup status names, where the operator on
+// the host reads the code.
+func setupCodeFile(t *testing.T, mux *http.ServeMux) string {
+	t.Helper()
+	status := setupStatus(t, mux)
+	if status.SetupCodeStep == nil {
+		t.Fatalf("setup status names no setup code: %+v", status)
+	}
+	return status.SetupCodeStep.File
+}
+
+// recoveryStatus is /api/v1/recovery/status's answer. Asking is what makes
+// the daemon look for the trigger file.
+func recoveryStatus(t *testing.T, mux *http.ServeMux) recovery.Status {
+	t.Helper()
+	var out recovery.Status
+	if err := json.Unmarshal(get(t, mux, "/api/v1/recovery/status", session{}), &out); err != nil {
+		t.Fatalf("recovery status response: %v", err)
+	}
+	return out
+}
+
+// probeSession returns the session /api/v1/auth/session hands back to a caller
 // holding s: the reload path, and the recovery path a logout has to close.
 func probeSession(t *testing.T, mux *http.ServeMux, s session) session {
 	t.Helper()
@@ -177,7 +213,7 @@ func probeSession(t *testing.T, mux *http.ServeMux, s session) session {
 // logout sends the logout request a browser holding s would send.
 func logout(t *testing.T, mux *http.ServeMux, s session) {
 	t.Helper()
-	rec := post(t, mux, "/auth/logout", "", "10.0.0.1", s.header())
+	rec := post(t, mux, "/api/v1/auth/logout", "", "10.0.0.1", s.header())
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("logout returned %d, want 204: %s", rec.Code, rec.Body)
 	}

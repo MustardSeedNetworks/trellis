@@ -157,8 +157,10 @@ Restart Trellis. It asks for your password again, signs everyone out, and
 restarts the daemon in place, so the service manager records no failure.
 
 For a headless or scripted install, stop the daemon and run
-`trellisd setup --username NAME --generate-password` (prints a password once) or
-`--password-stdin`, with the same `TRELLIS_DATA_DIR` the daemon uses.
+`trellisd setup --generate-password` (prints a password once) or
+`--password-stdin`, with the same `TRELLIS_DATA_DIR` the daemon uses. The
+account is named `admin` unless you pass `--username NAME`; a username has no
+spaces and is at most 64 characters.
 
 Forgot the password? On the sign-in page choose "Forgot your password?". It
 names a file to create on the host (`recovery/recover` under the data
@@ -187,7 +189,7 @@ terminal:
 | Reading the setup code, and creating the recovery file | These are the security boundary: they prove you control the computer Trellis runs on. The setup and recovery pages show the exact command for each operating system. |
 | Granting the Linux scan capability (`sudo setcap ... trellisd`) | Trellis runs as you, so it cannot raise its own privileges. Packages do not grant the capability at install ([ADR-0007](docs/adr/ADR-0007-linux-packaging-and-service-contract.md)). When an adapter needs it, Settings shows the exact command, and Trellis restarts from Settings afterwards. |
 | `trellisd install-ca` | Only for command-line clients such as curl on the Trellis computer, which read the system store. Browsers use the Trust this certificate download. |
-| `trellisd setup --username NAME ...` | Only for headless or scripted installs. The setup page is the normal path. |
+| `trellisd setup ...` | Only for headless or scripted installs. The setup page is the normal path. |
 | Uninstalling (`sudo .../uninstall.sh` on macOS, `install.ps1 -Uninstall` on Windows, the package manager on Linux) | A running Trellis cannot remove its own files, and removing the certificate trust the installer added needs administrator rights. |
 
 ## Docs (read in order)

@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
@@ -43,7 +45,6 @@ func TestSetupRefusesABadCommandLine(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"no username", []string{"--generate-password"}, "--username is required"},
 		{"no password source", []string{"--username", "op"}, "exactly one of"},
 		{"both password sources", []string{"--username", "op", "--generate-password", "--password-stdin"}, "exactly one of"},
 		{"positional argument", []string{"--username", "op", "--generate-password", "extra"}, `unexpected argument "extra"`},
@@ -82,6 +83,32 @@ func TestSetupFromStdinClaimsTheDaemonsStore(t *testing.T) {
 	}
 	if user, _ := storedHash(t, dataDir); user != testUsername {
 		t.Fatalf("a refused setup replaced the account with %q", user)
+	}
+}
+
+func TestSetupDefaultsTheUsernameToAdmin(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv(envDataDir, dataDir)
+
+	code, stdout, stderr := runSetup(t, testPassword+"\n", "--password-stdin")
+	if code != exitOK {
+		t.Fatalf("setup = %d, stderr %q", code, stderr)
+	}
+	if user, _ := storedHash(t, dataDir); user != setupcode.DefaultUsername {
+		t.Fatalf("setup without --username created %q, want %q", user, setupcode.DefaultUsername)
+	}
+	if !strings.Contains(stdout, `"admin"`) {
+		t.Errorf("setup output %q does not name the account it created", stdout)
+	}
+}
+
+func TestSetupRefusesAUsernameWithASpace(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv(envDataDir, dataDir)
+
+	code, _, stderr := runSetup(t, testPassword+"\n", "--username", "site surveyor", "--password-stdin")
+	if code != exitFailure || !strings.Contains(stderr, credstore.ErrUsername.Error()) {
+		t.Fatalf("setup with an inner space = %d, stderr %q; want %d naming the username rule", code, stderr, exitFailure)
 	}
 }
 

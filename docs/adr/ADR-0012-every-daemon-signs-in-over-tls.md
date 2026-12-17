@@ -40,9 +40,13 @@ daemon could never keep that operator signed in.
    daemon is unclaimed: it writes a one-time setup code (15 minutes, renewed
    when the setup page asks after it lapses) to `<data>/setup/setup-code`, logs
    the path, and shows the path on the setup page. The page takes the code, a
-   username and a password and signs the browser in. `trellisd setup --username
-   NAME --generate-password|--password-stdin` does the same headless, holding
-   the instance lock so it cannot race a running daemon.
+   username and a password and signs the browser in. The routes are the
+   fleet's first-run contract from foundation (`GET /api/v1/setup/status`,
+   `POST /api/v1/setup/complete`, `GET /api/v1/recovery/status`,
+   `POST /api/v1/recovery/complete`), and the session routes sit beside them
+   under `/api/v1/auth/`. `trellisd setup [--username NAME, default admin]
+   --generate-password|--password-stdin` does the same headless, holding the
+   instance lock so it cannot race a running daemon.
    `TRELLIS_AUTH_USERNAME`/`TRELLIS_AUTH_PASSWORD` are removed outright
    (pre-1.0, no compatibility path).
 3. **The bind gate keeps its shape.** The default stays `127.0.0.1:8446`. A

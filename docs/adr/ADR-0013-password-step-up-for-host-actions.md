@@ -13,7 +13,7 @@ foundation's `Store.Require` HTTP middleware does not fit the RPCs directly.
 
 ## Decision
 
-1. **Step-up route.** `POST /auth/step-up` takes the password from a signed-in
+1. **Step-up route.** `POST /api/v1/auth/step-up` takes the password from a signed-in
    browser session (CSRF-checked, on the auth attempt budget) and returns one
    token: bound to that session, good for five minutes, spent on first use. A
    wrong password counts toward the sign-in lock and is a 403 on the

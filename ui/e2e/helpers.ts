@@ -116,7 +116,7 @@ export async function surveyIdOf(page: Page): Promise<string> {
 
 /** A SurveyService call on the page's own session, CSRF token included. */
 export async function surveyService<T>(page: Page, method: string, data: object): Promise<T> {
-  const session = (await (await page.request.get('/auth/session')).json()) as {
+  const session = (await (await page.request.get('/api/v1/auth/session')).json()) as {
     csrfToken: string;
   };
   const response = await page.request.post(`/trellis.survey.v1.SurveyService/${method}`, {

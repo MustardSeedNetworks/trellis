@@ -28,25 +28,46 @@ const rateLimited = () =>
     retryAfter: 60,
   });
 
-const paths = {
-  recoveryTrigger: {
-    file: '/data/recovery/recover',
-    command: 'sudo -u surveyor touch /data/recovery/recover',
-    shell: 'posix',
-  } as const,
-  recoveryToken: {
-    file: '/data/recovery/recovery-token',
-    command: 'sudo -u surveyor cat /data/recovery/recovery-token',
-    shell: 'posix',
-  } as const,
-};
+const TRIGGER = {
+  file: '/data/recovery/recover',
+  command: 'sudo -u surveyor touch /data/recovery/recover',
+  shell: 'posix',
+} as const;
+const TOKEN = {
+  file: '/data/recovery/recovery-token',
+  command: 'sudo -u surveyor cat /data/recovery/recovery-token',
+  shell: 'posix',
+} as const;
+const EXPIRES_AT = '2026-11-28T12:00:00Z';
+const idle = { active: false, triggerStep: TRIGGER };
+const active = { active: true, triggerStep: TRIGGER, tokenStep: TOKEN, expiresAt: EXPIRES_AT };
+
+const RECOVERY_STATUS_URL = '/api/v1/recovery/status';
+
+/**
+ * daemon answers the recovery status with status and anything else with
+ * answer, and records every call.
+ */
+function daemon(answer: () => Response, status: () => object = () => active) {
+  const send = vi
+    .fn()
+    .mockImplementation(async (url: string) =>
+      url === RECOVERY_STATUS_URL ? jsonResponse(200, status()) : answer(),
+    );
+  vi.stubGlobal('fetch', send);
+  return send;
+}
+
+function posts(send: ReturnType<typeof vi.fn>) {
+  return send.mock.calls.filter(([url]) => url !== RECOVERY_STATUS_URL);
+}
 
 describe('LoginPage', () => {
   beforeEach(() => resetCsrfToken());
   afterEach(() => vi.unstubAllGlobals());
 
   it('names the product before it asks for credentials', () => {
-    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+    render(<LoginPage onAuthenticated={vi.fn()} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Trellis' })).toBeInTheDocument();
     expect(screen.getByText('Wi-Fi survey and planning')).toBeInTheDocument();
@@ -59,7 +80,7 @@ describe('LoginPage', () => {
       vi.fn().mockResolvedValue(jsonResponse(200, { username: 'surveyor', csrfToken: 'tok' })),
     );
     const onAuthenticated = vi.fn();
-    render(<LoginPage onAuthenticated={onAuthenticated} {...paths} />);
+    render(<LoginPage onAuthenticated={onAuthenticated} />);
 
     await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
     await userEvent.type(screen.getByTestId('login-password'), 'correct-horse-battery');
@@ -73,7 +94,7 @@ describe('LoginPage', () => {
       'fetch',
       vi.fn().mockImplementation(async () => refused()),
     );
-    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+    render(<LoginPage onAuthenticated={vi.fn()} />);
 
     await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
     await userEvent.type(screen.getByTestId('login-password'), 'wrong');
@@ -93,7 +114,7 @@ describe('LoginPage', () => {
       'fetch',
       vi.fn().mockImplementation(async () => refused()),
     );
-    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+    render(<LoginPage onAuthenticated={vi.fn()} />);
 
     const username = screen.getByTestId('login-username');
     const password = screen.getByTestId('login-password');
@@ -116,7 +137,7 @@ describe('LoginPage', () => {
       'fetch',
       vi.fn().mockImplementation(async () => rateLimited()),
     );
-    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+    render(<LoginPage onAuthenticated={vi.fn()} />);
 
     await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
     await userEvent.type(screen.getByTestId('login-password'), 'correct-horse-battery');
@@ -136,7 +157,7 @@ describe('LoginPage', () => {
       'fetch',
       vi.fn().mockImplementation(async () => rateLimited()),
     );
-    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+    render(<LoginPage onAuthenticated={vi.fn()} />);
 
     await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
     await userEvent.type(screen.getByTestId('login-password'), 'correct-horse-battery');
@@ -163,7 +184,7 @@ describe('LoginPage', () => {
         'fetch',
         vi.fn().mockImplementation(async () => response.clone()),
       );
-      render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+      render(<LoginPage onAuthenticated={vi.fn()} />);
       await userEvent.type(screen.getByTestId('login-username'), 'surveyor');
       await userEvent.type(screen.getByTestId('login-password'), 'wrong');
       await userEvent.click(screen.getByTestId('login-submit'));
@@ -200,7 +221,7 @@ describe('LoginPage', () => {
   it('does not call the daemon with an empty field', async () => {
     const send = vi.fn();
     vi.stubGlobal('fetch', send);
-    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+    render(<LoginPage onAuthenticated={vi.fn()} />);
 
     await userEvent.click(screen.getByTestId('login-submit'));
 
@@ -210,18 +231,18 @@ describe('LoginPage', () => {
 
   // Recovery needs the host, so the form gives the exact commands to run there.
   it('shows the recovery commands and resets the password with the token', async () => {
-    const send = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
-    vi.stubGlobal('fetch', send);
-    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+    const send = daemon(() => new Response(null, { status: 204 }));
+    render(<LoginPage onAuthenticated={vi.fn()} />);
 
     await userEvent.click(screen.getByTestId('login-forgot'));
-    expect(screen.getByTestId('recovery-trigger-command')).toHaveTextContent(
-      paths.recoveryTrigger.command,
+    expect(await screen.findByTestId('recovery-trigger-command')).toHaveTextContent(
+      TRIGGER.command,
     );
-    expect(screen.getByTestId('recovery-token-command')).toHaveTextContent(
-      paths.recoveryToken.command,
-    );
+    expect(screen.getByTestId('recovery-token-command')).toHaveTextContent(TOKEN.command);
     expect(screen.getByTestId('recovery-trigger-command-shell')).toHaveTextContent(/terminal/);
+    expect(screen.getByTestId('recovery-token-expires')).toHaveTextContent(
+      new Date(EXPIRES_AT).toLocaleTimeString(),
+    );
 
     await userEvent.type(screen.getByTestId('recovery-token'), 'TOKEN-1234');
     await userEvent.type(screen.getByTestId('recovery-password'), 'a-new-long-passphrase');
@@ -229,18 +250,46 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByTestId('recovery-submit'));
 
     expect(await screen.findByTestId('login-recovered')).toBeInTheDocument();
-    const [url, init] = send.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('/auth/recover');
+    const [url, init] = posts(send)[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/recovery/complete');
     expect(JSON.parse(String(init.body))).toEqual({
       token: 'TOKEN-1234',
       password: 'a-new-long-passphrase',
     });
   });
 
+  // Before the trigger there is no token to read, so the form shows only how
+  // to ask; the token's step and expiry arrive with the poll that finds it.
+  it('shows the token step once the daemon has written a token', async () => {
+    vi.useFakeTimers();
+    try {
+      let reads = 0;
+      daemon(
+        () => jsonResponse(500, {}),
+        () => {
+          reads += 1;
+          return reads === 1 ? idle : active;
+        },
+      );
+      render(<LoginPage onAuthenticated={vi.fn()} />);
+
+      fireEvent.click(screen.getByTestId('login-forgot'));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByTestId('recovery-trigger-command')).toHaveTextContent(TRIGGER.command);
+      expect(screen.queryByTestId('recovery-token-command')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('recovery-token-expires')).not.toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTimeAsync(RECOVERY_POLL_MS));
+      expect(screen.getByTestId('recovery-token-command')).toHaveTextContent(TOKEN.command);
+      expect(screen.getByTestId('recovery-token-expires')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('refuses mismatched recovery passwords without calling the daemon', async () => {
-    const send = vi.fn();
-    vi.stubGlobal('fetch', send);
-    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+    const send = daemon(() => jsonResponse(500, {}));
+    render(<LoginPage onAuthenticated={vi.fn()} />);
 
     await userEvent.click(screen.getByTestId('login-forgot'));
     await userEvent.type(screen.getByTestId('recovery-token'), 'TOKEN');
@@ -249,23 +298,20 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByTestId('recovery-submit'));
 
     expect(await screen.findByTestId('recovery-error')).toHaveTextContent('do not match');
-    expect(send).not.toHaveBeenCalled();
+    expect(posts(send)).toHaveLength(0);
   });
 
   it('says a recovery token is wrong', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation(async () =>
-        jsonResponse(400, {
-          code: 'invalid_input',
-          message: 'That recovery token is not valid.',
-          hint: 'Read it again from the token file.',
-          field: 'token',
-          requestId: 'req-recover',
-        }),
-      ),
+    daemon(() =>
+      jsonResponse(400, {
+        code: 'invalid_input',
+        message: 'That recovery token is not valid.',
+        hint: 'Read it again from the token file.',
+        field: 'token',
+        requestId: 'req-recover',
+      }),
     );
-    render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+    render(<LoginPage onAuthenticated={vi.fn()} />);
 
     await userEvent.click(screen.getByTestId('login-forgot'));
     await userEvent.type(screen.getByTestId('recovery-token'), 'WRONG');
@@ -283,21 +329,23 @@ describe('LoginPage', () => {
   });
 
   // The daemon only notices the trigger file when it is asked, so the open
-  // form keeps asking.
+  // form asks at once and keeps asking, and stops when it closes.
   it('asks the daemon to look for the trigger while the recovery form is open', async () => {
     vi.useFakeTimers();
     try {
-      const send = vi.fn().mockResolvedValue(jsonResponse(200, { claimed: true }));
-      vi.stubGlobal('fetch', send);
-      render(<LoginPage onAuthenticated={vi.fn()} {...paths} />);
+      const send = daemon(
+        () => jsonResponse(500, {}),
+        () => idle,
+      );
+      render(<LoginPage onAuthenticated={vi.fn()} />);
 
       fireEvent.click(screen.getByTestId('login-forgot'));
       await act(() => vi.advanceTimersByTimeAsync(RECOVERY_POLL_MS * 2));
-      expect(send.mock.calls.filter(([url]) => url === '/auth/session')).toHaveLength(2);
+      expect(send.mock.calls.filter(([url]) => url === RECOVERY_STATUS_URL)).toHaveLength(3);
 
       fireEvent.click(screen.getByTestId('recovery-cancel'));
       await act(() => vi.advanceTimersByTimeAsync(RECOVERY_POLL_MS * 2));
-      expect(send).toHaveBeenCalledTimes(2);
+      expect(send).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();
     }

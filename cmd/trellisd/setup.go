@@ -15,12 +15,12 @@ import (
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
-const setupUsage = `Usage: trellisd setup --username NAME --generate-password
-       trellisd setup --username NAME --password-stdin
+const setupUsage = `Usage: trellisd setup [--username NAME] --generate-password
+       trellisd setup [--username NAME] --password-stdin
 
 Creates the operator account without the browser, for a headless or scripted
-install. --generate-password prints a random password once; --password-stdin
-reads the first line of standard input. Run it with the same TRELLIS_DATA_DIR
+install. The username defaults to admin. --generate-password prints a random
+password once; --password-stdin reads the first line of standard input. Run it with the same TRELLIS_DATA_DIR
 the daemon uses, while the daemon is stopped.
 
 Flags:
@@ -30,7 +30,7 @@ Flags:
 func setupCommand(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("trellisd setup", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	username := fs.String("username", "", "the operator's username")
+	username := fs.String("username", setupcode.DefaultUsername, "the operator's username")
 	generate := fs.Bool("generate-password", false, "generate a random password and print it once")
 	fromStdin := fs.Bool("password-stdin", false, "read the password from the first line of standard input")
 	fs.Usage = func() {
@@ -48,9 +48,6 @@ func setupCommand(ctx context.Context, args []string, stdin io.Reader, stdout, s
 	switch {
 	case fs.NArg() > 0:
 		_, _ = fmt.Fprintf(stderr, "trellisd setup: unexpected argument %q\n", fs.Arg(0))
-		return exitUsage
-	case *username == "":
-		_, _ = fmt.Fprintln(stderr, "trellisd setup: --username is required")
 		return exitUsage
 	case *generate == *fromStdin:
 		_, _ = fmt.Fprintln(stderr, "trellisd setup: give exactly one of --generate-password and --password-stdin")

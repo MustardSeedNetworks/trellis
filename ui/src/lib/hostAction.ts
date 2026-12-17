@@ -8,14 +8,14 @@ import { daemonClient } from '@/lib/client';
 /**
  * Actions that change the computer trellisd runs on rather than survey data
  * (msn-owner-decisions §29). Each needs the operator's password again: it is
- * traded at /auth/step-up for one token, good for one action within five
+ * traded at /api/v1/auth/step-up for one token, good for one action within five
  * minutes, which the action carries in this header. Neither request is
  * retried: a retried password check counts as another failure toward the
  * sign-in lock, and a retried action presents a token already spent.
  */
 export const STEP_UP_HEADER = 'X-Trellis-Step-Up';
 
-const STEP_UP_URL = '/auth/step-up';
+const STEP_UP_URL = '/api/v1/auth/step-up';
 const VERSION_URL = '/__version';
 
 /** stepUp trades the password for a token for one host action. */

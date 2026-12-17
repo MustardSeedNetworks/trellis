@@ -75,7 +75,7 @@ func do(t *testing.T, client *http.Client, method, target, body string, header h
 func browserLogin(t *testing.T, srv *httptest.Server, client *http.Client) string {
 	t.Helper()
 	body := `{"username":"` + testUsername + `","password":"` + testPassword + `"}`
-	code, payload := do(t, client, http.MethodPost, srv.URL+"/auth/login", body,
+	code, payload := do(t, client, http.MethodPost, srv.URL+"/api/v1/auth/login", body,
 		http.Header{"Content-Type": []string{"application/json"}})
 	if code != http.StatusOK {
 		t.Fatalf("login returned %d, want 200", code)
@@ -92,10 +92,10 @@ func browserLogin(t *testing.T, srv *httptest.Server, client *http.Client) strin
 	return out.CSRFToken
 }
 
-// browserProbe reports what /auth/session tells client.
+// browserProbe reports what /api/v1/auth/session tells client.
 func browserProbe(t *testing.T, srv *httptest.Server, client *http.Client) (authenticated bool, csrfToken string) {
 	t.Helper()
-	_, payload := do(t, client, http.MethodGet, srv.URL+"/auth/session", "", nil)
+	_, payload := do(t, client, http.MethodGet, srv.URL+"/api/v1/auth/session", "", nil)
 	var out struct {
 		Authenticated bool   `json:"authenticated"`
 		CSRFToken     string `json:"csrfToken"`
@@ -127,7 +127,7 @@ func TestBrowserLogoutLeavesNothingUsable(t *testing.T) {
 		t.Fatalf("the jar holds %d session cookies, want 2", len(retained))
 	}
 
-	code, _ := do(t, client, http.MethodPost, srv.URL+"/auth/logout", "",
+	code, _ := do(t, client, http.MethodPost, srv.URL+"/api/v1/auth/logout", "",
 		http.Header{auth.HeaderCSRFToken: []string{csrfToken}})
 	if code != http.StatusNoContent {
 		t.Fatalf("logout returned %d, want 204", code)
@@ -148,7 +148,7 @@ func TestBrowserLogoutLeavesNothingUsable(t *testing.T) {
 	if authenticated, token := browserProbe(t, srv, stale); authenticated || token != "" {
 		t.Errorf("retained cookies probe as authenticated=%v, minting token %q", authenticated, token)
 	}
-	if code, _ := do(t, stale, http.MethodPost, srv.URL+"/auth/refresh", "", nil); code != http.StatusUnauthorized {
+	if code, _ := do(t, stale, http.MethodPost, srv.URL+"/api/v1/auth/refresh", "", nil); code != http.StatusUnauthorized {
 		t.Errorf("retained refresh cookie returned %d, want 401", code)
 	}
 
@@ -173,7 +173,7 @@ func TestBrowserLogoutWithoutTheCSRFTokenChangesNothing(t *testing.T) {
 	}
 	browserLogin(t, srv, client)
 
-	code, _ := do(t, client, http.MethodPost, srv.URL+"/auth/logout", "", nil)
+	code, _ := do(t, client, http.MethodPost, srv.URL+"/api/v1/auth/logout", "", nil)
 	if code != http.StatusForbidden {
 		t.Fatalf("logout without the CSRF token returned %d, want 403", code)
 	}
@@ -229,7 +229,7 @@ func TestBrowserRefreshAfterTheAccessCookieLapses(t *testing.T) {
 		t.Fatalf("an RPC after the access cookie lapsed was refused with %v, want unauthenticated", connect.CodeOf(err))
 	}
 
-	code, payload := do(t, client, http.MethodPost, srv.URL+"/auth/refresh", "", nil)
+	code, payload := do(t, client, http.MethodPost, srv.URL+"/api/v1/auth/refresh", "", nil)
 	if code != http.StatusOK {
 		t.Fatalf("refresh with only the refresh cookie returned %d, want 200", code)
 	}

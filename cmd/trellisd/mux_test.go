@@ -125,7 +125,7 @@ func loginThroughMux(t *testing.T, mux *http.ServeMux) ([]*http.Cookie, string) 
 	t.Helper()
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/login",
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/login",
 		strings.NewReader(`{"username":"`+testUsername+`","password":"`+testPassword+`"}`)))
 	var body struct {
 		CSRFToken string `json:"csrfToken"`
@@ -213,7 +213,7 @@ func TestGatedMuxHoldsHostActionsToAStepUp(t *testing.T) {
 			t.Errorf("%s without a step-up = %q, want \"permission_denied\"", procedure, code)
 		}
 
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/step-up",
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/step-up",
 			strings.NewReader(`{"password":"`+testPassword+`"}`))
 		for _, c := range cookies {
 			req.AddCookie(c)
@@ -257,13 +257,13 @@ func TestGatedMuxLeavesTheUnauthenticatedRoutesOpen(t *testing.T) {
 		}
 	}
 
-	// /auth/login is reachable without a session; it refuses these credentials
+	// /api/v1/auth/login is reachable without a session; it refuses these credentials
 	// rather than the caller's lack of one.
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/login", strings.NewReader(`{"username":"`+testUsername+`","password":"wrong"}`))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"username":"`+testUsername+`","password":"wrong"}`))
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
-		t.Errorf("anonymous POST /auth/login with a bad password = %d, want 401", rec.Code)
+		t.Errorf("anonymous POST /api/v1/auth/login with a bad password = %d, want 401", rec.Code)
 	}
 }
 

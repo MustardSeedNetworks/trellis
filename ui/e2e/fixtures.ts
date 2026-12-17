@@ -35,7 +35,7 @@ export const test = base.extend<object, { workerStorageState: string }>({
       // window (a success returns the budget). A refusal is 429; the worker
       // waits its turn, honouring Retry-After, as any client must.
       for (let attempt = 1; ; attempt++) {
-        const response = await context.request.post('/auth/login', {
+        const response = await context.request.post('/api/v1/auth/login', {
           data: { username: E2E_USERNAME, password: E2E_PASSWORD },
         });
         if (response.ok()) {

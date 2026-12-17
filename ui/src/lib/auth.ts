@@ -4,7 +4,14 @@ import {
   responseToApiError,
   toApiError,
 } from '@mustardseednetworks/auth-ui/errors';
-import { type HostStep, isHostStep } from '@mustardseednetworks/auth-ui/hoststep';
+import {
+  isRecoveryStatus,
+  isSetupStatus,
+  type RecoveryCompleteRequest,
+  type RecoveryStatus,
+  type SetupCompleteRequest,
+  type SetupStatus,
+} from '@mustardseednetworks/auth-ui/firstrun';
 
 /**
  * The operator's session with trellisd.
@@ -13,6 +20,9 @@ import { type HostStep, isHostStep } from '@mustardseednetworks/auth-ui/hoststep
  * unauthenticated mode. A fresh daemon is unclaimed and asks for the one-time
  * setup code it wrote to a private file on its host; a claimed one asks the
  * operator to sign in.
+ *
+ * The routes are the fleet's: the first-run setup and recovery contract from
+ * foundation, and the session routes beside it under /api/v1/auth.
  *
  * The CSRF token lives in memory rather than in storage. It is re-fetched from
  * the session probe on every load, so keeping a copy on disk would add a way
@@ -23,31 +33,19 @@ import { type HostStep, isHostStep } from '@mustardseednetworks/auth-ui/hoststep
  * daemon refuses is reported to onSessionLost, which puts the operator back
  * on the sign-in form.
  */
-const SESSION_URL = '/auth/session';
-const SETUP_URL = '/auth/setup';
-const LOGIN_URL = '/auth/login';
-const LOGOUT_URL = '/auth/logout';
-const REFRESH_URL = '/auth/refresh';
-const RECOVER_URL = '/auth/recover';
+const SESSION_URL = '/api/v1/auth/session';
+const LOGIN_URL = '/api/v1/auth/login';
+const LOGOUT_URL = '/api/v1/auth/logout';
+const REFRESH_URL = '/api/v1/auth/refresh';
+const SETUP_STATUS_URL = '/api/v1/setup/status';
+const SETUP_URL = '/api/v1/setup/complete';
+const RECOVERY_STATUS_URL = '/api/v1/recovery/status';
+const RECOVER_URL = '/api/v1/recovery/complete';
 
-/**
- * What the daemon says about the caller. The three states carry only what is
- * true of them, so a screen cannot read a setup path off a signed-in session.
- */
+/** What the daemon says about the caller: which screen to show. */
 export type Session =
-  | {
-      state: 'unclaimed';
-      /** How to read the setup code on the daemon's host. Never the code; null if the daemon named none. */
-      setupCode: HostStep | null;
-      setupCodeExpiresAt: string;
-    }
-  | {
-      state: 'anonymous';
-      /** How to create the file that asks the host for a recovery token. */
-      recoveryTrigger: HostStep | null;
-      /** How to read the token the daemon then writes. */
-      recoveryToken: HostStep | null;
-    }
+  | { state: 'unclaimed' }
+  | { state: 'anonymous' }
   | { state: 'authenticated'; username: string };
 
 let csrfToken = '';
@@ -67,10 +65,6 @@ interface SessionResponse {
   authenticated?: boolean;
   username?: string;
   csrfToken?: string;
-  setupCode?: unknown;
-  setupCodeExpiresAt?: string;
-  recoveryTrigger?: unknown;
-  recoveryToken?: unknown;
 }
 
 /**
@@ -114,50 +108,70 @@ export class DaemonUnreachableError extends AuthError {
 
 function toSession(body: SessionResponse): Session {
   if (!body.claimed) {
-    return {
-      state: 'unclaimed',
-      setupCode: hostStep(body.setupCode),
-      setupCodeExpiresAt: body.setupCodeExpiresAt ?? '',
-    };
+    return { state: 'unclaimed' };
   }
   if (body.authenticated && body.username) {
     return { state: 'authenticated', username: body.username };
   }
-  return {
-    state: 'anonymous',
-    recoveryTrigger: hostStep(body.recoveryTrigger),
-    recoveryToken: hostStep(body.recoveryToken),
-  };
-}
-
-function hostStep(value: unknown): HostStep | null {
-  return isHostStep(value) ? value : null;
+  return { state: 'anonymous' };
 }
 
 /**
- * fetchSession asks the daemon which screen to show. It rejects with
- * DaemonUnreachableError when there is no response at all, and with AuthError
- * when the daemon answered with a fault: a daemon that is up and failing is a
- * different problem, with a different next step, from one that is down.
+ * getJSON reads one of the daemon's unauthenticated GET routes. It rejects
+ * with DaemonUnreachableError when there is no response at all, and with
+ * AuthError when the daemon answered with a fault or a body of another shape:
+ * a daemon that is up and failing is a different problem, with a different
+ * next step, from one that is down.
  */
-export async function fetchSession(): Promise<Session> {
+async function getJSON<T>(url: string, valid: (value: unknown) => value is T): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(SESSION_URL, { credentials: 'same-origin' });
+    response = await fetch(url, { credentials: 'same-origin' });
   } catch {
     throw new DaemonUnreachableError();
   }
   if (!response.ok) {
     throw new AuthError(await responseToApiError(response));
   }
-  let body: SessionResponse;
+  let body: unknown;
   try {
-    body = (await response.json()) as SessionResponse;
+    body = await response.json();
   } catch {
     throw new AuthError(apiErrorFromBody(response.status, undefined, response.headers));
   }
+  if (!valid(body)) {
+    throw new AuthError(apiErrorFromBody(response.status, undefined, response.headers));
+  }
+  return body;
+}
+
+function isSessionResponse(value: unknown): value is SessionResponse {
+  return typeof value === 'object' && value !== null;
+}
+
+/** fetchSession asks the daemon which screen to show. */
+export async function fetchSession(): Promise<Session> {
+  const body = await getJSON(SESSION_URL, isSessionResponse);
   csrfToken = body.csrfToken ?? '';
   return toSession(body);
+}
+
+/**
+ * fetchSetupStatus asks how the operator, on the daemon's host, reads the
+ * setup code, and until when it works. Asking after the code lapsed is what
+ * renews it.
+ */
+export function fetchSetupStatus(): Promise<SetupStatus> {
+  return getJSON(SETUP_STATUS_URL, isSetupStatus);
+}
+
+/**
+ * fetchRecoveryStatus asks how to request a recovery token on the daemon's
+ * host and, once one is outstanding, how to read it. Asking is what makes the
+ * daemon notice the request.
+ */
+export function fetchRecoveryStatus(): Promise<RecoveryStatus> {
+  return getJSON(RECOVERY_STATUS_URL, isRecoveryStatus);
 }
 
 const sessionLost = new Set<() => void>();
@@ -240,16 +254,16 @@ export async function login(username: string, password: string): Promise<string>
 }
 
 /** setup claims an unclaimed daemon and signs the browser in. */
-export async function setup(code: string, username: string, password: string): Promise<string> {
-  return readIssued(await send(SETUP_URL, { code, username, password }));
+export async function setup(request: SetupCompleteRequest): Promise<string> {
+  return readIssued(await send(SETUP_URL, request));
 }
 
 /**
  * recover sets a new password with a token read from the daemon's host. It
  * signs nobody in: every session ends, and the operator signs in afresh.
  */
-export async function recover(token: string, password: string): Promise<void> {
-  await send(RECOVER_URL, { token, password });
+export async function recover(request: RecoveryCompleteRequest): Promise<void> {
+  await send(RECOVER_URL, request);
 }
 
 /** LogoutError means the daemon did not confirm the session ended. */
