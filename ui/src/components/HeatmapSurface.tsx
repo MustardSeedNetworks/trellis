@@ -1,8 +1,8 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Minus, Plus } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bytesToDataUrl, formatSignal } from '@/lib/format';
-import { Button } from '@/shared/Button';
 
 /** Zoom bounds and step. 1 is fit-to-panel; 4 is where a 10 px cell is a
  *  readable block on a laptop panel. */

@@ -3,7 +3,7 @@ import enPages from '../../internal/i18n/locales/en/pages.json' with { type: 'js
 import esPages from '../../internal/i18n/locales/es/pages.json' with { type: 'json' };
 import { expect, test } from './fixtures';
 
-/** CLOSE_DELAY_MS in ui/src/shared/Tooltip.tsx, the pointer's grace period. */
+/** CLOSE_DELAY_MS in @mustardseednetworks/ui-shared Tooltip, the pointer's grace period. */
 const TOOLTIP_CLOSE_DELAY_MS = 120;
 
 const routes = [

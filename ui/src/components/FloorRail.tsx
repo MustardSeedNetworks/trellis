@@ -1,3 +1,9 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
+import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,12 +11,6 @@ import { ActionFailure } from '@/components/ActionFailure';
 import type { Floor } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
 import { useTableLabels } from '@/lib/useTableLabels';
-import { Button } from '@/shared/Button';
-import { ConfirmDialog } from '@/shared/ConfirmDialog';
-import { DataTable, type DataTableColumn } from '@/shared/DataTable';
-import { FormField } from '@/shared/FormField';
-import { Input } from '@/shared/Input';
-import { StatusPill } from '@/shared/StatusPill';
 
 /**
  * FloorRail — the storeys of a survey, and which one the walk is on.

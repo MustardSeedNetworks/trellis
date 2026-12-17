@@ -12,11 +12,15 @@
  * faint brand and gold gradients (index.css), which only Storybook axe sees.
  */
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const src = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const sharedTheme = createRequire(import.meta.url).resolve(
+  '@mustardseednetworks/ui-shared/theme.css',
+);
 
 // The strongest wash a pill may use. Every site in the tree is at /20 or below.
 const MAX_WASH = 0.2;
@@ -44,8 +48,8 @@ function blocks(css: string, selector: string): string[] {
 }
 
 function palette(mode: Mode): Map<string, string> {
-  const css = ['theme/msn-shared.css', 'theme/product-trellis.css', 'index.css'].map((file) =>
-    readFileSync(join(src, file), 'utf8'),
+  const css = [sharedTheme, join(src, 'theme/product-trellis.css'), join(src, 'index.css')].map(
+    (file) => readFileSync(file, 'utf8'),
   );
   // Every :root first, then every .dark, as the cascade applies them.
   const selectors = mode === 'light' ? [':root'] : [':root', '.dark'];

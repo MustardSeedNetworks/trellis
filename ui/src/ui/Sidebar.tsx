@@ -14,11 +14,12 @@
  * four unused surfaces, and the rule this family keeps is that the shell is
  * shared while each product's own contents are not.
  */
+
+import { RailFooter, type RailStatus } from '@mustardseednetworks/ui-shared/RailFooter';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
-import { RailFooter, type RailStatus } from '@/shared/RailFooter';
-import { Tooltip } from '@/shared/Tooltip';
 import { useAuth } from '@/ui/AuthGate';
 import msnLogo from '../assets/msn-logo.svg';
 import { iconSizes } from '../constants/sizes';

@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "./theme/msn-shared.css";
+@import "@mustardseednetworks/ui-shared/theme.css";
 @import "./theme/product-trellis.css";
 
 /* Trellis had no theme layer at all: index.css was a single Tailwind import, so
@@ -53,6 +53,7 @@
 
 @source "../index.html";
 @source "./**/*.{js,ts,jsx,tsx}";
+@source "../node_modules/@mustardseednetworks/ui-shared/dist";
 
 /* Family tokens promoted to Tailwind utilities (bg-hairline, border-hairline,
  * from-rail-from). Added by the MSN family rollout; see ui/src/theme/. */
@@ -71,7 +72,7 @@
  *
  * PageHeader was copied from the siblings using nine semantic classes while
  * trellis defined one, so eight resolved to nothing and every page header
- * rendered with no gaps and default type. scripts/check-theme-contract.py is
+ * rendered with no gaps and default type. theme/themeContract.test.ts is
  * the gate that now catches that; values match the siblings exactly, because
  * index.css claims a component copied from a sibling compiles here unchanged
  * and that claim has to be true rather than aspirational. */

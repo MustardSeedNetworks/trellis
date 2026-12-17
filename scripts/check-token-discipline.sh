@@ -52,8 +52,8 @@ fail RAW_HEX \
 
 # The theme must actually be wired, or every token above resolves to nothing.
 if [ -f "$TARGET/index.css" ]; then
-  grep -q 'theme/msn-shared.css' "$TARGET/index.css" \
-    || { echo "FAIL: index.css does not import theme/msn-shared.css"; exit 1; }
+  grep -q '@mustardseednetworks/ui-shared/theme.css' "$TARGET/index.css" \
+    || { echo "FAIL: index.css does not import @mustardseednetworks/ui-shared/theme.css"; exit 1; }
   grep -q 'theme/product-trellis.css' "$TARGET/index.css" \
     || { echo "FAIL: index.css does not import theme/product-trellis.css"; exit 1; }
 fi

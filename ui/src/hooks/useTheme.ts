@@ -2,8 +2,9 @@
  * Theme management.
  *
  * Trellis's dark palette has existed since the theme layer landed — the full
- * token set is in `theme/msn-shared.css` and `theme/product-trellis.css` under
- * `.dark` — but nothing ever added that class, so the palette was dead CSS and
+ * token set is in `@mustardseednetworks/ui-shared/theme.css` and
+ * `theme/product-trellis.css` under `.dark` — but nothing ever added that
+ * class, so the palette was dead CSS and
  * the product rendered light on a dark desktop (trellis#472). This hook is the
  * missing half.
  *

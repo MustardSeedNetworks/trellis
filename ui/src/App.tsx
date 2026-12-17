@@ -1,3 +1,13 @@
+import type {
+  BreadcrumbItem,
+  BreadcrumbLinkProps,
+} from '@mustardseednetworks/ui-shared/Breadcrumbs';
+import { ButtonLink } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { documentTitle } from '@mustardseednetworks/ui-shared/documentTitle';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { PageHeader } from '@mustardseednetworks/ui-shared/PageHeader';
+import { RightDrawer } from '@mustardseednetworks/ui-shared/RightDrawer';
 import type { ReactNode } from 'react';
 import { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,13 +16,6 @@ import { PageErrorBoundary } from '@/components/ErrorBoundary';
 import { useBuildVersion } from '@/hooks/useBuildVersion';
 import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import { type PageConfig, usePages } from '@/pageRegistry';
-import type { BreadcrumbItem, BreadcrumbLinkProps } from '@/shared/Breadcrumbs';
-import { ButtonLink } from '@/shared/Button';
-import { Card } from '@/shared/Card';
-import { documentTitle } from '@/shared/documentTitle';
-import { EmptyState } from '@/shared/EmptyState';
-import { PageHeader } from '@/shared/PageHeader';
-import { RightDrawer } from '@/shared/RightDrawer';
 import { CommandPalette } from '@/ui/CommandPalette';
 import { DaemonUnreachable } from '@/ui/DaemonUnreachable';
 import { MobileNav } from '@/ui/MobileNav';

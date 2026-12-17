@@ -1,14 +1,14 @@
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { RightDrawer } from '@mustardseednetworks/ui-shared/RightDrawer';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
+import { SettingsTabs } from '@mustardseednetworks/ui-shared/SettingsTabs';
 import { Info, Palette, Server } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BuildVersion } from '@/hooks/useBuildVersion';
 import { type Theme, useTheme } from '@/hooks/useTheme';
 import { type LanguageCode, languages } from '@/i18n';
-import { FormField } from '@/shared/FormField';
-import { RightDrawer } from '@/shared/RightDrawer';
-import { SegmentedControl } from '@/shared/SegmentedControl';
-import { Select } from '@/shared/Select';
-import { SettingsTabs } from '@/shared/SettingsTabs';
 import { DaemonSettings } from '@/ui/DaemonSettings';
 import { SettingsFacts } from '@/ui/SettingsFacts';
 

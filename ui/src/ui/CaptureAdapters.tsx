@@ -1,3 +1,10 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
+import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,13 +12,6 @@ import { ActionFailure } from '@/components/ActionFailure';
 import type { CaptureAdapter } from '@/gen/trellis/daemon/v1/daemon_pb';
 import { daemonClient } from '@/lib/client';
 import { approveCaptureAdapter, stepUp } from '@/lib/hostAction';
-import { Alert } from '@/shared/Alert';
-import { Button } from '@/shared/Button';
-import { FormField } from '@/shared/FormField';
-import { Input } from '@/shared/Input';
-import { Modal } from '@/shared/Modal';
-import { Skeleton } from '@/shared/Skeleton';
-import { StatusPill } from '@/shared/StatusPill';
 
 const ADAPTERS_KEY = ['capture-adapters'];
 

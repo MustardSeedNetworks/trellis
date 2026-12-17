@@ -1,7 +1,7 @@
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { useTranslation } from 'react-i18next';
 import type { HeardAccessPoint } from '@/gen/trellis/survey/v1/survey_pb';
-import { FormField } from '@/shared/FormField';
-import { Select } from '@/shared/Select';
 
 /**
  * AccessPointSelect — which access point the Coverage map is about.

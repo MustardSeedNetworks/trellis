@@ -1,9 +1,9 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { cx } from '@mustardseednetworks/ui-shared/cx';
+import { StatusPill, type StatusTone } from '@mustardseednetworks/ui-shared/StatusPill';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VerdictState } from '@/lib/verdictState';
-import { Card } from '@/shared/Card';
-import { cx } from '@/shared/cx';
-import { StatusPill, type StatusTone } from '@/shared/StatusPill';
 
 export interface VerdictFigure {
   label: string;

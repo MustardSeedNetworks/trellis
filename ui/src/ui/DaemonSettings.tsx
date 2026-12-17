@@ -1,8 +1,8 @@
+import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import { daemonClient } from '@/lib/client';
-import { Skeleton } from '@/shared/Skeleton';
 import { CaptureAdapters } from '@/ui/CaptureAdapters';
 import { RestartTrellis } from '@/ui/RestartTrellis';
 import { SettingsFacts } from '@/ui/SettingsFacts';

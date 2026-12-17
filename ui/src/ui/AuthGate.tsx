@@ -1,3 +1,4 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import type { ReactNode } from 'react';
 import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,6 @@ import {
 } from '@/lib/auth';
 import { LoginPage } from '@/pages/LoginPage';
 import { SetupPage } from '@/pages/SetupPage';
-import { Alert } from '@/shared/Alert';
 import { DaemonUnreachable } from '@/ui/DaemonUnreachable';
 
 interface AuthState {

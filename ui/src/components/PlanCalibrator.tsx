@@ -1,8 +1,8 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { type KeyboardEvent, type MouseEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/shared/Button';
-import { FormField } from '@/shared/FormField';
-import { Input } from '@/shared/Input';
 
 interface Point {
   x: number;

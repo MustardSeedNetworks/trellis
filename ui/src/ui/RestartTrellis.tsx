@@ -1,12 +1,12 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import { restartTrellis, stepUp } from '@/lib/hostAction';
-import { Alert } from '@/shared/Alert';
-import { Button } from '@/shared/Button';
-import { FormField } from '@/shared/FormField';
-import { Input } from '@/shared/Input';
-import { Modal } from '@/shared/Modal';
 
 /** How long the page waits for the restarted daemon before saying so. */
 export const RESTART_WAIT_MS = 90_000;

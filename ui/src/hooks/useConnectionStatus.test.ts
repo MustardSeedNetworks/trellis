@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHECK_INTERVAL_MS, useConnectionStatus } from './useConnectionStatus';
+import { CHECK_INTERVAL_MS, CHECK_TIMEOUT_MS, useConnectionStatus } from './useConnectionStatus';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -35,6 +35,24 @@ describe('useConnectionStatus', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS));
     expect(result.current).toBe('connected');
+  });
+
+  it('gives up on a daemon that never answers and reports it disconnected', async () => {
+    // A hung daemon accepts the connection and never replies; only the timeout ends the probe.
+    const hung = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')));
+        }),
+    );
+    vi.stubGlobal('fetch', hung);
+    const { result } = renderHook(() => useConnectionStatus());
+
+    await act(() => vi.advanceTimersByTimeAsync(CHECK_TIMEOUT_MS - 1));
+    expect(result.current).toBe('checking');
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(result.current).toBe('disconnected');
   });
 
   it('treats a server error as disconnected', async () => {

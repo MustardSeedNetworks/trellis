@@ -1,11 +1,11 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import type { SurveySummary } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
-import { Button } from '@/shared/Button';
-import { ConfirmDialog } from '@/shared/ConfirmDialog';
 
 interface SurveyLifecycleProps {
   survey: SurveySummary;

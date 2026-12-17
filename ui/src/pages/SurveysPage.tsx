@@ -1,3 +1,4 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +9,6 @@ import { SurveyDetail } from '@/components/SurveyDetail';
 import { SurveyImport } from '@/components/SurveyImport';
 import { SurveyList } from '@/components/SurveyList';
 import { surveyClient } from '@/lib/client';
-import { Card } from '@/shared/Card';
 
 /**
  * Surveys — create, list, and one survey's detail.

@@ -13,7 +13,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setSystemColorScheme } from '@/test/matchMedia';
-import { useTheme } from './useTheme';
+import { applyStoredTheme, useTheme } from './useTheme';
 
 const STORAGE_KEY = 'trellis-theme';
 
@@ -114,5 +114,23 @@ describe('useTheme', () => {
 
     expect(settings.result.current.theme).toBe('light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+  });
+});
+
+describe('applyStoredTheme', () => {
+  it('paints the stored choice before React mounts, so the sign-in screen matches', () => {
+    window.localStorage.setItem(STORAGE_KEY, 'dark');
+
+    applyStoredTheme();
+
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+  });
+
+  it('follows the OS when the choice is system', () => {
+    setSystemColorScheme('dark');
+
+    applyStoredTheme();
+
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 });

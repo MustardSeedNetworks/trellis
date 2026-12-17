@@ -1,5 +1,5 @@
+import type { StatusTone } from '@mustardseednetworks/ui-shared/StatusPill';
 import type { TFunction } from 'i18next';
-import type { StatusTone } from '@/shared/StatusPill';
 
 /**
  * surveyStatusLabel names a survey's lifecycle state in the operator's

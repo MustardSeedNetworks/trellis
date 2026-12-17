@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
@@ -11,7 +12,6 @@ import { failureMessage } from '@/lib/failure';
 import { bandLabel, formatSignal } from '@/lib/format';
 import { scanAge } from '@/lib/scanAge';
 import type { VerdictState } from '@/lib/verdictState';
-import { Button } from '@/shared/Button';
 
 /**
  * Live — what this host's radio can hear right now.
