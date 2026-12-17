@@ -714,3 +714,23 @@ func assertSameRefusal(t *testing.T, a, b *httptest.ResponseRecorder) {
 		t.Errorf("headers differ:\n%v\n%v", ha, hb)
 	}
 }
+
+// An unclaimed daemon that cannot write its setup code answers setup/status
+// with the fleet's 503, naming the log and the headless claim.
+func TestSetupStatusCodeUnwritable(t *testing.T) {
+	f := newFixture(t)
+	auth.BreakSetupCodes(t, f.gate)
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/setup/status", nil)
+	rec := httptest.NewRecorder()
+	f.mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("setup status = %d %s, want 503", rec.Code, rec.Body)
+	}
+	for _, want := range []string{`"code":"unavailable"`, "`trellisd setup --generate-password`"} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("body = %s, want %s", rec.Body, want)
+		}
+	}
+}

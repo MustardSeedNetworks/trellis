@@ -263,7 +263,7 @@ func (g *Gate) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	issued, err := g.setupCode()
 	if err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not write the setup code."))
+		writeError(w, r, setupcode.Unavailable("trellisd", err))
 		return
 	}
 	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, setupcode.PendingStatus(issued))
