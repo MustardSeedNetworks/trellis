@@ -114,10 +114,15 @@ sc config Trellis start= auto  # optional: start with Windows
 The service serves imported surveys and reports but **cannot scan Wi-Fi**:
 Windows gates WLAN scanning on a per-user Location grant in an interactive
 session, which a service never has (#152). To survey with a live adapter, run
-`trellisd.exe` from your own session. `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`
-and `TRELLIS_TLS_*` set in the shell that runs
-`trellisd service install` are copied into the service; none of them is a
-secret, since a service's environment is readable by every local user. A
+`trellisd.exe` from your own session. The service runs only the
+`trellisd.exe` in `C:\Program Files\Trellis`: `trellisd service install`
+refuses any other copy, and an upgrade with `install.ps1` moves a service an
+earlier release registered elsewhere. `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`
+and `TRELLIS_TLS_*` set in the shell that runs `install.ps1` (or
+`trellisd service install`) are copied into the service, and an upgrade keeps
+the values the service already has for any the shell leaves unset; none of
+them is a secret, since a service's environment is readable by every local
+user. A
 routable `TRELLIS_ADDR` is refused at install: a fresh service is unclaimed,
 and an unclaimed daemon binds loopback only. It will not start if its data
 directory is not owned by

@@ -9,15 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/winservice"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
-	"golang.org/x/sys/windows/svc"
-	"golang.org/x/sys/windows/svc/mgr"
 )
 
 const (
@@ -37,10 +36,36 @@ const (
 	serviceRestartDelay = 5 * time.Second
 	// serviceFailureWindow is how long before the SCM forgets earlier failures.
 	serviceFailureWindow = 24 * time.Hour
-	// serviceStateTimeout bounds start and stop. A graceful stop is bounded by
-	// shutdownGracePeriod, so this leaves room for the readiness scan too.
-	serviceStateTimeout = 30 * time.Second
 )
+
+// installDirName is the folder under %ProgramFiles% the service's binary must
+// live in. install.ps1 copies trellisd.exe there, and foundation refuses to
+// register any other: a binary an unprivileged user can replace would run as
+// the service's account.
+const installDirName = "Trellis"
+
+// trellisService is the service as the SCM registers it. Manual start: the
+// service is the operator's opt-in, as `systemctl --user enable` is on Linux
+// (ADR-0007). `sc config Trellis start= auto` makes it start with the machine.
+func trellisService(env []string) (winservice.Service, error) {
+	programFiles, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
+	if err != nil {
+		return winservice.Service{}, fmt.Errorf("resolve Program Files: %w", err)
+	}
+	return winservice.Service{
+		Name:        serviceName,
+		DisplayName: serviceDisplayName,
+		Description: serviceDescription,
+		Args:        []string{"service", string(actionRun)},
+		InstallDir:  filepath.Join(programFiles, installDirName),
+		Account:     serviceAccount,
+		StartType:   winservice.StartManual,
+		// Restart every failure, five seconds apart; a failed bind exits
+		// non-zero without crashing, and foundation counts that as a failure.
+		Recovery:    winservice.Recovery{RestartDelay: serviceRestartDelay, ResetPeriod: serviceFailureWindow},
+		Environment: env,
+	}, nil
+}
 
 // serviceCommand runs `trellisd service <action>` and returns the exit code.
 func serviceCommand(args []string, stdout, stderr io.Writer) int {
@@ -53,16 +78,10 @@ func serviceCommand(args []string, stdout, stderr io.Writer) int {
 	switch action {
 	case actionInstall:
 		err = installService(stdout)
-	case actionStart:
-		err = startService(stdout)
-	case actionStop:
-		err = stopService(stdout)
-	case actionStatus:
-		err = serviceStatus(stdout)
-	case actionUninstall:
-		err = uninstallService(stdout)
 	case actionRun:
 		err = runService()
+	default:
+		err = controlService(action, stdout)
 	}
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "trellisd service %s: %v\n", action, err)
@@ -71,79 +90,29 @@ func serviceCommand(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// serviceHandler adapts run to the Service Control Manager's protocol: report
-// Running once started, cancel the daemon's context on Stop or Shutdown, and
-// report StopPending while it drains.
-//
-// preflight runs before Running is reported, so a start the service refuses
-// fails the `service start` that asked for it instead of reporting success and
-// dying a moment later. It may be nil.
-type serviceHandler struct {
-	preflight func() error
-	run       func(context.Context) error
-}
-
-func (h serviceHandler) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
-	status <- svc.Status{State: svc.StartPending}
-
-	if h.preflight != nil {
-		if err := h.preflight(); err != nil {
-			return exitOf(err)
-		}
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan error, 1)
-	go func() { done <- h.run(ctx) }()
-
-	const accepted = svc.AcceptStop | svc.AcceptShutdown
-	status <- svc.Status{State: svc.Running, Accepts: accepted}
-
-	for {
-		select {
-		case req := <-requests:
-			switch req.Cmd {
-			case svc.Interrogate:
-				status <- req.CurrentStatus
-			case svc.Stop, svc.Shutdown:
-				status <- svc.Status{State: svc.StopPending}
-				cancel()
-				return exitOf(<-done)
-			}
-		case err := <-done:
-			// The daemon ended on its own, a refused bind or a lost store.
-			// Reporting the failure is what lets the recovery action restart it.
-			return exitOf(err)
-		}
-	}
-}
-
-// exitOf maps run's result to the (service-specific, code) pair Execute returns.
-func exitOf(err error) (bool, uint32) {
-	if err != nil {
-		slog.Error("trellisd service stopped with error", "error", err)
-		return true, 1
-	}
-	return false, 0
-}
-
 // runService is what the Service Control Manager executes. The logger is
 // installed here because handleArgs returns before main reaches it.
 func runService() error {
-	if inService, err := svc.IsWindowsService(); err != nil {
-		return fmt.Errorf("detect service session: %w", err)
-	} else if !inService {
-		return errors.New("only the Service Control Manager runs this; use `trellisd service start`")
+	service, err := trellisService(nil)
+	if err != nil {
+		return err
 	}
-
 	closeLog, err := installLogger()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = closeLog() }()
 
-	return svc.Run(serviceName, serviceHandler{preflight: checkDataDir, run: runRestartable})
+	err = service.Run(func() (func(context.Context) error, error) {
+		if err := checkDataDir(); err != nil {
+			return nil, err
+		}
+		return runRestartable, nil
+	})
+	if errors.Is(err, winservice.ErrNotService) {
+		return errors.New("only the Service Control Manager runs this; use `trellisd service start`")
+	}
+	return err
 }
 
 // checkDataDir refuses to start on a data directory the service cannot trust,
@@ -164,239 +133,104 @@ func checkDataDir() error {
 	return os.Setenv(envDataDir, verified)
 }
 
-func connectManager() (*mgr.Mgr, error) {
-	m, err := mgr.Connect()
-	if err != nil {
-		return nil, fmt.Errorf("connect to the service manager (run from an elevated prompt): %w", err)
-	}
-	return m, nil
-}
-
-func openService(m *mgr.Mgr) (*mgr.Service, error) {
-	s, err := m.OpenService(serviceName)
-	if err != nil {
-		return nil, fmt.Errorf("open service %s (is it installed?): %w", serviceName, err)
-	}
-	return s, nil
-}
-
+// installService registers the service, or repoints an existing registration
+// at this binary with every setting reapplied, so install.ps1 runs it on every
+// upgrade. A registration an earlier release made for a binary elsewhere moves
+// to the install directory this way. Its environment carries over: a setting
+// the installing shell does not name keeps the value the service had.
 func installService(out io.Writer) error {
-	exe, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("resolve executable path: %w", err)
-	}
-	if exe, err = filepath.Abs(exe); err != nil {
-		return fmt.Errorf("resolve executable path: %w", err)
-	}
 	programData, err := windows.KnownFolderPath(windows.FOLDERID_ProgramData, 0)
 	if err != nil {
 		return fmt.Errorf("resolve ProgramData: %w", err)
 	}
-	if err := validateServiceInstall(os.Getenv); err != nil {
-		return err
-	}
-
-	m, err := connectManager()
+	existing, err := registeredEnvironment()
 	if err != nil {
 		return err
 	}
-	defer func() { _ = m.Disconnect() }()
-
-	if existing, err := m.OpenService(serviceName); err == nil {
-		_ = existing.Close()
-		return fmt.Errorf("service %s is already installed; `trellisd service uninstall` removes it", serviceName)
-	}
-
-	// Manual start and not started: the service is the operator's opt-in, as
-	// `systemctl --user enable` is on Linux (ADR-0007). `sc config Trellis
-	// start= auto` makes it start with the machine.
-	s, err := m.CreateService(serviceName, exe, mgr.Config{
-		DisplayName:      serviceDisplayName,
-		Description:      serviceDescription,
-		StartType:        mgr.StartManual,
-		ServiceStartName: serviceAccount,
-	}, "service", string(actionRun))
-	if err != nil {
-		return fmt.Errorf("create service: %w", err)
-	}
-	defer func() { _ = s.Close() }()
-
-	env := serviceEnvironment(os.Getenv, programData)
-	if err := configureService(s, env); err != nil {
-		_ = s.Delete()
+	lookup := keepRegistered(os.Getenv, existing)
+	if err := validateServiceInstall(lookup); err != nil {
 		return err
 	}
 
-	_, _ = fmt.Fprintf(out, "Service %s installed (manual start, as %s).\n  data dir: %s\n", serviceName, serviceAccount, env[0][len(envDataDir)+1:])
+	env := serviceEnvironment(lookup, programData)
+	service, err := trellisService(env)
+	if err != nil {
+		return err
+	}
+	created, err := service.Install()
+	if errors.Is(err, winservice.ErrOutsideInstallDir) {
+		return fmt.Errorf("%w: the service runs only %s; install with install.ps1, which copies trellisd.exe there",
+			err, filepath.Join(service.InstallDir, "trellisd.exe"))
+	}
+	if err != nil {
+		return err
+	}
+
+	verb := "installed"
+	if !created {
+		verb = "updated"
+	}
+	_, _ = fmt.Fprintf(out, "Service %s %s (manual start, as %s).\n  data dir: %s\n",
+		serviceName, verb, serviceAccount, strings.TrimPrefix(env[0], envDataDir+"="))
 	_, _ = fmt.Fprintln(out, "Start it with: trellisd service start")
 	return nil
 }
 
-// configureService restarts the daemon after a failure and gives it its
-// environment. The environment is the service's own registry value, which the
-// SCM hands to the process at start, so `trellisd` reads it exactly as it reads
-// a shell's.
-func configureService(s *mgr.Service, env []string) error {
-	if err := s.SetRecoveryActions(
-		[]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: serviceRestartDelay}},
-		uint32(serviceFailureWindow/time.Second),
-	); err != nil {
-		return fmt.Errorf("set recovery actions: %w", err)
-	}
-	// Without this a failed bind exits non-zero but is not a crash, so the
-	// recovery action never fires.
-	if err := s.SetRecoveryActionsOnNonCrashFailures(true); err != nil {
-		return fmt.Errorf("set recovery on non-crash failures: %w", err)
-	}
-
+// registeredEnvironment is the environment an installed service already has,
+// or nil when none is installed.
+func registeredEnvironment() ([]string, error) {
 	key, err := registry.OpenKey(registry.LOCAL_MACHINE,
-		`SYSTEM\CurrentControlSet\Services\`+serviceName, registry.SET_VALUE)
+		`SYSTEM\CurrentControlSet\Services\`+serviceName, registry.QUERY_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
-		return fmt.Errorf("open service registry key: %w", err)
+		return nil, fmt.Errorf("read the installed service (run from an elevated prompt): %w", err)
 	}
 	defer func() { _ = key.Close() }()
-	if err := key.SetStringsValue("Environment", env); err != nil {
-		return fmt.Errorf("set service environment: %w", err)
+	env, _, err := key.GetStringsValue("Environment")
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil, nil
 	}
-	return nil
+	if err != nil {
+		return nil, fmt.Errorf("read the installed service's environment: %w", err)
+	}
+	return env, nil
 }
 
-func startService(out io.Writer) error {
-	m, err := connectManager()
+// controlService runs start, stop, status and uninstall.
+func controlService(action serviceAction, out io.Writer) error {
+	service, err := trellisService(nil)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = m.Disconnect() }()
-	s, err := openService(m)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = s.Close() }()
-
-	if err := s.Start(); err != nil {
-		return fmt.Errorf("start: %w", err)
-	}
-	if err := waitForState(s, svc.Running); err != nil {
-		return err
-	}
-	_, _ = fmt.Fprintf(out, "Service %s started.\n", serviceName)
-	return nil
-}
-
-func stopService(out io.Writer) error {
-	m, err := connectManager()
-	if err != nil {
-		return err
-	}
-	defer func() { _ = m.Disconnect() }()
-	s, err := openService(m)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = s.Close() }()
-
-	if err := stopAndWait(s); err != nil {
-		return err
-	}
-	_, _ = fmt.Fprintf(out, "Service %s stopped.\n", serviceName)
-	return nil
-}
-
-func serviceStatus(out io.Writer) error {
-	m, err := connectManager()
-	if err != nil {
-		return err
-	}
-	defer func() { _ = m.Disconnect() }()
-	s, err := openService(m)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = s.Close() }()
-
-	st, err := s.Query()
-	if err != nil {
-		return fmt.Errorf("query: %w", err)
-	}
-	_, _ = fmt.Fprintf(out, "Service: %s\nStatus:  %s\n", serviceDisplayName, stateName(st.State))
-	return nil
-}
-
-func uninstallService(out io.Writer) error {
-	m, err := connectManager()
-	if err != nil {
-		return err
-	}
-	defer func() { _ = m.Disconnect() }()
-	s, err := openService(m)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = s.Close() }()
-
-	if err := stopAndWait(s); err != nil {
-		return err
-	}
-	if err := s.Delete(); err != nil {
-		return fmt.Errorf("delete: %w", err)
-	}
-	_, _ = fmt.Fprintf(out, "Service %s removed. Surveys in its data directory were left in place.\n", serviceName)
-	return nil
-}
-
-// stopAndWait stops the service if it is running and waits for it to finish.
-func stopAndWait(s *mgr.Service) error {
-	st, err := s.Query()
-	if err != nil {
-		return fmt.Errorf("query: %w", err)
-	}
-	if st.State == svc.Stopped {
-		return nil
-	}
-	if _, err := s.Control(svc.Stop); err != nil {
-		return fmt.Errorf("stop: %w", err)
-	}
-	return waitForState(s, svc.Stopped)
-}
-
-func waitForState(s *mgr.Service, want svc.State) error {
-	deadline := time.Now().Add(serviceStateTimeout)
-	for {
-		st, err := s.Query()
-		if err != nil {
-			return fmt.Errorf("query: %w", err)
-		}
-		if st.State == want {
+	switch action {
+	case actionStart:
+		err = service.Start()
+	case actionStop:
+		err = service.Stop()
+	case actionStatus:
+		var state winservice.State
+		if state, err = service.Status(); err == nil {
+			_, _ = fmt.Fprintf(out, "Service: %s\nStatus:  %s\n", serviceDisplayName, state)
 			return nil
 		}
-		// A start that fell back to Stopped has failed; waiting out the
-		// timeout would only hide why.
-		if want == svc.Running && st.State == svc.Stopped {
-			return errors.New("service stopped while starting; see the log in %ProgramData%\\Trellis\\logs")
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("service did not reach %s within %s", stateName(want), serviceStateTimeout)
-		}
-		time.Sleep(250 * time.Millisecond)
+	case actionUninstall:
+		err = service.Uninstall()
 	}
-}
-
-func stateName(state svc.State) string {
-	switch state {
-	case svc.Stopped:
-		return "Stopped"
-	case svc.StartPending:
-		return "Starting"
-	case svc.StopPending:
-		return "Stopping"
-	case svc.Running:
-		return "Running"
-	case svc.ContinuePending:
-		return "Continuing"
-	case svc.PausePending:
-		return "Pausing"
-	case svc.Paused:
-		return "Paused"
+	if errors.Is(err, winservice.ErrNotInstalled) {
+		return fmt.Errorf("service %s is not installed: %w", serviceName, err)
 	}
-	return fmt.Sprintf("Unknown (%d)", state)
+	if err != nil {
+		return err
+	}
+	switch action {
+	case actionStart:
+		_, _ = fmt.Fprintf(out, "Service %s started.\n", serviceName)
+	case actionStop:
+		_, _ = fmt.Fprintf(out, "Service %s stopped.\n", serviceName)
+	case actionUninstall:
+		_, _ = fmt.Fprintf(out, "Service %s removed. Surveys in its data directory were left in place.\n", serviceName)
+	}
+	return nil
 }
