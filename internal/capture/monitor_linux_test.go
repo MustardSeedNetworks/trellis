@@ -5,6 +5,7 @@
 package capture
 
 import (
+	"encoding/hex"
 	"errors"
 	"net"
 	"testing"
@@ -14,6 +15,31 @@ import (
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
+
+// realBeaconFrame is one beacon captured off the Edimax EW-7611ULB
+// (rtl8xxxu) in monitor mode on 2437 MHz on dev-srv-ubuntu, 2026-09-09.
+// A real frame rather than a hand-built one means the monitor path is tested
+// against the byte layout a driver actually emits, vendor elements and all.
+const realBeaconFrame = "00001a002f4800007c678e510000000000028509a000f200000080000000ffffffffff" +
+	"ff245a4c6bb5c8245a4c6bb5c8001398810f656a00000064003114000f4e6575726f70" +
+	"6c6173746963697479010882848b961224486c0301060504000100000706555320010b" +
+	"2420010023021a0046057200010000330c0c0102030405060708090a0b2a010032040c" +
+	"18306030180100000fac040100000fac040200000fac02000fac0880000b0500002f12" +
+	"7a2d1aad0117ffffffff000000000000000000000000000018048719003d1606000000" +
+	"0000000000000000000000000000000000007f080000088000000000dd180050f20201" +
+	"01000003a4000027a4000042435e0062322f00dd07000c4300000000dd21000ce70000" +
+	"0000bf0cb101c0332aff92042aff9204c0050000002affc303010202dd3900156d0001" +
+	"0100010220a68106245a4c6bb5c7892437343165646535612d316561392d343238382d" +
+	"613434612d646462366235316630303161"
+
+func mustHex(t *testing.T, s string) []byte {
+	t.Helper()
+	b, err := hex.DecodeString(s)
+	if err != nil {
+		t.Fatalf("decode fixture: %v", err)
+	}
+	return b
+}
 
 // signalOffset is where the dBm antenna signal sits in the captured fixture's
 // radiotap header, so a test can vary the one field it cares about.
@@ -221,21 +247,6 @@ func TestAppendFrequencyDeduplicates(t *testing.T) {
 
 	if len(freqs) != 1 {
 		t.Errorf("freqs = %v, want one entry", freqs)
-	}
-}
-
-func TestAlignUp(t *testing.T) {
-	tests := []struct{ offset, align, want int }{
-		{0, 8, 0},
-		{1, 8, 8},
-		{8, 8, 8},
-		{9, 2, 10},
-		{17, 1, 17},
-	}
-	for _, tt := range tests {
-		if got := alignUp(tt.offset, tt.align); got != tt.want {
-			t.Errorf("alignUp(%d, %d) = %d, want %d", tt.offset, tt.align, got, tt.want)
-		}
 	}
 }
 

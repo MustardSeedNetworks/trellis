@@ -9,6 +9,31 @@ import (
 	"encoding/binary"
 	"math"
 	"testing"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/dot11"
+)
+
+// Element IDs and the Capability Information privacy bit the fixtures build
+// with (IEEE 802.11-2020 Table 9-92).
+const (
+	elemSSID    = 0
+	elemBSSLoad = 11
+	elemRSN     = 48
+	elemVendor  = 221
+
+	capabilityPrivacy = 0x0010
+)
+
+// IEEE AKM suite types the fixtures advertise.
+const (
+	akmDot1X          = byte(dot11.AKM8021X)
+	akmPSK            = byte(dot11.AKMPSK)
+	akmDot1XSHA256    = byte(dot11.AKM8021XSHA256)
+	akmSAE            = byte(dot11.AKMSAE)
+	akmDot1XSuiteB192 = byte(dot11.AKM8021XSuiteB192)
+	akmOWE            = byte(dot11.AKMOWE)
+	akmSAEExt         = byte(dot11.AKMSAEExt)
+	akmFTPSK          = byte(dot11.AKMFTPSK)
 )
 
 // ie builds one information element.
@@ -61,34 +86,9 @@ func rsnIE(akms ...byte) []byte {
 	return ie(elemRSN, b.Bytes()...)
 }
 
-func TestSSIDFromElements(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name string
-		blob []byte
-		want string
-	}{
-		{"named network", ie(elemSSID, 'T', 'r', 'e', 'l', 'l', 'i', 's'), "Trellis"},
-		{"hidden, zero length", ie(elemSSID), ""},
-		{"hidden, NUL padded", ie(elemSSID, 0, 0, 0, 0), ""},
-		{"no SSID element at all", ie(elemHTOperation, 0x01, 0x00), ""},
-		{"SSID after another element", append(ie(elemHTOperation, 0x01, 0x00), ie(elemSSID, 'x')...), "x"},
-		// A NUL inside a real name is not a hidden network.
-		{"embedded NUL with real bytes", ie(elemSSID, 'a', 0, 'b'), "a\x00b"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			if got := ssidFromElements(parseElements(tt.blob)); got != tt.want {
-				t.Errorf("ssidFromElements = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestSecurityFromElements(t *testing.T) {
+// TestSecurityLabel runs the decoded elements through trellis's naming, so a
+// fixture is the bytes an AP sends and the assertion is what a survey stores.
+func TestSecurityLabel(t *testing.T) {
 	t.Parallel()
 
 	wpaVendor := ie(elemVendor, 0x00, 0x50, 0xf2, 0x01, 0x01, 0x00)
@@ -102,13 +102,17 @@ func TestSecurityFromElements(t *testing.T) {
 		{"open", ie(elemSSID, 'a'), 0, "Open"},
 		{"WEP is privacy without RSN or WPA", ie(elemSSID, 'a'), capabilityPrivacy, "WEP"},
 		{"WPA2 personal", rsnIE(akmPSK), capabilityPrivacy, "WPA2"},
+		{"WPA2 personal with fast transition", rsnIE(akmFTPSK), capabilityPrivacy, "WPA2"},
 		{"WPA3 personal", rsnIE(akmSAE), capabilityPrivacy, "WPA3"},
+		// Wi-Fi 7 APs may advertise only the SAE extended-key suite.
+		{"WPA3 personal, SAE extended key only", rsnIE(akmSAEExt), capabilityPrivacy, "WPA3"},
 		// The case that decides whether a site reads as WPA3-capable: an AP
 		// offering both is WPA3 that still accepts WPA2 clients.
 		{"WPA3 transition reports as WPA3", rsnIE(akmSAE, akmPSK), capabilityPrivacy, "WPA3"},
 		{"enterprise", rsnIE(akmDot1X), capabilityPrivacy, "Enterprise"},
 		{"enterprise SHA256", rsnIE(akmDot1XSHA256), capabilityPrivacy, "Enterprise"},
 		{"WPA3 enterprise Suite B", rsnIE(akmDot1XSuiteB192), capabilityPrivacy, "Enterprise"},
+		{"enterprise alongside PSK reads as WPA2", rsnIE(akmDot1X, akmPSK), capabilityPrivacy, "WPA2"},
 		{"OWE is not Open", rsnIE(akmOWE), capabilityPrivacy, "OWE"},
 		{"original WPA", wpaVendor, capabilityPrivacy, "WPA"},
 		// A non-WPA vendor element must not be mistaken for WPA.
@@ -119,78 +123,19 @@ func TestSecurityFromElements(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := securityFromElements(parseElements(tt.blob), tt.capability)
+			got := securityLabel(dot11.ParseBSS(tt.blob, tt.capability, 0).Protection)
 			if got != tt.want {
-				t.Errorf("securityFromElements = %q, want %q", got, tt.want)
+				t.Errorf("securityLabel = %q, want %q", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestWidthFromElements(t *testing.T) {
-	t.Parallel()
-
-	htNoSecondary := ie(elemHTOperation, 0x24, 0x00)
-	htAbove := ie(elemHTOperation, 0x24, 0x01)
-	htBelow := ie(elemHTOperation, 0x24, 0x03)
-
-	tests := []struct {
-		name string
-		blob []byte
-		want int
-	}{
-		{"no operation elements", ie(elemSSID, 'a'), width20MHz},
-		{"HT with no secondary channel", htNoSecondary, width20MHz},
-		{"HT bonded above", htAbove, width40MHz},
-		{"HT bonded below", htBelow, width40MHz},
-		{"VHT80", append(htAbove, ie(elemVHTOperation, 0x01, 0x2a, 0x00)...), width80MHz},
-		{"VHT160", append(htAbove, ie(elemVHTOperation, 0x02, 0x32, 0x00)...), width160MHz},
-		{"VHT80+80 counts as 80", append(htAbove, ie(elemVHTOperation, 0x03, 0x2a, 0x00)...), width80MHz},
-		// VHT field 0 defers to HT, which is what says 40 here.
-		{"VHT deferring to HT", append(htAbove, ie(elemVHTOperation, 0x00, 0x00, 0x00)...), width40MHz},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			if got := widthFromElements(parseElements(tt.blob)); got != tt.want {
-				t.Errorf("widthFromElements = %d, want %d", got, tt.want)
-			}
-		})
-	}
-}
-
-// A beacon cut short mid-element still carries usable elements before the cut,
-// and dropping the BSS entirely would lose a real AP from the survey.
-func TestParseElementsTruncated(t *testing.T) {
-	t.Parallel()
-
-	blob := append(ie(elemSSID, 'o', 'k'), 61, 8, 0x01) // claims 8 bytes, carries 1
-	elements := parseElements(blob)
-
-	if len(elements) != 1 {
-		t.Fatalf("elements = %d, want 1 (the complete one before the cut)", len(elements))
-	}
-	if got := ssidFromElements(elements); got != "ok" {
-		t.Errorf("ssid = %q, want %q", got, "ok")
-	}
-}
-
-func TestParseElementsEmpty(t *testing.T) {
-	t.Parallel()
-
-	for _, blob := range [][]byte{nil, {}, {elemSSID}} {
-		if got := parseElements(blob); len(got) != 0 {
-			t.Errorf("parseElements(%v) = %v, want none", blob, got)
-		}
-	}
-}
-
-// TestChannelUtilizationFromElements covers the BSS Load element, the only
+// TestChannelUtilization covers the BSS Load element, the only
 // channel-utilisation reading available from a scan: the AP advertises how busy
 // it saw its own channel, so a client learns it without a survey-dump call and
 // without listening on every channel itself.
-func TestChannelUtilizationFromElements(t *testing.T) {
+func TestChannelUtilization(t *testing.T) {
 	t.Parallel()
 
 	// BSS Load is station count (2 bytes), channel utilisation (1 byte, 0-255),
@@ -221,12 +166,12 @@ func TestChannelUtilizationFromElements(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, ok := channelUtilizationFromElements(parseElements(tc.elements))
-			if ok != tc.wantOK {
-				t.Fatalf("reported = %v, want %v", ok, tc.wantOK)
+			got := channelUtilization(dot11.ParseBSS(tc.elements, 0, 0))
+			if (got != nil) != tc.wantOK {
+				t.Fatalf("reported = %v, want %v", got != nil, tc.wantOK)
 			}
-			if ok && got != tc.want {
-				t.Errorf("utilization = %d%%, want %d%%", got, tc.want)
+			if got != nil && *got != tc.want {
+				t.Errorf("utilization = %d%%, want %d%%", *got, tc.want)
 			}
 		})
 	}

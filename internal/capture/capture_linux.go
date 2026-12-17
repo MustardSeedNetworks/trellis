@@ -8,18 +8,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"os"
 	"time"
 
-	"github.com/mdlayher/genetlink"
-	"github.com/mdlayher/netlink"
-	"golang.org/x/sys/unix"
+	"github.com/MustardSeedNetworks/foundation/pkg/dot11"
+	"github.com/MustardSeedNetworks/foundation/pkg/nl80211"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
 
-// nl80211Scanner reads the host adapter through nl80211 over generic netlink.
+// nl80211Scanner reads the host adapter through nl80211 over generic netlink,
+// using foundation's nl80211 client.
 //
 // Pure Go: unlike the macOS backend this links no C, which is why R5's cgo
 // boundary costs Linux nothing (ADR-0006).
@@ -35,46 +34,6 @@ type nl80211Scanner struct {
 	name string
 }
 
-// nl80211 generic-netlink family and the multicast group that announces a
-// finished scan.
-const (
-	nl80211Family            = "nl80211"
-	nl80211GroupScan         = "scan"
-	nl80211CmdGetInterface   = 5
-	nl80211CmdGetScan        = 32
-	nl80211CmdTriggerScan    = 33
-	nl80211CmdNewScanResults = 34
-	nl80211CmdScanAborted    = 35
-)
-
-// Attributes of an nl80211 message (enum nl80211_attrs).
-const (
-	nl80211AttrIfindex   = 3
-	nl80211AttrIfname    = 4
-	nl80211AttrIftype    = 5
-	nl80211AttrScanSSIDs = 45
-	nl80211AttrBSS       = 47
-)
-
-// Attributes inside NL80211_ATTR_BSS (enum nl80211_bss).
-const (
-	nl80211BSSBSSID               = 1
-	nl80211BSSFrequency           = 2
-	nl80211BSSCapability          = 5
-	nl80211BSSInformationElements = 6
-	nl80211BSSSignalMBM           = 7
-	nl80211BSSStatus              = 9
-)
-
-// nl80211BSSStatusAssociated is the NL80211_BSS_STATUS value marking the BSS
-// this interface is currently joined to. The kernel reports it on the scan
-// dump, so the association costs no extra round trip.
-const nl80211BSSStatusAssociated = 1
-
-// nl80211IftypeStation is the only interface type worth surveying from: a
-// monitor or AP interface reports a radio that is not scanning for us.
-const nl80211IftypeStation = 2
-
 // scanTimeout bounds the wait for the kernel's scan-complete notification. A
 // full multi-band scan with DFS channels can take several seconds; past this
 // the radio is not coming back and reporting that beats blocking a survey.
@@ -88,13 +47,13 @@ const mBmPerDBm = 100
 // station interface when name is empty, failing if this kernel has no nl80211
 // or the host has no such interface.
 func New(name string) (Scanner, error) {
-	conn, family, err := dial()
+	client, err := dial()
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = client.Close() }()
 
-	if _, err := wirelessInterface(conn, family, name); err != nil {
+	if _, err := wirelessInterface(context.Background(), client, name); err != nil {
 		return nil, err
 	}
 	return nl80211Scanner{name: name}, nil
@@ -114,119 +73,113 @@ func (s nl80211Scanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	ctx, cancel := context.WithTimeout(ctx, scanTimeout)
+	defer cancel()
 
-	conn, family, err := dial()
+	client, err := dial()
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = client.Close() }()
 
-	iface, err := wirelessInterface(conn, family, s.name)
+	iface, err := wirelessInterface(ctx, client, s.name)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := triggerScan(ctx, conn, family, iface.index, iface.name); err != nil {
-		return nil, err
-	}
-	return scanResults(conn, family, iface.index)
-}
-
-// dial opens generic netlink and resolves the nl80211 family.
-func dial() (*genetlink.Conn, genetlink.Family, error) {
-	conn, err := genetlink.Dial(nil)
-	if err != nil {
-		return nil, genetlink.Family{}, fmt.Errorf("capture: open netlink: %w", err)
+	if err := client.TriggerScan(ctx, iface.Index); err != nil {
+		return nil, scanError(iface.Name, err)
 	}
 
-	family, err := conn.GetFamily(nl80211Family)
+	bsses, err := client.ScanResults(ctx, iface.Index)
 	if err != nil {
-		_ = conn.Close()
-		if errors.Is(err, os.ErrNotExist) {
-			// No nl80211 at all: a kernel built without cfg80211, or a
-			// container without the wireless stack.
-			return nil, genetlink.Family{}, ErrNoInterface
+		return nil, fmt.Errorf("capture: read scan results on %s: %w", iface.Name, err)
+	}
+	seen := time.Now().UTC()
+	networks := make([]wifi.ScannedNetwork, 0, len(bsses))
+	for _, bss := range bsses {
+		if network, ok := networkFromBSS(bss, seen); ok {
+			networks = append(networks, network)
 		}
-		return nil, genetlink.Family{}, fmt.Errorf("capture: resolve nl80211: %w", err)
 	}
-	return conn, family, nil
+	return networks, nil
 }
 
-// station is one station-mode interface the kernel reports, with the PHY it
-// lives on: a monitor interface has to be created on the same PHY, since that
-// is the radio.
-type station struct {
-	index uint32
-	name  string
-	wiphy uint32
+// scanError names why a triggered scan produced no fresh sweep.
+//
+// An aborted scan is a failure rather than an empty success: the kernel's BSS
+// table still holds whatever the radio saw before stopping, mixed with entries
+// from earlier scans, and recording that as this point's reading is the stale
+// cache this backend refuses to fall back to.
+func scanError(ifName string, err error) error {
+	switch {
+	case errors.Is(err, os.ErrPermission):
+		return fmt.Errorf("%w: triggering a scan on %s needs CAP_NET_ADMIN: %w", ErrPermission, ifName, err)
+	case errors.Is(err, nl80211.ErrScanAborted):
+		return fmt.Errorf("%w on %s: %w", ErrScanAborted, ifName, err)
+	default:
+		return fmt.Errorf("capture: scan on %s: %w", ifName, err)
+	}
+}
+
+// dial opens foundation's nl80211 client. A kernel without nl80211 at all — one
+// built without cfg80211, or a container without the wireless stack — has no
+// Wi-Fi interface as far as a survey is concerned.
+func dial() (*nl80211.Client, error) {
+	client, err := nl80211.Dial()
+	if errors.Is(err, nl80211.ErrNotAvailable) {
+		return nil, fmt.Errorf("%w: %w", ErrNoInterface, err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("capture: %w", err)
+	}
+	return client, nil
 }
 
 // stations lists the station-mode interfaces in the order the kernel reports
-// them. The first is the one Trellis surveys with when no adapter is selected.
-func stations(conn *genetlink.Conn, family genetlink.Family) ([]station, error) {
-	msgs, err := conn.Execute(
-		genetlink.Message{Header: genetlink.Header{Command: nl80211CmdGetInterface, Version: family.Version}},
-		family.ID,
-		netlink.Request|netlink.Dump,
-	)
+// them. The first is the one Trellis surveys with when no adapter is selected;
+// a monitor or AP interface reports a radio that is not scanning for us.
+func stations(ctx context.Context, client *nl80211.Client) ([]nl80211.Interface, error) {
+	ifaces, err := client.Interfaces(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("capture: list wireless interfaces: %w", err)
 	}
+	return onlyStations(ifaces), nil
+}
 
-	var found []station
-	for _, msg := range msgs {
-		ad, err := netlink.NewAttributeDecoder(msg.Data)
-		if err != nil {
-			return nil, fmt.Errorf("capture: decode interface: %w", err)
-		}
-
-		var (
-			s      station
-			ifType uint32
-			// Absent NL80211_ATTR_IFTYPE is treated as a station rather than
-			// skipped: some drivers omit it, and refusing those would report
-			// "no Wi-Fi interface" on a host that plainly has one.
-			haveType bool
-		)
-		for ad.Next() {
-			switch ad.Type() {
-			case nl80211AttrIfindex:
-				s.index = ad.Uint32()
-			case nl80211AttrIfname:
-				s.name = ad.String()
-			case nl80211AttrIftype:
-				ifType, haveType = ad.Uint32(), true
-			case nl80211AttrWiphy:
-				s.wiphy = ad.Uint32()
-			}
-		}
-		if err := ad.Err(); err != nil {
-			return nil, fmt.Errorf("capture: decode interface: %w", err)
-		}
-
-		if s.index != 0 && (!haveType || ifType == nl80211IftypeStation) {
-			found = append(found, s)
+// onlyStations keeps the interfaces a survey can scan from, in order.
+func onlyStations(ifaces []nl80211.Interface) []nl80211.Interface {
+	found := ifaces[:0]
+	for _, iface := range ifaces {
+		if iface.Index != 0 && iface.Station() {
+			found = append(found, iface)
 		}
 	}
-	return found, nil
+	return found
 }
 
 // wirelessInterface returns the station interface named name, or the first one
 // the kernel reports when name is empty.
-func wirelessInterface(conn *genetlink.Conn, family genetlink.Family, name string) (station, error) {
-	found, err := stations(conn, family)
+func wirelessInterface(ctx context.Context, client *nl80211.Client, name string) (nl80211.Interface, error) {
+	found, err := stations(ctx, client)
 	if err != nil {
-		return station{}, err
+		return nl80211.Interface{}, err
 	}
-	for _, s := range found {
-		if name == "" || s.name == name {
-			return s, nil
+	return pickStation(found, name)
+}
+
+// pickStation selects name among the station interfaces, or the first when
+// name is empty.
+func pickStation(found []nl80211.Interface, name string) (nl80211.Interface, error) {
+	for _, iface := range found {
+		if name == "" || iface.Name == name {
+			return iface, nil
 		}
 	}
 	if name != "" {
-		return station{}, fmt.Errorf("%w: %s is not a Wi-Fi station interface", ErrNoInterface, name)
+		return nl80211.Interface{}, fmt.Errorf("%w: %s is not a Wi-Fi station interface", ErrNoInterface, name)
 	}
-	return station{}, ErrNoInterface
+	return nl80211.Interface{}, ErrNoInterface
 }
 
 // Adapters lists the host's Wi-Fi station interfaces. Each can be read in
@@ -234,24 +187,24 @@ func wirelessInterface(conn *genetlink.Conn, family genetlink.Family, name strin
 // first sweep, since nl80211 only says so per PHY and brcmfmac, among others,
 // advertises none.
 func Adapters() ([]Adapter, error) {
-	conn, family, err := dial()
+	client, err := dial()
 	if errors.Is(err, ErrNoInterface) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = client.Close() }()
 
-	found, err := stations(conn, family)
+	found, err := stations(context.Background(), client)
 	if err != nil {
 		return nil, err
 	}
 	adapters := make([]Adapter, 0, len(found))
-	for i, s := range found {
+	for i, iface := range found {
 		adapters = append(adapters, Adapter{
-			Name:         s.name,
-			Label:        s.name,
+			Name:         iface.Name,
+			Label:        iface.Name,
 			AutoDetected: i == 0,
 			Modes:        []Mode{ModeScan, ModeMonitor},
 		})
@@ -259,235 +212,33 @@ func Adapters() ([]Adapter, error) {
 	return adapters, nil
 }
 
-// triggerScan asks the kernel to sweep every supported channel and waits for it
-// to say the sweep finished.
-//
-// The subscription is a *second* netlink socket, not this one. Multicast
-// notifications carry sequence number 0, so a group joined on the command
-// socket interleaves them with the request's own reply and netlink rejects the
-// exchange with "mismatched sequence in netlink reply" — which is what happened
-// the first time this ran against real hardware.
-func triggerScan(
-	ctx context.Context,
-	conn *genetlink.Conn,
-	family genetlink.Family,
-	ifIndex uint32,
-	ifName string,
-) error {
-	// Subscribed before requesting: a scan over cached channels can finish
-	// quickly, and a subscription opened afterwards would miss the
-	// notification and wait out the whole timeout.
-	listener, err := subscribeScan(family)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = listener.Close() }()
-
-	ae := netlink.NewAttributeEncoder()
-	ae.Uint32(nl80211AttrIfindex, ifIndex)
-	// One zero-length SSID is a wildcard probe request: an active scan, which
-	// is what CoreWLAN does on macOS. Omitting this attribute entirely would
-	// scan passively and see fewer APs, making the same site look different
-	// depending on which host surveyed it.
-	ae.Nested(nl80211AttrScanSSIDs, func(nae *netlink.AttributeEncoder) error {
-		nae.Bytes(1, nil)
-		return nil
-	})
-	attrs, err := ae.Encode()
-	if err != nil {
-		return fmt.Errorf("capture: encode scan request: %w", err)
+// networkFromBSS maps one BSS from the kernel's scan table onto Trellis's scan
+// model. A BSS without a BSSID, or without a signal in dBm, is skipped:
+// recording one at 0 dBm would place a fictional strong AP at the survey
+// point, the same reason the monitor backend drops frames with no signal.
+func networkFromBSS(bss nl80211.BSS, seen time.Time) (wifi.ScannedNetwork, bool) {
+	if len(bss.BSSID) == 0 || !bss.HasSignalMBm {
+		return wifi.ScannedNetwork{}, false
 	}
 
-	_, err = conn.Execute(
-		genetlink.Message{
-			Header: genetlink.Header{Command: nl80211CmdTriggerScan, Version: family.Version},
-			Data:   attrs,
-		},
-		family.ID,
-		netlink.Request|netlink.Acknowledge,
-	)
-	if err != nil {
-		if errors.Is(err, unix.EPERM) {
-			return fmt.Errorf("%w: triggering a scan on %s needs CAP_NET_ADMIN", ErrPermission, ifName)
-		}
-		if errors.Is(err, unix.EBUSY) {
-			// Another process is mid-scan. Its results arrive on the
-			// subscription already open, so this is not an error.
-			return waitForScan(ctx, listener)
-		}
-		return fmt.Errorf("capture: trigger scan on %s: %w", ifName, err)
-	}
-	return waitForScan(ctx, listener)
-}
-
-// subscribeScan opens a netlink socket joined to the group the kernel announces
-// scan completion on.
-func subscribeScan(family genetlink.Family) (*genetlink.Conn, error) {
-	var group uint32
-	for _, g := range family.Groups {
-		if g.Name == nl80211GroupScan {
-			group = g.ID
-		}
-	}
-	if group == 0 {
-		return nil, errors.New("capture: nl80211 has no scan multicast group")
-	}
-
-	listener, err := genetlink.Dial(nil)
-	if err != nil {
-		return nil, fmt.Errorf("capture: open scan subscription: %w", err)
-	}
-	if err := listener.JoinGroup(group); err != nil {
-		_ = listener.Close()
-		return nil, fmt.Errorf("capture: subscribe to scan results: %w", err)
-	}
-	return listener, nil
-}
-
-// waitForScan blocks until the kernel reports the sweep finished or aborted.
-func waitForScan(ctx context.Context, listener *genetlink.Conn) error {
-	deadline := time.Now().Add(scanTimeout)
-	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
-		deadline = ctxDeadline
-	}
-	if err := listener.SetReadDeadline(deadline); err != nil {
-		return fmt.Errorf("capture: set scan deadline: %w", err)
-	}
-
-	for {
-		msgs, _, err := listener.Receive()
-		if err != nil {
-			if errors.Is(err, os.ErrDeadlineExceeded) {
-				return fmt.Errorf("capture: scan did not finish within %s", scanTimeout)
-			}
-			return fmt.Errorf("capture: await scan results: %w", err)
-		}
-
-		for _, msg := range msgs {
-			switch msg.Header.Command {
-			case nl80211CmdNewScanResults:
-				return nil
-			case nl80211CmdScanAborted:
-				// Aborted usually means the radio was needed for something
-				// else. Whatever it managed to see is still in the cache.
-				return nil
-			}
-		}
-	}
-}
-
-// scanResults dumps the kernel's BSS list for an interface.
-func scanResults(conn *genetlink.Conn, family genetlink.Family, ifIndex uint32) ([]wifi.ScannedNetwork, error) {
-	ae := netlink.NewAttributeEncoder()
-	ae.Uint32(nl80211AttrIfindex, ifIndex)
-	attrs, err := ae.Encode()
-	if err != nil {
-		return nil, fmt.Errorf("capture: encode scan dump: %w", err)
-	}
-
-	msgs, err := conn.Execute(
-		genetlink.Message{
-			Header: genetlink.Header{Command: nl80211CmdGetScan, Version: family.Version},
-			Data:   attrs,
-		},
-		family.ID,
-		netlink.Request|netlink.Dump,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("capture: read scan results: %w", err)
-	}
-
-	seen := time.Now().UTC()
-	networks := make([]wifi.ScannedNetwork, 0, len(msgs))
-	for _, msg := range msgs {
-		network, ok, err := networkFromBSS(msg.Data, seen)
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			networks = append(networks, network)
-		}
-	}
-	return networks, nil
-}
-
-// networkFromBSS maps one dumped BSS onto Trellis's scan model. A message
-// carrying no BSS attribute is not an error — the dump interleaves other
-// message types — so it reports ok=false instead.
-func networkFromBSS(data []byte, seen time.Time) (wifi.ScannedNetwork, bool, error) {
-	ad, err := netlink.NewAttributeDecoder(data)
-	if err != nil {
-		return wifi.ScannedNetwork{}, false, fmt.Errorf("capture: decode BSS: %w", err)
-	}
-
-	var (
-		bssid      net.HardwareAddr
-		freqMHz    int
-		signalDBm  int
-		capability uint16
-		elements   []element
-		found      bool
-		associated bool
-	)
-
-	for ad.Next() {
-		if ad.Type() != nl80211AttrBSS {
-			continue
-		}
-		found = true
-		ad.Nested(func(nad *netlink.AttributeDecoder) error {
-			for nad.Next() {
-				switch nad.Type() {
-				case nl80211BSSBSSID:
-					bssid = net.HardwareAddr(nad.Bytes())
-				case nl80211BSSFrequency:
-					freqMHz = int(nad.Uint32())
-				case nl80211BSSSignalMBM:
-					// Int32, not Uint32: NL80211_BSS_SIGNAL_MBM is signed, and
-					// reinterpreting the unsigned form would turn every real
-					// (negative) reading into a huge positive one.
-					signalDBm = int(nad.Int32()) / mBmPerDBm
-				case nl80211BSSCapability:
-					capability = nad.Uint16()
-				case nl80211BSSInformationElements:
-					elements = parseElements(nad.Bytes())
-				case nl80211BSSStatus:
-					associated = nad.Uint32() == nl80211BSSStatusAssociated
-				}
-			}
-			return nil
-		})
-	}
-	if err := ad.Err(); err != nil {
-		return wifi.ScannedNetwork{}, false, fmt.Errorf("capture: decode BSS: %w", err)
-	}
-	if !found || len(bssid) == 0 {
-		return wifi.ScannedNetwork{}, false, nil
-	}
-
-	channel, band := channelForFrequency(freqMHz)
-	width := widthFromElements(elements)
-
-	var utilization *int
-	if percent, ok := channelUtilizationFromElements(elements); ok {
-		utilization = &percent
-	}
+	band, channel := dot11.BandAndChannel(bss.FreqMHz)
+	advertised := dot11.ParseBSS(bss.IEs, bss.Capability, bss.FreqMHz)
 
 	return wifi.ScannedNetwork{
-		SSID:         ssidFromElements(elements),
-		BSSID:        bssid.String(),
-		Signal:       signalDBm,
+		SSID:         advertised.SSID,
+		BSSID:        bss.BSSID.String(),
+		Signal:       int(bss.SignalMBm) / mBmPerDBm,
 		Channel:      channel,
-		Frequency:    freqMHz,
-		Security:     securityFromElements(elements, capability),
-		ChannelWidth: width,
+		Frequency:    bss.FreqMHz,
+		Security:     securityLabel(advertised.Protection),
+		ChannelWidth: advertised.ChannelWidthMHz,
 		// nl80211 reports no noise measurement with scan results, so
 		// NoiseFloor and SNR stay absent; see snrFor.
-		HTMode:   htModeForWidth(width),
-		IsDFS:    band == band5GHz && isDFSChannel(channel),
+		HTMode:   htModeForWidth(advertised.ChannelWidthMHz),
+		IsDFS:    band == dot11.Band5GHz && isDFSChannel(channel),
 		LastSeen: seen,
 
-		Associated:         associated,
-		ChannelUtilization: utilization,
-	}, true, nil
+		Associated:         bss.Associated,
+		ChannelUtilization: channelUtilization(advertised),
+	}, true
 }

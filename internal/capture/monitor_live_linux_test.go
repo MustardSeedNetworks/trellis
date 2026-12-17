@@ -33,16 +33,10 @@ func TestLiveMonitorSweep(t *testing.T) {
 		t.Fatalf("NewMonitor: %v", err)
 	}
 
-	conn, family, err := dial()
+	managedName, _, err := managedInterface(context.Background(), "")
 	if err != nil {
-		t.Fatalf("dial: %v", err)
+		t.Fatalf("managedInterface: %v", err)
 	}
-	defer func() { _ = conn.Close() }()
-	managed, err := wirelessInterface(conn, family, "")
-	if err != nil {
-		t.Fatalf("wirelessInterface: %v", err)
-	}
-	managedName := managed.name
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -92,17 +86,16 @@ func TestLiveMonitorRecoversStaleInterface(t *testing.T) {
 		t.Skip("set TRELLIS_LIVE_MONITOR=1 on a host with a monitor-capable adapter")
 	}
 
-	conn, family, err := dial()
+	managedName, wiphy, err := managedInterface(context.Background(), "")
+	if err != nil {
+		t.Fatalf("managedInterface: %v", err)
+	}
+
+	conn, family, err := dialGenetlink()
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
 	defer func() { _ = conn.Close() }()
-
-	managed, err := wirelessInterface(conn, family, "")
-	if err != nil {
-		t.Fatalf("wirelessInterface: %v", err)
-	}
-	managedName, wiphy := managed.name, managed.wiphy
 
 	// Reproduce exactly what a kill -9 leaves: our monitor interface present
 	// and the managed link down.
@@ -147,17 +140,11 @@ func TestLiveMonitorRecoversStaleInterface(t *testing.T) {
 func assertManagedType(t *testing.T, name string) {
 	t.Helper()
 
-	conn, family, err := dial()
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
-	defer func() { _ = conn.Close() }()
-
-	got, err := wirelessInterface(conn, family, "")
+	got, _, err := managedInterface(context.Background(), "")
 	if err != nil {
 		t.Fatalf("the managed interface is no longer a station: %v", err)
 	}
-	if got.name != name {
-		t.Errorf("station interface = %q, want %q", got.name, name)
+	if got != name {
+		t.Errorf("station interface = %q, want %q", got, name)
 	}
 }
