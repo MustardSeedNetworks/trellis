@@ -1,12 +1,12 @@
 import type { SetupStatus } from '@mustardseednetworks/auth-ui/firstrun';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import { fetchSetupStatus, setup } from '@/lib/auth';
 import { failureOf } from '@/lib/failure';
-import { Button } from '@/shared/Button';
-import { FormField } from '@/shared/FormField';
-import { Input } from '@/shared/Input';
 import { AuthCard, HostCommand } from './AuthCard';
 import { useLocalFailure } from './authFailure';
 

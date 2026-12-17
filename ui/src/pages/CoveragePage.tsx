@@ -1,3 +1,11 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { ButtonLink } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
+import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { Signal } from 'lucide-react';
@@ -29,14 +37,6 @@ import { describeCoverage, isUnmeasured, unmeasuredCopy } from '@/lib/coverageVe
 import { failureMessage } from '@/lib/failure';
 import { formatSignal } from '@/lib/format';
 import { BANDS, type Band, isBand } from '@/lib/placement';
-import { Alert } from '@/shared/Alert';
-import { ButtonLink } from '@/shared/Button';
-import { Card } from '@/shared/Card';
-import { EmptyState } from '@/shared/EmptyState';
-import { FormField } from '@/shared/FormField';
-import { Input } from '@/shared/Input';
-import { Select } from '@/shared/Select';
-import { Skeleton } from '@/shared/Skeleton';
 
 /**
  * Coverage — Canvas.

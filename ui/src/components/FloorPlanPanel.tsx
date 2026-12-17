@@ -1,3 +1,6 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,9 +9,6 @@ import { PlanCalibrator } from '@/components/PlanCalibrator';
 import { surveyClient } from '@/lib/client';
 import { failureOf } from '@/lib/failure';
 import { bytesToDataUrl } from '@/lib/format';
-import { Button } from '@/shared/Button';
-import { FormField } from '@/shared/FormField';
-import { Input } from '@/shared/Input';
 
 /**
  * FloorPlanPanel — the plan a survey's points are drawn on, and what one of its

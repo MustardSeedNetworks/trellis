@@ -1,8 +1,8 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import { type CertificateFormat, downloadCertificate } from '@/lib/certificate';
-import { Button } from '@/shared/Button';
 
 /**
  * Trust this certificate: downloads trellisd's certificate for the computer

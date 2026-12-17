@@ -1,5 +1,5 @@
+import type { DataTableLabels } from '@mustardseednetworks/ui-shared/DataTable';
 import { useTranslation } from 'react-i18next';
-import type { DataTableLabels } from '@/shared/DataTable';
 
 /** The wording every `DataTable` in the product shares, in the operator's language. */
 export function useTableLabels<T>(): DataTableLabels<T> {

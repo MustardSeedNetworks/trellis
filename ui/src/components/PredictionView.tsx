@@ -1,4 +1,12 @@
 import { Code, ConnectError } from '@connectrpc/connect';
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
+import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { type FormEvent, type ReactNode, useState } from 'react';
@@ -17,14 +25,6 @@ import { failureMessage } from '@/lib/failure';
 import { bytesToDataUrl } from '@/lib/format';
 import { BANDS, type Band, type PlanPoint, placedOnBand, TX_POWER } from '@/lib/placement';
 import { useTableLabels } from '@/lib/useTableLabels';
-import { Alert } from '@/shared/Alert';
-import { Button } from '@/shared/Button';
-import { Card } from '@/shared/Card';
-import { ConfirmDialog } from '@/shared/ConfirmDialog';
-import { DataTable, type DataTableColumn } from '@/shared/DataTable';
-import { FormField } from '@/shared/FormField';
-import { Input } from '@/shared/Input';
-import { Select } from '@/shared/Select';
 
 interface PredictionViewProps {
   surveyId: string;

@@ -1,7 +1,7 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { surveyClient } from '@/lib/client';
-import { Alert } from '@/shared/Alert';
 
 /**
  * CaptureCapabilityNotice — what this host can measure, said before an operator

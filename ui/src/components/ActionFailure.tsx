@@ -1,6 +1,6 @@
+import { ActionError } from '@mustardseednetworks/ui-shared/ActionError';
 import { useTranslation } from 'react-i18next';
 import { failureOf } from '@/lib/failure';
-import { ActionError } from '@/shared/ActionError';
 
 interface ActionFailureProps {
   /** What the action threw, or null while it has not failed. */

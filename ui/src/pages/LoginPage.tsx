@@ -1,13 +1,13 @@
 import type { RecoveryStatus } from '@mustardseednetworks/auth-ui/firstrun';
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import { fetchRecoveryStatus, login, recover } from '@/lib/auth';
 import { failureOf } from '@/lib/failure';
-import { Alert } from '@/shared/Alert';
-import { Button } from '@/shared/Button';
-import { FormField } from '@/shared/FormField';
-import { Input } from '@/shared/Input';
 import { TrustCertificate } from '@/ui/TrustCertificate';
 import { AuthCard, HostCommand } from './AuthCard';
 import { useLocalFailure, useSignInFailure } from './authFailure';

@@ -1,3 +1,6 @@
+import { Button, ButtonLink } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -11,9 +14,6 @@ import type { SurveySummary } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
 import { bytesToDataUrl, reportFilename } from '@/lib/format';
 import { surveyStatusLabel, surveyStatusTone } from '@/lib/surveyStatus';
-import { Button, ButtonLink } from '@/shared/Button';
-import { Card } from '@/shared/Card';
-import { StatusPill } from '@/shared/StatusPill';
 
 /**
  * SurveyDetail — what is stored about one survey, how to walk it, and what

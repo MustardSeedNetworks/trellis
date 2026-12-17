@@ -1,7 +1,7 @@
 import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/shared/Button';
 import { ProductMark } from '@/ui/ProductMark';
 
 /**
