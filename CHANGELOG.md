@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.22.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.21.0...v0.22.0) (2026-12-17)
+
+
+### Features
+
+* **auth:** bind sessions per account on foundation v0.53.0 ([#1295](https://github.com/MustardSeedNetworks/trellis/issues/1295)) ([b3aa83a](https://github.com/MustardSeedNetworks/trellis/commit/b3aa83a32850e50762b6d2e17eb9f30c66b13c9a))
+* **capture:** approve a capture adapter once from Settings ([#1292](https://github.com/MustardSeedNetworks/trellis/issues/1292)) ([ddd74da](https://github.com/MustardSeedNetworks/trellis/commit/ddd74dacaf2b1e70c9ca95f0acc0bc15ca86c2af))
+
+
+### Code Refactoring
+
+* **install-ca:** run on foundation's shared install-ca CLI ([#1298](https://github.com/MustardSeedNetworks/trellis/issues/1298)) ([e97f32a](https://github.com/MustardSeedNetworks/trellis/commit/e97f32a728f1b674e7691337c9d68c54c1a54098))
+
+
+### Documentation
+
+* **readme:** list the terminal steps that remain and why ([#1294](https://github.com/MustardSeedNetworks/trellis/issues/1294)) ([95081ec](https://github.com/MustardSeedNetworks/trellis/commit/95081ec954423ceb611e14635c8244ea40a18ef5))
+
 ## [0.21.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.20.2...v0.21.0) (2026-12-16)
 
 
