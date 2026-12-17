@@ -120,7 +120,8 @@ CI would print.
   finding; do not add a `//nolint` directive.
 - Table-driven tests that assert behavior.
 - HTTP responses use the JSON encoder or `html/template`, never a raw format
-  string. `scripts/check-output-escaping.sh` enforces this.
+  string. The shared `output-escaping` repo check enforces this
+  (`./scripts/shared-check.sh output-escaping`).
 - cgo stays inside `internal/capture` (`scripts/check-cgo-confinement.py`).
 
 ### TypeScript and React

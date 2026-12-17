@@ -144,7 +144,6 @@ GATES = (
     Gate("scripts/check-cgo-confinement.py", ("*.go", "go.mod"), only_on="darwin"),
     Gate("scripts/check-file-size.sh", ("*.go", "ui/src/*")),
     Gate("scripts/check-layering.py", ("*.go",)),
-    Gate("scripts/check-output-escaping.sh", ("*.go", "ui/src/*")),
     Gate("scripts/check-theme-contract.py", ("ui/src/*",)),
     Gate("scripts/check-token-discipline.sh", ("ui/src/*",)),
 )
@@ -158,6 +157,7 @@ NOT_INPUT_DRIVEN = {"scripts/check-release-notes.py"}
 SHARED_GATES = (
     SharedGate("banned-vocabulary", ("*",)),
     SharedGate("component-variants", ("ui/src/*",)),
+    SharedGate("output-escaping", ("*.go", "ui/src/*")),
     SharedGate("package-reachability", ("*.go", "go.mod")),
     SharedGate("playwright-pin", ("ui/package.json", "ui/package-lock.json")),
     SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
