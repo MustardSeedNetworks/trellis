@@ -5,8 +5,8 @@
 /* Trellis had no theme layer at all: index.css was a single Tailwind import, so
  * the family tokens would have been defined and then unusable. These mappings
  * turn them into utilities (bg-surface-base, text-status-error, font-mono),
- * using the same names the other three products expose, so a component copied
- * from stem compiles here unchanged.
+ * using the same names the other three products expose, so the components from
+ * @mustardseednetworks/ui-shared render here as they do there.
  *
  * Manrope carries display and body; JetBrains Mono carries figures. Both are
  * vendored through @fontsource-variable, so nothing is fetched at runtime. */
@@ -65,8 +65,8 @@
 }
 
 /* The semantic spacing and type scale the shared shell components are written
- * against. This block lived in theme/msn-shared.css until the fleet theme
- * became a hash-checked canonical copy (UI-TRL-8): a product's own type scale
+ * against. This block lived in the shared theme until that became the fleet's
+ * canonical theme, now @mustardseednetworks/ui-shared (UI-TRL-8): a product's own type scale
  * is explicitly not shared, and seed, stem and niac-go define these in their
  * own index.css. It moves here unchanged.
  *
@@ -74,8 +74,7 @@
  * trellis defined one, so eight resolved to nothing and every page header
  * rendered with no gaps and default type. theme/themeContract.test.ts is
  * the gate that now catches that; values match the siblings exactly, because
- * index.css claims a component copied from a sibling compiles here unchanged
- * and that claim has to be true rather than aspirational. */
+ * a shared component has to render here as it does in the other products. */
 @layer components {
   /* Stepped down one rung (was 24px, 30px at sm) in the desktop density pass:
    * a 30px bold title above a 14px description read as a banner rather than a

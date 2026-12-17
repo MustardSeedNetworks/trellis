@@ -1,8 +1,7 @@
 /* Trellis — product brand values, the only per-product colour file.
  *
  * Anchor is magenta, the fleet's hue set C (owner 2026-09-15, published in
- * MustardSeedNetworks/.github ui/theme/README.md beside the canonical shared
- * theme). It replaced teal: teal sat next to the RSSI ramp's own cool end and
+ * the ui-shared theme README, foundation ui/shared/theme/README.md). It replaced teal: teal sat next to the RSSI ramp's own cool end and
  * the four anchors now separate by hue alone — seed green, stem blue, niac
  * violet, trellis magenta. Light and dark differ because one magenta cannot
  * be both AA on cream and AA on the warm-ink ground.
@@ -27,7 +26,7 @@
  * it, so the bare hue drops under 4.5:1 as 12px text on a /20 wash. Each
  * -strong value is the same hue moved by the smallest lightness step to 4.6:1
  * on its /5-/20 wash over every surface; pillText.test.ts measures it. The
- * status four live in msn-shared.css. brand-primary-strong is measured on
+ * status four live in the ui-shared theme. brand-primary-strong is measured on
  * brand-primary's wash only, never brand-accent's.
  *
  * brand-gold is gone: the canonical shared theme owns it as --color-accent-gold
