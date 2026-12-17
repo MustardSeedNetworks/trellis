@@ -48,7 +48,7 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `ci-complete` | Aggregate gate | The required status check, local so the name stays `CI Complete` |
 
 `changes`, `backend`, `race`, `frontend`, `storybook`, and `e2e` call
-`MustardSeedNetworks/.github` at `e092081a97245d29978e229be7425179cc1dcde1`.
+`MustardSeedNetworks/.github` at one release commit.
 apt-install and flake-budget are pinned inside those workflows. This repo does
 not vendor them.
 
