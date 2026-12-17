@@ -170,7 +170,22 @@ if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited 
 $CertDir = Join-Path $DataDir "certs"
 & icacls.exe $CertDir | Out-Host
 & icacls.exe (Join-Path $CertDir "server.key") | Out-Host
+# An earlier release registered the service for whichever trellisd.exe ran
+# `service install`. Point it at a copy elsewhere, and give it a setting the
+# upgrading shell does not name: the upgrade must move the registration to the
+# install directory and keep the setting.
+$ServiceKey = "HKLM:\SYSTEM\CurrentControlSet\Services\Trellis"
+$Elsewhere = Join-Path $env:RUNNER_TEMP "trellis-elsewhere"
+New-Item -ItemType Directory -Force -Path $Elsewhere | Out-Null
+Copy-Item $Daemon (Join-Path $Elsewhere "trellisd.exe") -Force
+& sc.exe config Trellis binPath= "`"$(Join-Path $Elsewhere 'trellisd.exe')`" service run" | Out-Host
+$ServiceEnv = @((Get-ItemProperty $ServiceKey).Environment) + "TRELLIS_ADDR=127.0.0.1:8446"
+Set-ItemProperty $ServiceKey -Name Environment -Value ([string[]]$ServiceEnv) -Type MultiString
 Assert-That ((Invoke-Installer @()) -eq 0) "install.ps1 upgrades in place over a data dir the service has written to"
+$ImagePath = (Get-ItemProperty $ServiceKey).ImagePath
+Assert-That ($ImagePath -like "*$Daemon*") "the upgrade moved the service to $Daemon (got $ImagePath)"
+Assert-That (@((Get-ItemProperty $ServiceKey).Environment) -contains "TRELLIS_ADDR=127.0.0.1:8446") "the upgrade kept the service's TRELLIS_ADDR"
+Remove-Item -Recurse -Force $Elsewhere
 & $Daemon service start
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start after the upgrade exited $LASTEXITCODE" }
 $Session = $null

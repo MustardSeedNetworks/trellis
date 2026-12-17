@@ -117,14 +117,18 @@ if (@($MachinePath -split ";") -notcontains $InstallDir) {
     Write-Host "  Added $InstallDir to system PATH"
 }
 
-if ($null -eq (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
-    Write-Host "  Installing Windows service..."
-    & $InstalledBinary service install
-    if ($LASTEXITCODE -ne 0) {
-        $ExitCode = $LASTEXITCODE
-        Write-Error "Trellis service installation failed with exit code $ExitCode."
-        exit $ExitCode
-    }
+# Run on every install, not only the first: it registers the service, or
+# repoints an existing registration at $InstalledBinary with its settings
+# reapplied. A service an earlier release registered for a trellisd.exe
+# outside $InstallDir moves here this way. Settings the service already has
+# (data directory, TRELLIS_ADDR, TLS files) are kept unless this shell sets
+# them.
+Write-Host "  Registering Windows service..."
+& $InstalledBinary service install
+if ($LASTEXITCODE -ne 0) {
+    $ExitCode = $LASTEXITCODE
+    Write-Error "Trellis service installation failed with exit code $ExitCode."
+    exit $ExitCode
 }
 
 # The service runs as the virtual account NT SERVICE\Trellis, which exists once
@@ -209,8 +213,8 @@ if ($DataDir -ne $DataRoot) {
 New-Item -ItemType Directory -Force -Path (Join-Path $DataRoot "logs") | Out-Null
 
 if ($WasRunning) {
-    # An upgrade keeps the service's configuration and environment as the
-    # operator left them; only the program file changed.
+    # An upgrade keeps the service's environment as the operator left it;
+    # `service install` above reapplied it to the new binary.
     Write-Host "  Restarting Windows service..."
     & $InstalledBinary service start
     if ($LASTEXITCODE -ne 0) {

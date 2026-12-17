@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 )
 
 // serviceAction is one verb of `trellisd service`.
@@ -77,4 +78,23 @@ func serviceEnvironment(lookup func(string) string, programData string) []string
 		}
 	}
 	return env
+}
+
+// keepRegistered is the settings lookup a reinstall uses: the installing
+// shell's value where it names one, else the value the installed service
+// already has, so an upgrade from a plain shell does not drop the operator's
+// TRELLIS_ADDR or data directory.
+func keepRegistered(shell func(string) string, registered []string) func(string) string {
+	kept := make(map[string]string, len(registered))
+	for _, entry := range registered {
+		if name, value, ok := strings.Cut(entry, "="); ok {
+			kept[name] = value
+		}
+	}
+	return func(name string) string {
+		if value := shell(name); value != "" {
+			return value
+		}
+		return kept[name]
+	}
 }

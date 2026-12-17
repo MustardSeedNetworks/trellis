@@ -139,3 +139,27 @@ func TestValidateServiceInstall(t *testing.T) {
 		})
 	}
 }
+
+// A reinstall from a plain shell keeps what the operator gave the service;
+// a value the installing shell names replaces it.
+func TestKeepRegistered(t *testing.T) {
+	t.Parallel()
+	registered := []string{envDataDir + `=D:\surveys`, envAddr + "=192.0.2.10:8446", "malformed"}
+	shell := map[string]string{envTLSCert: `C:\certs\site.crt`, envAddr: "192.0.2.20:8446"}
+	lookup := keepRegistered(func(name string) string { return shell[name] }, registered)
+
+	tests := map[string]string{
+		envDataDir: `D:\surveys`,        // kept from the service
+		envAddr:    "192.0.2.20:8446",   // the shell's replaces it
+		envTLSCert: `C:\certs\site.crt`, // new from the shell
+		envTLSKey:  "",                  // named by neither
+	}
+	for name, want := range tests {
+		if got := lookup(name); got != want {
+			t.Errorf("lookup(%s) = %q, want %q", name, got, want)
+		}
+	}
+	if got := keepRegistered(func(string) string { return "" }, nil)(envAddr); got != "" {
+		t.Errorf("a fresh install with an empty shell got %q", got)
+	}
+}
