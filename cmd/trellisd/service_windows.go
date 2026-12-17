@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,9 +106,18 @@ func runService() error {
 
 	err = service.Run(func() (func(context.Context) error, error) {
 		if err := checkDataDir(); err != nil {
+			// foundation reports a refusal to the Application event log; the
+			// daemon's own log is where an operator reads why it will not start.
+			slog.Error("trellisd service refused to start", "error", err)
 			return nil, err
 		}
-		return runRestartable, nil
+		return func(ctx context.Context) error {
+			err := runRestartable(ctx)
+			if err != nil {
+				slog.Error("trellisd service stopped with error", "error", err)
+			}
+			return err
+		}, nil
 	})
 	if errors.Is(err, winservice.ErrNotService) {
 		return errors.New("only the Service Control Manager runs this; use `trellisd service start`")
