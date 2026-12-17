@@ -42,7 +42,6 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `docs-quality` | Markdown gate | `markdownlint-cli2` over the **whole** tree |
 | `phone-width` | Phone width | Reusable 390x844 gate |
 | `security` | Security scans | npm audit, gitleaks, Trivy |
-| `semgrep` | SAST | Fleet-shared Semgrep rules (`MustardSeedNetworks/.github`) |
 | `dependency-review` | New dependency advisories | Reusable; pull requests only |
 | `ci-conformance` | Fleet CI conformance | Reusable, from `MustardSeedNetworks/.github` |
 | `codeql-alert-gate` | CodeQL alert gate | Fails on open High/Critical alerts |
@@ -56,7 +55,7 @@ not vendor them.
 Jobs that stay in this file, because those six workflows do not implement
 them: `build-ui` (the bundle the E2E daemon embeds), `quality`, `security`,
 `govulncheck`, `workflow-lint`, `i18n`, `docs-quality`, `build` (the `make
-build` contract), `phone-width`, and the existing reusable callers `semgrep`,
+build` contract), `phone-width`, and the existing reusable callers
 `dependency-review`, `ci-conformance`, and `codeql-alert-gate`. `ci-complete`
 stays here too. macOS cgo confinement and the `CGO_ENABLED=0` build run inside
 the shared backend's macOS test command. The shared Windows golangci-lint job
@@ -67,7 +66,7 @@ Trellis has no C dataplane, so it carries no `c-lint` job. It has everything
 else the fleet runs: E2E, Storybook, i18n, the markdown gate, build
 verification and a `ci-complete` aggregate.
 
-Every job except `quality`, `security`, `semgrep`, `dependency-review`,
+Every job except `quality`, `security`, `dependency-review`,
 `ci-conformance` and `codeql-alert-gate` is gated on `changes`. `quality` stays
 ungated because it is the job that reads `.md` content (the banned-vocabulary
 policy), and `security` because gitleaks and Trivy scan the whole tree — a
@@ -150,6 +149,24 @@ the linked issue.
 
 The npm version is still declared in the composite; `packageManager` in
 `package.json` is what `engines` checks it against.
+
+## Releases
+
+release-please opens the release PR and arms it at most once a day: only
+when the latest release is at least 20 hours old. Until then the PR keeps
+accumulating merged changes.
+
+To ship a security fix sooner, merge the release PR by hand once its checks
+are green:
+
+```bash
+pr=$(gh pr list --head release-please--branches--main \
+  --json number --jq '.[0].number')
+gh pr merge --auto "$pr"
+```
+
+To hold a release, label the release PR `release: hold`; the daily arm step
+then leaves it alone.
 
 ## CI Must Pass Before Merge
 
