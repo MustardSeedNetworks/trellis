@@ -171,11 +171,11 @@ jobs:
       contents: write
       id-token: write # cosign keyless OIDC
     container:
-      # Docker Hub tag scheme: <go-version>-<image-rev>-<goreleaser-version>.
-      # v1.27.1-2-v2.18.2 tracks Go 1.27.1 (image rev 2) + goreleaser v2.18.2.
-      # Pinned for reproducibility; bump when newer revs land. Keep fresh so
-      # the image's baked libs don't drift from upstream (seed#1577).
-      image: goreleaser/goreleaser-cross:v1.27.3-6-v2.20.5@sha256:df50f4e327cc219a279ed0612f28eec1b6a477e132e93e7bccb4ced3e97c5e34
+      # goreleaser/goreleaser-cross, mirrored to ghcr.io by the .github repo's
+      # mirror-images.yml so a Docker Hub outage cannot block a release. Tag
+      # scheme v<go>-<image-rev>-v<goreleaser>; tag and digest are pinned and
+      # Renovate bumps both once the mirror carries a newer tag.
+      image: ghcr.io/mustardseednetworks/goreleaser-cross:v1.27.3-6-v2.20.5@sha256:df50f4e327cc219a279ed0612f28eec1b6a477e132e93e7bccb4ced3e97c5e34
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
