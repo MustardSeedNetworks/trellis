@@ -102,7 +102,7 @@ func TestRestartDaemonReexecutesInPlace(t *testing.T) {
 	var login struct {
 		CSRFToken string `json:"csrfToken"`
 	}
-	postJSON(t, client, base+"/auth/login", nil, map[string]string{"username": "surveyor", "password": password}, &login, http.StatusOK)
+	postJSON(t, client, base+"/api/v1/auth/login", nil, map[string]string{"username": "surveyor", "password": password}, &login, http.StatusOK)
 	session := http.Header{auth.HeaderCSRFToken: {login.CSRFToken}}
 
 	// Without the step-up the restart is refused and nothing happens.
@@ -111,7 +111,7 @@ func TestRestartDaemonReexecutesInPlace(t *testing.T) {
 	var grant struct {
 		Token string `json:"token"`
 	}
-	postJSON(t, client, base+"/auth/step-up", session, map[string]string{"password": password}, &grant, http.StatusOK)
+	postJSON(t, client, base+"/api/v1/auth/step-up", session, map[string]string{"password": password}, &grant, http.StatusOK)
 	confirmed := session.Clone()
 	confirmed.Set(auth.HeaderStepUp, grant.Token)
 	var restarted struct {

@@ -47,10 +47,10 @@ class FakeDaemon {
   readonly fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
     const token = new Headers(init?.headers).get('X-CSRF-Token');
-    if (url.endsWith('/auth/session')) {
+    if (url.endsWith('/api/v1/auth/session')) {
       return json(200, { authenticated: true, username: 'surveyor', csrfToken: this.live });
     }
-    if (url.endsWith('/auth/refresh')) {
+    if (url.endsWith('/api/v1/auth/refresh')) {
       this.refreshes++;
       if (this.hold) {
         await this.gate;
@@ -62,7 +62,7 @@ class FakeDaemon {
       this.live = `tok-${this.issued}`;
       return json(200, { username: 'surveyor', csrfToken: this.live });
     }
-    if (url.endsWith('/auth/logout')) {
+    if (url.endsWith('/api/v1/auth/logout')) {
       return new Response(null, { status: 204 });
     }
     if (url.endsWith('/trellis.survey.v1.SurveyService/ListSurveys')) {
@@ -213,7 +213,7 @@ describe('sessionInterceptor', () => {
 
     await logout();
     const [url, init] = daemon.fetch.mock.calls.at(-1) as [string, RequestInit];
-    expect(url).toBe('/auth/logout');
+    expect(url).toBe('/api/v1/auth/logout');
     expect(new Headers(init.headers).get('X-CSRF-Token')).toBe('tok-2');
   });
 });

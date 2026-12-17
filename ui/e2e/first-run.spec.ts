@@ -1,5 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { isHostStep } from '@mustardseednetworks/auth-ui/hoststep';
+import {
+  isRecoveryStatus,
+  isSetupStatus,
+  type RecoveryStatus,
+  type SetupStatus,
+} from '@mustardseednetworks/auth-ui/firstrun';
 import { expect, test } from '@playwright/test';
 import { FIRST_RUN_PORTS } from './daemons';
 
@@ -8,7 +13,8 @@ import { FIRST_RUN_PORTS } from './daemons';
  *
  * Each browser gets its own unclaimed daemon (playwright.config.ts): claiming
  * is one-shot. The page shows the exact command that reads the setup code on
- * the host; the test checks it is the one the daemon reported and reads the
+ * the host; the test checks it is the one the daemon's setup status reported
+ * (the fleet's /api/v1 first-run contract) and reads the
  * file that command names, as an operator on the host would. The runner and
  * the daemon share a machine and an account, so the file is readable here
  * without the command's sudo.
@@ -32,9 +38,15 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   // An unclaimed daemon shows setup, never the app and never a sign-in form.
   await expect(page.getByTestId('setup-form')).toBeVisible();
   await expect(page.getByTestId('page-header-title')).toHaveCount(0);
-  const setupStep = await hostStep(page, 'setupCode');
+  const setup = await setupStatus(page);
+  const setupStep = setup.setupCodeStep;
+  if (!setup.needsSetup || !setupStep || !setup.expiresAt) {
+    throw new Error(`an unclaimed daemon's setup status is incomplete: ${JSON.stringify(setup)}`);
+  }
   await expect(page.getByTestId('setup-code-command')).toHaveText(setupStep.command);
   await expect(page.getByTestId('setup-code-command-shell')).not.toBeEmpty();
+  await expect(page.getByTestId('setup-code-expires')).toBeVisible();
+  await expect(page.getByTestId('setup-username')).toHaveValue('admin');
   const codePath = setupStep.file;
   const code = readFileSync(codePath, 'utf8').trim();
 
@@ -50,6 +62,8 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   await page.getByTestId('setup-submit').click();
   await expect(page.getByTestId('page-header-title')).toBeVisible();
   expect(existsSync(codePath), 'the spent setup code file is still on disk').toBe(false);
+  // A claimed daemon names nobody to anyone.
+  expect(await setupStatus(page)).toEqual({ needsSetup: false });
 
   // A reload keeps the session: the cookies survive and the probe hands the
   // CSRF token back.
@@ -72,13 +86,20 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   // the token the daemon writes, and set a new password.
   await signOut(page);
   await page.getByTestId('login-forgot').click();
-  const trigger = await hostStep(page, 'recoveryTrigger');
-  const token = await hostStep(page, 'recoveryToken');
+  const trigger = (await recoveryStatus(page)).triggerStep;
+  if (!trigger) throw new Error('the recovery status has no trigger step');
   await expect(page.getByTestId('recovery-trigger-command')).toHaveText(trigger.command);
-  await expect(page.getByTestId('recovery-token-command')).toHaveText(token.command);
-  const tokenPath = token.file;
   writeFileSync(trigger.file, '');
-  await expect.poll(() => existsSync(tokenPath), { timeout: 15_000 }).toBe(true);
+  // The open form keeps asking, which is what makes the daemon notice the
+  // trigger; the token's step and expiry then appear on it.
+  await expect(page.getByTestId('recovery-token-command')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('recovery-token-expires')).toBeVisible();
+  const active = await recoveryStatus(page);
+  if (!active.active || !active.tokenStep) {
+    throw new Error(`no recovery token after the trigger: ${JSON.stringify(active)}`);
+  }
+  await expect(page.getByTestId('recovery-token-command')).toHaveText(active.tokenStep.command);
+  const tokenPath = active.tokenStep.file;
   await page.getByTestId('recovery-token').fill(readFileSync(tokenPath, 'utf8').trim());
   await page.getByTestId('recovery-password').fill(RECOVERED);
   await page.getByTestId('recovery-confirm').fill(RECOVERED);
@@ -129,15 +150,23 @@ async function startedAt(page: import('@playwright/test').Page): Promise<string>
   return at ?? '';
 }
 
-type StepName = 'setupCode' | 'recoveryTrigger' | 'recoveryToken';
-
-/** The host step the daemon reports on its session probe, which the page renders. */
-async function hostStep(page: import('@playwright/test').Page, name: StepName) {
-  const response = await page.request.get(new URL('/auth/session', page.url()).href);
+/** The daemon's setup status, which the setup page renders. */
+async function setupStatus(page: import('@playwright/test').Page): Promise<SetupStatus> {
+  const response = await page.request.get(new URL('/api/v1/setup/status', page.url()).href);
   expect(response.ok()).toBe(true);
-  const step: unknown = (await response.json())[name];
-  if (!isHostStep(step)) throw new Error(`the session probe has no ${name} step`);
-  return step;
+  const status: unknown = await response.json();
+  if (!isSetupStatus(status)) throw new Error(`not a setup status: ${JSON.stringify(status)}`);
+  return status;
+}
+
+/** The daemon's recovery status, which the recovery form renders. */
+async function recoveryStatus(page: import('@playwright/test').Page): Promise<RecoveryStatus> {
+  const response = await page.request.get(new URL('/api/v1/recovery/status', page.url()).href);
+  expect(response.ok()).toBe(true);
+  const status: unknown = await response.json();
+  if (!isRecoveryStatus(status))
+    throw new Error(`not a recovery status: ${JSON.stringify(status)}`);
+  return status;
 }
 
 async function signOut(page: import('@playwright/test').Page) {

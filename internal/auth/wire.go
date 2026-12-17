@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 	"github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
@@ -77,9 +78,9 @@ func (g *Gate) choiceError(err error) error {
 	switch {
 	case errors.Is(err, lockout.ErrBusy):
 		return errRateLimited.WithCause(err)
-	case errors.Is(err, ErrInvalidUsername):
+	case errors.Is(err, credstore.ErrUsername):
 		return apierr.Invalid("username", "That username cannot be used.",
-			fmt.Sprintf("Use 1 to %d printable characters, with no leading or trailing spaces.", MaxUsernameLength))
+			fmt.Sprintf("Use 1 to %d characters, with no spaces.", credstore.MaxUsernameRunes))
 	case errors.Is(err, passwordpolicy.ErrTooShort):
 		return apierr.Invalid("password", "That password is too short.",
 			fmt.Sprintf("Use at least %d characters.", passwordpolicy.MinLength))

@@ -20,7 +20,7 @@ func stepUp(t *testing.T, mux *http.ServeMux, s session, password string) (int, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := post(t, mux, "/auth/step-up", string(body), "10.0.0.1", s.header())
+	rec := post(t, mux, "/api/v1/auth/step-up", string(body), "10.0.0.1", s.header())
 	var out struct {
 		Token     string    `json:"token"`
 		ExpiresAt time.Time `json:"expiresAt"`
@@ -72,7 +72,7 @@ func TestStepUpGrant(t *testing.T) {
 			t.Parallel()
 			_, mux := newGateMux(t)
 			_, s := login(t, mux, testUsername, testPassword)
-			rec := post(t, mux, "/auth/step-up", `{"password":"`+tc.password+`"}`, "10.0.0.1", tc.session(s).header())
+			rec := post(t, mux, "/api/v1/auth/step-up", `{"password":"`+tc.password+`"}`, "10.0.0.1", tc.session(s).header())
 			if rec.Code != tc.wantStatus {
 				t.Fatalf("step-up = %d, want %d (%s)", rec.Code, tc.wantStatus, rec.Body.String())
 			}

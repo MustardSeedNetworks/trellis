@@ -19,7 +19,7 @@ import (
 
 // HeaderStepUp carries a step-up token on the one host action it confirms
 // (msn-owner-decisions §29, foundation pkg/stepup). The operator re-enters the
-// password at POST /auth/step-up; the token is bound to that browser session,
+// password at POST /api/v1/auth/step-up; the token is bound to that browser session,
 // good for five minutes and spent on first use, so a stolen session cookie
 // alone cannot change the host.
 const HeaderStepUp = "X-Trellis-Step-Up"

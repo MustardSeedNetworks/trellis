@@ -1,8 +1,8 @@
-import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
-import { type FormEvent, useId, useState } from 'react';
+import type { SetupStatus } from '@mustardseednetworks/auth-ui/firstrun';
+import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
-import { setup } from '@/lib/auth';
+import { fetchSetupStatus, setup } from '@/lib/auth';
 import { failureOf } from '@/lib/failure';
 import { Button } from '@/shared/Button';
 import { FormField } from '@/shared/FormField';
@@ -12,17 +12,12 @@ import { useLocalFailure } from './authFailure';
 
 /**
  * First run. An unclaimed daemon wrote a one-time setup code to a private file
- * on its host and logged where; this form shows the command that reads it, takes the code and
- * the operator's chosen name and password, and signs the browser in. Reading
- * the file is the proof that whoever claims the daemon controls its host.
+ * on its host and logged where; this form reads the setup status for the
+ * command that prints it and when it expires, takes the code and the
+ * operator's chosen name and password, and signs the browser in. Reading the
+ * file is the proof that whoever claims the daemon controls its host.
  */
-export function SetupPage({
-  setupCode,
-  onAuthenticated,
-}: {
-  setupCode: HostStep | null;
-  onAuthenticated: (username: string) => void;
-}) {
+export function SetupPage({ onAuthenticated }: { onAuthenticated: (username: string) => void }) {
   const { t } = useTranslation('pages');
   const localFailure = useLocalFailure();
   const errorId = useId();
@@ -33,6 +28,21 @@ export function SetupPage({
   const [confirm, setConfirm] = useState('');
   const [failure, setFailure] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [status, setStatus] = useState<SetupStatus | null>(null);
+  const [statusFailure, setStatusFailure] = useState<unknown>(null);
+
+  const loadStatus = useCallback(() => {
+    fetchSetupStatus().then(
+      (next) => {
+        setStatus(next);
+        setStatusFailure(null);
+        // The suggested name fills an untouched field; a typed one is kept.
+        setUsername((typed) => typed || (next.defaultUsername ?? ''));
+      },
+      (error: unknown) => setStatusFailure(error),
+    );
+  }, []);
+  useEffect(loadStatus, [loadStatus]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -47,13 +57,15 @@ export function SetupPage({
     setSubmitting(true);
     setFailure(null);
     try {
-      onAuthenticated((await setup(code, username, password)) || username);
+      onAuthenticated((await setup({ code, username, password })) || username);
     } catch (error) {
       setFailure(error);
-      // An expired code was replaced in the same file; the old one is useless.
+      // An expired code was replaced in the same file; the old one is useless,
+      // and the new one has its own expiry.
       const refused = failureOf(error);
       if (refused?.code === 'precondition' && refused.field === 'code') {
         setCode('');
+        loadStatus();
       }
     } finally {
       setSubmitting(false);
@@ -67,7 +79,17 @@ export function SetupPage({
       subtitle={
         <>
           <p>{t('setup.subtitle')}</p>
-          <HostCommand step={setupCode} testId="setup-code-command" />
+          <HostCommand step={status?.setupCodeStep ?? null} testId="setup-code-command" />
+          {status?.expiresAt ? (
+            <p className="mt-2" data-testid="setup-code-expires">
+              {t('setup.expires', { time: new Date(status.expiresAt).toLocaleTimeString() })}
+            </p>
+          ) : null}
+          {statusFailure ? (
+            <div className="mt-2" data-testid="setup-status-error">
+              <ActionFailure error={statusFailure} />
+            </div>
+          ) : null}
         </>
       }
       onSubmit={handleSubmit}

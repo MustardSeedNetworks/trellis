@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,9 +19,9 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
-	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	fsession "github.com/MustardSeedNetworks/foundation/pkg/session"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
@@ -231,7 +230,7 @@ func TestLogoutRefusesARequestWithoutTheCSRFToken(t *testing.T) {
 			g, mux := newGateMux(t)
 			_, s := login(t, mux, testUsername, testPassword)
 
-			rec := post(t, mux, "/auth/logout", "", "10.0.0.1", tc.strip(s).header())
+			rec := post(t, mux, "/api/v1/auth/logout", "", "10.0.0.1", tc.strip(s).header())
 			if rec.Code != http.StatusForbidden {
 				t.Fatalf("forged logout returned %d, want 403: %s", rec.Code, rec.Body)
 			}
@@ -306,48 +305,24 @@ func TestRefreshRefusesAnAccessToken(t *testing.T) {
 	}
 }
 
-// The UI decides between setup, login and the app from this one probe.
+// The UI decides between setup, login and the app from this one probe. It
+// says nothing about the setup code or recovery: the status routes do.
 func TestSessionProbe(t *testing.T) {
 	t.Parallel()
 
 	t.Run("unclaimed", func(t *testing.T) {
 		t.Parallel()
 		f := newFixture(t)
-		got := probe(t, f.mux, session{})
-		if got.Claimed || got.Authenticated || got.CSRFToken != "" {
-			t.Fatalf("unclaimed probe = %+v", got)
-		}
-		if got.SetupCode == nil || got.SetupCodeExpiresAt == "" {
-			t.Fatalf("unclaimed probe names no setup code: %+v", got)
-		}
-		// The page shows the exact command, so it must be this host's.
-		if want := securedir.ReadStep(got.SetupCode.File); *got.SetupCode != want {
-			t.Fatalf("setup code step = %+v, want %+v", *got.SetupCode, want)
-		}
-		if got.RecoveryTrigger != nil || got.RecoveryToken != nil {
-			t.Fatalf("unclaimed probe names recovery steps: %+v", got)
-		}
-		// The path, never the code.
-		if code := readFile(t, got.SetupCode.File); code == "" {
-			t.Fatal("the setup code file is empty")
+		if got := strings.TrimSpace(string(get(t, f.mux, "/api/v1/auth/session", session{}))); got != `{"claimed":false,"authenticated":false}` {
+			t.Fatalf("unclaimed probe = %s", got)
 		}
 	})
 
 	t.Run("claimed, anonymous", func(t *testing.T) {
 		t.Parallel()
 		_, mux := newGateMux(t)
-		got := probe(t, mux, session{})
-		if !got.Claimed || got.Authenticated || got.CSRFToken != "" || got.SetupCode != nil {
-			t.Fatalf("anonymous probe = %+v", got)
-		}
-		if got.RecoveryTrigger == nil || got.RecoveryToken == nil {
-			t.Fatalf("anonymous probe names no recovery steps: %+v", got)
-		}
-		if want := securedir.CreateStep(got.RecoveryTrigger.File); *got.RecoveryTrigger != want {
-			t.Fatalf("recovery trigger step = %+v, want %+v", *got.RecoveryTrigger, want)
-		}
-		if want := securedir.ReadStep(got.RecoveryToken.File); *got.RecoveryToken != want {
-			t.Fatalf("recovery token step = %+v, want %+v", *got.RecoveryToken, want)
+		if got := strings.TrimSpace(string(get(t, mux, "/api/v1/auth/session", session{}))); got != `{"claimed":true,"authenticated":false}` {
+			t.Fatalf("anonymous probe = %s", got)
 		}
 	})
 
@@ -367,6 +342,102 @@ func TestSessionProbe(t *testing.T) {
 	})
 }
 
+// The setup status is foundation's: how the operator on this host reads the
+// code while setup is pending, and nothing at all once it is claimed.
+func TestSetupStatus(t *testing.T) {
+	t.Parallel()
+
+	t.Run("pending", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		got := setupStatus(t, f.mux)
+		if !got.NeedsSetup || got.DefaultUsername != setupcode.DefaultUsername || got.SetupCodeStep == nil || got.ExpiresAt == nil {
+			t.Fatalf("pending setup status = %+v", got)
+		}
+		// The page shows the exact command, so it must be this host's.
+		if want := securedir.ReadStep(got.SetupCodeStep.File); *got.SetupCodeStep != want {
+			t.Fatalf("setup code step = %+v, want %+v", *got.SetupCodeStep, want)
+		}
+		if !got.ExpiresAt.After(time.Now()) {
+			t.Errorf("the setup code expires at %v, already past", got.ExpiresAt)
+		}
+		// The path, never the code.
+		if code := readFile(t, got.SetupCodeStep.File); code == "" {
+			t.Fatal("the setup code file is empty")
+		}
+	})
+
+	// A claimed daemon never names its operator to someone who has not signed
+	// in, nor to someone who has: the body is the same for both.
+	t.Run("claimed", func(t *testing.T) {
+		t.Parallel()
+		_, mux := newGateMux(t)
+		_, s := login(t, mux, testUsername, testPassword)
+		for _, caller := range []session{{}, s} {
+			if got := strings.TrimSpace(string(get(t, mux, "/api/v1/setup/status", caller))); got != `{"needsSetup":false}` {
+				t.Fatalf("claimed setup status = %s, want exactly {\"needsSetup\":false}", got)
+			}
+		}
+	})
+}
+
+// The recovery status always says how to ask for a token, and says how to read
+// it once the trigger produced one.
+func TestRecoveryStatus(t *testing.T) {
+	t.Parallel()
+
+	t.Run("unclaimed", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		if got := strings.TrimSpace(string(get(t, f.mux, "/api/v1/recovery/status", session{}))); got != `{"active":false}` {
+			t.Fatalf("unclaimed recovery status = %s", got)
+		}
+	})
+
+	t.Run("claimed", func(t *testing.T) {
+		t.Parallel()
+		f := newClaimedFixture(t)
+		idle := recoveryStatus(t, f.mux)
+		if idle.Active || idle.TriggerStep == nil || idle.TokenStep != nil || idle.ExpiresAt != nil {
+			t.Fatalf("recovery status with no request = %+v", idle)
+		}
+		if want := securedir.CreateStep(idle.TriggerStep.File); *idle.TriggerStep != want {
+			t.Fatalf("recovery trigger step = %+v, want %+v", *idle.TriggerStep, want)
+		}
+
+		if err := os.WriteFile(idle.TriggerStep.File, nil, 0o600); err != nil {
+			t.Fatalf("create the recovery trigger: %v", err)
+		}
+		active := recoveryStatus(t, f.mux)
+		if !active.Active || active.TokenStep == nil || active.ExpiresAt == nil {
+			t.Fatalf("recovery status after the trigger = %+v", active)
+		}
+		if want := securedir.ReadStep(active.TokenStep.File); *active.TokenStep != want {
+			t.Fatalf("recovery token step = %+v, want %+v", *active.TokenStep, want)
+		}
+		if token := readFile(t, active.TokenStep.File); token == "" {
+			t.Fatal("the recovery token file is empty")
+		}
+	})
+}
+
+// The routes moved under /api/v1 with the rest of the fleet; the old ones are
+// gone, not aliased.
+func TestTheOldAuthRoutesAreGone(t *testing.T) {
+	t.Parallel()
+	_, mux := newGateMux(t)
+	for _, path := range []string{"/auth/session", "/auth/setup", "/auth/login", "/auth/logout", "/auth/refresh", "/auth/recover", "/auth/step-up"} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			if rec.Code != http.StatusNotFound {
+				t.Errorf("%s %s = %d, want 404", method, path, rec.Code)
+			}
+		}
+	}
+}
+
 func setupBody(code, username, password string) string {
 	b, _ := json.Marshal(map[string]string{"code": code, "username": username, "password": password})
 	return string(b)
@@ -378,10 +449,10 @@ func setupBody(code, username, password string) string {
 func TestSetupClaimsTheDaemonWithTheCodeFromTheFile(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	path := probe(t, f.mux, session{}).SetupCode.File
+	path := setupCodeFile(t, f.mux)
 	code := readFile(t, path)
 
-	rec := post(t, f.mux, "/auth/setup", setupBody(code, testUsername, testPassword), "127.0.0.1", nil)
+	rec := post(t, f.mux, "/api/v1/setup/complete", setupBody(code, testUsername, testPassword), "127.0.0.1", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("setup returned %d, want 200: %s", rec.Code, rec.Body)
 	}
@@ -400,7 +471,7 @@ func TestSetupClaimsTheDaemonWithTheCodeFromTheFile(t *testing.T) {
 	if rec, _ := login(t, f.mux, testUsername, testPassword); rec.Code != http.StatusOK {
 		t.Fatalf("login with the password chosen at setup = %d", rec.Code)
 	}
-	if again := post(t, f.mux, "/auth/setup", setupBody(code, "intruder", otherPassword), "127.0.0.1", nil); again.Code != http.StatusConflict {
+	if again := post(t, f.mux, "/api/v1/setup/complete", setupBody(code, "intruder", otherPassword), "127.0.0.1", nil); again.Code != http.StatusConflict {
 		t.Fatalf("a second setup returned %d, want 409", again.Code)
 	}
 }
@@ -410,7 +481,7 @@ func TestSetupClaimsTheDaemonWithTheCodeFromTheFile(t *testing.T) {
 func TestSetupRefusalsKeepTheCode(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	code := readFile(t, probe(t, f.mux, session{}).SetupCode.File)
+	code := readFile(t, setupCodeFile(t, f.mux))
 
 	tests := []struct {
 		name, code, username, password string
@@ -425,10 +496,11 @@ func TestSetupRefusalsKeepTheCode(t *testing.T) {
 		{"password built from the username", code, "lanternlantern", "lanternlantern1", "password", "too easy to guess"},
 		{"empty username", code, "", testPassword, "username", "username"},
 		{"padded username", code, " surveyor", testPassword, "username", "username"},
+		{"username with a space", code, "site surveyor", testPassword, "username", "username"},
 	}
 	for i, tc := range tests {
 		// A client per case, so the per-client budget is not what is tested.
-		rec := post(t, f.mux, "/auth/setup", setupBody(tc.code, tc.username, tc.password), fmt.Sprintf("10.1.0.%d", i), nil)
+		rec := post(t, f.mux, "/api/v1/setup/complete", setupBody(tc.code, tc.username, tc.password), fmt.Sprintf("10.1.0.%d", i), nil)
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: setup = %d %q, want 400", tc.name, rec.Code, rec.Body)
 		} else if got := refusal(t, rec); got.Code != apierr.InvalidInput || got.Field != tc.field ||
@@ -439,7 +511,7 @@ func TestSetupRefusalsKeepTheCode(t *testing.T) {
 			t.Fatalf("%s: a refused setup claimed the store", tc.name)
 		}
 	}
-	if rec := post(t, f.mux, "/auth/setup", setupBody(code, testUsername, testPassword), "10.1.1.1", nil); rec.Code != http.StatusOK {
+	if rec := post(t, f.mux, "/api/v1/setup/complete", setupBody(code, testUsername, testPassword), "10.1.1.1", nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup with the original code after refusals = %d, want 200: %s", rec.Code, rec.Body)
 	}
 }
@@ -448,9 +520,9 @@ func TestSetupIsRateLimited(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	for range auth.LoginAttemptLimit {
-		post(t, f.mux, "/auth/setup", setupBody("WRONG", testUsername, testPassword), "10.2.0.1", nil)
+		post(t, f.mux, "/api/v1/setup/complete", setupBody("WRONG", testUsername, testPassword), "10.2.0.1", nil)
 	}
-	rec := post(t, f.mux, "/auth/setup", setupBody("WRONG", testUsername, testPassword), "10.2.0.1", nil)
+	rec := post(t, f.mux, "/api/v1/setup/complete", setupBody("WRONG", testUsername, testPassword), "10.2.0.1", nil)
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("setup over the limit = %d, want 429", rec.Code)
 	}
@@ -470,11 +542,10 @@ func TestRecoveryResetsThePasswordAndClearsSecondFactors(t *testing.T) {
 	_, old := login(t, f.mux, testUsername, testPassword)
 
 	// The operator, on the host, asks for a token by creating the trigger.
-	anon := probe(t, f.mux, session{})
-	token := requestRecoveryToken(t, f)
+	token, tokenFile := requestRecoveryToken(t, f)
 
 	body := `{"token":"` + token + `","password":"` + otherPassword + `"}`
-	if rec := post(t, f.mux, "/auth/recover", body, "127.0.0.1", nil); rec.Code != http.StatusNoContent {
+	if rec := post(t, f.mux, "/api/v1/recovery/complete", body, "127.0.0.1", nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("recover returned %d, want 204: %s", rec.Code, rec.Body)
 	}
 
@@ -494,7 +565,7 @@ func TestRecoveryResetsThePasswordAndClearsSecondFactors(t *testing.T) {
 	if rec, _ := login(t, f.mux, testUsername, otherPassword); rec.Code != http.StatusOK {
 		t.Errorf("the recovered password does not log in: %d", rec.Code)
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(anon.RecoveryToken.File), recovery.TokenName)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(tokenFile); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the spent recovery token file is still there: %v", err)
 	}
 }
@@ -503,7 +574,7 @@ func TestRecoveryRefusesAWrongToken(t *testing.T) {
 	t.Parallel()
 	f := newClaimedFixture(t)
 	body := `{"token":"WRONG","password":"` + otherPassword + `"}`
-	rec := post(t, f.mux, "/auth/recover", body, "127.0.0.1", nil)
+	rec := post(t, f.mux, "/api/v1/recovery/complete", body, "127.0.0.1", nil)
 	if rec.Code != http.StatusBadRequest || refusal(t, rec).Field != "token" {
 		t.Fatalf("recover with no token outstanding = %d %q, want 400 on the token", rec.Code, rec.Body)
 	}
@@ -513,15 +584,17 @@ func TestRecoveryRefusesAWrongToken(t *testing.T) {
 }
 
 // requestRecoveryToken creates the trigger and returns the token the daemon
-// wrote, the way the operator on the host does.
-func requestRecoveryToken(t *testing.T, f *fixture) string {
+// wrote and its file, the way the operator on the host does.
+func requestRecoveryToken(t *testing.T, f *fixture) (token, file string) {
 	t.Helper()
-	anon := probe(t, f.mux, session{})
-	if err := os.WriteFile(anon.RecoveryTrigger.File, nil, 0o600); err != nil {
+	if err := os.WriteFile(recoveryStatus(t, f.mux).TriggerStep.File, nil, 0o600); err != nil {
 		t.Fatalf("create the recovery trigger: %v", err)
 	}
-	probe(t, f.mux, session{})
-	return readFile(t, anon.RecoveryToken.File)
+	status := recoveryStatus(t, f.mux)
+	if status.TokenStep == nil {
+		t.Fatalf("the trigger produced no token: %+v", status)
+	}
+	return readFile(t, status.TokenStep.File), status.TokenStep.File
 }
 
 // Without the outstanding token nothing costly runs: no zxcvbn score and no
@@ -545,7 +618,7 @@ func TestRecoveryChecksTheTokenBeforeAnyHashing(t *testing.T) {
 			requestRecoveryToken(t, f)
 		}
 		body := `{"token":"` + tc.token + `","password":"` + tc.password + `"}`
-		rec := post(t, f.mux, "/auth/recover", body, fmt.Sprintf("10.3.0.%d", i), nil)
+		rec := post(t, f.mux, "/api/v1/recovery/complete", body, fmt.Sprintf("10.3.0.%d", i), nil)
 		if rec.Code != http.StatusBadRequest || refusal(t, rec).Field != "token" {
 			t.Errorf("%s: recover = %d %q, want 400 on the token", tc.name, rec.Code, rec.Body)
 		}
@@ -561,7 +634,7 @@ func TestRecoveryChecksTheTokenBeforeAnyHashing(t *testing.T) {
 func TestRecoveryHashesOneAtATime(t *testing.T) {
 	t.Parallel()
 	f := newClaimedFixture(t)
-	token := requestRecoveryToken(t, f)
+	token, _ := requestRecoveryToken(t, f)
 
 	var running, peak atomic.Int32
 	auth.SetHasher(f.gate, func(string) (string, error) {
@@ -582,7 +655,7 @@ func TestRecoveryHashesOneAtATime(t *testing.T) {
 	body := `{"token":"` + token + `","password":"` + otherPassword + `"}`
 	for i := range 6 {
 		wg.Go(func() {
-			post(t, f.mux, "/auth/recover", body, fmt.Sprintf("10.4.0.%d", i), nil)
+			post(t, f.mux, "/api/v1/recovery/complete", body, fmt.Sprintf("10.4.0.%d", i), nil)
 		})
 	}
 	wg.Wait()
@@ -602,7 +675,7 @@ func TestSetupChecksTheCodeBeforeAnyHashing(t *testing.T) {
 		return password.Hash(p)
 	})
 	for i, code := range []string{"WRONG-CODE", ""} {
-		rec := post(t, f.mux, "/auth/setup", setupBody(code, testUsername, testPassword), fmt.Sprintf("10.8.0.%d", i), nil)
+		rec := post(t, f.mux, "/api/v1/setup/complete", setupBody(code, testUsername, testPassword), fmt.Sprintf("10.8.0.%d", i), nil)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("setup with code %q = %d, want 400", code, rec.Code)
 		}
@@ -610,8 +683,8 @@ func TestSetupChecksTheCodeBeforeAnyHashing(t *testing.T) {
 	if n := hashed.Load(); n != 0 {
 		t.Fatalf("refused setups reached the hasher %d times, want 0", n)
 	}
-	code := readFile(t, probe(t, f.mux, session{}).SetupCode.File)
-	if rec := post(t, f.mux, "/auth/setup", setupBody(code, testUsername, testPassword), "10.8.1.1", nil); rec.Code != http.StatusOK {
+	code := readFile(t, setupCodeFile(t, f.mux))
+	if rec := post(t, f.mux, "/api/v1/setup/complete", setupBody(code, testUsername, testPassword), "10.8.1.1", nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup with the code = %d", rec.Code)
 	}
 	if n := hashed.Load(); n != 1 {

@@ -38,7 +38,7 @@ type View =
  * AuthGate decides whether the operator sees setup, sign-in or the app.
  *
  * Every daemon asks who the operator is (ADR-0012). An unclaimed one shows the
- * setup form with the path of its setup-code file; a claimed one shows the
+ * setup form, which reads how to print its setup code; a claimed one shows the
  * sign-in form until there is a session. A session the daemon later refuses to
  * renew sends the operator back to the form, saying why.
  *
@@ -183,16 +183,9 @@ function SessionProbe({
         </div>
       );
     case 'unclaimed':
-      return <SetupPage setupCode={view.setupCode} onAuthenticated={signedIn} />;
+      return <SetupPage onAuthenticated={signedIn} />;
     case 'anonymous':
-      return (
-        <LoginPage
-          sessionExpired={expired}
-          recoveryTrigger={view.recoveryTrigger}
-          recoveryToken={view.recoveryToken}
-          onAuthenticated={signedIn}
-        />
-      );
+      return <LoginPage sessionExpired={expired} onAuthenticated={signedIn} />;
     case 'authenticated':
       return children;
   }

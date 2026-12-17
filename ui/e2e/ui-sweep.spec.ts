@@ -95,7 +95,7 @@ function guard(page: Page): Guard {
     const { pathname } = new URL(response.url());
     // An RPC refused as unauthenticated is renewed and retried by lib/client.ts
     // once the fifteen-minute access token lapses mid-run; a renewal that fails
-    // is still caught, by /auth/refresh's own status.
+    // is still caught, by /api/v1/auth/refresh's own status.
     if (response.status() === 401 && pathname.startsWith('/trellis.')) {
       return;
     }

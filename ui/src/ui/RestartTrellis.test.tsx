@@ -44,7 +44,7 @@ describe('RestartTrellis', () => {
   function daemonAcrossARestart() {
     let probes = 0;
     return vi.fn((url: string) => {
-      if (url === '/auth/step-up') return Promise.resolve(json(200, GRANT));
+      if (url === '/api/v1/auth/step-up') return Promise.resolve(json(200, GRANT));
       probes += 1;
       if (probes === 2) return Promise.reject(new TypeError('connection refused'));
       return Promise.resolve(json(200, { startedAt: probes < 4 ? 'old' : 'new' }));
@@ -69,7 +69,7 @@ describe('RestartTrellis', () => {
     const onRestarted = vi.fn();
     await confirmAndWait(onRestarted);
 
-    expect(send.mock.calls[0]?.[0]).toBe('/auth/step-up');
+    expect(send.mock.calls[0]?.[0]).toBe('/api/v1/auth/step-up');
     expect(restartDaemon).toHaveBeenCalledWith(
       {},
       expect.objectContaining({ headers: { 'X-Trellis-Step-Up': GRANT.token } }),

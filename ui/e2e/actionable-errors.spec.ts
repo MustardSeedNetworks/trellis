@@ -21,7 +21,7 @@ test('a refused survey change stays beside the buttons with its next step and re
   await createSurvey(page, name);
 
   // Another client starts the survey this page still shows as created.
-  const session = (await (await page.request.get('/auth/session')).json()) as {
+  const session = (await (await page.request.get('/api/v1/auth/session')).json()) as {
     csrfToken: string;
   };
   const rpc = (method: string, data: object) =>
@@ -89,7 +89,7 @@ anonymous.describe('signing in', () => {
   anonymous(
     'a daemon that answers with a fault is not reported as unreachable',
     async ({ page }) => {
-      await page.route('**/auth/session', (route) =>
+      await page.route('**/api/v1/auth/session', (route) =>
         route.fulfill({
           status: 500,
           contentType: 'application/json',
@@ -116,7 +116,7 @@ anonymous.describe('signing in', () => {
   );
 
   anonymous('a daemon that does not answer is reported as unreachable', async ({ page }) => {
-    await page.route('**/auth/session', (route) => route.abort('connectionrefused'));
+    await page.route('**/api/v1/auth/session', (route) => route.abort('connectionrefused'));
     await page.goto('/');
 
     await expect(page.getByTestId('daemon-unreachable')).toBeVisible();
@@ -131,7 +131,7 @@ anonymous.describe('signing in', () => {
       await page.getByTestId('login-username').fill('surveyor');
       await page.getByTestId('login-password').fill('not-checked-here');
 
-      await page.route('**/auth/login', (route) =>
+      await page.route('**/api/v1/auth/login', (route) =>
         route.fulfill({
           status: 500,
           contentType: 'application/json',
@@ -155,8 +155,8 @@ anonymous.describe('signing in', () => {
         'E2ELOGINFAULT0000000000000',
       );
 
-      await page.unroute('**/auth/login');
-      await page.route('**/auth/login', (route) => route.abort('connectionrefused'));
+      await page.unroute('**/api/v1/auth/login');
+      await page.route('**/api/v1/auth/login', (route) => route.abort('connectionrefused'));
       await page.getByTestId('login-password').fill('not-checked-here');
       await page.getByTestId('login-submit').click();
       await expect(error).toContainText('Could not reach the Trellis daemon.');

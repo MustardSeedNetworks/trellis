@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 )
@@ -27,7 +28,7 @@ func TestChoiceError(t *testing.T) {
 		inHint string
 	}{
 		{"busy", lockout.ErrBusy, apierr.RateLimited, "", "Wait"},
-		{"username", ErrInvalidUsername, apierr.InvalidInput, "username", "printable"},
+		{"username", credstore.ErrUsername, apierr.InvalidInput, "username", "no spaces"},
 		{"too short", passwordpolicy.ErrTooShort, apierr.InvalidInput, "password", fmt.Sprint(passwordpolicy.MinLength)},
 		{"too long", passwordpolicy.ErrTooLong, apierr.InvalidInput, "password", "shorter"},
 		{"too weak", passwordpolicy.ErrTooWeak, apierr.InvalidInput, "password", "passphrase"},

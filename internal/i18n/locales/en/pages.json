@@ -180,6 +180,7 @@
     "cancel": "Back to sign in",
     "clearsFactors": "Resetting the password also removes any authenticator and passkeys, and signs out every session.",
     "done": "Password reset. Sign in with the new password.",
+    "expires": "The token works until {{time}}.",
     "stepToken": "Within a few seconds Trellis writes a one-time token. Read it, then enter it below.",
     "stepTrigger": "First, create the file that asks Trellis for a recovery token.",
     "submit": "Reset password",
@@ -208,6 +209,7 @@
   },
   "setup": {
     "code": "Setup code",
+    "expires": "The code works until {{time}}.",
     "submit": "Create account",
     "submitting": "Creating account…",
     "subtitle": "Trellis has no account yet. Read the setup code on the computer running it, then enter it below. Trellis also wrote the file's path to its log.",

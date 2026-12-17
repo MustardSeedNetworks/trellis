@@ -1,8 +1,8 @@
-import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
+import type { RecoveryStatus } from '@mustardseednetworks/auth-ui/firstrun';
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
-import { fetchSession, login, recover } from '@/lib/auth';
+import { fetchRecoveryStatus, login, recover } from '@/lib/auth';
 import { failureOf } from '@/lib/failure';
 import { Alert } from '@/shared/Alert';
 import { Button } from '@/shared/Button';
@@ -19,14 +19,10 @@ import { useLocalFailure, useSignInFailure } from './authFailure';
 export function LoginPage({
   onAuthenticated,
   sessionExpired = false,
-  recoveryTrigger,
-  recoveryToken,
 }: {
   onAuthenticated: (username: string) => void;
   /** The daemon refused to renew a session that was live: say so before asking again. */
   sessionExpired?: boolean;
-  recoveryTrigger: HostStep | null;
-  recoveryToken: HostStep | null;
 }) {
   const [recovering, setRecovering] = useState(false);
   const [recovered, setRecovered] = useState(false);
@@ -34,8 +30,6 @@ export function LoginPage({
   if (recovering) {
     return (
       <RecoveryForm
-        trigger={recoveryTrigger}
-        token={recoveryToken}
         onCancel={() => setRecovering(false)}
         onRecovered={() => {
           setRecovered(true);
@@ -193,18 +187,15 @@ export const RECOVERY_POLL_MS = 2_000;
  * password resets the account. It also clears every second factor and ends
  * every session.
  *
- * The daemon notices the trigger when the session probe asks, so the open
- * form asks every couple of seconds; that is what makes "within a few
- * seconds" true.
+ * The daemon notices the trigger when the recovery status is asked for, so
+ * the open form asks at once and every couple of seconds after; that is what
+ * makes "within a few seconds" true, and what brings the token's step and
+ * expiry onto the form.
  */
 function RecoveryForm({
-  trigger,
-  token: tokenStep,
   onCancel,
   onRecovered,
 }: {
-  trigger: HostStep | null;
-  token: HostStep | null;
   onCancel: () => void;
   onRecovered: () => void;
 }) {
@@ -221,14 +212,27 @@ function RecoveryForm({
   // The asking is what makes the daemon notice the trigger file, so a daemon
   // that stops answering is shown here: the token will not appear until it does.
   const [pollFailure, setPollFailure] = useState<unknown>(null);
+  const [status, setStatus] = useState<RecoveryStatus | null>(null);
   useEffect(() => {
-    const timer = setInterval(() => {
-      fetchSession().then(
-        () => setPollFailure(null),
-        (error: unknown) => setPollFailure(error),
+    let live = true;
+    const poll = () => {
+      fetchRecoveryStatus().then(
+        (next) => {
+          if (!live) return;
+          setStatus(next);
+          setPollFailure(null);
+        },
+        (error: unknown) => {
+          if (live) setPollFailure(error);
+        },
       );
-    }, RECOVERY_POLL_MS);
-    return () => clearInterval(timer);
+    };
+    poll();
+    const timer = setInterval(poll, RECOVERY_POLL_MS);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
   }, []);
 
   async function handleSubmit(event: FormEvent) {
@@ -244,7 +248,7 @@ function RecoveryForm({
     setSubmitting(true);
     setFailure(null);
     try {
-      await recover(token, password);
+      await recover({ token, password });
       onRecovered();
     } catch (error) {
       setFailure(error);
@@ -260,9 +264,14 @@ function RecoveryForm({
       subtitle={
         <>
           <p>{t('recovery.stepTrigger')}</p>
-          <HostCommand step={trigger} testId="recovery-trigger-command" />
+          <HostCommand step={status?.triggerStep ?? null} testId="recovery-trigger-command" />
           <p className="mt-2">{t('recovery.stepToken')}</p>
-          <HostCommand step={tokenStep} testId="recovery-token-command" />
+          <HostCommand step={status?.tokenStep ?? null} testId="recovery-token-command" />
+          {status?.expiresAt ? (
+            <p className="mt-2" data-testid="recovery-token-expires">
+              {t('recovery.expires', { time: new Date(status.expiresAt).toLocaleTimeString() })}
+            </p>
+          ) : null}
           <p className="mt-2">{t('recovery.clearsFactors')}</p>
         </>
       }
