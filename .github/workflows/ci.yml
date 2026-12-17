@@ -269,14 +269,12 @@ jobs:
         # Never lower it to make a red build green.
         #   2026-Q4: 75 (current)
         #   2027-Q2: 80
+        # awk compares the decimals; the fleet CI image has no bc.
         MIN_COVERAGE=75
-        below=$(echo "$COVERAGE < $MIN_COVERAGE" | bc -l)
-        case "$below" in
-          1*)
-            echo "::error::Coverage ${COVERAGE}% is below the minimum of ${MIN_COVERAGE}%"
-            exit 1
-            ;;
-        esac
+        if awk -v c="$COVERAGE" -v m="$MIN_COVERAGE" 'BEGIN { exit !(c < m) }'; then
+          echo "::error::Coverage ${COVERAGE}% is below the minimum of ${MIN_COVERAGE}%"
+          exit 1
+        fi
         {
           echo "### Go coverage"
           echo
