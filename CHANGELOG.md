@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.23.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.22.0...v0.23.0) (2026-12-17)
+
+
+### Features
+
+* **service:** host the Windows service on foundation winservice ([#1305](https://github.com/MustardSeedNetworks/trellis/issues/1305)) ([4c4a663](https://github.com/MustardSeedNetworks/trellis/commit/4c4a6637049c3b342673498f8284e0316b778bb3))
+
+
+### Code Refactoring
+
+* **capture:** adopt foundation v0.55.0 dot11 and nl80211 ([#1303](https://github.com/MustardSeedNetworks/trellis/issues/1303)) ([da11f99](https://github.com/MustardSeedNetworks/trellis/commit/da11f996aa3175119a9241f0ef2c4c650a0d8d41)), closes [#1301](https://github.com/MustardSeedNetworks/trellis/issues/1301)
+
+
+### Continuous Integration
+
+* pull goreleaser-cross from the ghcr.io mirror ([#1300](https://github.com/MustardSeedNetworks/trellis/issues/1300)) ([fcddd54](https://github.com/MustardSeedNetworks/trellis/commit/fcddd547207def20ffa4e2826c1ee4a2edd0efdd))
+
 ## [0.22.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.21.0...v0.22.0) (2026-12-17)
 
 
