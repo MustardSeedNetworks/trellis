@@ -9,9 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"sort"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/dot11"
 	"github.com/mdlayher/genetlink"
 	"github.com/mdlayher/netlink"
 	"golang.org/x/sys/unix"
@@ -19,13 +21,19 @@ import (
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
 
-// nl80211 commands and attributes used only by the monitor backend.
+// The nl80211 commands and attributes the monitor backend sends itself.
+// foundation's nl80211 client lists interfaces and scans; creating a monitor
+// interface and hopping its channel are this backend's alone.
 const (
+	nl80211Family           = "nl80211"
 	nl80211CmdGetWiphy      = 1
 	nl80211CmdSetWiphy      = 2
 	nl80211CmdNewInterface  = 7
 	nl80211CmdDelInterface  = 8
 	nl80211AttrWiphy        = 1
+	nl80211AttrIfindex      = 3
+	nl80211AttrIfname       = 4
+	nl80211AttrIftype       = 5
 	nl80211AttrWiphyFreq    = 38
 	nl80211AttrWiphyBands   = 22
 	nl80211AttrSplitDump    = 174
@@ -89,16 +97,45 @@ type monitorScanner struct {
 // which is not exotic: brcmfmac, the driver behind a great many built-in
 // adapters, offers none at all.
 func NewMonitor(name string) (Scanner, error) {
-	conn, family, err := dial()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = conn.Close() }()
-
-	if _, err := wirelessInterface(conn, family, name); err != nil {
+	if _, _, err := managedInterface(context.Background(), name); err != nil {
 		return nil, err
 	}
 	return monitorScanner{name: name}, nil
+}
+
+// managedInterface resolves the station interface a sweep borrows the radio
+// from, with the PHY the monitor interface has to be created on.
+func managedInterface(ctx context.Context, name string) (managedName string, wiphy uint32, err error) {
+	client, err := dial()
+	if err != nil {
+		return "", 0, err
+	}
+	defer func() { _ = client.Close() }()
+
+	iface, err := wirelessInterface(ctx, client, name)
+	if err != nil {
+		return "", 0, err
+	}
+	return iface.Name, iface.Wiphy, nil
+}
+
+// dialGenetlink opens generic netlink and resolves the nl80211 family for the
+// commands this backend sends itself.
+func dialGenetlink() (*genetlink.Conn, genetlink.Family, error) {
+	conn, err := genetlink.Dial(nil)
+	if err != nil {
+		return nil, genetlink.Family{}, fmt.Errorf("capture: open netlink: %w", err)
+	}
+
+	family, err := conn.GetFamily(nl80211Family)
+	if err != nil {
+		_ = conn.Close()
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, genetlink.Family{}, ErrNoInterface
+		}
+		return nil, genetlink.Family{}, fmt.Errorf("capture: resolve nl80211: %w", err)
+	}
+	return conn, family, nil
 }
 
 // Scan implements [Scanner] with one full sweep of the 2.4 GHz channel plan.
@@ -107,17 +144,16 @@ func (s monitorScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error)
 		return nil, err
 	}
 
-	conn, family, err := dial()
+	managedName, wiphy, err := managedInterface(ctx, s.name)
+	if err != nil {
+		return nil, err
+	}
+
+	conn, family, err := dialGenetlink()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
-
-	managed, err := wirelessInterface(conn, family, s.name)
-	if err != nil {
-		return nil, err
-	}
-	managedName, wiphy := managed.name, managed.wiphy
 
 	// Recover from a run that was killed before it could clean up.
 	//
@@ -262,58 +298,51 @@ func collect(fd int, strongest map[string]wifi.ScannedNetwork) {
 	}
 }
 
-// networkFromFrame turns one captured frame into a survey observation.
+// networkFromFrame turns one captured frame into a survey observation: a
+// beacon or probe response with a signal reading. A frame the driver flagged as
+// failing its checksum is dropped, since its contents cannot be trusted.
 func networkFromFrame(frame []byte, seen time.Time) (wifi.ScannedNetwork, bool) {
-	rt, err := parseRadiotap(frame)
-	if err != nil {
+	f, err := dot11.Decode(frame)
+	if err != nil || f.BSS == nil || f.Radio.BadFCS {
 		return wifi.ScannedNetwork{}, false
 	}
 	// Without a signal reading the frame cannot contribute to a heatmap, and
 	// recording it at 0 dBm would place a fictional strong AP at the point.
-	if !rt.haveSignal {
+	if !f.Radio.HasSignal {
 		return wifi.ScannedNetwork{}, false
 	}
 
-	mgmt, ok := parseManagementFrame(frame[rt.length:], rt.hasFCS)
-	if !ok {
-		return wifi.ScannedNetwork{}, false
-	}
-
-	channel := channelFromElements(mgmt.elements)
-	freq := rt.freqMHz
+	// The channel the AP states, not the one the radio was tuned to: a beacon
+	// heard off-channel would otherwise be filed on its neighbour.
+	channel := f.BSS.Channel
+	freq := f.Radio.FreqMHz
 	if channel != 0 {
 		freq = channelToFrequency(channel, band24GHz)
 	}
 
 	var noise int
-	if rt.haveNoise {
-		noise = rt.noiseDBm
+	if f.Radio.HasNoise {
+		noise = f.Radio.NoiseDBm
 	}
-
-	width := widthFromElements(mgmt.elements)
-
-	var utilization *int
-	if percent, ok := channelUtilizationFromElements(mgmt.elements); ok {
-		utilization = &percent
-	}
+	width := f.BSS.ChannelWidthMHz
 
 	return wifi.ScannedNetwork{
-		SSID:         ssidFromElements(mgmt.elements),
-		BSSID:        mgmt.bssid.String(),
-		Signal:       rt.signalDBm,
+		SSID:         f.BSS.SSID,
+		BSSID:        f.BSSID.String(),
+		Signal:       f.Radio.SignalDBm,
 		Channel:      channel,
 		Frequency:    freq,
-		Security:     securityFromElements(mgmt.elements, mgmt.capability),
+		Security:     securityLabel(f.BSS.Protection),
 		ChannelWidth: width,
 		NoiseFloor:   noise,
-		SNR:          snrFor(rt.signalDBm, noise),
+		SNR:          snrFor(f.Radio.SignalDBm, noise),
 		HTMode:       htModeForWidth(width),
 		// 2.4 GHz has no DFS channels, so this is false by construction
 		// rather than by omission. It becomes a real question when a 5 GHz
 		// adapter arrives (#11).
 		IsDFS:              false,
 		LastSeen:           seen,
-		ChannelUtilization: utilization,
+		ChannelUtilization: channelUtilization(*f.BSS),
 	}, true
 }
 

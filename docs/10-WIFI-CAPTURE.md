@@ -142,8 +142,9 @@ grant, and the bundle went on reporting named BSSIDs.
 ### Linux
 
 Implemented, via nl80211 over generic netlink
-(`internal/capture/capture_linux.go`). Pure Go through `mdlayher/genetlink`, so
-R5's cgo boundary costs Linux nothing.
+(`internal/capture/capture_linux.go`) on foundation's `pkg/nl80211` client, with
+the elements decoded by foundation's `pkg/dot11`. Pure Go, so R5's cgo boundary
+costs Linux nothing.
 
 The backend is a scan request plus a scan-results notification, which is the
 same shape as the macOS event and has no equivalent cache-window restriction. Linux also has the strongest monitor
@@ -163,7 +164,11 @@ capability on trellisd, a minimal helper that only triggers, or cached-only
 results — is open (ADR-0006, "Open question for the Linux backend").
 Cached-only is not a free option: the cache is stale, and stays empty if nothing
 else on the host ever scans. This backend therefore reports `ErrPermission`
-rather than quietly serving the cache.
+rather than quietly serving the cache. For the same reason a scan the kernel
+aborts (`NL80211_CMD_SCAN_ABORTED`, usually a roam or another program needing
+the radio) is `ErrScanAborted`, not a success: the table it leaves mixes the
+partial sweep with older entries. The walk records nothing for that sweep and
+takes the next one.
 
 The `.deb` and `.rpm` deliberately do **not** grant the capability
 (ADR-0007): a postinstall `setcap` would hand every local user the ability to

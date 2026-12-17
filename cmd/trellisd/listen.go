@@ -115,15 +115,37 @@ func bindError(err error, cfg listenConfig) error {
 // install-ca --for-user share it: a pair generated with anything else would be
 // replaced on the daemon's next start, leaving a trusted certificate it no
 // longer serves.
+//
+// Both read TRELLIS_ADDR from their own environment, so install-ca run for a
+// daemon bound to a specific address needs the same TRELLIS_ADDR, or it
+// refuses the daemon's certificate as naming an address this host never asked
+// for.
 func certOptions() httpserver.CertOptions {
 	return httpserver.CertOptions{
 		CommonName: "trellisd",
 		// The surveyor reaches the daemon by whatever address their tablet
-		// can route to, which is not knowable here, so the certificate names
-		// the host alongside the loopback SANs foundation always adds, and is
-		// expected to be trusted out of band.
-		DNSNames: certDNSNames(),
+		// can route to. When TRELLIS_ADDR names one, the certificate covers
+		// it; otherwise it names the host alongside the loopback SANs
+		// foundation always adds, and is expected to be trusted out of band.
+		DNSNames:    certDNSNames(),
+		IPAddresses: certIPAddresses(os.Getenv(envAddr)),
 	}
+}
+
+// certIPAddresses is the address the certificate must cover beyond loopback:
+// the one trellisd binds, when that is a single routable address. A wildcard
+// bind (0.0.0.0, ::) answers on every address the host has, none of which is
+// knowable here, and loopback is already covered.
+func certIPAddresses(addr string) []net.IP {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() {
+		return nil
+	}
+	return []net.IP{ip}
 }
 
 // certDNSNames returns the names the generated certificate must cover. A host

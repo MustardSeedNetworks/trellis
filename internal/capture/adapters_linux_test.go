@@ -9,42 +9,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mdlayher/genetlink"
-	"github.com/mdlayher/genetlink/genltest"
-	"github.com/mdlayher/netlink"
+	"github.com/MustardSeedNetworks/foundation/pkg/nl80211"
 )
 
-// interfaceDump answers NL80211_CMD_GET_INTERFACE with one message per
-// interface, as the kernel does.
-func interfaceDump(t *testing.T, ifaces ...map[uint16]uint32) *genetlink.Conn {
-	t.Helper()
-	names := map[uint32]string{3: "wlan0", 4: "wlan1", 5: "trlmon0"}
-	return genltest.Dial(func(greq genetlink.Message, _ netlink.Message) ([]genetlink.Message, error) {
-		if greq.Header.Command != nl80211CmdGetInterface {
-			return nil, nil
-		}
-		msgs := make([]genetlink.Message, 0, len(ifaces))
-		for _, attrs := range ifaces {
-			ae := netlink.NewAttributeEncoder()
-			for typ, v := range attrs {
-				ae.Uint32(typ, v)
-			}
-			ae.String(nl80211AttrIfname, names[attrs[nl80211AttrIfindex]])
-			data, err := ae.Encode()
-			if err != nil {
-				t.Fatalf("encode interface: %v", err)
-			}
-			msgs = append(msgs, genetlink.Message{Data: data})
-		}
-		return msgs, nil
-	})
-}
-
 func TestWirelessInterfaceByName(t *testing.T) {
-	ifaces := []map[uint16]uint32{
-		{nl80211AttrIfindex: 3, nl80211AttrIftype: nl80211IftypeStation, nl80211AttrWiphy: 0},
-		{nl80211AttrIfindex: 5, nl80211AttrIftype: nl80211IftypeMonitor, nl80211AttrWiphy: 0},
-		{nl80211AttrIfindex: 4, nl80211AttrIftype: nl80211IftypeStation, nl80211AttrWiphy: 1},
+	const ifTypeMonitor nl80211.IfType = 6
+	kernel := []nl80211.Interface{
+		{Index: 3, Name: "wlan0", Type: nl80211.IfTypeStation, Wiphy: 0},
+		{Index: 5, Name: "trlmon0", Type: ifTypeMonitor, Wiphy: 0},
+		{Index: 4, Name: "wlan1", Type: nl80211.IfTypeStation, Wiphy: 1},
+		// A driver that omits the type is still a station: refusing it would
+		// report "no Wi-Fi interface" on a host that plainly has one.
+		{Index: 6, Name: "wlan2", Type: nl80211.IfTypeUnspecified, Wiphy: 2},
 	}
 	tests := []struct {
 		name      string
@@ -54,23 +30,28 @@ func TestWirelessInterfaceByName(t *testing.T) {
 	}{
 		{"", "wlan0", 0, nil},
 		{"wlan1", "wlan1", 1, nil},
+		{"wlan2", "wlan2", 2, nil},
 		{"trlmon0", "", 0, ErrNoInterface},
 		{"eth0", "", 0, ErrNoInterface},
 	}
 	for _, tt := range tests {
 		t.Run("name="+tt.name, func(t *testing.T) {
-			conn := interfaceDump(t, ifaces...)
-			defer func() { _ = conn.Close() }()
-
-			got, err := wirelessInterface(conn, testFamily(), tt.name)
+			found := onlyStations(append([]nl80211.Interface(nil), kernel...))
+			got, err := pickStation(found, tt.name)
 			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("wirelessInterface(%q) error = %v, want %v", tt.name, err, tt.wantErr)
+				t.Fatalf("pickStation(%q) error = %v, want %v", tt.name, err, tt.wantErr)
 			}
-			if got.name != tt.want || got.wiphy != tt.wantWiphy {
-				t.Errorf("wirelessInterface(%q) = %s on phy %d, want %s on phy %d",
-					tt.name, got.name, got.wiphy, tt.want, tt.wantWiphy)
+			if got.Name != tt.want || got.Wiphy != tt.wantWiphy {
+				t.Errorf("pickStation(%q) = %s on phy %d, want %s on phy %d",
+					tt.name, got.Name, got.Wiphy, tt.want, tt.wantWiphy)
 			}
 		})
+	}
+}
+
+func TestPickStationWithNone(t *testing.T) {
+	if _, err := pickStation(nil, ""); !errors.Is(err, ErrNoInterface) {
+		t.Fatalf("pickStation(nil) error = %v, want ErrNoInterface", err)
 	}
 }
 

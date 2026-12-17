@@ -5,33 +5,19 @@
 package capture
 
 import (
+	"errors"
+	"fmt"
 	"net"
+	"os"
 	"testing"
 	"time"
 
-	"github.com/mdlayher/netlink"
+	"github.com/MustardSeedNetworks/foundation/pkg/nl80211"
 )
 
-// bssMessage builds the nl80211 dump message the kernel sends for one BSS, so
-// the decoder can be exercised without a radio.
-func bssMessage(t *testing.T, attrs func(*netlink.AttributeEncoder)) []byte {
-	t.Helper()
-
-	ae := netlink.NewAttributeEncoder()
-	ae.Nested(nl80211AttrBSS, func(nae *netlink.AttributeEncoder) error {
-		attrs(nae)
-		return nil
-	})
-	encoded, err := ae.Encode()
-	if err != nil {
-		t.Fatalf("encode BSS: %v", err)
-	}
-	return encoded
-}
-
-// TestNetworkFromBSS covers the decode that turns one kernel BSS into Trellis's
-// scan model. It is the only Linux capture code that can be tested without a
-// radio, and it is where a survey's every value comes from.
+// TestNetworkFromBSS covers the mapping that turns one kernel BSS into
+// Trellis's scan model. It is the Linux capture code that can be tested without
+// a radio, and it is where a survey's every value comes from.
 func TestNetworkFromBSS(t *testing.T) {
 	t.Parallel()
 
@@ -41,21 +27,19 @@ func TestNetworkFromBSS(t *testing.T) {
 	t.Run("reads a BSS the kernel reported", func(t *testing.T) {
 		t.Parallel()
 
-		data := bssMessage(t, func(ae *netlink.AttributeEncoder) {
-			ae.Bytes(nl80211BSSBSSID, bssid)
-			ae.Uint32(nl80211BSSFrequency, 5180)
-			// Milli-dBm, signed: -50 dBm. Read as unsigned this becomes a huge
-			// positive number, which is the defect the field's comment records.
-			ae.Int32(nl80211BSSSignalMBM, -50*mBmPerDBm)
-			ae.Bytes(nl80211BSSInformationElements, append(
+		got, ok := networkFromBSS(nl80211.BSS{
+			BSSID:        bssid,
+			FreqMHz:      5180,
+			SignalMBm:    -50 * mBmPerDBm,
+			HasSignalMBm: true,
+			Capability:   capabilityPrivacy,
+			IEs: append(append(
 				ie(elemSSID, 'l', 'a', 'b'),
-				ie(elemBSSLoad, 0x04, 0x00, 128, 0x00, 0x00)...,
-			))
-		})
-
-		got, ok, err := networkFromBSS(data, seen)
-		if err != nil || !ok {
-			t.Fatalf("networkFromBSS: ok=%v err=%v", ok, err)
+				ie(elemBSSLoad, 0x04, 0x00, 128, 0x00, 0x00)...),
+				rsnIE(akmSAE, akmPSK)...),
+		}, seen)
+		if !ok {
+			t.Fatal("networkFromBSS skipped a complete BSS")
 		}
 		if got.BSSID != bssid.String() {
 			t.Errorf("bssid = %q, want %q", got.BSSID, bssid.String())
@@ -69,6 +53,12 @@ func TestNetworkFromBSS(t *testing.T) {
 		if got.Channel != 36 || got.Frequency != 5180 {
 			t.Errorf("channel/frequency = %d/%d, want 36/5180", got.Channel, got.Frequency)
 		}
+		if got.Security != "WPA3" {
+			t.Errorf("security = %q, want WPA3", got.Security)
+		}
+		if got.ChannelWidth != width20MHz || got.HTMode != "HT20" {
+			t.Errorf("width/mode = %d/%q, want 20/HT20", got.ChannelWidth, got.HTMode)
+		}
 		// nl80211 reports no noise with a scan, so there is no floor to derive
 		// SNR from and both stay absent rather than assumed (#600).
 		if got.NoiseFloor != 0 || got.SNR != 0 {
@@ -78,7 +68,10 @@ func TestNetworkFromBSS(t *testing.T) {
 			t.Errorf("utilization = %v, want 50%%", got.ChannelUtilization)
 		}
 		if got.Associated {
-			t.Error("a BSS with no status attribute reported as associated")
+			t.Error("a BSS the kernel did not flag reported as associated")
+		}
+		if !got.LastSeen.Equal(seen) {
+			t.Errorf("last seen = %v, want %v", got.LastSeen, seen)
 		}
 	})
 
@@ -87,16 +80,11 @@ func TestNetworkFromBSS(t *testing.T) {
 
 		// The kernel flags it on the dump itself, which is why Linux needs no
 		// second call to learn its own association.
-		data := bssMessage(t, func(ae *netlink.AttributeEncoder) {
-			ae.Bytes(nl80211BSSBSSID, bssid)
-			ae.Uint32(nl80211BSSFrequency, 2437)
-			ae.Int32(nl80211BSSSignalMBM, -40*mBmPerDBm)
-			ae.Uint32(nl80211BSSStatus, nl80211BSSStatusAssociated)
-		})
-
-		got, ok, err := networkFromBSS(data, seen)
-		if err != nil || !ok {
-			t.Fatalf("networkFromBSS: ok=%v err=%v", ok, err)
+		got, ok := networkFromBSS(nl80211.BSS{
+			BSSID: bssid, FreqMHz: 2437, SignalMBm: -40 * mBmPerDBm, HasSignalMBm: true, Associated: true,
+		}, seen)
+		if !ok {
+			t.Fatal("networkFromBSS skipped the joined BSS")
 		}
 		if !got.Associated {
 			t.Error("the joined BSS was not marked associated")
@@ -111,66 +99,76 @@ func TestNetworkFromBSS(t *testing.T) {
 
 		// Absent is not an idle channel, and the two must stay distinguishable
 		// all the way to the wire.
-		data := bssMessage(t, func(ae *netlink.AttributeEncoder) {
-			ae.Bytes(nl80211BSSBSSID, bssid)
-			ae.Uint32(nl80211BSSFrequency, 5180)
-			ae.Int32(nl80211BSSSignalMBM, -60*mBmPerDBm)
-			ae.Bytes(nl80211BSSInformationElements, ie(elemSSID, 'l', 'a', 'b'))
-		})
-
-		got, _, err := networkFromBSS(data, seen)
-		if err != nil {
-			t.Fatalf("networkFromBSS: %v", err)
-		}
+		got, _ := networkFromBSS(nl80211.BSS{
+			BSSID: bssid, FreqMHz: 5180, SignalMBm: -60 * mBmPerDBm, HasSignalMBm: true,
+			IEs: ie(elemSSID, 'l', 'a', 'b'),
+		}, seen)
 		if got.ChannelUtilization != nil {
 			t.Errorf("utilization = %d%% from an AP that advertised none", *got.ChannelUtilization)
-		}
-	})
-
-	t.Run("a message carrying no BSS is skipped, not an error", func(t *testing.T) {
-		t.Parallel()
-
-		// A scan dump interleaves other message types; refusing them would fail
-		// the whole scan over a message that was never a BSS.
-		ae := netlink.NewAttributeEncoder()
-		ae.Uint32(nl80211AttrIfindex, 3)
-		data, err := ae.Encode()
-		if err != nil {
-			t.Fatalf("encode: %v", err)
-		}
-
-		if _, ok, err := networkFromBSS(data, seen); ok || err != nil {
-			t.Fatalf("got ok=%v err=%v, want it skipped", ok, err)
 		}
 	})
 
 	t.Run("a BSS with no BSSID is skipped", func(t *testing.T) {
 		t.Parallel()
 
-		data := bssMessage(t, func(ae *netlink.AttributeEncoder) {
-			ae.Uint32(nl80211BSSFrequency, 5180)
-		})
-
-		if _, ok, _ := networkFromBSS(data, seen); ok {
+		if _, ok := networkFromBSS(nl80211.BSS{FreqMHz: 5180, SignalMBm: -60 * mBmPerDBm, HasSignalMBm: true}, seen); ok {
 			t.Error("a BSS with nothing to identify it was accepted")
+		}
+	})
+
+	t.Run("a BSS with no dBm signal is skipped", func(t *testing.T) {
+		t.Parallel()
+
+		// A driver reporting only its 0-100 figure gives nothing a heatmap can
+		// use, and 0 dBm would read as a very strong AP.
+		if _, ok := networkFromBSS(nl80211.BSS{
+			BSSID: bssid, FreqMHz: 5180, SignalUnspec: 80, HasSignalUnspec: true,
+		}, seen); ok {
+			t.Error("a BSS without a dBm reading was accepted")
 		}
 	})
 
 	t.Run("a DFS channel is marked", func(t *testing.T) {
 		t.Parallel()
 
-		data := bssMessage(t, func(ae *netlink.AttributeEncoder) {
-			ae.Bytes(nl80211BSSBSSID, bssid)
-			ae.Uint32(nl80211BSSFrequency, 5500) // channel 100, radar detection
-			ae.Int32(nl80211BSSSignalMBM, -70*mBmPerDBm)
-		})
-
-		got, _, err := networkFromBSS(data, seen)
-		if err != nil {
-			t.Fatalf("networkFromBSS: %v", err)
-		}
+		got, _ := networkFromBSS(nl80211.BSS{
+			BSSID: bssid, FreqMHz: 5500, SignalMBm: -70 * mBmPerDBm, HasSignalMBm: true, // channel 100
+		}, seen)
 		if !got.IsDFS {
 			t.Errorf("channel %d not marked DFS", got.Channel)
 		}
 	})
+}
+
+// TestScanError pins how a failed trigger reaches the API: a refusal for lack
+// of CAP_NET_ADMIN is the operator-fixable ErrPermission, and an aborted scan
+// is its own failure rather than a success read from the kernel's stale table.
+func TestScanError(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		err  error
+		want error
+		not  error
+	}{
+		{"no privilege", fmt.Errorf("nl80211: trigger scan: %w", os.ErrPermission), ErrPermission, ErrScanAborted},
+		{"aborted", nl80211.ErrScanAborted, ErrScanAborted, ErrPermission},
+		{"anything else", errors.New("device busy"), nil, ErrScanAborted},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := scanError("wlp2s0", tt.err)
+			if !errors.Is(got, tt.err) {
+				t.Errorf("scanError lost the cause %v: %v", tt.err, got)
+			}
+			if tt.want != nil && !errors.Is(got, tt.want) {
+				t.Errorf("scanError = %v, want it to match %v", got, tt.want)
+			}
+			if errors.Is(got, tt.not) {
+				t.Errorf("scanError = %v, must not match %v", got, tt.not)
+			}
+		})
+	}
 }

@@ -14,6 +14,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/dot11"
 	"golang.org/x/sys/windows"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
@@ -449,49 +450,43 @@ func bssList(handle windows.Handle, guid windows.GUID) ([]wifi.ScannedNetwork, e
 // The IE blob is addressed as an offset from the entry itself, not as a
 // pointer into the allocation.
 func networkFromEntry(entry *wlanBSSEntry, seen time.Time) wifi.ScannedNetwork {
-	var elements []element
+	var ies []byte
 	if entry.IeSize > 0 {
-		ies := unsafe.Slice(
+		ies = unsafe.Slice(
 			(*byte)(unsafe.Add(unsafe.Pointer(entry), entry.IeOffset)),
 			entry.IeSize,
 		)
-		elements = parseElements(ies)
 	}
+	freqMHz := int(entry.ChCenterFrequency / kHzPerMHz)
+	advertised := dot11.ParseBSS(ies, entry.CapabilityInformation, freqMHz)
 
 	// The SSID is in the entry directly as well as in the IEs. The IE is the
 	// one that distinguishes a hidden network from an empty name, so it wins;
 	// the struct field is the fallback for a driver that omits the element.
-	ssid := ssidFromElements(elements)
+	ssid := advertised.SSID
 	if ssid == "" && entry.SSID.Length > 0 && entry.SSID.Length <= uint32(len(entry.SSID.SSID)) {
 		ssid = string(entry.SSID.SSID[:entry.SSID.Length])
 	}
 
-	freqMHz := int(entry.ChCenterFrequency / kHzPerMHz)
-	channel, band := channelForFrequency(freqMHz)
-	width := widthFromElements(elements)
-	signal := int(entry.RSSI)
-
-	var utilization *int
-	if percent, ok := channelUtilizationFromElements(elements); ok {
-		utilization = &percent
-	}
+	band, channel := dot11.BandAndChannel(freqMHz)
+	width := advertised.ChannelWidthMHz
 
 	return wifi.ScannedNetwork{
 		SSID:         ssid,
 		BSSID:        net.HardwareAddr(entry.BSSID[:]).String(),
-		Signal:       signal,
+		Signal:       int(entry.RSSI),
 		Channel:      channel,
 		Frequency:    freqMHz,
-		Security:     securityFromElements(elements, entry.CapabilityInformation),
+		Security:     securityLabel(advertised.Protection),
 		ChannelWidth: width,
 		// Native Wifi reports no noise measurement, so NoiseFloor and SNR
 		// stay absent; see snrFor.
 		HTMode:   htModeForWidth(width),
-		IsDFS:    band == band5GHz && isDFSChannel(channel),
+		IsDFS:    band == dot11.Band5GHz && isDFSChannel(channel),
 		LastSeen: seen,
 
 		// Associated is set by Scan, from WlanQueryInterface.
-		ChannelUtilization: utilization,
+		ChannelUtilization: channelUtilization(advertised),
 	}
 }
 

@@ -162,6 +162,9 @@ password reset the account, remove any authenticator and passkeys, and sign out
 every session.
 
 `TRELLIS_ADDR` may name a non-loopback address only once the account exists.
+When it names one specific IP address, the generated certificate covers that
+address; run `trellisd install-ca` with the same `TRELLIS_ADDR`, or it refuses
+the certificate as naming an address this host did not ask for.
 
 ### Commands that remain, and why
 

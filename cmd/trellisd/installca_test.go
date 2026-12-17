@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -256,5 +257,79 @@ func TestCheckTrustableNeedsThisHostsNames(t *testing.T) {
 	other.DNSNames = []string{"localhost", "bank.example"}
 	if err := checkTrustable(write(other)); err == nil {
 		t.Error("checkTrustable accepted a CA constrained to another site")
+	}
+}
+
+// A daemon bound to one routable address serves a certificate naming it, and
+// install-ca, reading the same TRELLIS_ADDR, trusts exactly that certificate:
+// the daemon and install-ca build their options from one function, so the
+// address cannot drift between them. One generated for another address, or
+// for this address when install-ca was not told about it, is refused.
+func TestCheckTrustableFollowsTheBindAddress(t *testing.T) {
+	write := func(opts httpserver.CertOptions) string {
+		pair, err := httpserver.SelfSignedCertificate(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(t.TempDir(), "server.crt")
+		if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: pair.Certificate[0]}), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+
+	t.Setenv(envAddr, "192.0.2.10:8446")
+	served := certOptions()
+	if len(served.IPAddresses) != 1 || !served.IPAddresses[0].Equal(net.ParseIP("192.0.2.10")) {
+		t.Fatalf("IPAddresses = %v, want [192.0.2.10]", served.IPAddresses)
+	}
+	opts, err := caOptions(write(served))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.EqualFunc(opts.Cert.IPAddresses, served.IPAddresses, net.IP.Equal) {
+		t.Errorf("install-ca expects %v, the daemon serves %v", opts.Cert.IPAddresses, served.IPAddresses)
+	}
+	if err := checkTrustable(write(served)); err != nil {
+		t.Errorf("checkTrustable refused the certificate for the bind address: %v", err)
+	}
+
+	elsewhere := certOptions()
+	elsewhere.IPAddresses = []net.IP{net.ParseIP("192.0.2.99")}
+	if err := checkTrustable(write(elsewhere)); err == nil {
+		t.Error("checkTrustable accepted a certificate for an address this host does not bind")
+	}
+
+	t.Setenv(envAddr, "")
+	if err := checkTrustable(write(served)); err == nil {
+		t.Error("checkTrustable accepted a bind address install-ca was not told about")
+	}
+}
+
+func TestCertIPAddresses(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		addr string
+		want string
+	}{
+		{"", ""},
+		{"127.0.0.1:8446", ""},
+		{"[::1]:8446", ""},
+		{"0.0.0.0:8446", ""},
+		{"[::]:8446", ""},
+		{"224.0.0.1:8446", ""},
+		{"trellis.local:8446", ""},
+		{"not an address", ""},
+		{"192.0.2.10:8446", "192.0.2.10"},
+		{"[2001:db8::10]:8446", "2001:db8::10"},
+	}
+	for _, tt := range tests {
+		got := certIPAddresses(tt.addr)
+		switch {
+		case tt.want == "" && got != nil:
+			t.Errorf("certIPAddresses(%q) = %v, want none", tt.addr, got)
+		case tt.want != "" && (len(got) != 1 || !got[0].Equal(net.ParseIP(tt.want))):
+			t.Errorf("certIPAddresses(%q) = %v, want [%s]", tt.addr, got, tt.want)
+		}
 	}
 }
