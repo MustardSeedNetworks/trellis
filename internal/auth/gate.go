@@ -74,6 +74,9 @@ type Gate struct {
 	limiter  *ratelimit.Limiter
 	guard    *lockout.Guard
 	setup    *setupcode.Manager
+	// setupErr is why setup is nil: its directory could not be prepared. The
+	// daemon still starts, and setup answers setupcode.Unavailable.
+	setupErr error
 	recovery *recovery.Manager
 	stepups  *stepup.Store
 	// hash is password.Hash; a test swaps it to count and time what reaches
@@ -87,13 +90,14 @@ type Gate struct {
 // NewGate returns the gate for the account in store, keeping its setup code
 // and recovery token under dataDir. An unclaimed store gets a setup code at
 // once, and its path is logged, so the operator starting the daemon can find
-// it. logFile is where the daemon logs, named in the next step of a fault on
+// it. A setup code that cannot be prepared or written does not stop the
+// daemon: the setup page explains it through setup/status. logFile is where the daemon logs, named in the next step of a fault on
 // the auth routes; "" means its own output.
 func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, logFile string) (*Gate, error) {
 	paths := PathsFor(dataDir)
-	setup, err := setupcode.New(paths.Setup, setupcode.DefaultTTL, setupcode.Options{Trust: trust})
-	if err != nil {
-		return nil, fmt.Errorf("prepare the setup code directory: %w", err)
+	setup, setupErr := setupcode.New(paths.Setup, setupcode.DefaultTTL, setupcode.Options{Trust: trust})
+	if setupErr != nil {
+		slog.Error("could not prepare the setup code directory", "error", setupErr)
 	}
 	rec, err := recovery.New(paths.Recovery, recovery.DefaultTTL, recovery.Options{Trust: trust})
 	if err != nil {
@@ -134,6 +138,7 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 		limiter:   ratelimit.New(ratelimit.Config{Limit: LoginAttemptLimit, Window: LoginAttemptWindow}),
 		guard:     guard,
 		setup:     setup,
+		setupErr:  setupErr,
 		recovery:  rec,
 		stepups:   stepup.New(guard, nil),
 		hash:      password.Hash,
@@ -145,10 +150,8 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 		return nil, err
 	}
 	if !claimed {
-		if _, err := g.setupCode(); err != nil {
-			g.Close()
-			return nil, err
-		}
+		// A failure is logged by setupCode; setup/status tries again.
+		_, _ = g.setupCode()
 	}
 	return g, nil
 }
@@ -317,6 +320,10 @@ func (g *Gate) handleSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	var body setupcode.CompleteRequest
 	if !decode(w, r, &body) {
+		return
+	}
+	if g.setup == nil {
+		writeError(w, r, setupcode.Unavailable("trellisd", g.setupErr))
 		return
 	}
 
@@ -511,6 +518,9 @@ func (g *Gate) cappedHash(ctx context.Context, client string) func(string) (stri
 // none. A desktop app can sit unclaimed past the fifteen-minute lifetime, so
 // the setup screen asking again is what renews it.
 func (g *Gate) setupCode() (setupcode.Issued, error) {
+	if g.setup == nil {
+		return setupcode.Issued{}, g.setupErr
+	}
 	if issued, ok := g.setup.Outstanding(); ok {
 		return issued, nil
 	}

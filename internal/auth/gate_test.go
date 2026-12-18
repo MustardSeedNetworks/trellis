@@ -734,3 +734,29 @@ func TestSetupStatusCodeUnwritable(t *testing.T) {
 		}
 	}
 }
+
+// A setup code directory that cannot be prepared does not stop the daemon:
+// the gate starts, and setup/status and setup/complete answer the fleet's 503.
+func TestSetupDirUnusableStillStarts(t *testing.T) {
+	dataDir := t.TempDir()
+	store, err := auth.OpenStore(dataDir, testTrust(t))
+	if err != nil {
+		t.Fatalf("OpenStore: %v", err)
+	}
+	// A file where the private directory belongs is refused by securedir.
+	if err = os.WriteFile(auth.PathsFor(dataDir).Setup, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := startGate(t, dataDir, store)
+
+	rec := httptest.NewRecorder()
+	f.mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/setup/status", nil))
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "`trellisd setup") {
+		t.Fatalf("setup status = %d %s, want the 503 that names `trellisd setup`", rec.Code, rec.Body)
+	}
+	rec = post(t, f.mux, "/api/v1/setup/complete",
+		`{"code":"x","username":"admin","password":"correct horse battery staple 42"}`, "10.0.0.9", nil)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("setup complete = %d %s, want 503", rec.Code, rec.Body)
+	}
+}
