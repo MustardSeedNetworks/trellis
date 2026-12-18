@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.24.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.23.0...v0.24.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **auth:** serve the shared first-run contract on /api/v1 ([#1311](https://github.com/MustardSeedNetworks/trellis/issues/1311))
+
+### Features
+
+* **auth:** serve the shared first-run contract on /api/v1 ([#1311](https://github.com/MustardSeedNetworks/trellis/issues/1311)) ([52567a0](https://github.com/MustardSeedNetworks/trellis/commit/52567a04a88a1b480333c911fc24a163986a7d73))
+
+
+### Bug Fixes
+
+* **setup:** shared 503 when the setup code cannot be written ([#1320](https://github.com/MustardSeedNetworks/trellis/issues/1320)) ([ff7bc78](https://github.com/MustardSeedNetworks/trellis/commit/ff7bc78a3f061425480ab73bc23a7121448fd67a))
+
+
+### Code Refactoring
+
+* **ui:** import shared components from the foundation package ([#1316](https://github.com/MustardSeedNetworks/trellis/issues/1316)) ([459395b](https://github.com/MustardSeedNetworks/trellis/commit/459395b95df3d2dafee6c04b098fe34bb6344068)), closes [#1315](https://github.com/MustardSeedNetworks/trellis/issues/1315)
+
+
+### Documentation
+
+* **ui:** describe the ui-shared package in the theme comments ([#1318](https://github.com/MustardSeedNetworks/trellis/issues/1318)) ([bb0548e](https://github.com/MustardSeedNetworks/trellis/commit/bb0548ed24dff005fc482a77be50500903a0c30e)), closes [#1317](https://github.com/MustardSeedNetworks/trellis/issues/1317)
+
+
+### Continuous Integration
+
+* drop Semgrep and document the same-day release override ([#1307](https://github.com/MustardSeedNetworks/trellis/issues/1307)) ([720f972](https://github.com/MustardSeedNetworks/trellis/commit/720f972bf13a97eac7daef034f4045fc47cdf53e)), closes [#1306](https://github.com/MustardSeedNetworks/trellis/issues/1306)
+* pin every .github ref to the v1.16.3 release ([#1309](https://github.com/MustardSeedNetworks/trellis/issues/1309)) ([a05d4f8](https://github.com/MustardSeedNetworks/trellis/commit/a05d4f8d09e0f55428c125963865bbd34241debd))
+* run the output-escaping gate from the shared repo checks ([#1314](https://github.com/MustardSeedNetworks/trellis/issues/1314)) ([e2e71dd](https://github.com/MustardSeedNetworks/trellis/commit/e2e71dd05c7e686e646b91f9006f8b11d623f835))
+
+
+### Miscellaneous
+
+* **deps:** update mustardseednetworks/.github action to v1.19.4 ([#1319](https://github.com/MustardSeedNetworks/trellis/issues/1319)) ([6f8b563](https://github.com/MustardSeedNetworks/trellis/commit/6f8b563401c748712d7d4eb75e9c02f8feb8ad8f))
+
 ## [0.23.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.22.0...v0.23.0) (2026-12-17)
 
 
