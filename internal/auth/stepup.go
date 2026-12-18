@@ -9,16 +9,16 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
-	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
-	"github.com/MustardSeedNetworks/foundation/pkg/session"
-	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/authlog"
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
+	"github.com/MustardSeedNetworks/roots/pkg/stepup"
 )
 
 // HeaderStepUp carries a step-up token on the one host action it confirms
-// (msn-owner-decisions §29, foundation pkg/stepup). The operator re-enters the
+// (msn-owner-decisions §29, roots pkg/stepup). The operator re-enters the
 // password at POST /api/v1/auth/step-up; the token is bound to that browser session,
 // good for five minutes and spent on first use, so a stolen session cookie
 // alone cannot change the host.

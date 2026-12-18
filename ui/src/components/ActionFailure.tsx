@@ -18,10 +18,10 @@ interface ActionFailureProps {
 /**
  * ActionFailure is why an action failed, shown inline beside it: the
  * daemon's sentence, its next step and the request ID that finds the cause in
- * the daemon's log (foundation ADR 0006). It stays until the action runs
+ * the daemon's log (roots ADR 0006). It stays until the action runs
  * again; it is never a toast.
  *
- * A failure with no response at all is worded here rather than by foundation,
+ * A failure with no response at all is worded here rather than by roots,
  * so it names the daemon in the operator's language.
  */
 export function ActionFailure({

@@ -13,7 +13,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/dot11"
+	"github.com/MustardSeedNetworks/roots/pkg/dot11"
 	"github.com/mdlayher/genetlink"
 	"github.com/mdlayher/netlink"
 	"golang.org/x/sys/unix"
@@ -22,7 +22,7 @@ import (
 )
 
 // The nl80211 commands and attributes the monitor backend sends itself.
-// foundation's nl80211 client lists interfaces and scans; creating a monitor
+// roots' nl80211 client lists interfaces and scans; creating a monitor
 // interface and hopping its channel are this backend's alone.
 const (
 	nl80211Family           = "nl80211"

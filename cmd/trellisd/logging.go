@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/logsetup"
+	"github.com/MustardSeedNetworks/roots/pkg/logsetup"
 	"gopkg.in/natefinch/lumberjack.v2"
 
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"

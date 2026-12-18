@@ -26,7 +26,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 )
 

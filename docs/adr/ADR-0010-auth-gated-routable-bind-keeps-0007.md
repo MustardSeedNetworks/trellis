@@ -17,7 +17,7 @@ auth, TLS, CSRF, then a routable bind — that feature brings a _system_ unit
 with it, and supersedes this ADR … replaced wholesale rather than loosened
 field by field." PR #440 is titled with that phrase. It adds an operator
 credential (Argon2id), a signed session cookie, CSRF through
-`foundation/pkg/csrf`, a bounded login rate limiter, TLS, and a bind gate that
+`roots/pkg/csrf`, a bounded login rate limiter, TLS, and a bind gate that
 allows a non-loopback address only once a credential is configured. It ships
 no system unit, no service user, no `/etc` config, and changes no package.
 
@@ -36,7 +36,7 @@ ADR-0007 anticipated, and 0007's packaging shape stands.**
    `127.0.0.1:8446`, plain HTTP, no login. `TRELLIS_ADDR` on a non-loopback
    address is refused until an operator credential exists and TLS is on;
    then the daemon serves HTTPS with the session cookie and CSRF token the
-   fleet's other three products use (`foundation/pkg/csrf`).
+   fleet's other three products use (`roots/pkg/csrf`).
 2. **ADR-0007 is amended, not superseded.** The `.deb`/`.rpm` still install
    the binary and a not-enabled _user_ unit; no service user, no `/etc`
    conffile, no `setcap`, no port opened by a package. A system unit remains
@@ -50,7 +50,7 @@ ADR-0007 anticipated, and 0007's packaging shape stands.**
 
 - Two run modes, one binary: local (today's) and credentialed-routable. The
   bind gate is the invariant that keeps them honest, as it was in ADR-0007.
-- The shared auth core follow-up (foundation#29) is where the login, session
+- The shared auth core follow-up (roots#29) is where the login, session
   and rate-limit pieces converge with seed and stem; until it lands, the
   Trellis copy in `internal/auth` is the implementation.
 - The loopback default means an install still has no network exposure until

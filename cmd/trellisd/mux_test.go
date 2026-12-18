@@ -16,7 +16,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
@@ -411,7 +411,7 @@ func (h headerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // The error interceptor is outside the gate, so even a refusal reaches the
-// browser in the shape foundation's toApiError reads: the code, the next step
+// browser in the shape roots' toApiError reads: the code, the next step
 // and a request ID in Msn-Error, matching X-Request-ID.
 func TestGatedMuxShapesTheGatesRefusal(t *testing.T) {
 	mux := gatedMux(t)

@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 )
 
 // SetHasher replaces the gate's recovery hasher, so a test can count and

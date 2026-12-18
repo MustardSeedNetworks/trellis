@@ -9,7 +9,7 @@ import (
 	"net/http"
 
 	"connectrpc.com/connect/v2"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 )
 
 // Interceptor authenticates every RPC against the gate.

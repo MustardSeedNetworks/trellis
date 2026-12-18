@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/corewlan"
+	"github.com/MustardSeedNetworks/roots/pkg/corewlan"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
@@ -56,7 +56,7 @@ const notDefaultReason = "macOS scans with the default Wi-Fi adapter only"
 // is listed as unable to scan rather than scanned with the default behind its
 // name.
 //
-// The default is taken to be the first name CoreWLAN lists: foundation's
+// The default is taken to be the first name CoreWLAN lists: roots'
 // corewlan exposes the names and a scan of the default, not the default's
 // name. A Mac has one built-in adapter, so the two only differ with a second
 // adapter whose driver registers with CoreWLAN.

@@ -5,11 +5,11 @@ package capture
 import (
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/dot11"
+	"github.com/MustardSeedNetworks/roots/pkg/dot11"
 )
 
 // Every channel the scanner can report must survive a round trip through
-// foundation's frequency decode, or a Linux or Windows sample would land on a
+// roots' frequency decode, or a Linux or Windows sample would land on a
 // different channel than the same BSS observed from macOS.
 func TestFrequencyChannelRoundTrip(t *testing.T) {
 	t.Parallel()

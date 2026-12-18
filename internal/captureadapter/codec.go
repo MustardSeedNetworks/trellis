@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
 )

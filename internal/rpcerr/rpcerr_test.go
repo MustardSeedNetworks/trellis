@@ -18,7 +18,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/MustardSeedNetworks/trellis/internal/rpcerr"
@@ -47,7 +47,7 @@ func serve(t *testing.T, fail func(connect.ServerStream) error) (*httptest.Serve
 }
 
 // reply is what a browser sees: the Connect JSON error and the Msn-Error
-// metadata foundation's toApiError reads.
+// metadata roots' toApiError reads.
 type reply struct {
 	status    int
 	code      string

@@ -4,7 +4,7 @@ package survey_test
 
 // continuous_panic_test.go pins D-TRL-6's first half: the capture loop is the
 // one long-lived goroutine in the product that runs for as long as an operator
-// is walking a building, and until foundation's supervisor was put under it a
+// is walking a building, and until roots' supervisor was put under it a
 // panic anywhere beneath Scan took the whole daemon down mid-walk — every
 // sample since the last write lost, and systemd's Restart=on-failure bringing
 // back a daemon that has forgotten the survey was in progress.

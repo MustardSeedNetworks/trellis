@@ -15,8 +15,8 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 )
 
 const installCAUsage = `Usage: trellisd install-ca [--cert FILE]
@@ -146,14 +146,14 @@ func caOptions(certFile string) (truststore.CAOptions, error) {
 	return truststore.CAOptions{
 		Product: "trellis", Locator: locator, StartHint: startHint, Port: port,
 		// Only exactly the certificate listen generates for this host is ever
-		// trusted (foundation's CheckTrustAnchor).
+		// trusted (roots' CheckTrustAnchor).
 		Cert: certOptions(),
 	}, nil
 }
 
 // checkTrustable refuses, before anything is recorded or trusted, every
 // certificate but exactly the CA listen generates for this host
-// (foundation's CheckTrustAnchor; InstallCA applies the same test).
+// (roots' CheckTrustAnchor; InstallCA applies the same test).
 func checkTrustable(certPath string) error {
 	raw, err := readFileIn(filepath.Dir(certPath), filepath.Base(certPath))
 	if err != nil {

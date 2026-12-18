@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/winservice"
+	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
@@ -40,7 +40,7 @@ const (
 )
 
 // installDirName is the folder under %ProgramFiles% the service's binary must
-// live in. install.ps1 copies trellisd.exe there, and foundation refuses to
+// live in. install.ps1 copies trellisd.exe there, and roots refuses to
 // register any other: a binary an unprivileged user can replace would run as
 // the service's account.
 const installDirName = "Trellis"
@@ -62,7 +62,7 @@ func trellisService(env []string) (winservice.Service, error) {
 		Account:     serviceAccount,
 		StartType:   winservice.StartManual,
 		// Restart every failure, five seconds apart; a failed bind exits
-		// non-zero without crashing, and foundation counts that as a failure.
+		// non-zero without crashing, and roots counts that as a failure.
 		Recovery:    winservice.Recovery{RestartDelay: serviceRestartDelay, ResetPeriod: serviceFailureWindow},
 		Environment: env,
 	}, nil
@@ -106,7 +106,7 @@ func runService() error {
 
 	err = service.Run(func() (func(context.Context) error, error) {
 		if err := checkDataDir(); err != nil {
-			// foundation reports a refusal to the Application event log; the
+			// roots reports a refusal to the Application event log; the
 			// daemon's own log is where an operator reads why it will not start.
 			slog.Error("trellisd service refused to start", "error", err)
 			return nil, err

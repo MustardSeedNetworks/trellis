@@ -1,9 +1,9 @@
-# ADR-0012 — Every daemon signs in, over TLS; the account lives in foundation's credstore
+# ADR-0012 — Every daemon signs in, over TLS; the account lives in roots' credstore
 
 Status: Accepted · Date: 2026-11-28 · Amends
 [ADR-0010](ADR-0010-auth-gated-routable-bind-keeps-0007.md) (decision 1 and 3)
 and the Windows amendment of
-[ADR-0007](ADR-0007-linux-packaging-and-service-contract.md); adopts foundation
+[ADR-0007](ADR-0007-linux-packaging-and-service-contract.md); adopts roots
 ADR 0005 ("design B", plan row AUTHB-TRL)
 
 ## Context
@@ -13,7 +13,7 @@ default credential anywhere, first run proved by a one-time setup code in a
 private file, the password-in-an-environment-variable setup removed once a
 CLI replacement exists, stem and trellis single-admin, the online breach check
 off by default, and recovery clearing every second factor. The mechanism lives
-in foundation (`pkg/credstore`, `pkg/setupcode`, `pkg/recovery`,
+in roots (`pkg/credstore`, `pkg/setupcode`, `pkg/recovery`,
 `pkg/passwordpolicy`, `pkg/lockout`, `pkg/session`, `pkg/authlog`); each
 product keeps its policy.
 
@@ -30,7 +30,7 @@ daemon could never keep that operator signed in.
 
 ## Decision
 
-1. **One mode.** Every `trellisd` serves HTTPS (the shared foundation listener:
+1. **One mode.** Every `trellisd` serves HTTPS (the shared roots listener:
    an operator certificate or a generated self-signed one, and the same-port
    plaintext 308) and authenticates every RPC with a session and its CSRF
    token. There is no unauthenticated mode and no host-header guard: the guard
@@ -41,7 +41,7 @@ daemon could never keep that operator signed in.
    when the setup page asks after it lapses) to `<data>/setup/setup-code`, logs
    the path, and shows the path on the setup page. The page takes the code, a
    username and a password and signs the browser in. The routes are the
-   fleet's first-run contract from foundation (`GET /api/v1/setup/status`,
+   fleet's first-run contract from roots (`GET /api/v1/setup/status`,
    `POST /api/v1/setup/complete`, `GET /api/v1/recovery/status`,
    `POST /api/v1/recovery/complete`), and the session routes sit beside them
    under `/api/v1/auth/`. `trellisd setup [--username NAME, default admin]
@@ -53,7 +53,7 @@ daemon could never keep that operator signed in.
    routable `TRELLIS_ADDR` is refused until the account is claimed, checked
    after the instance lock and the store are opened and before the survey
    store, the radio or the listener.
-4. **Recovery** is foundation's file-trigger flow under `<data>/recovery`: the
+4. **Recovery** is roots' file-trigger flow under `<data>/recovery`: the
    operator creates `recover`, the daemon writes `recovery-token`, and the token
    plus a new password replaces the hash and clears the TOTP secret and every
    passkey in one store write; every session ends. The token is checked before
