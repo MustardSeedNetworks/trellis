@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 

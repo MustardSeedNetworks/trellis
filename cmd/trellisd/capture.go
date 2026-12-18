@@ -7,7 +7,7 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
+	"github.com/MustardSeedNetworks/roots/pkg/supervise"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
@@ -101,7 +101,7 @@ func (r *captureReadiness) stop() {
 	r.group = nil
 }
 
-// superviseCaptureReadiness runs the readiness scan under foundation's
+// superviseCaptureReadiness runs the readiness scan under roots'
 // supervisor and returns the group so the caller can stop it.
 //
 // The scan reaches a Wi-Fi driver through an OS permission check, which is

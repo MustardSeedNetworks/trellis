@@ -5,7 +5,7 @@ import { createSurvey, uniqueName } from './helpers';
 /**
  * Every failed action says what happened, the next step and the request ID
  * that finds the cause in the daemon's log, inline beside the action
- * (foundation ADR 0006).
+ * (roots ADR 0006).
  *
  * The lifecycle case is a real daemon refusal: it is the proof that the
  * Msn-Error header the daemon sets reaches the browser's ConnectError. The

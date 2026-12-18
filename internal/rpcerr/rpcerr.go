@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
 // Package rpcerr puts every failed RPC on the fleet's actionable-error shape
-// (foundation ADR-0006): logged once with its cause and a request ID, sent as
+// (roots ADR-0006): logged once with its cause and a request ID, sent as
 // a Connect error whose message is the operator's sentence and whose Msn-Error
 // header carries the code, the next step and that ID.
 package rpcerr
@@ -12,12 +12,12 @@ import (
 	"log/slog"
 
 	"connectrpc.com/connect/v2"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 )
 
 // Interceptor is the one place an RPC failure is logged and shaped
-// (ADR-0006 in foundation). Every error a handler or the auth gate returns
+// (ADR-0006 in roots). Every error a handler or the auth gate returns
 // goes through apierr.Resolve, which logs the cause under a request ID, and
 // leaves as a Connect error whose message is the operator's sentence and whose
 // Msn-Error header carries the code, the next step and that request ID. An

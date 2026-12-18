@@ -15,9 +15,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
-	"github.com/MustardSeedNetworks/foundation/pkg/instance"
-	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
+	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/reexec"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
@@ -109,7 +109,7 @@ func run(parent context.Context) error {
 	// One daemon per data directory, taken before anything under it is opened.
 	// The +1..+9 port fallback means a second trellisd does not collide on the
 	// port: it binds a neighbour and opens the same SQLite file and the same
-	// config underneath the first one (foundation#46). It is also what keeps
+	// config underneath the first one (roots#46). It is also what keeps
 	// `trellisd setup` from claiming the store under a running daemon.
 	lock, err := instance.Acquire(dataDir)
 	if err != nil {

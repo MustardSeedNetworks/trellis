@@ -6,7 +6,7 @@
 // The adapter Trellis finds on its own, read with the OS scan, needs nobody's
 // approval. Any other adapter, and monitor mode on any adapter, needs the
 // administrator's once: an approval is a line in a file in the daemon's data
-// directory, kept by foundation's pkg/ifpolicy. Which approved adapter is in
+// directory, kept by roots' pkg/ifpolicy. Which approved adapter is in
 // use is a separate one-line file, because Trellis surveys with one adapter at
 // a time and an approval is not a choice to use it now.
 package captureadapter
@@ -19,7 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 )
 
 const (

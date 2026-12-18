@@ -5,7 +5,7 @@ package auth
 import (
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/password"
 )
 
 // Sessions are bound per account: only the account's own name gets its

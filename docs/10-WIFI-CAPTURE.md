@@ -74,7 +74,7 @@ emptied. Three conditions must all hold:
    a BSSID under direct execution.
 
 Any of the three missing produces the same silent result: a successful scan
-naming nothing. `foundation/pkg/corewlan` treats a scan that found networks and
+naming nothing. `roots/pkg/corewlan` treats a scan that found networks and
 named none of them as `ErrLocationDenied`, because a real observation always
 carries a BSSID.
 
@@ -142,8 +142,8 @@ grant, and the bundle went on reporting named BSSIDs.
 ### Linux
 
 Implemented, via nl80211 over generic netlink
-(`internal/capture/capture_linux.go`) on foundation's `pkg/nl80211` client, with
-the elements decoded by foundation's `pkg/dot11`. Pure Go, so R5's cgo boundary
+(`internal/capture/capture_linux.go`) on roots' `pkg/nl80211` client, with
+the elements decoded by roots' `pkg/dot11`. Pure Go, so R5's cgo boundary
 costs Linux nothing.
 
 The backend is a scan request plus a scan-results notification, which is the

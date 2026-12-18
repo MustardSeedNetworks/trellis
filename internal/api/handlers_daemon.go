@@ -5,7 +5,7 @@ package api
 import (
 	"context"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
 	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
@@ -21,7 +21,7 @@ type DaemonConfig struct {
 	DataDir    string
 	LogFile    string
 	// StartedAt is when this run of the daemon started, as /__version
-	// reports it (foundation buildinfo.StartedAt).
+	// reports it (roots buildinfo.StartedAt).
 	StartedAt string
 	// Restart asks the daemon to shut down gracefully and start again. It
 	// returns at once; the shutdown waits for the answer to be sent. Nil

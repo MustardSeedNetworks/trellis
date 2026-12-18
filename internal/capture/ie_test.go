@@ -10,7 +10,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/dot11"
+	"github.com/MustardSeedNetworks/roots/pkg/dot11"
 )
 
 // Element IDs and the Capability Information privacy bit the fixtures build

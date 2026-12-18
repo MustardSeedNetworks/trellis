@@ -1,6 +1,6 @@
 # ADR-0014 — The administrator approves capture adapters from Settings, applied without a restart
 
-Status: Accepted · Date: 2026-12-16 · Adopts foundation `pkg/ifpolicy` (F-29);
+Status: Accepted · Date: 2026-12-16 · Adopts roots `pkg/ifpolicy` (F-29);
 fleet policy msn-owner-decisions §28/§29; plan row D-TRL-33; builds on ADR-0013
 
 ## Context
@@ -19,7 +19,7 @@ approves test interfaces (stem ADR-0013, amended 2026-12-15).
    prompt. Every other adapter, and monitor mode on any adapter, needs the
    administrator's approval once.
 2. **The approvals file.** `capture-adapters` in the daemon's data directory,
-   kept by foundation's `pkg/ifpolicy` with Trellis's codec: one line per
+   kept by roots' `pkg/ifpolicy` with Trellis's codec: one line per
    adapter, `NAME` (OS scan) or `NAME monitor` (monitor mode, which covers the
    scan). Approving monitor on an adapter approved for scanning rewrites its
    line. trellisd runs as the operator (the systemd user unit, the macOS app),
@@ -62,13 +62,13 @@ approves test interfaces (stem ADR-0013, amended 2026-12-15).
 
 ## Platform limits
 
-- **macOS.** foundation's `corewlan` scans with the default interface only and
+- **macOS.** roots' `corewlan` scans with the default interface only and
   does not name it. Trellis lists every interface CoreWLAN reports, takes the
   first as the default, and marks the others as unable to scan with the
   reason rather than scanning the default behind their names. A Mac has one
   built-in adapter, so the two only differ with a second adapter whose driver
   registers with CoreWLAN. A `corewlan` accessor for the default's name, and a
-  scan of a named interface, are foundation work. No monitor mode.
+  scan of a named interface, are roots work. No monitor mode.
 - **Windows.** Adapters are selected by interface GUID and labelled with
   their description. No monitor mode. `ifpolicy` on Windows trusts only files
   SYSTEM or Administrators own, and a survey session's trellisd is neither
@@ -76,7 +76,7 @@ approves test interfaces (stem ADR-0013, amended 2026-12-15).
   refused with that reason and the picker lists every other adapter as
   needing approval; the auto-detected adapter works as before. Lifting it
   needs an `ifpolicy` trust for the process's own account on Windows
-  (foundation).
+  (roots).
 - **Linux.** Any station interface, in either mode. Whether a driver really
   has a monitor mode is learned on the first sweep.
 

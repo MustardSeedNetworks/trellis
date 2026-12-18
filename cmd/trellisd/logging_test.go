@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/redact"
+	"github.com/MustardSeedNetworks/roots/pkg/redact"
 )
 
 func TestOpenLogFileCreatesOwnerOnlyFileAndRotates(t *testing.T) {

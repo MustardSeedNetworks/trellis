@@ -11,14 +11,14 @@ import (
 	"os"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/dot11"
-	"github.com/MustardSeedNetworks/foundation/pkg/nl80211"
+	"github.com/MustardSeedNetworks/roots/pkg/dot11"
+	"github.com/MustardSeedNetworks/roots/pkg/nl80211"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
 
 // nl80211Scanner reads the host adapter through nl80211 over generic netlink,
-// using foundation's nl80211 client.
+// using roots' nl80211 client.
 //
 // Pure Go: unlike the macOS backend this links no C, which is why R5's cgo
 // boundary costs Linux nothing (ADR-0006).
@@ -122,7 +122,7 @@ func scanError(ifName string, err error) error {
 	}
 }
 
-// dial opens foundation's nl80211 client. A kernel without nl80211 at all — one
+// dial opens roots' nl80211 client. A kernel without nl80211 at all — one
 // built without cfg80211, or a container without the wireless stack — has no
 // Wi-Fi interface as far as a survey is concerned.
 func dial() (*nl80211.Client, error) {

@@ -20,8 +20,8 @@ import (
 	"strconv"
 	"syscall"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 )

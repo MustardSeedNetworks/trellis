@@ -12,9 +12,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 )
 
 // An operator with a real certificate names it; otherwise the daemon generates
@@ -25,11 +25,11 @@ const (
 )
 
 // certDirName is where a generated self-signed pair lives under the data
-// directory. The file names inside it come from foundation.
+// directory. The file names inside it come from roots.
 const certDirName = "certs"
 
 // certLocator is where the daemon's certificate lives: always "certs" under
-// the data directory, named explicitly so foundation never falls back to the
+// the data directory, named explicitly so roots never falls back to the
 // working directory, which a Finder launch sets to "/" and a Windows service to
 // System32. The Windows service's data directory is already
 // %ProgramData%\Trellis\data, so the same rule covers it. trellis has no
@@ -49,7 +49,7 @@ type listenConfig struct {
 	dataDir string
 }
 
-// listen opens the daemon's TLS listener: foundation's shared listener, with
+// listen opens the daemon's TLS listener: roots' shared listener, with
 // the self-signed default and the same-port plaintext 308 for an operator who
 // types the address without a scheme.
 //
@@ -79,10 +79,10 @@ func listen(ctx context.Context, cfg listenConfig) (net.Listener, error) {
 	ln, err := httpserver.Listen(ctx, httpserver.Config{
 		Addr:     cfg.addr,
 		Explicit: cfg.explicit,
-		// MinVersion is left at foundation's default of TLS 1.3, which is what
+		// MinVersion is left at roots' default of TLS 1.3, which is what
 		// seed, stem and niac already serve. trellis asked for 1.2 alone, and
 		// keeping the fleet's floor in one place is the point of the shared
-		// listener; foundation refuses anything below 1.2 at start.
+		// listener; roots refuses anything below 1.2 at start.
 		CertFile: certFile,
 		KeyFile:  keyFile,
 		CertDir:  certLocator(cfg.dataDir).Resolve().Dir,
@@ -97,7 +97,7 @@ func listen(ctx context.Context, cfg listenConfig) (net.Listener, error) {
 
 // bindError names the port an operator has to free. An explicit address that
 // is taken is a *net.OpError the classifier reads; the default address walks
-// ten ports first, and foundation reports that walk running out in words only.
+// ten ports first, and roots reports that walk running out in words only.
 func bindError(err error, cfg listenConfig) error {
 	if e := classify.Cause(err); e != nil {
 		return e
@@ -126,7 +126,7 @@ func certOptions() httpserver.CertOptions {
 		// The surveyor reaches the daemon by whatever address their tablet
 		// can route to. When TRELLIS_ADDR names one, the certificate covers
 		// it; otherwise it names the host alongside the loopback SANs
-		// foundation always adds, and is expected to be trusted out of band.
+		// roots always adds, and is expected to be trusted out of band.
 		DNSNames:    certDNSNames(),
 		IPAddresses: certIPAddresses(os.Getenv(envAddr)),
 	}

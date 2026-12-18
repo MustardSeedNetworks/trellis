@@ -12,7 +12,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 )
 
 // uiFS embeds the built React frontend. Vite writes directly into ui/ (see

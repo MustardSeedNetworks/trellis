@@ -22,7 +22,7 @@ import {
  * operator to sign in.
  *
  * The routes are the fleet's: the first-run setup and recovery contract from
- * foundation, and the session routes beside it under /api/v1/auth.
+ * roots, and the session routes beside it under /api/v1/auth.
  *
  * The CSRF token lives in memory rather than in storage. It is re-fetched from
  * the session probe on every load, so keeping a copy on disk would add a way

@@ -15,13 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
-	"github.com/MustardSeedNetworks/foundation/pkg/password"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
-	fsession "github.com/MustardSeedNetworks/foundation/pkg/session"
-	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	fsession "github.com/MustardSeedNetworks/roots/pkg/session"
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
@@ -342,7 +342,7 @@ func TestSessionProbe(t *testing.T) {
 	})
 }
 
-// The setup status is foundation's: how the operator on this host reads the
+// The setup status is roots': how the operator on this host reads the
 // code while setup is pending, and nothing at all once it is claimed.
 func TestSetupStatus(t *testing.T) {
 	t.Parallel()

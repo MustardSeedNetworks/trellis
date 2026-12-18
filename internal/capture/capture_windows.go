@@ -14,7 +14,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/dot11"
+	"github.com/MustardSeedNetworks/roots/pkg/dot11"
 	"golang.org/x/sys/windows"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"

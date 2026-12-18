@@ -1,7 +1,7 @@
 import { type Code, ConnectError } from '@connectrpc/connect';
 
 interface MsnError {
-  /** The daemon's stable error code, as foundation's ApiError names it. */
+  /** The daemon's stable error code, as roots' ApiError names it. */
   code: string;
   hint?: string;
   field?: string;

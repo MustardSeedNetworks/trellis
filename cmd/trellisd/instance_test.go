@@ -5,7 +5,7 @@ package main
 // instance_test.go pins D-TRL-6's second half: a second trellisd on a data
 // directory another instance already holds must refuse to start and say who
 // holds it, rather than walking the port fallback onto a neighbouring port and
-// opening the same SQLite file underneath the first one (foundation#46).
+// opening the same SQLite file underneath the first one (roots#46).
 //
 // The holder here is the test process rather than a first daemon. That is the
 // same lock through the same package, and it removes the race that makes the
@@ -32,7 +32,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
 )
 
 // heldPort is the port the fake holder publishes. Any value will do; it is

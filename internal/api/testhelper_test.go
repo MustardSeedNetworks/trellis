@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect/v2"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 )

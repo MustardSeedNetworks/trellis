@@ -4,9 +4,9 @@
 
 package capture
 
-import "github.com/MustardSeedNetworks/foundation/pkg/dot11"
+import "github.com/MustardSeedNetworks/roots/pkg/dot11"
 
-// What a BSS advertises, in the vocabulary core/wifi records. foundation's
+// What a BSS advertises, in the vocabulary core/wifi records. roots'
 // dot11 decodes the elements into facts; naming them is trellis policy.
 
 // securityLabel names the strongest scheme a BSS advertises.

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/nl80211"
+	"github.com/MustardSeedNetworks/roots/pkg/nl80211"
 )
 
 func TestWirelessInterfaceByName(t *testing.T) {

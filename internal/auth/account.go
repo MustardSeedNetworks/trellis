@@ -3,7 +3,7 @@
 // Package auth authenticates the single operator Trellis serves.
 //
 // Trellis is a one-surveyor tool, so it keeps one account and no roles. The
-// mechanism is foundation's (ADR 0005, "design B"): the account lives in a
+// mechanism is roots' (ADR 0005, "design B"): the account lives in a
 // sealed credstore, a fresh daemon is claimed with a one-time setup code read
 // from a private file, sessions and lockout come from pkg/session and
 // pkg/lockout, and a forgotten password is reset through pkg/recovery. What
@@ -21,12 +21,12 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
-	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
 
-// Directories under the data directory. Each foundation package judges every
+// Directories under the data directory. Each roots package judges every
 // file in the directory it is given, so they are three and not one, and none
 // of them is the certificate directory.
 const (

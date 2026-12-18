@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/nl80211"
+	"github.com/MustardSeedNetworks/roots/pkg/nl80211"
 )
 
 // TestNetworkFromBSS covers the mapping that turns one kernel BSS into

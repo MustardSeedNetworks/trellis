@@ -11,12 +11,12 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 )
 
 // serviceRecord is root's record of the certificate an installer trusted for
-// the service, in foundation's root-only record directory. Per-account records
+// the service, in roots' root-only record directory. Per-account records
 // on macOS are subdirectories of it.
 //
 // On Windows it is %ProgramData%\Mustard Seed Networks\Trellis\trust, not
@@ -123,7 +123,7 @@ func writeScratchCert(scratch, name string, certPEM []byte) (string, error) {
 
 // acceptTrellis is root's test that a recorded certificate is Trellis's own
 // before it removes the trust for it: the daemon's common name and the shape
-// foundation generates. It does not compare names with this host's, so a
+// roots generates. It does not compare names with this host's, so a
 // record made under an earlier hostname is still removed.
 func acceptTrellis(cert *x509.Certificate) error {
 	return httpserver.CheckSelfSignedShape(cert, certOptions().CommonName)

@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 )
 
 // None of these trusts anything: the trust-store path needs an administrator
@@ -135,7 +135,7 @@ func TestServedFingerprintMatchesInstallCA(t *testing.T) {
 	}
 }
 
-// A pair from before foundation constrained its CA (an unconstrained
+// A pair from before roots constrained its CA (an unconstrained
 // CA:TRUE with keyCertSign) is replaced on the next start, so what install-ca
 // finds afterwards can vouch only for Trellis's own names.
 func TestListenReplacesAnUnconstrainedCertificate(t *testing.T) {
@@ -236,7 +236,7 @@ func TestCheckTrustableRefusesALeaf(t *testing.T) {
 	}
 }
 
-// A CA is trustable only as foundation generates it for this host: one
+// A CA is trustable only as roots generates it for this host: one
 // generated for other names is refused, even with the right common name.
 func TestCheckTrustableNeedsThisHostsNames(t *testing.T) {
 	write := func(opts httpserver.CertOptions) string {

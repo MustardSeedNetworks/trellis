@@ -7,7 +7,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
 
 // createLogFile is the only Windows log file this daemon opens: the service's,

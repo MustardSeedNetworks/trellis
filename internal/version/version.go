@@ -12,7 +12,7 @@
 //	go build -ldflags "-X github.com/MustardSeedNetworks/trellis/internal/version.Version=v1.2.3"
 package version
 
-import "github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
+import "github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 
 // These variables are set via ldflags at build time. Names match the
 // canonical contract used by sibling projects (seed, stem, niac).
