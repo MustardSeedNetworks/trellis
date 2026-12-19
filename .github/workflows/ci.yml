@@ -51,7 +51,7 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
     with:
       filters: |
         # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
@@ -218,7 +218,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
     with:
       setup-node: true
       ui-install: true
@@ -296,7 +296,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -313,7 +313,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
     with:
       timeout-minutes: 15
       extra-command: ../scripts/check-token-discipline.sh
@@ -330,7 +330,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
 
@@ -362,7 +362,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
     with:
       skip-drafts: false
       backend-result: ${{ needs.backend.result }}
@@ -432,7 +432,7 @@ jobs:
       # fails. scripts/shared-check.sh reads this pin to run the same copy
       # locally.
       - name: Shared repo checks
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
         with:
           checks: banned-vocabulary component-variants output-escaping playwright-pin tsconfig-flags package-reachability
 
@@ -693,7 +693,7 @@ jobs:
           persist-credentials: false
 
       - name: Validate i18n (parity, glossary, banned vocab, etc.)
-        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
 
   # actionlint + zizmor over .github/workflows. Ported from seed, which has had
   # this since the fleet CI pass; trellis was the one repo where a workflow
@@ -755,7 +755,7 @@ jobs:
   # ci-complete still needs: [dependency-review].
   dependency-review:
     if: github.event_name == 'pull_request'
-    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
     permissions:
       contents: read
       # Only to post the findings comment when it fails.
@@ -818,7 +818,7 @@ jobs:
     # Against the running daemon, signed in: every page sits behind a session
     # since ADR-0012, so the static build alone renders only the probe's
     # failure. Same pin and shape as seed and stem.
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
     with:
       base-url: https://127.0.0.1:18446
       prepare-command: make build-e2e
@@ -833,7 +833,7 @@ jobs:
   # of .github@main (a canonical change there reaches this repo only when this
   # pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
     permissions:
       contents: read
       id-token: write
@@ -843,7 +843,7 @@ jobs:
   # 5xx written without its cause logged. Strict: trellis burned its findings
   # to zero when it adopted ActionError (UI-TRL-20), so any new one fails.
   actionable-errors:
-    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
     permissions:
       contents: read
       id-token: write
@@ -944,7 +944,7 @@ jobs:
   # severity, several of which encode deliberate decisions.
   codeql-alert-gate:
     name: CodeQL Alert Gate
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
     permissions:
       security-events: read
 
