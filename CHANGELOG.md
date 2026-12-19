@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.24.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.24.0...v0.24.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update dependency i18next to v27 ([#1057](https://github.com/MustardSeedNetworks/trellis/issues/1057)) ([8070669](https://github.com/MustardSeedNetworks/trellis/commit/8070669caf381be51d0dccfff201b08184c1c1ad))
+
+
+### Code Refactoring
+
+* import roots instead of foundation ([#1322](https://github.com/MustardSeedNetworks/trellis/issues/1322)) ([9bf7cc4](https://github.com/MustardSeedNetworks/trellis/commit/9bf7cc442db7fe6305fb7fdfaa4a11d3af8706f1)), closes [#1321](https://github.com/MustardSeedNetworks/trellis/issues/1321)
+
 ## [0.24.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.23.0...v0.24.0) (2026-12-18)
 
 
