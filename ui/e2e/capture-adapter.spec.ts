@@ -28,12 +28,15 @@ async function openDaemonSettings(page: Page): Promise<Locator> {
   return settings;
 }
 
-/** Chooses an adapter that needs no approval and checks no password is asked. */
+/**
+ * Chooses an adapter that needs no approval, checks no password is asked, and
+ * returns once the list has redrawn, so the next step reads a settled list.
+ */
 async function switchWithoutPrompt(page: Page, settings: Locator, adapter: string) {
   const choose = settings.getByTestId(`capture-adapter-${adapter}-scan`);
   const selected = settings.getByTestId(`capture-adapter-${adapter}-scan-selected`);
-  // The other browser may have just switched the shared daemon away; only a
-  // button still offers the switch.
+  // After a reload the shared daemon may still be on this adapter: it shows a
+  // pill, not a button.
   if ((await choose.count()) === 0) {
     await expect(selected).toBeVisible();
     return;
@@ -42,6 +45,13 @@ async function switchWithoutPrompt(page: Page, settings: Locator, adapter: strin
   const response = page.waitForResponse((r) => r.url().endsWith('/SelectCaptureAdapter'));
   await choose.click();
   expect((await response).ok()).toBe(true);
+  // The response event fires before the page has read the body and redrawn
+  // the list. The buttons stay disabled until it has. Waiting on the pill
+  // instead would race the other browser, which shares the daemon's one
+  // selected adapter in an unfiltered local run.
+  await expect(
+    settings.getByTestId('capture-adapters').getByRole('button', { disabled: true }),
+  ).toHaveCount(0);
   await expect(page.getByTestId('capture-adapter-dialog')).toHaveCount(0);
   await expect(settings.getByTestId('capture-adapter-switch-error')).toHaveCount(0);
 }
