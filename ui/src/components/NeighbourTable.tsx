@@ -2,11 +2,11 @@ import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { RadioTower } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ScannedNetwork } from '@/gen/trellis/survey/v1/survey_pb';
 import { bandLabel, formatSignal } from '@/lib/format';
-import { useTableLabels } from '@/lib/useTableLabels';
 
 /**
  * NeighbourTable — every BSS one sweep heard, strongest first.

@@ -1,11 +1,11 @@
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { Waypoints } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { SurveySummary } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyStatusLabel, surveyStatusTone } from '@/lib/surveyStatus';
-import { useTableLabels } from '@/lib/useTableLabels';
 
 interface SurveyListProps {
   surveys: SurveySummary[];

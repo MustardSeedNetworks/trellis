@@ -1,3 +1,4 @@
+import { setLanguage } from '@mustardseednetworks/ui-shared/e2e/languageLayout';
 import axe from 'axe-core';
 import enPages from '../../internal/i18n/locales/en/pages.json' with { type: 'json' };
 import esPages from '../../internal/i18n/locales/es/pages.json' with { type: 'json' };
@@ -21,7 +22,7 @@ for (const language of ['en', 'es'] as const) {
     });
 
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript((locale) => localStorage.setItem('language', locale), language);
+      await setLanguage(page, 'language', language);
     });
 
     for (const route of routes) {

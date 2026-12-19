@@ -1,3 +1,7 @@
+import {
+  findHorizontalOverflow,
+  measureHeaderFootprint,
+} from '@mustardseednetworks/ui-shared/e2e/density';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
@@ -43,68 +47,6 @@ const ROUTES: readonly { path: string; ready?: string }[] = [
  */
 const MAX_PAGE_HEADER_FOOTPRINT_PX = 104;
 
-interface Overflow {
-  selector: string;
-  scrollWidth: number;
-  clientWidth: number;
-}
-
-/**
- * Elements whose content is wider than the box that holds it. Rounding in
- * fractional layout widths costs a pixel or two, so only a real overflow
- * counts.
- */
-async function findHorizontalOverflow(page: Page): Promise<Overflow[]> {
-  return page.evaluate(() => {
-    const TOLERANCE_PX = 2;
-    // A visually-hidden element is clipped to a 1 px box on purpose, so its
-    // text always "overflows" — that is the technique, not a defect.
-    const VISUALLY_HIDDEN_PX = 2;
-    const found: { selector: string; scrollWidth: number; clientWidth: number }[] = [];
-
-    const selectorFor = (el: Element): string => {
-      const testId = el.getAttribute('data-testid');
-      if (testId) return `[data-testid="${testId}"]`;
-      const cls = el.className;
-      const classes = typeof cls === 'string' ? cls.split(/\s+/).slice(0, 3).join('.') : '';
-      return classes ? `${el.tagName.toLowerCase()}.${classes}` : el.tagName.toLowerCase();
-    };
-
-    for (const el of Array.from(document.body.querySelectorAll('*'))) {
-      // The fleet attribute from UI-FLEET-2 — a region that scrolls sideways
-      // by design says so in the markup.
-      if (el.closest('[data-phone-width-exempt]')) continue;
-
-      // A <select> clips a long option label inside its own control by design;
-      // webkit reports that as overflow on the select and its ancestors while
-      // chromium does not. phone.spec.ts excludes it for the same reason.
-      if (el.closest('select')) continue;
-
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) continue;
-      if (rect.width <= VISUALLY_HIDDEN_PX || rect.height <= VISUALLY_HIDDEN_PX) continue;
-
-      // Truncation is the prescribed fit for a cell too long for its column,
-      // and a truncated cell overflows its box by construction.
-      const style = getComputedStyle(el);
-      if (style.textOverflow === 'ellipsis') continue;
-
-      // The shared help button's hit area is an absolutely positioned ::after
-      // wider than the button; it declares that with this attribute.
-      if (el.closest('[data-touch-target-overflow]')) continue;
-
-      if (el.scrollWidth > el.clientWidth + TOLERANCE_PX) {
-        found.push({
-          selector: selectorFor(el),
-          scrollWidth: el.scrollWidth,
-          clientWidth: el.clientWidth,
-        });
-      }
-    }
-    return found;
-  });
-}
-
 async function gotoRoute(page: Page, route: (typeof ROUTES)[number]): Promise<void> {
   await page.goto(route.path);
   await expect(page.getByTestId('page-header-title')).toBeVisible();
@@ -145,9 +87,8 @@ test.describe('desktop clarity and density', () => {
     for (const route of ROUTES) {
       await gotoRoute(page, route);
 
-      const height = await page
-        .getByTestId('page-header')
-        .evaluate((el: HTMLElement) => Math.round(el.getBoundingClientRect().height));
+      // The ceiling includes the breadcrumb trail, so none is subtracted.
+      const height = await measureHeaderFootprint(page);
 
       measured[route.path] = height;
       expect(height, `${route.path} should render a page header`).toBeGreaterThan(0);
