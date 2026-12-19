@@ -147,11 +147,6 @@ GATES = (
     Gate("scripts/check-token-discipline.sh", ("ui/src/*",)),
 )
 
-# Gates with no file inputs to select on: check-release-notes judges tag and
-# merge-queue history, which no edited file selects, and runs in CI's
-# release-notes job.
-NOT_INPUT_DRIVEN = {"scripts/check-release-notes.py"}
-
 # stale-tests is not here: it is a precondition the make target runs first.
 SHARED_GATES = (
     SharedGate("banned-vocabulary", ("*",)),

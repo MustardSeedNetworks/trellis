@@ -119,7 +119,7 @@ Permissions follow least privilege: workflows declare `permissions: {}` (or
 `contents: read`) at the top level and grant scopes per job. `release.yml`
 deliberately runs without npm caching, because its output is published and
 attested and a restored cache entry could land inside a signed artifact; it
-opts out by passing `cache: ""` to the `setup-node` composite action. The
+opts out by passing `cache: ""` to the shared `setup-node` composite action. The
 `golangci-lint-action` step opts out too, with `skip-cache: true`: a restored
 analysis cache reported two `nolintlint` findings that were not in the tree and
 survived a re-run (seed#2511, fixed in seed#2538), and its key carries neither
@@ -130,7 +130,8 @@ are added, since a phantom finding cannot be told apart from a real one.
 ## The Node.js pin lives in one file
 
 `.nvmrc` is the single source of truth for the Node version. Every workflow that
-needs Node uses `./.github/actions/setup-node`, and that composite reads
+needs Node uses the shared `MustardSeedNetworks/.github/.github/actions/setup-node`,
+and that composite reads
 `.nvmrc` via `node-version-file` — it has **no `node-version` input**, so no
 caller can override it and no second copy of the version can exist.
 
