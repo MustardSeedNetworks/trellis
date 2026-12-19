@@ -39,7 +39,7 @@ func TestOpenLogFileCreatesOwnerOnlyFileAndRotates(t *testing.T) {
 	if string(got) != "hello\n" {
 		t.Errorf("log = %q, want %q", got, "hello\n")
 	}
-	for p, want := range map[string]os.FileMode{filepath.Dir(path): logDirPerm, path: logFilePerm} {
+	for p, want := range map[string]os.FileMode{filepath.Dir(path): 0o700, path: 0o600} {
 		info, err := os.Stat(p)
 		if err != nil {
 			t.Fatalf("stat %s: %v", p, err)

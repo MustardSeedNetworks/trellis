@@ -35,10 +35,6 @@ const (
 	recoveryDirName = "recovery"
 )
 
-// ErrAlreadyClaimed means the daemon already has its operator. Setup does not
-// replace an account; recovery does.
-var ErrAlreadyClaimed = errors.New("trellis is already set up")
-
 // Paths names the private directories the account machinery lives in.
 type Paths struct {
 	Store    string
@@ -116,26 +112,7 @@ func Claim(ctx context.Context, store *credstore.Store, username, plaintext stri
 	if err != nil {
 		return fmt.Errorf("hash the password: %w", err)
 	}
-	return store.Update(func(a *credstore.Account) error {
-		if a.PasswordHash != "" {
-			return ErrAlreadyClaimed
-		}
-		a.Username = username
-		a.PasswordHash = derived
-		return nil
-	})
-}
-
-// resetPassword is the recovery write: the new hash and the removal of every
-// second factor in one Update, so a crash cannot leave a recovered password
-// beside the old factors. The store bumps the epoch, which ends every session.
-func resetPassword(store *credstore.Store, hash string) error {
-	return store.Update(func(a *credstore.Account) error {
-		a.PasswordHash = hash
-		a.TOTPSecret = ""
-		a.Passkeys = nil
-		return nil
-	})
+	return store.Claim(username, derived)
 }
 
 // sameUsername compares in constant time so that a wrong name costs what a

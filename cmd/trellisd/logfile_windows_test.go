@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/logsetup"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
-	"gopkg.in/natefinch/lumberjack.v2"
 )
 
 func TestServiceLogFileRotatesThroughSecuredir(t *testing.T) {
@@ -25,10 +25,10 @@ func TestServiceLogFileRotatesThroughSecuredir(t *testing.T) {
 	protect(t, dir, trust)
 	path := filepath.Join(dir, "trellisd.log")
 
-	if err := createLogFileWith(path, trust); err != nil {
-		t.Fatalf("createLogFileWith: %v", err)
+	logger, err := logsetup.RotatingFile(path, logsetup.Rotation{MaxSizeMB: logMaxSizeMB, Trust: &trust})
+	if err != nil {
+		t.Fatalf("RotatingFile: %v", err)
 	}
-	logger := &lumberjack.Logger{Filename: path, MaxSize: logMaxSizeMB}
 	if _, err := logger.Write([]byte("before\n")); err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -86,8 +86,8 @@ func TestCreateLogFileRefusesWhatSecuredirRefuses(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if err := createLogFileWith(tc.path, trust); !errors.Is(err, tc.want) {
-				t.Fatalf("createLogFileWith() = %v, want %v", err, tc.want)
+			if _, err := logsetup.RotatingFile(tc.path, logsetup.Rotation{Trust: &trust}); !errors.Is(err, tc.want) {
+				t.Fatalf("RotatingFile() = %v, want %v", err, tc.want)
 			}
 		})
 	}

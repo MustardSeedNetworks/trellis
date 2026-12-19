@@ -12,13 +12,6 @@ import (
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 )
 
-// logDirPerm and logFilePerm keep the log readable only by the user who ran the
-// survey. It records which Wi-Fi networks were in range of them.
-const (
-	logDirPerm  os.FileMode = 0o700
-	logFilePerm os.FileMode = 0o600
-)
-
 // Rotation bounds for the bundled daemon's log: it runs for as long as the
 // operator leaves the app open, so an unbounded file grows until the disk
 // fills. Ten 10 MB generations, compressed, for at most a month.
@@ -55,22 +48,19 @@ func installLogger() (func() error, error) {
 	return writer.Close, nil
 }
 
-// osCreateAppend is how the log file is created at startup.
-const osCreateAppend = os.O_CREATE | os.O_WRONLY | os.O_APPEND
-
-// openLogFile creates the log file, owner-only, and returns a writer that
-// rotates it. The file is created here rather than on first write so an
-// unwritable location fails at startup, not on the first log line.
+// openLogFile creates the log file, readable only by the user who ran the
+// survey (it records which Wi-Fi networks were in range of them), and returns
+// a writer that rotates it.
 func openLogFile(path string) (*lumberjack.Logger, error) {
-	if err := createLogFile(path); err != nil {
+	trust, err := logTrust()
+	if err != nil {
 		return nil, err
 	}
-
-	return &lumberjack.Logger{
-		Filename:   path,
-		MaxSize:    logMaxSizeMB,
+	return logsetup.RotatingFile(path, logsetup.Rotation{
+		MaxSizeMB:  logMaxSizeMB,
 		MaxBackups: logMaxBackups,
-		MaxAge:     logMaxAgeDays,
+		MaxAgeDays: logMaxAgeDays,
 		Compress:   true,
-	}, nil
+		Trust:      trust,
+	})
 }

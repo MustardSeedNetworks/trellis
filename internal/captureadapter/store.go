@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
 	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 )
 
@@ -97,18 +98,5 @@ func (s Store) Selected() (e Entry, ok bool, err error) {
 // Select records e as the adapter in use, replacing the file whole so a crash
 // leaves the old choice or the new one.
 func (s Store) Select(e Entry) error {
-	dir := filepath.Dir(s.selection)
-	tmp, err := os.CreateTemp(dir, "."+SelectionFile+"-*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if _, err := tmp.WriteString(Codec{}.Format(e) + "\n"); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), s.selection)
+	return atomicfile.WriteFile(s.selection, []byte(Codec{}.Format(e)+"\n"), 0o600)
 }

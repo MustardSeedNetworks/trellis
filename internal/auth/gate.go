@@ -338,7 +338,7 @@ func (g *Gate) handleSetup(w http.ResponseWriter, r *http.Request) {
 		slog.Info("trellis set up", "username", body.Username)
 		g.guard.Reset()
 		g.issueSession(w, r, body.Username, client)
-	case errors.Is(err, ErrAlreadyClaimed):
+	case errors.Is(err, credstore.ErrClaimed):
 		writeError(w, r, errClaimed)
 	case errors.Is(err, setupcode.ErrExpired):
 		// The expired code discarded itself; the operator needs a new one.
@@ -392,6 +392,7 @@ func (g *Gate) handleLogin(w http.ResponseWriter, r *http.Request) {
 	switch err := g.guard.CheckPassword(r.Context(), client, isAccount, hash, body.Password); {
 	case err == nil:
 		g.guard.Reset()
+		authlog.Succeeded(r.Context(), slog.Default(), r, authlog.EventLogin, client, username)
 		g.issueSession(w, r, username, client)
 	case errors.Is(err, lockout.ErrBusy):
 		writeError(w, r, errRateLimited.WithRetryAfter(verifyWait))
@@ -438,12 +439,14 @@ func (g *Gate) handleRefresh(w http.ResponseWriter, r *http.Request) {
 // one) has no session key to check a token against, and it can only end a
 // session, never obtain one, so it is honoured.
 func (g *Gate) handleLogout(w http.ResponseWriter, r *http.Request) {
-	if _, err := g.Authenticate(r.Header); errors.Is(err, ErrCSRF) {
+	claims, err := g.Authenticate(r.Header)
+	if errors.Is(err, ErrCSRF) {
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, clientAddr(r), "")
 		writeError(w, r, errLogoutForged)
 		return
 	}
 	g.sessions.Logout(w, r)
+	authlog.Succeeded(r.Context(), slog.Default(), r, authlog.EventLogout, clientAddr(r), claims.Username)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -479,7 +482,7 @@ func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		return resetPassword(g.store, hash)
+		return g.store.ResetPassword(hash)
 	})
 	switch {
 	case err == nil, errors.Is(err, recovery.ErrLeftover):

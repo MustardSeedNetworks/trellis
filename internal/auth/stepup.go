@@ -85,8 +85,7 @@ func (g *Gate) handleStepUp(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		g.limiter.Reset(client)
-		slog.InfoContext(r.Context(), "password re-entered to confirm a host action",
-			"event", "auth.step_up", "username", claims.Username, "client", client)
+		authlog.Succeeded(r.Context(), slog.Default(), r, authlog.EventStepUp, client, claims.Username)
 		apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, stepUpResponse{Token: token, ExpiresAt: expires.UTC()})
 	case errors.Is(err, stepup.ErrBrowserOnly):
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonScope, client, claims.Username)
