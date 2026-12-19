@@ -58,8 +58,8 @@ func TestClaimDoesNotReplaceAnAccount(t *testing.T) {
 	if err := auth.Claim(t.Context(), store, testUsername, testPassword, password.Hash); err != nil {
 		t.Fatalf("first Claim: %v", err)
 	}
-	if err := auth.Claim(t.Context(), store, "intruder", otherPassword, password.Hash); !errors.Is(err, auth.ErrAlreadyClaimed) {
-		t.Fatalf("second Claim = %v, want ErrAlreadyClaimed", err)
+	if err := auth.Claim(t.Context(), store, "intruder", otherPassword, password.Hash); !errors.Is(err, credstore.ErrClaimed) {
+		t.Fatalf("second Claim = %v, want credstore.ErrClaimed", err)
 	}
 	account, err := store.Account()
 	if err != nil || account.Username != testUsername {

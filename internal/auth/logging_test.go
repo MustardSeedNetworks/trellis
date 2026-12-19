@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -48,5 +49,30 @@ func TestFailedLoginNeverLogsAnUnknownUsername(t *testing.T) {
 	}
 	if !strings.Contains(out, "username="+testUsername) {
 		t.Errorf("a failed login for the real account should name it:\n%s", out)
+	}
+}
+
+// Sign-in, step-up and sign-out are logged with the fleet's event names and
+// keys, so one SIEM rule reads them in every product.
+func TestAuthenticationSuccessesAreLogged(t *testing.T) {
+	_, mux := newGateMux(t)
+	logs := captureLogs(t)
+
+	_, s := login(t, mux, testUsername, testPassword)
+	if rec := post(t, mux, "/api/v1/auth/step-up", `{"password":"`+testPassword+`"}`, "10.0.0.1", s.header()); rec.Code != http.StatusOK {
+		t.Fatalf("step-up returned %d: %s", rec.Code, rec.Body)
+	}
+	logout(t, mux, s)
+
+	out := logs.String()
+	for _, event := range []string{"auth.login", "auth.step_up", "auth.logout"} {
+		found := false
+		for line := range strings.Lines(out) {
+			found = found || strings.Contains(line, "event="+event+" client_ip=10.0.0.1") &&
+				strings.Contains(line, "username="+testUsername)
+		}
+		if !found {
+			t.Errorf("no %s record from 10.0.0.1 naming the account:\n%s", event, out)
+		}
 	}
 }

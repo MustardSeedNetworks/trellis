@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	rootspassword "github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
@@ -104,8 +105,8 @@ func claimAccount(ctx context.Context, username, password string) error {
 		return err
 	}
 	if err := auth.Claim(ctx, store, username, password, rootspassword.Hash); err != nil {
-		if errors.Is(err, auth.ErrAlreadyClaimed) {
-			return fmt.Errorf("%w; to reset a forgotten password use recovery from the sign-in page", err)
+		if errors.Is(err, credstore.ErrClaimed) {
+			return fmt.Errorf("trellis is already set up; to reset a forgotten password use recovery from the sign-in page: %w", err)
 		}
 		return err
 	}
