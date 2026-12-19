@@ -148,8 +148,8 @@ jobs:
           # clone has no tags and would silently stamp "dev".
           fetch-depth: 0
 
-      - uses: ./.github/actions/setup-go
-      - uses: ./.github/actions/setup-node
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
 
       - name: Build (make build — UI, ldflags and all)
         run: make build
@@ -418,7 +418,7 @@ jobs:
 
       # package-reachability runs `go list -deps`, so it needs the go.mod
       # toolchain rather than whatever the runner image carries.
-      - uses: ./.github/actions/setup-go
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
 
       # The fleet's shared gates, one copy in .github (G-21): the vocabulary
       # policy, variants on `@layer components` classes (Tailwind compiles
@@ -508,9 +508,6 @@ jobs:
           # and the commits between them.
           fetch-depth: 0
 
-      - name: Gate self-test
-        run: python3 scripts/test-check-release-notes.py
-
       # Only judge the tree that is about to land. On a push to main the
       # release commit is already history, so failing there would wedge the
       # tag rather than prevent a bad one. A pull_request run judges a merge
@@ -518,7 +515,9 @@ jobs:
       # unsquashed commits and stay red after the release ships.
       - name: An untagged release must list every commit it would ship
         if: github.event_name == 'merge_group'
-        run: python3 scripts/check-release-notes.py --pending
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
+        with:
+          checks: release-notes
 
   # ===========================================================================
   # Security Scanning
@@ -545,7 +544,7 @@ jobs:
           # gitleaks scans history, not just the tip.
           fetch-depth: 0
 
-      - uses: ./.github/actions/setup-node
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
 
       - name: Run npm audit
         working-directory: ui
@@ -670,7 +669,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-go
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
       - name: Run govulncheck
         # Pinned, not @latest. govulncheck is a hard gate per fleet policy, and
         # an unpinned gate can change behaviour with no code change — either a
@@ -715,7 +714,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: ./.github/actions/setup-go
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
 
       - name: Run actionlint
         run: |
@@ -796,7 +795,7 @@ jobs:
           persist-credentials: false
 
       - name: Lint markdown (whole tree)
-        uses: DavidAnson/markdownlint-cli2-action@21c1be1b93ad9ed58fa840aacc3f279cde2a72ff # v24.2.0
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           # Scope passed here, not via a "globs" key in
           # .markdownlint-cli2.jsonc: cli2 UNIONS a config "globs" entry with
@@ -877,7 +876,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Go
-        uses: ./.github/actions/setup-go
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
 
       - name: Download the UI bundle
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
