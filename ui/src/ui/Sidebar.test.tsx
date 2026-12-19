@@ -6,11 +6,12 @@
  * operator's own collapse choice is remembered, and the drawer — always
  * expanded, with no collapse control — never records one.
  */
+
+import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnectionStatus';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ConnectionState } from '../hooks/useConnectionStatus';
 import { Sidebar } from './Sidebar';
 
 const STORAGE_KEY = 'trellis-sidebar-collapsed';

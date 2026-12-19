@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from '@/App';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { applyStoredTheme } from '@/hooks/useTheme';
+import { themeStore } from '@/hooks/useTheme';
 import { createQueryClient } from '@/lib/queryClient';
 import { AuthGate } from '@/ui/AuthGate';
 // Side-effect import: initialises i18next before any component renders.
@@ -15,7 +15,7 @@ import './index.css';
 
 // Before the first paint, not in an effect: AuthGate's login screen renders
 // above App, and an effect would flash the light palette on a dark desktop.
-applyStoredTheme();
+themeStore.applyStoredTheme();
 
 const queryClient = createQueryClient();
 

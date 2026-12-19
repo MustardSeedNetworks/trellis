@@ -3,18 +3,18 @@ import type {
   BreadcrumbLinkProps,
 } from '@mustardseednetworks/ui-shared/Breadcrumbs';
 import { ButtonLink } from '@mustardseednetworks/ui-shared/Button';
-import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { documentTitle } from '@mustardseednetworks/ui-shared/documentTitle';
-import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { NotFound as SharedNotFound } from '@mustardseednetworks/ui-shared/NotFound';
 import { PageHeader } from '@mustardseednetworks/ui-shared/PageHeader';
+import { PageLoader } from '@mustardseednetworks/ui-shared/PageLoader';
 import { RightDrawer } from '@mustardseednetworks/ui-shared/RightDrawer';
+import { useBuildVersion } from '@mustardseednetworks/ui-shared/useBuildVersion';
+import { useConnectionStatus } from '@mustardseednetworks/ui-shared/useConnectionStatus';
 import type { ReactNode } from 'react';
 import { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { PageErrorBoundary } from '@/components/ErrorBoundary';
-import { useBuildVersion } from '@/hooks/useBuildVersion';
-import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import { type PageConfig, usePages } from '@/pageRegistry';
 import { CommandPalette } from '@/ui/CommandPalette';
 import { DaemonUnreachable } from '@/ui/DaemonUnreachable';
@@ -43,7 +43,7 @@ export function App() {
   const build = useBuildVersion();
   const { version } = build;
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const connection = useConnectionStatus();
+  const { status: connection } = useConnectionStatus();
 
   useEffect(() => {
     setHelpPath((openPath) => (openPath === path ? openPath : null));
@@ -146,7 +146,7 @@ function PageFrame({
           operator navigates somewhere else; the header above stays up either
           way. */}
       <PageErrorBoundary key={page.path}>
-        <Suspense fallback={<PageLoading />}>{children}</Suspense>
+        <Suspense fallback={<PageLoader label={t('loading.page')} />}>{children}</Suspense>
       </PageErrorBoundary>
     </div>
   );
@@ -166,19 +166,6 @@ function renderBreadcrumbLink({ href, className, children }: BreadcrumbLinkProps
 }
 
 /**
- * Fallback shown while a lazily-loaded page's chunk is still in flight.
- */
-function PageLoading() {
-  const { t } = useTranslation('common');
-
-  return (
-    <div className="flex flex-1 items-center justify-center p-8 text-sm text-text-secondary">
-      {t('loading.page')}
-    </div>
-  );
-}
-
-/**
  * Says what it is rather than pretending: this address is not a page. It wears
  * the same header as every other page, so it reads as Trellis answering rather
  * than as a blank pane.
@@ -188,28 +175,25 @@ function NotFound() {
   const title = t('emptyState.notFoundTitle');
 
   return (
-    <div
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6"
-      data-testid="not-found"
-    >
-      <PageHeader
-        kicker={t('emptyState.notFoundKicker')}
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6">
+      <SharedNotFound
         title={title}
-        breadcrumbs={trail(title)}
-        breadcrumbsLabel={t('accessibility.breadcrumb')}
-        renderBreadcrumbLink={renderBreadcrumbLink}
+        hint={t('emptyState.notFoundBody')}
+        header={
+          <PageHeader
+            kicker={t('emptyState.notFoundKicker')}
+            title={title}
+            breadcrumbs={trail(title)}
+            breadcrumbsLabel={t('accessibility.breadcrumb')}
+            renderBreadcrumbLink={renderBreadcrumbLink}
+          />
+        }
+        action={
+          <ButtonLink variant="primary" renderLink={(link) => <Link to="/" {...link} />}>
+            {t('emptyState.notFoundHome')}
+          </ButtonLink>
+        }
       />
-      <Card>
-        <EmptyState
-          title={title}
-          hint={t('emptyState.notFoundBody')}
-          action={
-            <ButtonLink variant="primary" renderLink={(link) => <Link to="/" {...link} />}>
-              {t('emptyState.notFoundHome')}
-            </ButtonLink>
-          }
-        />
-      </Card>
     </div>
   );
 }

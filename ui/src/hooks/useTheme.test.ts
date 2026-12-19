@@ -1,19 +1,14 @@
 /**
- * The row this covers (UI-TRL-1, trellis#472) is not "a toggle is missing" —
- * the whole dark palette was already written and simply never applied, so the
- * audit's light and dark screenshots came back pixel-identical. These tests
- * assert the thing that was absent: that something puts the `dark` class on the
- * document element, and takes it off again.
- *
- * Trellis defaults to `system` where seed, stem and niac default to `dark`.
- * Their default predates the convention this row cites ("OS default, persisted
- * toggle") and it makes the acceptance vacuous: "dark tokens render" passes in a
- * light browser when the hook was going to choose dark regardless.
+ * Trellis's wiring of the shared theme store (UI-TRL-1, trellis#472): the dark
+ * palette was written and never applied, so these assert that something puts
+ * the `dark` class on the document element, under trellis's storage key, and
+ * that both readers share one store. The store's own mechanics are tested in
+ * roots.
  */
+import { setSystemColorScheme } from '@mustardseednetworks/ui-shared/test/browserStubs';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setSystemColorScheme } from '@/test/matchMedia';
-import { applyStoredTheme, useTheme } from './useTheme';
+import { themeStore, useTheme } from './useTheme';
 
 const STORAGE_KEY = 'trellis-theme';
 
@@ -38,24 +33,7 @@ describe('useTheme', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 
-  it('follows a light OS with no stored preference', () => {
-    const { result } = renderHook(() => useTheme());
-
-    expect(result.current.isDark).toBe(false);
-    expect(document.documentElement.classList.contains('dark')).toBe(false);
-  });
-
-  it('lets a stored preference override the OS', () => {
-    setSystemColorScheme('dark');
-    window.localStorage.setItem(STORAGE_KEY, 'light');
-
-    const { result } = renderHook(() => useTheme());
-
-    expect(result.current.theme).toBe('light');
-    expect(document.documentElement.classList.contains('dark')).toBe(false);
-  });
-
-  it('persists a toggle so the choice survives a reload', () => {
+  it('persists a toggle under the trellis key so the choice survives a reload', () => {
     const { result, unmount } = renderHook(() => useTheme());
 
     act(() => {
@@ -63,7 +41,6 @@ describe('useTheme', () => {
     });
 
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe('dark');
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
 
     unmount();
     document.documentElement.classList.remove('dark');
@@ -71,30 +48,6 @@ describe('useTheme', () => {
 
     expect(remounted.result.current.isDark).toBe(true);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
-  });
-
-  it('tracks a live OS change while on system', () => {
-    const { result } = renderHook(() => useTheme());
-    expect(result.current.isDark).toBe(false);
-
-    act(() => {
-      setSystemColorScheme('dark');
-    });
-
-    expect(result.current.isDark).toBe(true);
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
-  });
-
-  it('ignores a live OS change once the operator has chosen', () => {
-    window.localStorage.setItem(STORAGE_KEY, 'light');
-    const { result } = renderHook(() => useTheme());
-
-    act(() => {
-      setSystemColorScheme('dark');
-    });
-
-    expect(result.current.isDark).toBe(false);
-    expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
   it('keeps two readers on one store, so the rail toggle and Settings cannot drift', () => {
@@ -106,7 +59,6 @@ describe('useTheme', () => {
     });
 
     expect(rail.result.current.theme).toBe('dark');
-    expect(rail.result.current.isDark).toBe(true);
 
     act(() => {
       rail.result.current.toggleTheme();
@@ -117,19 +69,11 @@ describe('useTheme', () => {
   });
 });
 
-describe('applyStoredTheme', () => {
+describe('themeStore.applyStoredTheme', () => {
   it('paints the stored choice before React mounts, so the sign-in screen matches', () => {
     window.localStorage.setItem(STORAGE_KEY, 'dark');
 
-    applyStoredTheme();
-
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
-  });
-
-  it('follows the OS when the choice is system', () => {
-    setSystemColorScheme('dark');
-
-    applyStoredTheme();
+    themeStore.applyStoredTheme();
 
     expect(document.documentElement.classList.contains('dark')).toBe(true);
   });

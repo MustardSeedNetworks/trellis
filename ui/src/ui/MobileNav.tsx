@@ -1,9 +1,9 @@
+import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnectionStatus';
 import { Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { iconSizes } from '../constants/sizes';
-import type { ConnectionState } from '../hooks/useConnectionStatus';
 import { ProductMark } from './ProductMark';
 import { Sidebar } from './Sidebar';
 

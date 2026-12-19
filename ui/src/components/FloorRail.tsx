@@ -4,13 +4,13 @@ import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import type { Floor } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
-import { useTableLabels } from '@/lib/useTableLabels';
 
 /**
  * FloorRail — the storeys of a survey, and which one the walk is on.

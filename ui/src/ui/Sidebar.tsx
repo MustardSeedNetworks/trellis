@@ -17,13 +17,13 @@
 
 import { RailFooter, type RailStatus } from '@mustardseednetworks/ui-shared/RailFooter';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
+import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnectionStatus';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
 import { useAuth } from '@/ui/AuthGate';
 import msnLogo from '../assets/msn-logo.svg';
 import { iconSizes } from '../constants/sizes';
-import type { ConnectionState } from '../hooks/useConnectionStatus';
 import { useTheme } from '../hooks/useTheme';
 import { type TrellisNavItem, useNavGroups } from '../navGroups';
 import { ProductMark } from './ProductMark';

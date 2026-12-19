@@ -7,6 +7,7 @@ import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Select } from '@mustardseednetworks/ui-shared/Select';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { type FormEvent, type ReactNode, useState } from 'react';
@@ -24,7 +25,6 @@ import { surveyClient } from '@/lib/client';
 import { failureMessage } from '@/lib/failure';
 import { bytesToDataUrl } from '@/lib/format';
 import { BANDS, type Band, type PlanPoint, placedOnBand, TX_POWER } from '@/lib/placement';
-import { useTableLabels } from '@/lib/useTableLabels';
 
 interface PredictionViewProps {
   surveyId: string;

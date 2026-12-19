@@ -155,6 +155,26 @@ describe('App daemon status', () => {
     expect(within(screen.getByTestId('settings-about')).getByText('Version')).toBeInTheDocument();
   });
 
+  it('opens page help and Settings from the rail and the phone menu, and closes Settings', async () => {
+    renderAt('/live');
+
+    await userEvent.click(within(await screen.findByTestId('sidebar')).getByTestId('rail-help'));
+    expect(screen.getByTestId('page-help-drawer')).toHaveAccessibleName('Help: Live scan');
+    await userEvent.keyboard('{Escape}');
+
+    // The phone menu holds a second rail; its last-mounted controls are the menu's.
+    await userEvent.click(screen.getByTestId('mobile-menu-toggle'));
+    await userEvent.click(screen.getAllByTestId('rail-help').at(-1) as HTMLElement);
+    expect(screen.getByTestId('page-help-drawer')).toHaveAccessibleName('Help: Live scan');
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(screen.getByTestId('mobile-menu-toggle'));
+    await userEvent.click(screen.getAllByTestId('rail-settings').at(-1) as HTMLElement);
+    const drawer = screen.getByTestId('settings-drawer');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Close settings' }));
+    expect(screen.queryByTestId('settings-drawer')).not.toBeInTheDocument();
+  });
+
   it('opens page help in the shared right drawer and closes it with Escape', async () => {
     renderAt('/');
 
