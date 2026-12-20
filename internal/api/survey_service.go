@@ -16,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1/surveyv1connect"
+	"github.com/MustardSeedNetworks/trellis/internal/capture"
 )
 
 // SurveyServiceHandler implements surveyv1connect.SurveyServiceHandler by
@@ -28,6 +29,9 @@ type SurveyServiceHandler struct {
 	// client asking whether a walk is possible here.
 	captureMu  sync.RWMutex
 	capability *CaptureCapability
+	// consent reads the OS location consent on every GetCaptureCapability,
+	// since the operator grants it in Settings while Trellis runs.
+	consent func(context.Context) capture.Consent
 }
 
 var _ surveyv1connect.SurveyServiceHandler = (*SurveyServiceHandler)(nil)
@@ -55,6 +59,14 @@ func (h *SurveyServiceHandler) SetCaptureCapability(c CaptureCapability) {
 	h.captureMu.Lock()
 	defer h.captureMu.Unlock()
 	h.capability = &c
+}
+
+// SetLocationConsent sets how the location consent is read. Unset, the
+// handler reports it as not applicable.
+func (h *SurveyServiceHandler) SetLocationConsent(read func(context.Context) capture.Consent) {
+	h.captureMu.Lock()
+	defer h.captureMu.Unlock()
+	h.consent = read
 }
 
 // ImportAirMapper imports an AirMapper (.amp) archive into a new stored
@@ -117,15 +129,38 @@ func (h *SurveyServiceHandler) ImportAirMagnet(
 
 // GetCaptureCapability says whether this host can take a measurement.
 func (h *SurveyServiceHandler) GetCaptureCapability(
-	_ context.Context,
+	ctx context.Context,
 	_ *surveyv1.GetCaptureCapabilityRequest,
 ) (*surveyv1.GetCaptureCapabilityResponse, error) {
 	c := h.captureCapability()
+	h.captureMu.RLock()
+	read := h.consent
+	h.captureMu.RUnlock()
+	consent := capture.ConsentNotApplicable
+	if read != nil {
+		consent = read(ctx)
+	}
 	return &surveyv1.GetCaptureCapabilityResponse{
-		Available: c.Available,
-		Reason:    c.Reason,
-		Remedy:    c.Remedy,
+		Available:       c.Available,
+		Reason:          c.Reason,
+		Remedy:          c.Remedy,
+		LocationConsent: locationConsent(consent),
 	}, nil
+}
+
+func locationConsent(c capture.Consent) string {
+	switch c {
+	case capture.ConsentGranted:
+		return "granted"
+	case capture.ConsentDenied:
+		return "denied"
+	case capture.ConsentNotDetermined:
+		return "not_determined"
+	case capture.ConsentUnknown:
+		return "unknown"
+	default:
+		return ""
+	}
 }
 
 // captureCapability returns what the daemon reported, or what the store alone

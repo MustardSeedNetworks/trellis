@@ -40,6 +40,12 @@ var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._-]*$`)
 // process running as the operator does, so no file the operator controls can
 // turn a root write or chown against something else.
 func installForUser(ctx context.Context, stdout io.Writer, name string) error {
+	if runtime.GOOS != "darwin" {
+		// Only the macOS app keeps its data in the operator's home; the Linux
+		// service's certificate is under /var/lib/trellis (ADR-0015), which
+		// `trellisd install-ca` as root reads directly.
+		return errors.New("--for-user is for the macOS installer; on Linux run `trellisd install-ca` as root")
+	}
 	if os.Geteuid() != 0 {
 		return errors.New("--for-user is for an installer running as root; run `trellisd install-ca` as yourself instead")
 	}
@@ -185,7 +191,7 @@ func receiveDataDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, apppaths.HomeDataDir(runtime.GOOS)), nil
+	return filepath.Join(home, apppaths.HomeDataDir()), nil
 }
 
 // makePrivate sets a directory the operator owns to 0700, through the open

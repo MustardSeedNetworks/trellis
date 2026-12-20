@@ -4484,9 +4484,17 @@ type GetCaptureCapabilityResponse struct {
 	// remedy is the operator's next step when there is one — granting a
 	// permission, for instance. Empty when nothing they can do would help,
 	// which is itself worth saying rather than implying.
-	Remedy        string `protobuf:"bytes,3,opt,name=remedy,proto3" json:"remedy,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Remedy string `protobuf:"bytes,3,opt,name=remedy,proto3" json:"remedy,omitempty"`
+	// location_consent is the OS location consent a scan's network names
+	// depend on, read when this is asked rather than remembered from start:
+	// macOS asks CoreWLAN, the Windows service asks the signed-in user's scan
+	// helper, and Linux has no such consent (ADR-0015). It is "granted",
+	// "denied" (by the user or a policy), "not_determined" (never asked),
+	// "unknown" (it could not be read, such as with no helper signed in), or
+	// empty where the OS has no such consent.
+	LocationConsent string `protobuf:"bytes,4,opt,name=location_consent,json=locationConsent,proto3" json:"location_consent,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetCaptureCapabilityResponse) Reset() {
@@ -4536,6 +4544,13 @@ func (x *GetCaptureCapabilityResponse) GetReason() string {
 func (x *GetCaptureCapabilityResponse) GetRemedy() string {
 	if x != nil {
 		return x.Remedy
+	}
+	return ""
+}
+
+func (x *GetCaptureCapabilityResponse) GetLocationConsent() string {
+	if x != nil {
+		return x.LocationConsent
 	}
 	return ""
 }
@@ -5156,11 +5171,12 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\n" +
 	"last_error\x18\x04 \x01(\tR\tlastError\x12\"\n" +
 	"\finterruption\x18\x05 \x01(\tR\finterruption\"\x1d\n" +
-	"\x1bGetCaptureCapabilityRequest\"l\n" +
+	"\x1bGetCaptureCapabilityRequest\"\x97\x01\n" +
 	"\x1cGetCaptureCapabilityResponse\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x16\n" +
-	"\x06remedy\x18\x03 \x01(\tR\x06remedy\"\r\n" +
+	"\x06remedy\x18\x03 \x01(\tR\x06remedy\x12)\n" +
+	"\x10location_consent\x18\x04 \x01(\tR\x0flocationConsent\"\r\n" +
 	"\vScanRequest\"\x88\x01\n" +
 	"\fScanResponse\x12=\n" +
 	"\bnetworks\x18\x01 \x03(\v2!.trellis.survey.v1.ScannedNetworkR\bnetworks\x129\n" +

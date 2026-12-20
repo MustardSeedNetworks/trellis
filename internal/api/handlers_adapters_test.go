@@ -65,8 +65,7 @@ func startedController(t *testing.T, host captureadapter.Host) *captureadapter.C
 }
 
 func TestApproveCaptureAdapter(t *testing.T) {
-	const setcap = "sudo setcap cap_net_admin,cap_net_raw+ep /usr/bin/trellisd"
-	noRaw := &capture.CapabilityError{Mode: capture.ModeMonitor, Missing: []string{"CAP_NET_RAW"}, Command: setcap}
+	noRaw := &capture.CapabilityError{Mode: capture.ModeMonitor, Missing: []string{"CAP_NET_RAW"}}
 	tests := []struct {
 		name     string
 		host     fakeHost
@@ -81,8 +80,8 @@ func TestApproveCaptureAdapter(t *testing.T) {
 		{"refuses monitor mode off Linux", fakeHost{modes: []capture.Mode{capture.ModeScan}},
 			"wlan1", "monitor", apierr.Precondition, "Choose scan mode"},
 		{"refuses an adapter the OS cannot scan with", linuxHost(), "en1", "scan", apierr.Precondition, ""},
-		{"refuses a missing capability with the command", fakeHost{modes: linuxHost().modes, missing: noRaw},
-			"wlan1", "monitor", apierr.PermissionDenied, "`" + setcap + "`"},
+		{"refuses a missing capability and names the service", fakeHost{modes: linuxHost().modes, missing: noRaw},
+			"wlan1", "monitor", apierr.PermissionDenied, "trellisd service"},
 		{"refuses a mode Trellis does not have", linuxHost(), "wlan1", "promiscuous", apierr.InvalidInput, ""},
 		{"refuses an empty name", linuxHost(), "", "scan", apierr.InvalidInput, ""},
 	}

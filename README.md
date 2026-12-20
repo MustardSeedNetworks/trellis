@@ -47,21 +47,18 @@ React+TS UI ──Connect/gRPC + binary grids──► Go core ──shmem/Arrow
 
 ## Install
 
-Linux packages carry the daemon and a systemd **user** unit that ships
-disabled — Trellis serves the one operator who runs it, on loopback, storing
-surveys in their own data directory, so there is no system service and no
-service user ([ADR-0007](docs/adr/ADR-0007-linux-packaging-and-service-contract.md)).
+Linux packages install the system service `trellisd.service`, enabled and
+started, running as the `trellis` account with the two capabilities a Wi-Fi
+scan needs granted in the unit. Surveys live in `/var/lib/trellis`; an install
+over the old user unit copies the one operator's surveys from
+`~/.local/share/trellis` there, but not the account: claim the service with its
+setup code ([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)).
 
 ```bash
 sudo apt install ./trellis_<version>_amd64.deb     # or: sudo dnf install ./trellis-<version>-1.x86_64.rpm
-trellisd                                            # or, to have it come back after a reboot:
-systemctl --user enable --now trellisd
 ```
 
-Then open <https://127.0.0.1:8446> and [set it up](#first-run). Linux lets a
-process trigger a Wi-Fi scan only with a capability Trellis cannot grant itself;
-when it is missing, Settings > Daemon > Wi-Fi adapter shows the one command to
-run ([docs/10-WIFI-CAPTURE.md](docs/10-WIFI-CAPTURE.md)).
+Then open <https://127.0.0.1:8446> and [set it up](#first-run).
 
 ### macOS (Apple silicon only)
 
@@ -94,27 +91,25 @@ that folder yourself if you want them gone.
 ### Windows
 
 Extract `trellis-<version>-windows-amd64.zip` (or `-arm64`) and run `install.ps1`
-from an elevated PowerShell. It installs `trellisd.exe` to
-`C:\Program Files\Trellis` and registers a Windows service named `Trellis`
-that runs as its own virtual account (`NT SERVICE\Trellis`, never LocalSystem),
-keeps surveys and its log under `%ProgramData%\Trellis` (owned by Administrators,
-writable only by SYSTEM, Administrators and the service), and is **neither
-started nor set to start at boot**, the counterpart of the disabled Linux user
-unit:
+from an elevated PowerShell. It installs `trellisd.exe` and
+`trellis-scanhelper.exe` to `C:\Program Files\Trellis`, registers a Windows
+service named `Trellis` that runs as LocalSystem, starts with Windows and is
+started now, and keeps surveys and its log under `%ProgramData%\Trellis`
+(owned by Administrators, writable only by SYSTEM and Administrators)
+([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)):
 
 ```powershell
 .\install.ps1                  # install, or upgrade in place; trusts Trellis's certificate
 .\install.ps1 -SkipTrust       # the same, leaving the certificate untrusted
-trellisd service start         # then open https://127.0.0.1:8446
-trellisd service status        # also: stop, uninstall
-sc config Trellis start= auto  # optional: start with Windows
+trellisd service status        # also: start, stop, uninstall
 .\install.ps1 -Uninstall       # surveys under %ProgramData%\Trellis are kept
 ```
 
-The service serves imported surveys and reports but **cannot scan Wi-Fi**:
-Windows gates WLAN scanning on a per-user Location grant in an interactive
-session, which a service never has (#152). To survey with a live adapter, run
-`trellisd.exe` from your own session. The service runs only the
+Windows gates WLAN scanning on the signed-in user's Location consent, which a
+service never holds (#152), so the scan helper does the scanning: it starts at
+every sign-in, runs as that user, and scans for the service over a local
+socket. Turn on Settings > Privacy & security > Location and allow desktop
+apps; `GetCaptureCapability` reports whether it is on. The service runs only the
 `trellisd.exe` in `C:\Program Files\Trellis`: `trellisd service install`
 refuses any other copy, and an upgrade with `install.ps1` moves a service an
 earlier release registered elsewhere. `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`
@@ -160,7 +155,9 @@ For a headless or scripted install, stop the daemon and run
 `trellisd setup --generate-password` (prints a password once) or
 `--password-stdin`, with the same `TRELLIS_DATA_DIR` the daemon uses. The
 account is named `admin` unless you pass `--username NAME`; a username has no
-spaces and is at most 64 characters.
+spaces and is at most 64 characters. On Linux run it for the service as
+`sudo systemctl stop trellisd && sudo trellisd setup --generate-password`; it
+writes as the `trellis` account.
 
 Forgot the password? On the sign-in page choose "Forgot your password?". It
 names a file to create on the host (`recovery/recover` under the data
@@ -185,9 +182,8 @@ terminal:
 | Step | Why it stays a command |
 | --- | --- |
 | Installing the package (`sudo apt`/`dnf install`, the macOS `.pkg`, `install.ps1` from an elevated PowerShell) | Installing software is the operating system's privileged step, and Trellis is not running yet. The macOS package can also be double-clicked. |
-| Starting Trellis (`trellisd`, `systemctl --user enable --now trellisd`, `open -a Trellis`, `trellisd service start`) | A daemon that is not running cannot offer a button. None of these needs `sudo`. Login Items on macOS and `sc config Trellis start= auto` on Windows are optional, one-time choices. |
+| Starting Trellis on macOS (`open -a Trellis`) | The app holds the Location consent, so it runs in your session; Login Items is an optional, one-time choice. The Linux and Windows installers start the service themselves. |
 | Reading the setup code, and creating the recovery file | These are the security boundary: they prove you control the computer Trellis runs on. The setup and recovery pages show the exact command for each operating system. |
-| Granting the Linux scan capability (`sudo setcap ... trellisd`) | Trellis runs as you, so it cannot raise its own privileges. Packages do not grant the capability at install ([ADR-0007](docs/adr/ADR-0007-linux-packaging-and-service-contract.md)). When an adapter needs it, Settings shows the exact command, and Trellis restarts from Settings afterwards. |
 | `trellisd install-ca` | Only for command-line clients such as curl on the Trellis computer, which read the system store. Browsers use the Trust this certificate download. |
 | `trellisd setup ...` | Only for headless or scripted installs. The setup page is the normal path. |
 | Uninstalling (`sudo .../uninstall.sh` on macOS, `install.ps1 -Uninstall` on Windows, the package manager on Linux) | A running Trellis cannot remove its own files, and removing the certificate trust the installer added needs administrator rights. |

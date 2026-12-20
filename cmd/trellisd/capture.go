@@ -11,6 +11,7 @@ import (
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
+	"github.com/MustardSeedNetworks/trellis/internal/scanhelper"
 )
 
 // reportCaptureReadiness asks the OS for capture permission and then performs
@@ -50,6 +51,9 @@ func reportCaptureReadiness(ctx context.Context, scanner survey.Scanner, h *api.
 			Reason: err.Error(),
 			Remedy: capture.PermissionRemedy,
 		})
+	case errors.Is(err, scanhelper.ErrNoHelper):
+		slog.Warn("no scan helper connected; the service scans once a user signs in", "error", err)
+		h.SetCaptureCapability(api.CaptureCapability{Reason: err.Error(), Remedy: scanhelper.Remedy})
 	case err != nil:
 		slog.Error("capture scan failed", "error", err)
 		h.SetCaptureCapability(api.CaptureCapability{Reason: err.Error()})

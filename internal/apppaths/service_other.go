@@ -4,8 +4,8 @@
 
 package apppaths
 
-// underService is always false off Windows: Linux runs a systemd user unit that
-// logs to the journal, and macOS runs the app bundle.
-func underService() bool { return false }
+// UnderService is always false off Windows: the Linux service logs to the
+// journal, and macOS runs the app bundle.
+func UnderService() bool { return false }
 
 func serviceLogFile() (string, error) { return "", nil }

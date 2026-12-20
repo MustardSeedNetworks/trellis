@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -154,7 +155,9 @@ func run(parent context.Context) error {
 	}
 	slog.Info("loaded surveys", "count", len(manager.ListSurveys()), "data_dir", dataDir)
 
-	// Capture is linked in rather than run as a helper process (ADR-0006).
+	// Capture is linked in rather than run as a helper process (ADR-0006),
+	// except in the Windows service, which scans through the signed-in
+	// user's scan helper (ADR-0015).
 	// The adapter it reads is the operator's choice and changes without a
 	// restart (ADR-0014): each choice swaps the survey engine's backend and
 	// checks the new radio, saying once what this host can measure and again
@@ -165,11 +168,25 @@ func run(parent context.Context) error {
 	surveyHandler := api.NewSurveyServiceHandler(manager)
 	readiness := &captureReadiness{ctx: ctx, radio: manager, handler: surveyHandler}
 	defer readiness.stop()
-	adapters := captureadapter.NewController(captureadapter.Open(dataDir), captureHost(),
+	// A helper that connects reinstalls the adapter, so its readiness scan
+	// runs again with someone to scan as. One that connects before the
+	// controller exists is seen by the controller's first Start.
+	var started atomic.Pointer[captureadapter.Controller]
+	host, consent, err := captureBackend(ctx, func() {
+		if c := started.Load(); c != nil {
+			c.Start()
+		}
+	})
+	if err != nil {
+		return err
+	}
+	surveyHandler.SetLocationConsent(consent)
+	adapters := captureadapter.NewController(captureadapter.Open(dataDir), host,
 		func(scanner survey.Scanner, err error) {
 			manager.SetScanner(scanner)
 			readiness.use(err)
 		})
+	started.Store(adapters)
 	adapters.Start()
 
 	// Every RPC is authenticated and CSRF-checked, loopback included: there

@@ -23,8 +23,9 @@ import (
 // form macOS expects under Application Support and Logs.
 const appName = "Trellis"
 
-// DataDir returns the default location for the survey store: a per-user,
-// absolute path in the platform's conventional place for application data.
+// DataDir returns the default location for the survey store, as an absolute
+// path: the app's per-user folder on macOS, %AppData%\Trellis on Windows (the
+// service sets its own), and the service's state directory on Linux.
 //
 // TRELLIS_DATA_DIR overrides it. Nothing here reads the working directory —
 // see the package comment for why that is not an option.
@@ -35,7 +36,7 @@ func DataDir() (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("resolve home directory: %w", err)
 		}
-		return filepath.Join(home, HomeDataDir("darwin")), nil
+		return filepath.Join(home, HomeDataDir()), nil
 
 	case "windows":
 		// %AppData%. os.UserConfigDir is the only Go API that reads the
@@ -47,28 +48,22 @@ func DataDir() (string, error) {
 		return filepath.Join(dir, appName), nil
 
 	default:
-		// XDG base directories: surveys are data, not configuration, so this
-		// is $XDG_DATA_HOME rather than $XDG_CONFIG_HOME.
-		if dir := os.Getenv("XDG_DATA_HOME"); dir != "" {
-			return filepath.Join(dir, "trellis"), nil
-		}
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("resolve home directory: %w", err)
-		}
-		return filepath.Join(home, HomeDataDir(runtime.GOOS)), nil
+		// The system service's state directory (ADR-0015). It is the default
+		// rather than only the unit's environment, so `trellisd setup` run by
+		// an administrator opens the store the service does.
+		return ServiceDataDir, nil
 	}
 }
 
-// HomeDataDir is the default data directory relative to a user's home on
-// macOS and on Linux without XDG_DATA_HOME: what DataDir resolves to for that
-// user. An installer running as root uses it to place a file for the console
-// user without reading root's own home.
-func HomeDataDir(goos string) string {
-	if goos == "darwin" {
-		return filepath.Join("Library", "Application Support", appName)
-	}
-	return filepath.Join(".local", "share", "trellis")
+// ServiceDataDir is where trellisd.service keeps its data on Linux, owned by
+// the trellis account.
+const ServiceDataDir = "/var/lib/trellis"
+
+// HomeDataDir is the macOS default data directory relative to a user's home:
+// what DataDir resolves to for that user. An installer running as root uses
+// it to place a file for the console user without reading root's own home.
+func HomeDataDir() string {
+	return filepath.Join("Library", "Application Support", appName)
 }
 
 // LogFile returns the file trellisd should write its log to, or "" when writing
@@ -79,7 +74,7 @@ func HomeDataDir(goos string) string {
 // silent — including the warning that says a survey will record no network
 // names. ~/Library/Logs is where the Console app looks.
 func LogFile() (string, error) {
-	if underService() {
+	if UnderService() {
 		return serviceLogFile()
 	}
 

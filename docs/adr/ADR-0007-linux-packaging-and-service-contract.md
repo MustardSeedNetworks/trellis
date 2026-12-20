@@ -1,6 +1,6 @@
 # ADR-0007 — Linux packages install a user-session daemon, not a system service
 
-Status: Accepted · Date: 2026-09-05 · Answers [#39](https://github.com/MustardSeedNetworks/trellis/issues/39)
+Status: Superseded by [ADR-0015](ADR-0015-fleet-service-model.md) · Date: 2026-09-05 · Answers [#39](https://github.com/MustardSeedNetworks/trellis/issues/39)
 and the packaging half of [#160](https://github.com/MustardSeedNetworks/trellis/issues/160)
 
 ## Context

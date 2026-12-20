@@ -17,8 +17,8 @@
 #
 # Mirrors seed/stem/niac's release.yml shape so all four projects converge
 # on the same release tooling. Unlike stem, there is no native C dataplane
-# to build. The .deb/.rpm carry a systemd user unit and no system service
-# (ADR-0007, see .goreleaser.yml).
+# to build. The .deb/.rpm carry the system trellisd.service (ADR-0015, see
+# .goreleaser.yml).
 #
 # macOS .pkg:
 #   pkgbuild and codesign exist only on macOS, so macos-pkg builds the

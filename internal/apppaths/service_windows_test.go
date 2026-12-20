@@ -28,7 +28,7 @@ func TestServiceLogFile(t *testing.T) {
 func TestUnderServiceIsFalseInATest(t *testing.T) {
 	t.Parallel()
 
-	if underService() {
-		t.Fatal("underService() = true in a test process")
+	if UnderService() {
+		t.Fatal("UnderService() = true in a test process")
 	}
 }

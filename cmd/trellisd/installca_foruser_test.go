@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -232,9 +233,13 @@ func TestInstallForUserNeedsRoot(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("running as root")
 	}
+	want := "as yourself"
+	if runtime.GOOS != "darwin" {
+		want = "macOS installer"
+	}
 	err := installForUser(t.Context(), &bytes.Buffer{}, "nobody")
-	if err == nil || !strings.Contains(err.Error(), "as yourself") {
-		t.Errorf("err = %v, want the run-it-as-yourself next step", err)
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v, want it to say %q", err, want)
 	}
 }
 

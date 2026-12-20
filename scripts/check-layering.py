@@ -38,6 +38,10 @@ LAYERS: dict[str, tuple[str, ...]] = {
     # backends from capture and hands them to the survey engine.
     "internal/captureadapter": ("core", "internal/capture"),
     "internal/throughput": ("core",),
+    # scanhelper carries scans between the Windows service and the user's
+    # helper; datamigrate moves the old user unit's surveys (ADR-0015).
+    "internal/scanhelper": ("core/wifi", "internal/capture"),
+    "internal/datamigrate": (),
     "internal/apppaths": (),
     # rpcerr shapes failed RPCs and imports nothing in the module. The API
     # and the auth gate return errors it shapes, and their tests serve through it.

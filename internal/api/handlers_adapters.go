@@ -122,15 +122,15 @@ func adapterMessages(adapters []captureadapter.AdapterState) []*daemonv1.Capture
 	return out
 }
 
-// adapterFailure is the next step for a choice the daemon refused: the exact
-// command when the process lacks a capability, the file and its fix when the
+// adapterFailure is the next step for a choice the daemon refused: the service
+// when the process lacks a capability, the file and its fix when the
 // approvals cannot be trusted.
 func (h *DaemonServiceHandler) adapterFailure(err error) error {
 	if capErr, ok := errors.AsType[*capture.CapabilityError](err); ok {
 		return apierr.Wrap(err, apierr.PermissionDenied,
 			fmt.Sprintf("Trellis does not have the Linux capabilities %s mode needs (%s).",
 				capErr.Mode, strings.Join(capErr.Missing, ", ")),
-			fmt.Sprintf("Run `%s` on this host, restart Trellis, then choose the adapter again.", capErr.Command))
+			capture.CapabilityRemedy)
 	}
 	if unsupported, ok := errors.AsType[*captureadapter.UnsupportedError](err); ok {
 		// Every platform scans, so a mode with no reason is monitor.

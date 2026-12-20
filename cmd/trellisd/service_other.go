@@ -9,13 +9,14 @@ import (
 	"io"
 )
 
-// serviceCommand refuses on every platform but Windows. Linux has a systemd
-// user unit and macOS an app bundle (ADR-0007); neither is managed from here.
+// serviceCommand refuses on every platform but Windows. Linux's service is
+// trellisd.service, which the package manages, and macOS runs the app bundle
+// (ADR-0015).
 func serviceCommand(args []string, _, stderr io.Writer) int {
 	if _, err := parseServiceAction(args); err != nil {
 		_, _ = fmt.Fprintf(stderr, "trellisd service: %v\n", err)
 		return exitUsage
 	}
-	_, _ = fmt.Fprintln(stderr, "trellisd service: only available on Windows; on Linux use systemctl --user, on macOS open the app")
+	_, _ = fmt.Fprintln(stderr, "trellisd service: only available on Windows; on Linux the package runs trellisd.service, on macOS open the app")
 	return exitUsage
 }

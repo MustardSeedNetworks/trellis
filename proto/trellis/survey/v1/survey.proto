@@ -817,6 +817,15 @@ message GetCaptureCapabilityResponse {
   // permission, for instance. Empty when nothing they can do would help,
   // which is itself worth saying rather than implying.
   string remedy = 3;
+
+  // location_consent is the OS location consent a scan's network names
+  // depend on, read when this is asked rather than remembered from start:
+  // macOS asks CoreWLAN, the Windows service asks the signed-in user's scan
+  // helper, and Linux has no such consent (ADR-0015). It is "granted",
+  // "denied" (by the user or a policy), "not_determined" (never asked),
+  // "unknown" (it could not be read, such as with no helper signed in), or
+  // empty where the OS has no such consent.
+  string location_consent = 4;
 }
 
 message ScanRequest {}

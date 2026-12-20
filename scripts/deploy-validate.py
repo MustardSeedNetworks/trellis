@@ -12,7 +12,7 @@ turns verification off. The generated certificate names loopback and the
 host's own name, so a remote check uses that name, not an IP address.
 
 Usage:
-  scripts/deploy-validate.py --expect v0.12.44 --cafile ~/.local/share/trellis/certs/server.crt
+  scripts/deploy-validate.py --expect v0.12.44 --cafile /var/lib/trellis/certs/server.crt
   scripts/deploy-validate.py --expect 0.12.44 --url https://<hostname>:8446 --cafile server.crt
 """
 

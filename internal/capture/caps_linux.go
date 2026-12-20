@@ -5,8 +5,6 @@
 package capture
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -35,9 +33,8 @@ func capabilitiesFor(mode Mode) []capability {
 }
 
 // RequireCapabilities refuses a mode this process cannot read an adapter in,
-// with a [CapabilityError] naming the command that grants it. trellisd runs as
-// the operator and cannot grant itself a capability, so the answer is always a
-// command for them to run.
+// with a [CapabilityError]. trellisd.service holds both capabilities from its
+// unit (ADR-0015), so this refuses only a trellisd started another way.
 func RequireCapabilities(mode Mode) error {
 	effective, err := effectiveCapabilities()
 	if err != nil {
@@ -52,7 +49,7 @@ func RequireCapabilities(mode Mode) error {
 	if len(missing) == 0 {
 		return nil
 	}
-	return &CapabilityError{Mode: mode, Missing: missing, Command: CapabilityCommand(mode)}
+	return &CapabilityError{Mode: mode, Missing: missing}
 }
 
 // effectiveCapabilities is this process's effective set; every capability it
@@ -64,25 +61,4 @@ func effectiveCapabilities() (uint32, error) {
 		return 0, err
 	}
 	return data[0].Effective, nil
-}
-
-// CapabilityCommand is the line that lets this executable read an adapter in
-// mode. setcap refuses a symbolic link, so it names the file the link reaches.
-func CapabilityCommand(mode Mode) string {
-	names := make([]string, 0, 2)
-	for _, c := range capabilitiesFor(mode) {
-		names = append(names, c.name)
-	}
-	return "sudo setcap " + strings.Join(names, ",") + "+ep " + executablePath()
-}
-
-func executablePath() string {
-	exe, err := os.Executable()
-	if err != nil {
-		return os.Args[0]
-	}
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		return resolved
-	}
-	return exe
 }

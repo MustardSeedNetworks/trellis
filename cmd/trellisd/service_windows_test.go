@@ -32,8 +32,9 @@ func TestTrellisServiceInstallDir(t *testing.T) {
 	if want := filepath.Join(programFiles, "Trellis"); !strings.EqualFold(service.InstallDir, want) {
 		t.Errorf("InstallDir = %q, want %q", service.InstallDir, want)
 	}
-	if service.Account != serviceAccount || service.StartType != winservice.StartManual {
-		t.Errorf("account/start = %q/%v, want %q/manual", service.Account, service.StartType, serviceAccount)
+	// LocalSystem (an empty account) and automatic start (ADR-0015).
+	if service.Account != "" || service.StartType != winservice.StartAutomatic {
+		t.Errorf("account/start = %q/%v, want LocalSystem/automatic", service.Account, service.StartType)
 	}
 	if got := strings.Join(service.Args, " "); got != "service run" {
 		t.Errorf("Args = %q, want %q", got, "service run")
