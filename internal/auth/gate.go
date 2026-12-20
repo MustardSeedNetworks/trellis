@@ -208,6 +208,24 @@ func (g *Gate) Authenticate(h http.Header) (session.Claims, error) {
 	return claims, nil
 }
 
+// RequireSession serves next only to a request carrying a live session. It is
+// for safe-method routes: it does not check a CSRF token, which a GET neither
+// changes state with nor needs to send.
+func (g *Gate) RequireSession(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		access, ok := g.sessions.AccessToken(r)
+		if !ok {
+			writeError(w, r, errSessionEnded)
+			return
+		}
+		if _, err := g.sessions.Authenticate(access); err != nil {
+			writeError(w, r, errSessionEnded)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // sessionResponse is what /api/v1/auth/session answers. How to read the setup
 // code or ask for a recovery token is the business of the setup and recovery
 // status routes.

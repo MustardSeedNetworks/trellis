@@ -21,6 +21,7 @@ import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnecti
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
+import { loadSiblings } from '@/lib/fleet';
 import { safeGetItem, safeSetItem } from '@/lib/storage';
 import { useAuth } from '@/ui/AuthGate';
 import msnLogo from '../assets/msn-logo.svg';
@@ -163,6 +164,7 @@ export function Sidebar({
         collapsed={collapsed}
         variant={variant}
         status={status}
+        apps={{ label: t('rail.apps'), load: loadSiblings }}
         help={{ label: t('rail.help'), onClick: onOpenHelp }}
         settings={{ label: t('settings.title'), onClick: onOpenSettings }}
         theme={{

@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
+	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1/surveyv1connect"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
@@ -33,6 +34,9 @@ type muxDeps struct {
 	// certPath is the served certificate's file, for the Trust this
 	// certificate download.
 	certPath string
+	// siblings finds the other Mustard Seed apps on this host, for the rail's
+	// app switcher. Served behind a session, unlike the routes around it.
+	siblings *fleet.Directory
 }
 
 // newMux builds the daemon's routing, including the auth interceptor the
@@ -60,6 +64,7 @@ func newMux(deps muxDeps) *http.ServeMux {
 	mux.Handle(buildinfo.Path, buildinfo.Handler(version.Build, func() map[string]string {
 		return map[string]string{"tlsFingerprint": deps.tlsFingerprint, buildinfo.StartedAtKey: deps.startedAt}
 	}))
+	mux.Handle("GET "+fleet.SiblingsPath, deps.gate.RequireSession(deps.siblings.Handler()))
 	mux.Handle("GET "+certificatePath, certificateHandler(deps.certPath))
 	mux.Handle("/", deps.ui)
 
