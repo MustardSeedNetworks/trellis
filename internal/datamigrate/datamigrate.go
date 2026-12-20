@@ -42,8 +42,9 @@ var ErrTargetInUse = errors.New("the target already holds data")
 var ErrInUse = errors.New("a running trellisd holds this store; stop it first")
 
 // Candidates lists the legacy stores in the homes of the people passwd names:
-// accounts at or above UID 1000, nobody excepted. Root cannot read another
-// user's XDG_DATA_HOME, so only the default location is looked at.
+// accounts at or above UID 1000, nobody excepted. An empty directory holds no
+// store and is not one. Root cannot read another user's XDG_DATA_HOME, so only
+// the default location is looked at.
 func Candidates(passwd io.Reader) ([]string, error) {
 	var found []string
 	scanner := bufio.NewScanner(passwd)
@@ -57,7 +58,10 @@ func Candidates(passwd io.Reader) ([]string, error) {
 			continue
 		}
 		dir := filepath.Join(fields[5], LegacyDir)
-		if info, err := os.Lstat(dir); err == nil && info.IsDir() {
+		if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+			continue
+		}
+		if empty, err := Empty(dir); err == nil && !empty {
 			found = append(found, dir)
 		}
 	}

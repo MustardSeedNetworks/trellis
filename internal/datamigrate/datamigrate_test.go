@@ -37,6 +37,10 @@ func TestCandidates(t *testing.T) {
 		return home
 	}
 	alice, bob, svc, nobody := withStore("alice"), withStore("bob"), withStore("svc"), withStore("nobody")
+	for _, home := range []string{alice, bob, svc, nobody} {
+		write(t, filepath.Join(home, datamigrate.LegacyDir, "surveys.db"), "x", 0o600)
+	}
+	empty := withStore("empty")
 	carol := filepath.Join(homes, "carol") // no store
 	linked := filepath.Join(homes, "linked")
 	if err := os.MkdirAll(filepath.Join(linked, ".local", "share"), 0o700); err != nil {
@@ -56,6 +60,7 @@ func TestCandidates(t *testing.T) {
 		"nobody:x:65534:65534::" + nobody + ":/usr/sbin/nologin",
 		"broken line",
 		"rel:x:1004:1004::relative/home:/bin/bash",
+		"empty:x:1005:1005::" + empty + ":/bin/bash",
 	}, "\n")
 
 	got, err := datamigrate.Candidates(strings.NewReader(passwd))

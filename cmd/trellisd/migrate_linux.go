@@ -89,6 +89,13 @@ func migrateData(from string, out io.Writer) error {
 		}
 	}
 
+	if empty, err := datamigrate.Empty(from); err != nil {
+		return err
+	} else if empty {
+		_, _ = fmt.Fprintf(out, "%s holds nothing to migrate.\n", from)
+		return nil
+	}
+
 	account, err := user.Lookup(serviceUser)
 	if err != nil {
 		return err

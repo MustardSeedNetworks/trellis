@@ -7,7 +7,7 @@ if [ "$1" = purge ]; then
     if getent passwd trellis >/dev/null; then userdel trellis; fi
     if getent group trellis >/dev/null; then groupdel trellis; fi
 elif [ "$1" = remove ] || [ "$1" = 0 ]; then
-    echo "Trellis removed. Surveys in /var/lib/trellis were kept."
+    echo "Trellis removed. Surveys in /var/lib/trellis are kept unless the package is purged."
 fi
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
