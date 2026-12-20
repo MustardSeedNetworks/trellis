@@ -18,6 +18,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/roots/pkg/fleet"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/reexec"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
@@ -259,15 +260,8 @@ func run(parent context.Context) error {
 		IdleTimeout:       idleTimeout,
 	}
 
-	serveErr := make(chan error, 1)
-	go func() {
-		slog.Info("trellisd listening", "addr", boundAddr, "scheme", "https", "claimed", claimed)
-		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			serveErr <- err
-			return
-		}
-		serveErr <- nil
-	}()
+	slog.Info("trellisd listening", "addr", boundAddr, "scheme", "https", "claimed", claimed)
+	serving := httpserver.Start(srv, ln)
 
 	// After Serve has the listener, so the page the browser asks for is served.
 	// Not after a restart: the operator's page is open and waiting for it.
@@ -285,18 +279,14 @@ func run(parent context.Context) error {
 		slog.Info("shutting down trellisd", "restart", restarting)
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownGracePeriod)
 		defer cancel()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
-			if !restarting {
+		if err := serving.Drain(shutdownCtx); err != nil {
+			if !restarting || !errors.Is(err, context.DeadlineExceeded) {
 				return stoppedError{err}
 			}
-			// A walk's stream outlived the grace period. The operator was
-			// told every session ends, so close it rather than turn a
-			// restart into a failed exit.
-			slog.Warn("closing connections still open after the restart grace period", "error", err)
-			_ = srv.Close()
-		}
-		if err := <-serveErr; err != nil {
-			return stoppedError{err}
+			// A walk's stream outlived the grace period and Drain closed it.
+			// The operator was told every session ends, so that is not a
+			// failed exit.
+			slog.Warn("closed connections still open after the restart grace period", "error", err)
 		}
 		if restarting {
 			if err := os.Setenv(envRestarted, "1"); err != nil {
@@ -305,7 +295,7 @@ func run(parent context.Context) error {
 			return reexec.ErrRestart
 		}
 		return nil
-	case err := <-serveErr:
+	case err := <-serving.Err():
 		if err != nil {
 			return stoppedError{err}
 		}
