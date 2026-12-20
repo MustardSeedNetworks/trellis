@@ -169,7 +169,7 @@ Assert-That (-not [string]::IsNullOrEmpty($SetupCode)) "an administrator can rea
 # Claim it through the setup page, as the operator does. The password is
 # generated here; this service is torn down at the end of the job.
 $Password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(18))
-$Body = @{ code = $SetupCode; username = "ci-operator"; password = $Password } | ConvertTo-Json
+$Body = @{ code = $SetupCode; username = "ci-operator"; password = $Password; updates = "off" } | ConvertTo-Json
 $Claim = Invoke-WebRequest -Uri "$Url/api/v1/setup/complete" -Method Post -Body $Body -ContentType "application/json" -SkipCertificateCheck -SkipHttpErrorCheck
 Assert-That ($Claim.StatusCode -eq 200) "setup with the code claims the service (got $($Claim.StatusCode): $($Claim.Content))"
 
