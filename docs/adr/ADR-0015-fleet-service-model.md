@@ -29,7 +29,10 @@ and the service ran as `NT SERVICE\Trellis`.
 1. **A system unit, `/usr/lib/systemd/system/trellisd.service`, runs trellisd
    as the `trellis` system account**, which the package creates. The
    postinstall enables and starts it; an upgrade restarts it. The old user
-   unit is deleted, with no compatibility path (pre-1.0).
+   unit is deleted, with no compatibility path (pre-1.0). The package is
+   named `trellisd`, after its binary and unit: Fedora ships an unrelated
+   `trellis` package (FPGA tools), and sharing its name made `rpm -e` treat
+   a removal of ours as an upgrade and leave the service running.
 2. **The capabilities are in the unit, never on the file.**
    `AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW`, with the bounding set the
    same two. `CAP_NET_ADMIN` triggers scans and drives monitor interfaces;

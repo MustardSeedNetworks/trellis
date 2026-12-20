@@ -11,7 +11,7 @@ trellis-{version}-linux-amd64.tar.gz
 trellis-{version}-linux-arm64.tar.gz
 trellis-{version}-windows-amd64.zip
 trellis-{version}-windows-arm64.zip
-trellis_{version}_amd64.deb
-trellis_{version}_arm64.deb
-trellis-{version}-1.x86_64.rpm
-trellis-{version}-1.aarch64.rpm
+trellisd_{version}_amd64.deb
+trellisd_{version}_arm64.deb
+trellisd-{version}-1.x86_64.rpm
+trellisd-{version}-1.aarch64.rpm
