@@ -170,7 +170,7 @@ checksum:
 nfpms:
   - id: linux-packages
     ids: [trellis-linux-amd64, trellis-linux-arm64]
-    package_name: trellis
+    package_name: trellisd
     vendor: Mustard Seed Networks
     homepage: https://github.com/MustardSeedNetworks/trellis
     maintainer: Kris Armstrong <kris.armstrong@icloud.com>
@@ -188,12 +188,12 @@ nfpms:
       - rpm
     file_name_template: >-
       {{- if eq .ConventionalExtension ".deb" -}}
-        trellis_{{ .Version }}_{{ .Arch }}
+        trellisd_{{ .Version }}_{{ .Arch }}
       {{- else if eq .ConventionalExtension ".rpm" -}}
         {{- $rpmarch := .Arch -}}
         {{- if eq .Arch "amd64" }}{{ $rpmarch = "x86_64" }}{{ end -}}
         {{- if eq .Arch "arm64" }}{{ $rpmarch = "aarch64" }}{{ end -}}
-        trellis-{{ .Version }}-1.{{ $rpmarch }}
+        trellisd-{{ .Version }}-1.{{ $rpmarch }}
       {{- end -}}
     dependencies:
       - systemd

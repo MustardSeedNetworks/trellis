@@ -55,7 +55,7 @@ over the old user unit copies the one operator's surveys from
 setup code ([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)).
 
 ```bash
-sudo apt install ./trellis_<version>_amd64.deb     # or: sudo dnf install ./trellis-<version>-1.x86_64.rpm
+sudo apt install ./trellisd_<version>_amd64.deb    # or: sudo dnf install ./trellisd-<version>-1.x86_64.rpm
 ```
 
 Then open <https://127.0.0.1:8446> and [set it up](#first-run).
