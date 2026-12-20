@@ -28,7 +28,14 @@ concurrency:
   # this group, and a workflow_dispatch on main must not cancel another.
   # Superseded PR runs are still waste and still get cancelled.
   group: ${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  #
+  # On a PR only a push (`synchronize`) cancels, because only a push makes the
+  # running commit stale. `opened` and `reopened` carry the same commit: the
+  # full-ci close/reopen started a reopened run in the same second as the
+  # delayed opened run, one cancelled the other, and the cancelled
+  # `CI Complete` on the head commit kept the PR out of the merge queue until
+  # someone reran it (support plan G-60). Those runs now queue and both finish.
+  cancel-in-progress: ${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize') || (github.event_name != 'pull_request' && github.ref != 'refs/heads/main') }}
 
 permissions:
   contents: read
@@ -890,7 +897,11 @@ jobs:
       - name: Lint install.ps1
         shell: pwsh
         run: |
-          Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Repository PSGallery -Scope CurrentUser -Force
+          # The windows-latest image ships PSScriptAnalyzer. Installing it from
+          # PSGallery on every run made the gate depend on the gallery being
+          # reachable, and seed's merge queue ejected #4243 when it was not.
+          Import-Module PSScriptAnalyzer -MinimumVersion 1.24.0
+          Write-Host "PSScriptAnalyzer $((Get-Module PSScriptAnalyzer).Version)"
           # Write-Host is the installer's console output; it is a script an
           # operator reads, not a pipeline component.
           $findings = foreach ($script in "deploy/windows/install.ps1", "scripts/test-windows-install.ps1") {
