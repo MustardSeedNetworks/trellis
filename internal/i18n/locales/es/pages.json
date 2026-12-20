@@ -215,7 +215,13 @@
     "submit": "Crear cuenta",
     "submitting": "Creando cuenta…",
     "subtitle": "Trellis aún no tiene cuenta. Lee el código de configuración en el equipo donde se ejecuta y escríbelo abajo. Trellis también escribió la ruta del archivo en su registro.",
-    "title": "Configurar Trellis"
+    "title": "Configurar Trellis",
+    "updates": "Actualizaciones",
+    "updatesHint": "Puede cambiarlo más tarde en Configuración.",
+    "updatesOn": "Activadas",
+    "updatesOnHint": "Trellis busca nuevas versiones y las muestra aquí.",
+    "updatesOff": "Desactivadas",
+    "updatesOffHint": "Trellis nunca se conecta a internet para comprobarlo. Elija esta opción para un sitio aislado."
   },
   "signOutFailed": {
     "dismiss": "Descartar",

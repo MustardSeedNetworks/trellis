@@ -1,7 +1,12 @@
-import type { SetupStatus } from '@mustardseednetworks/auth-ui/firstrun';
+import {
+  isUpdatesChoice,
+  type SetupStatus,
+  type UpdatesChoice,
+} from '@mustardseednetworks/auth-ui/firstrun';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { RadioGroup } from '@mustardseednetworks/ui-shared/RadioGroup';
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
@@ -14,7 +19,8 @@ import { useLocalFailure } from './authFailure';
  * First run. An unclaimed daemon wrote a one-time setup code to a private file
  * on its host and logged where; this form reads the setup status for the
  * command that prints it and when it expires, takes the code and the
- * operator's chosen name and password, and signs the browser in. Reading the
+ * operator's chosen name and password and whether Trellis looks for updates,
+ * and signs the browser in. Reading the
  * file is the proof that whoever claims the daemon controls its host.
  */
 export function SetupPage({ onAuthenticated }: { onAuthenticated: (username: string) => void }) {
@@ -26,6 +32,9 @@ export function SetupPage({ onAuthenticated }: { onAuthenticated: (username: str
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  // Unset until the status names the default, so the choice is never sent
+  // for the operator without being shown.
+  const [updates, setUpdates] = useState<UpdatesChoice | ''>('');
   const [failure, setFailure] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<SetupStatus | null>(null);
@@ -38,6 +47,7 @@ export function SetupPage({ onAuthenticated }: { onAuthenticated: (username: str
         setStatusFailure(null);
         // The suggested name fills an untouched field; a typed one is kept.
         setUsername((typed) => typed || (next.defaultUsername ?? ''));
+        setUpdates((chosen) => chosen || (next.defaultUpdates ?? ''));
       },
       (error: unknown) => setStatusFailure(error),
     );
@@ -46,7 +56,7 @@ export function SetupPage({ onAuthenticated }: { onAuthenticated: (username: str
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!code || !username || !password) {
+    if (!code || !username || !password || !updates) {
       setFailure(localFailure('empty'));
       return;
     }
@@ -57,7 +67,7 @@ export function SetupPage({ onAuthenticated }: { onAuthenticated: (username: str
     setSubmitting(true);
     setFailure(null);
     try {
-      onAuthenticated((await setup({ code, username, password })) || username);
+      onAuthenticated((await setup({ code, username, password, updates })) || username);
     } catch (error) {
       setFailure(error);
       // An expired code was replaced in the same file; the old one is useless,
@@ -142,6 +152,30 @@ export function SetupPage({ onAuthenticated }: { onAuthenticated: (username: str
             />
           )}
         </FormField>
+        <RadioGroup
+          label={t('setup.updates')}
+          hint={t('setup.updatesHint')}
+          name="updates"
+          data-testid="setup-updates"
+          value={updates}
+          onValueChange={(value) => {
+            if (isUpdatesChoice(value)) setUpdates(value);
+          }}
+          options={[
+            {
+              value: 'on',
+              label: t('setup.updatesOn'),
+              description: t('setup.updatesOnHint'),
+              'data-testid': 'setup-updates-on',
+            },
+            {
+              value: 'off',
+              label: t('setup.updatesOff'),
+              description: t('setup.updatesOffHint'),
+              'data-testid': 'setup-updates-off',
+            },
+          ]}
+        />
       </div>
 
       {failure ? (
