@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { refreshSession } from '@/lib/auth';
+import { currentCsrfToken, refreshSession } from '@/lib/auth';
 import { AuthGate, PROBE_RETRY_MS, useAuth } from './AuthGate';
 
 function SignOutProbe() {
@@ -81,34 +82,173 @@ describe('AuthGate', () => {
     expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
   });
 
-  it('shows the setup form, with the code path, on an unclaimed daemon', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation(async (url: string) =>
-        url === '/api/v1/setup/status'
-          ? session({
-              needsSetup: true,
-              defaultUsername: 'admin',
-              setupCodeStep: {
-                file: '/data/setup/setup-code',
-                command: 'sudo -u surveyor cat /data/setup/setup-code',
-                shell: 'posix',
-              },
-              expiresAt: '2026-11-28T12:00:00Z',
-            })
-          : session({ claimed: false, authenticated: false }),
-      ),
-    );
-    render(
-      <AuthGate>
-        <div data-testid="shell" />
-      </AuthGate>,
-    );
-    expect(await screen.findByTestId('setup-form')).toBeInTheDocument();
-    expect(await screen.findByTestId('setup-code-command')).toHaveTextContent(
-      'sudo -u surveyor cat /data/setup/setup-code',
-    );
-    expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
+  describe('on an unclaimed daemon', () => {
+    const PENDING = {
+      needsSetup: true,
+      defaultUsername: 'admin',
+      defaultUpdates: 'on',
+      setupCodeStep: {
+        file: '/data/setup/setup-code',
+        command: 'sudo -u surveyor cat /data/setup/setup-code',
+        shell: 'posix',
+      },
+      expiresAt: '2026-11-28T12:00:00Z',
+    };
+
+    /** An unclaimed daemon whose setup status is status and whose claim answers complete. */
+    function unclaimed(status: () => Response, complete?: () => Response) {
+      const send = vi.fn().mockImplementation(async (url: string) => {
+        if (url === '/api/v1/setup/status') return status();
+        if (url === '/api/v1/setup/complete' && complete) return complete();
+        return session({ claimed: false, authenticated: false });
+      });
+      vi.stubGlobal('fetch', send);
+      return send;
+    }
+
+    function claimBody(send: ReturnType<typeof vi.fn>): unknown {
+      const call = send.mock.calls.find(([url]) => url === '/api/v1/setup/complete');
+      return call ? JSON.parse((call[1] as RequestInit).body as string) : undefined;
+    }
+
+    it('shows the setup wizard, with the command that reads the code', async () => {
+      unclaimed(() => session(PENDING));
+      render(
+        <AuthGate>
+          <div data-testid="shell" />
+        </AuthGate>,
+      );
+      expect(await screen.findByTestId('setup-frame')).toHaveAccessibleName('Set up Trellis');
+      expect(await screen.findByTestId('setup-code-step')).toHaveTextContent(
+        'sudo -u surveyor cat /data/setup/setup-code',
+      );
+      expect(screen.getByTestId('setup-username')).toHaveValue('admin');
+      expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
+    });
+
+    // The claim carries the update choice and signs the browser in; the app
+    // appears only when the wizard finishes.
+    it('claims the daemon with the code, the account and the update choice, then shows the app', async () => {
+      const send = unclaimed(
+        () => session(PENDING),
+        () => session({ username: 'first-operator', csrfToken: 'tok-setup' }),
+      );
+      render(
+        <AuthGate>
+          <div data-testid="shell" />
+        </AuthGate>,
+      );
+      await userEvent.type(await screen.findByTestId('setup-code'), 'ABCD-1234');
+      await userEvent.clear(screen.getByTestId('setup-username'));
+      await userEvent.type(screen.getByTestId('setup-username'), 'first-operator');
+      await userEvent.type(screen.getByTestId('setup-password'), 'a long enough passphrase');
+      await userEvent.click(screen.getByTestId('setup-account-continue'));
+      expect(await screen.findByTestId('setup-updates-on')).toBeChecked();
+      await userEvent.click(screen.getByTestId('setup-updates-off'));
+      await userEvent.click(screen.getByTestId('setup-submit'));
+
+      expect(await screen.findByTestId('shell')).toBeInTheDocument();
+      expect(claimBody(send)).toEqual({
+        code: 'ABCD-1234',
+        username: 'first-operator',
+        password: 'a long enough passphrase',
+        updates: 'off',
+      });
+      expect(currentCsrfToken()).toBe('tok-setup');
+    });
+
+    // The first-run link carried the code: there is no field to fill, and the
+    // claim sends the link's code.
+    it('uses the code from the first-run link', async () => {
+      const send = unclaimed(
+        () => session(PENDING),
+        () => session({ username: 'admin', csrfToken: 'tok-link' }),
+      );
+      render(
+        <AuthGate setupCode="LINK-CODE">
+          <div data-testid="shell" />
+        </AuthGate>,
+      );
+      await userEvent.type(await screen.findByTestId('setup-password'), 'a long enough passphrase');
+      expect(screen.queryByTestId('setup-code')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByTestId('setup-account-continue'));
+      await userEvent.click(await screen.findByTestId('setup-submit'));
+
+      expect(await screen.findByTestId('shell')).toBeInTheDocument();
+      expect(claimBody(send)).toMatchObject({ code: 'LINK-CODE', username: 'admin' });
+    });
+
+    // A wrong code goes back on the code field; nothing is signed in.
+    it('puts a refused code back on the code field', async () => {
+      unclaimed(
+        () => session(PENDING),
+        () =>
+          new Response(
+            JSON.stringify({
+              code: 'permission_denied',
+              message: 'That setup code is not right.',
+              field: 'code',
+            }),
+            { status: 403, headers: { 'Content-Type': 'application/json' } },
+          ),
+      );
+      render(
+        <AuthGate>
+          <div data-testid="shell" />
+        </AuthGate>,
+      );
+      await userEvent.type(await screen.findByTestId('setup-code'), 'WRONG');
+      await userEvent.type(screen.getByTestId('setup-password'), 'a long enough passphrase');
+      await userEvent.click(screen.getByTestId('setup-account-continue'));
+      await userEvent.click(await screen.findByTestId('setup-submit'));
+
+      expect(await screen.findByText('That setup code is not right.')).toBeInTheDocument();
+      expect(screen.getByTestId('setup-code')).toBeInTheDocument();
+      expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
+    });
+
+    // A daemon that cannot write its code answers 503 with what to fix;
+    // Retry asks again without a restart (FR-F6).
+    it('shows why the setup code is unavailable and retries', async () => {
+      let ready = false;
+      unclaimed(() =>
+        ready
+          ? session(PENDING)
+          : new Response(
+              JSON.stringify({
+                code: 'unavailable',
+                message: 'Trellis could not write the setup code.',
+                hint: 'Fix the setup directory, then retry.',
+              }),
+              { status: 503, headers: { 'Content-Type': 'application/json' } },
+            ),
+      );
+      render(
+        <AuthGate>
+          <div data-testid="shell" />
+        </AuthGate>,
+      );
+      expect(await screen.findByTestId('setup-status-error')).toHaveTextContent(
+        'Trellis could not write the setup code.',
+      );
+      expect(screen.getByTestId('setup-status-error')).toHaveTextContent(
+        'Fix the setup directory, then retry.',
+      );
+      ready = true;
+      await userEvent.click(screen.getByTestId('setup-retry'));
+      expect(await screen.findByTestId('setup-code-step')).toBeInTheDocument();
+    });
+
+    // Setup finished in another browser while this one loaded: sign in.
+    it('moves to sign-in when setup was already done', async () => {
+      unclaimed(() => session({ needsSetup: false }));
+      render(
+        <AuthGate>
+          <div data-testid="shell" />
+        </AuthGate>,
+      );
+      expect(await screen.findByTestId('login-form')).toBeInTheDocument();
+    });
   });
 
   it('shows the login form when the daemon wants a session we do not have', async () => {
