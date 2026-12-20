@@ -1,11 +1,21 @@
 #!/bin/sh
-# Enables trellisd.service and starts it, or restarts it on an upgrade. Skips
-# quietly where systemd is not running, such as a container build.
+# Enables trellisd.service and (re)starts it with a fresh setup code, then
+# prints the first-run link (FR-F3). Skips quietly where systemd is not
+# running, such as a container build.
 [ -d /run/systemd/system ] || exit 0
 systemctl daemon-reload
 systemctl enable trellisd.service >/dev/null 2>&1
-if systemctl is-active --quiet trellisd.service; then
-    systemctl restart trellisd.service
-else
-    systemctl start trellisd.service
-fi
+systemctl stop trellisd.service
+# The service writes its code as it starts, under its own account; reset
+# removes any old one first so the link below is the one the service accepts.
+/usr/bin/trellisd setup reset
+systemctl start trellisd.service
+
+status=0
+link=$(/usr/bin/trellisd setup link --wait 30s) || status=$?
+case "$status" in
+0) printf 'Finish setting up Trellis in a browser on this computer:\n  %s\n' "$link" ;;
+3) echo "Trellis is set up. Sign in at https://localhost:8446" ;;
+*) echo "Open https://localhost:8446 on this computer; the setup page says where the one-time setup code is." ;;
+esac
+exit 0
