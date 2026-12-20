@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -17,6 +18,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
@@ -92,12 +94,17 @@ func gatedMuxAndGate(t *testing.T) (*http.ServeMux, *auth.Gate) {
 	t.Helper()
 
 	gate := claimedGate(t)
+	siblings, err := fleet.NewDirectory(fleet.Trellis)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	return newMux(muxDeps{
-		survey: surveyv1connect.UnimplementedSurveyServiceHandler{},
-		daemon: daemonv1connect.UnimplementedDaemonServiceHandler{},
-		gate:   gate,
-		ui:     http.NotFoundHandler(),
+		survey:   surveyv1connect.UnimplementedSurveyServiceHandler{},
+		daemon:   daemonv1connect.UnimplementedDaemonServiceHandler{},
+		gate:     gate,
+		ui:       http.NotFoundHandler(),
+		siblings: siblings,
 	}), gate
 }
 
@@ -278,10 +285,43 @@ func TestGatedMuxServesTheBuildContractKeys(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatalf("decode /__version: %v", err)
 	}
-	for _, key := range []string{"version", "commit", "buildTime", "uiBuildHash"} {
+	for _, key := range []string{"product", "version", "commit", "buildTime", "uiBuildHash"} {
 		if body[key] == "" {
 			t.Errorf("/__version has no %q: %v", key, body)
 		}
+	}
+	if body["product"] != fleet.Trellis {
+		t.Errorf("/__version product = %q, want %q", body["product"], fleet.Trellis)
+	}
+}
+
+// The sibling list says what else is installed on the host, so it is served
+// to a signed-in operator only.
+func TestGatedMuxServesTheSiblingsOnlyWithASession(t *testing.T) {
+	mux := gatedMux(t)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, fleet.SiblingsPath, nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("anonymous GET %s = %d, want 401", fleet.SiblingsPath, rec.Code)
+	}
+
+	cookies, _ := loginThroughMux(t, mux)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, fleet.SiblingsPath, nil)
+	req = req.WithContext(context.WithValue(req.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8446}))
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("signed-in GET %s = %d %q, want 200", fleet.SiblingsPath, rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Siblings []fleet.Instance `json:"siblings"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil || body.Siblings == nil {
+		t.Errorf("siblings body = %q (%v), want a siblings array", rec.Body.String(), err)
 	}
 }
 

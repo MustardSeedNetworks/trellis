@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
+	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/reexec"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
@@ -211,9 +212,14 @@ func run(parent context.Context) error {
 	if err != nil {
 		return err
 	}
+	siblings, err := fleet.NewDirectory(fleet.Trellis)
+	if err != nil {
+		return err
+	}
 	mux := newMux(muxDeps{
 		survey: surveyHandler, daemon: daemonHandler, gate: gate, ui: uiHandler,
 		tlsFingerprint: tlsFingerprint, certPath: certPath, startedAt: startedAt,
+		siblings: siblings,
 	})
 
 	// Published now rather than at Acquire: the port is not known until the
