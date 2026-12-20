@@ -49,6 +49,17 @@ describe('pageRegistry <-> navGroups', () => {
     expect(missing, `pages missing from navGroups: ${missing.join(', ')}`).toEqual([]);
   });
 
+  // Help that repeats the header's subtitle adds nothing when opened (#1251).
+  it('gives every page help of its own, not its subtitle again', () => {
+    const { result: pages } = renderHook(() => usePages());
+
+    const repeats = pages.current
+      .filter((page) => page.help === page.description)
+      .map((page) => page.path);
+
+    expect(repeats, `pages whose help is their description: ${repeats.join(', ')}`).toEqual([]);
+  });
+
   // The other direction, which was not enforced and let the rail advertise
   // Floors, Interference and Capacity — three analyses with no page behind
   // them. A rail entry is a claim about what the product does.

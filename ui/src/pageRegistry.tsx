@@ -72,7 +72,7 @@ export function usePages(): PageConfig[] {
       kicker: kickerFor('/live'),
       title: t('live.title'),
       description: t('live.description'),
-      help: t('live.description'),
+      help: t('help.live'),
       component: LivePage,
     },
     {
@@ -80,7 +80,7 @@ export function usePages(): PageConfig[] {
       kicker: kickerFor('/reports'),
       title: t('reports.title'),
       description: t('reports.description'),
-      help: t('reports.description'),
+      help: t('help.reports'),
       component: ReportsPage,
     },
   ];

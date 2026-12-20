@@ -66,11 +66,7 @@ for (const language of ['en', 'es'] as const) {
         await expect(drawer).toHaveAccessibleName(
           `${language === 'en' ? 'Help' : 'Ayuda'}: ${copy[route.key].title}`,
         );
-        const expectedCopy =
-          route.key === 'live' || route.key === 'reports'
-            ? copy[route.key].description
-            : copy.help[route.key];
-        await expect(page.getByTestId('page-help-copy')).toHaveText(expectedCopy);
+        await expect(page.getByTestId('page-help-copy')).toHaveText(copy.help[route.key]);
         await expect(page.getByTestId('page-help-drawer-close')).toBeFocused();
         await page.keyboard.press('Shift+Tab');
         await expect(page.getByTestId('page-help-drawer-close')).toBeFocused();
