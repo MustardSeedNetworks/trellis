@@ -19,6 +19,7 @@ scripts/i18n/banned-vocab.txt | policy term source
 # Generated lockfile: hits are upstream package names, not product copy, and
 # the file is rewritten by npm.
 ui/package-lock.json | generated lockfile; hits are upstream package names
+go.sum | generated module checksums; hits are base64 hash substrings, not product copy
 
 # Developer-facing comments that cite the agent-instructions file by name. That
 # file is dev tooling and explicitly exempt; these are code comments, never
