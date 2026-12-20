@@ -11,7 +11,7 @@ import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnecti
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sidebar } from './Sidebar';
 
 const STORAGE_KEY = 'trellis-sidebar-collapsed';
@@ -37,6 +37,7 @@ function renderSidebar(variant?: 'rail' | 'drawer', handlers: Handlers = {}) {
 }
 
 beforeEach(() => localStorage.clear());
+afterEach(() => vi.restoreAllMocks());
 
 describe('Sidebar rail', () => {
   it('names every collapsed link without relying on a native title tooltip', async () => {
@@ -72,6 +73,22 @@ describe('Sidebar rail', () => {
     unmount();
     renderSidebar();
     expect(screen.getByTestId('sidebar').className).toContain('w-16');
+  });
+
+  it('still draws and collapses when site data is blocked', async () => {
+    const blocked = new DOMException('The operation is insecure.', 'SecurityError');
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw blocked;
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw blocked;
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    renderSidebar();
+    await user.click(screen.getByTestId('rail-collapse'));
+    expect(screen.getByTestId('sidebar').className).toContain('w-16');
+    expect(warn).toHaveBeenCalledWith('localStorage write refused', STORAGE_KEY, blocked);
   });
 });
 
