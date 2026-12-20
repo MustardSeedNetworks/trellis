@@ -50,9 +50,9 @@ React+TS UI ──Connect/gRPC + binary grids──► Go core ──shmem/Arrow
 Linux packages install the system service `trellisd.service`, enabled and
 started, running as the `trellis` account with the two capabilities a Wi-Fi
 scan needs granted in the unit. Surveys live in `/var/lib/trellis`; an install
-over the old user unit copies the one operator's store from
-`~/.local/share/trellis` there
-([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)).
+over the old user unit copies the one operator's surveys from
+`~/.local/share/trellis` there, but not the account: claim the service with its
+setup code ([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)).
 
 ```bash
 sudo apt install ./trellis_<version>_amd64.deb     # or: sudo dnf install ./trellis-<version>-1.x86_64.rpm
@@ -155,7 +155,9 @@ For a headless or scripted install, stop the daemon and run
 `trellisd setup --generate-password` (prints a password once) or
 `--password-stdin`, with the same `TRELLIS_DATA_DIR` the daemon uses. The
 account is named `admin` unless you pass `--username NAME`; a username has no
-spaces and is at most 64 characters.
+spaces and is at most 64 characters. On Linux run it for the service as
+`sudo systemctl stop trellisd && sudo trellisd setup --generate-password`; it
+writes as the `trellis` account.
 
 Forgot the password? On the sign-in page choose "Forgot your password?". It
 names a file to create on the host (`recovery/recover` under the data

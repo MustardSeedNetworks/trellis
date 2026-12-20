@@ -19,18 +19,17 @@ import (
 
 const migrateUsage = `Usage: trellisd migrate-data [--from DIR]
 
-Copies an operator's surveys from the store the old user unit kept in their
-home into the service's data directory, owned by the trellis account
-(ADR-0015). The package runs it at install; run it as root with --from to
-migrate a store it did not find, such as one under a custom XDG_DATA_HOME.
-It copies only into an empty data directory and leaves the source in place.
-Stop the service first: systemctl stop trellisd.
+Copies an operator's survey database from the store the old user unit kept in
+their home into the service's data directory, owned by the trellis account
+(ADR-0015). The account, certificate and setup state are not copied; the
+service is claimed with its setup code. The package runs it at install; run
+it as root with --from to migrate a store it did not find, such as one under
+a custom XDG_DATA_HOME. It copies only into a data directory with no survey
+database and leaves the source in place. Stop the service first:
+systemctl stop trellisd.
 
 Flags:
 `
-
-// serviceUser is the account trellisd.service runs as.
-const serviceUser = "trellis"
 
 // migrateDataCommand runs `trellisd migrate-data` and returns the exit code.
 // Finding nothing to migrate is success: the postinstall runs it on every
@@ -71,9 +70,7 @@ func migrateData(from string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if empty, err := datamigrate.Empty(to); err != nil {
-		return err
-	} else if !empty {
+	if datamigrate.HasSurveys(to) {
 		if from != "" {
 			return fmt.Errorf("%s: %w", to, datamigrate.ErrTargetInUse)
 		}
@@ -101,13 +98,6 @@ func migrateData(from string, out io.Writer) error {
 		}
 	}
 
-	if empty, err := datamigrate.Empty(from); err != nil {
-		return err
-	} else if empty {
-		_, _ = fmt.Fprintf(out, "%s holds nothing to migrate.\n", from)
-		return nil
-	}
-
 	account, err := user.Lookup(serviceUser)
 	if err != nil {
 		return err
@@ -123,6 +113,7 @@ func migrateData(from string, out io.Writer) error {
 	if err := datamigrate.Copy(from, to, uid, gid); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(out, "Trellis copied the surveys in %s to %s; the original was left in place.\n", from, to)
+	_, _ = fmt.Fprintf(out, "Trellis copied the surveys in %s to %s; the original was left in place.\n"+
+		"The operator account was not copied: claim the service with its setup code.\n", from, to)
 	return nil
 }

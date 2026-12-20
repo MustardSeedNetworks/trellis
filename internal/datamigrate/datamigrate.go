@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-// Package datamigrate copies an operator's survey store from their home, where
-// the old user unit kept it, into the service's data directory (ADR-0015 #4).
+// Package datamigrate copies an operator's surveys from their home, where the
+// old user unit kept them, into the service's data directory (ADR-0015 #4).
 //
-// The package postinstall runs it as root over a tree a user owns, so it reads
-// that tree through an [os.Root]: nothing it opens can resolve outside it, and
-// a link anywhere in it refuses the whole copy rather than being followed.
+// Only the survey database moves. The operator account, the certificate, the
+// setup and recovery state and the adapter approvals stay behind: they sit in
+// a directory the user could write, and adopting them would let whoever
+// planted them there skip the setup code and own a service that holds
+// CAP_NET_ADMIN. The service creates its own, and the operator claims it with
+// the setup code as on any fresh install.
+//
+// The package postinstall runs this as root over files a user owns, so it
+// reads them through an [os.Root] and refuses anything but a regular file.
 package datamigrate
 
 import (
@@ -26,6 +32,12 @@ import (
 // their home, when XDG_DATA_HOME was unset.
 var LegacyDir = filepath.Join(".local", "share", "trellis")
 
+// SurveyDB is the survey database; the journal files beside it go with it.
+const SurveyDB = "surveys.db"
+
+// surveyFiles is everything that moves, the database first.
+var surveyFiles = []string{SurveyDB, SurveyDB + "-wal", SurveyDB + "-shm"}
+
 // firstUserUID is the lowest UID useradd gives a person rather than a system
 // account; nobody (65534) is excluded separately.
 const (
@@ -33,18 +45,20 @@ const (
 	nobodyUID    = 65534
 )
 
-// ErrTargetInUse means the service's data directory already holds something,
-// so nothing is copied over it.
-var ErrTargetInUse = errors.New("the target already holds data")
-
-// ErrInUse means a trellisd still holds the source's instance lock: a copy of
-// a store being written is not a consistent one.
-var ErrInUse = errors.New("a running trellisd holds this store; stop it first")
+var (
+	// ErrTargetInUse means the service's data directory already has surveys.
+	ErrTargetInUse = errors.New("the service's data directory already has a survey database")
+	// ErrInUse means a trellisd holds the directory's instance lock: a copy of
+	// a database being written is not a consistent one.
+	ErrInUse = errors.New("a running trellisd holds this directory; stop it first")
+	// ErrNoSurveys means the source has no survey database.
+	ErrNoSurveys = errors.New("no survey database to migrate")
+)
 
 // Candidates lists the legacy stores in the homes of the people passwd names:
-// accounts at or above UID 1000, nobody excepted. An empty directory holds no
-// store and is not one. Root cannot read another user's XDG_DATA_HOME, so only
-// the default location is looked at.
+// accounts at or above UID 1000, nobody excepted, whose store holds a survey
+// database. Root cannot read another user's XDG_DATA_HOME, so only the default
+// location is looked at.
 func Candidates(passwd io.Reader) ([]string, error) {
 	var found []string
 	scanner := bufio.NewScanner(passwd)
@@ -58,46 +72,39 @@ func Candidates(passwd io.Reader) ([]string, error) {
 			continue
 		}
 		dir := filepath.Join(fields[5], LegacyDir)
-		if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-			continue
-		}
-		if empty, err := Empty(dir); err == nil && !empty {
+		if HasSurveys(dir) {
 			found = append(found, dir)
 		}
 	}
 	return found, scanner.Err()
 }
 
-// Empty reports whether dir holds nothing a migration could overwrite. A
-// filesystem's lost+found does not count.
-func Empty(dir string) (bool, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return false, err
+// HasSurveys reports whether dir holds a survey database as a regular file,
+// reached without following a link.
+func HasSurveys(dir string) bool {
+	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+		return false
 	}
-	for _, e := range entries {
-		if e.Name() != "lost+found" {
-			return false, nil
-		}
-	}
-	return true, nil
+	info, err := os.Lstat(filepath.Join(dir, SurveyDB))
+	return err == nil && info.Mode().IsRegular()
 }
 
-// Copy copies the store in from into the empty directory to, every file and
-// directory then owned by uid:gid with its mode kept. The instance lock is
-// left behind, since it belongs to the process that holds it. A link or
-// anything but a regular file or directory refuses the copy before anything
-// is written, and a failed copy removes what it wrote.
+// Copy copies the survey database in from into to, owned by uid:gid and
+// readable by them alone. Neither directory may be held by a running
+// trellisd, and to may not have a survey database yet. A failed copy removes
+// what it wrote.
 func Copy(from, to string, uid, gid int) (err error) {
-	if empty, err := Empty(to); err != nil {
-		return err
-	} else if !empty {
-		return fmt.Errorf("%s: %w", to, ErrTargetInUse)
+	for _, dir := range []string{from, to} {
+		if _, held, err := instance.Probe(dir); err != nil {
+			return err
+		} else if held {
+			return fmt.Errorf("%s: %w", dir, ErrInUse)
+		}
 	}
-	if _, held, err := instance.Probe(from); err != nil {
+	if _, err := os.Lstat(filepath.Join(to, SurveyDB)); err == nil {
+		return fmt.Errorf("%s: %w", to, ErrTargetInUse)
+	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
-	} else if held {
-		return fmt.Errorf("%s: %w", from, ErrInUse)
 	}
 
 	src, err := os.OpenRoot(from)
@@ -111,81 +118,49 @@ func Copy(from, to string, uid, gid int) (err error) {
 	}
 	defer func() { _ = dst.Close() }()
 
-	entries, err := walk(src)
-	if err != nil {
-		return err
-	}
+	var copied []string
 	defer func() {
 		if err != nil {
-			removeCopied(dst, entries)
+			for _, name := range copied {
+				_ = dst.Remove(name)
+			}
 		}
 	}()
-	for _, e := range entries {
-		if err := copyEntry(src, dst, e, uid, gid); err != nil {
-			return fmt.Errorf("copy %s: %w", e.path, err)
+	for _, name := range surveyFiles {
+		info, err := src.Lstat(name)
+		if errors.Is(err, fs.ErrNotExist) {
+			if name == SurveyDB {
+				return fmt.Errorf("%s: %w", from, ErrNoSurveys)
+			}
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%s is %v, not a file; refusing to migrate", filepath.Join(from, name), info.Mode().Type())
+		}
+		copied = append(copied, name)
+		if err := copyFile(src, dst, name, uid, gid); err != nil {
+			return fmt.Errorf("copy %s: %w", name, err)
 		}
 	}
 	return nil
 }
 
-type entry struct {
-	path string
-	mode fs.FileMode
-}
-
-// walk lists the tree, parents before children, refusing anything Copy would
-// not reproduce faithfully.
-func walk(src *os.Root) ([]entry, error) {
-	var entries []entry
-	err := fs.WalkDir(src.FS(), ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if path == "." || path == instance.LockFileName {
-			return nil
-		}
-		info, err := src.Lstat(path)
-		if err != nil {
-			return err
-		}
-		if !info.Mode().IsRegular() && !info.IsDir() {
-			return fmt.Errorf("%s is %v, not a file or directory; refusing to migrate", path, info.Mode().Type())
-		}
-		entries = append(entries, entry{path: path, mode: info.Mode()})
-		return nil
-	})
-	return entries, err
-}
-
-func copyEntry(src, dst *os.Root, e entry, uid, gid int) error {
-	perm := e.mode.Perm()
-	if e.mode.IsDir() {
-		if err := dst.Mkdir(e.path, perm); err != nil {
-			return err
-		}
-	} else if err := copyFile(src, dst, e.path, perm); err != nil {
-		return err
-	}
-	if err := dst.Lchown(e.path, uid, gid); err != nil {
-		return err
-	}
-	// Mkdir and OpenFile apply the umask; the source's mode is the intent.
-	return dst.Chmod(e.path, perm)
-}
-
-func copyFile(src, dst *os.Root, path string, perm fs.FileMode) error {
-	in, err := src.OpenFile(path, os.O_RDONLY|noFollow, 0)
+func copyFile(src, dst *os.Root, name string, uid, gid int) error {
+	in, err := src.OpenFile(name, os.O_RDONLY|noFollow, 0)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = in.Close() }()
-	// The file was a regular one when walked; check the handle actually read.
+	// It was a regular file when checked; check the handle actually read.
 	if info, err := in.Stat(); err != nil {
 		return err
 	} else if !info.Mode().IsRegular() {
-		return fmt.Errorf("%s changed while being migrated", path)
+		return fmt.Errorf("%s changed while being migrated", name)
 	}
-	out, err := dst.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	out, err := dst.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}
@@ -193,13 +168,9 @@ func copyFile(src, dst *os.Root, path string, perm fs.FileMode) error {
 		_ = out.Close()
 		return err
 	}
-	return out.Close()
-}
-
-// removeCopied undoes a partial copy, children before parents, into a target
-// that was empty when Copy began.
-func removeCopied(dst *os.Root, entries []entry) {
-	for i := len(entries) - 1; i >= 0; i-- {
-		_ = dst.Remove(entries[i].path)
+	if err := out.Chown(uid, gid); err != nil {
+		_ = out.Close()
+		return err
 	}
+	return out.Close()
 }

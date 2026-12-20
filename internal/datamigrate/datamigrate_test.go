@@ -29,24 +29,22 @@ func write(t *testing.T, path, body string, perm os.FileMode) {
 
 func TestCandidates(t *testing.T) {
 	homes := t.TempDir()
-	withStore := func(name string) string {
-		home := filepath.Join(homes, name)
-		if err := os.MkdirAll(filepath.Join(home, datamigrate.LegacyDir), 0o700); err != nil {
+	home := func(name string, db bool) string {
+		h := filepath.Join(homes, name)
+		if err := os.MkdirAll(filepath.Join(h, datamigrate.LegacyDir), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		return home
+		if db {
+			write(t, filepath.Join(h, datamigrate.LegacyDir, datamigrate.SurveyDB), "x", 0o600)
+		}
+		return h
 	}
-	alice, bob, svc, nobody := withStore("alice"), withStore("bob"), withStore("svc"), withStore("nobody")
-	for _, home := range []string{alice, bob, svc, nobody} {
-		write(t, filepath.Join(home, datamigrate.LegacyDir, "surveys.db"), "x", 0o600)
-	}
-	empty := withStore("empty")
-	carol := filepath.Join(homes, "carol") // no store
-	linked := filepath.Join(homes, "linked")
-	if err := os.MkdirAll(filepath.Join(linked, ".local", "share"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(filepath.Join(alice, datamigrate.LegacyDir), filepath.Join(linked, datamigrate.LegacyDir)); err != nil {
+	alice, bob := home("alice", true), home("bob", true)
+	svc, nobody := home("svc", true), home("nobody", true)
+	noDB := home("nodb", false)
+	linked := home("linked", false)
+	if err := os.Symlink(filepath.Join(alice, datamigrate.LegacyDir, datamigrate.SurveyDB),
+		filepath.Join(linked, datamigrate.LegacyDir, datamigrate.SurveyDB)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -55,12 +53,11 @@ func TestCandidates(t *testing.T) {
 		"svc:x:998:998::" + svc + ":/usr/sbin/nologin",
 		"alice:x:1000:1000::" + alice + ":/bin/bash",
 		"bob:x:1001:1001::" + bob + ":/bin/bash",
-		"carol:x:1002:1002::" + carol + ":/bin/bash",
+		"nodb:x:1002:1002::" + noDB + ":/bin/bash",
 		"linked:x:1003:1003::" + linked + ":/bin/bash",
 		"nobody:x:65534:65534::" + nobody + ":/usr/sbin/nologin",
 		"broken line",
 		"rel:x:1004:1004::relative/home:/bin/bash",
-		"empty:x:1005:1005::" + empty + ":/bin/bash",
 	}, "\n")
 
 	got, err := datamigrate.Candidates(strings.NewReader(passwd))
@@ -73,47 +70,52 @@ func TestCandidates(t *testing.T) {
 	}
 }
 
-func TestCopyKeepsTreeAndModes(t *testing.T) {
+// Only the survey database moves: the account, certificate, setup state and
+// approvals in a user-writable home are never adopted.
+func TestCopyMovesOnlyTheSurveys(t *testing.T) {
 	from, to := t.TempDir(), t.TempDir()
-	write(t, filepath.Join(from, "trellis.db"), "surveys", 0o600)
-	write(t, filepath.Join(from, "certs", "server.crt"), "cert", 0o644)
-	write(t, filepath.Join(from, instance.LockFileName), "", 0o600)
-	if err := os.Mkdir(filepath.Join(to, "lost+found"), 0o700); err != nil {
-		t.Fatal(err)
+	write(t, filepath.Join(from, datamigrate.SurveyDB), "surveys", 0o600)
+	write(t, filepath.Join(from, datamigrate.SurveyDB+"-wal"), "wal", 0o600)
+	for _, planted := range []string{"auth/credentials.sealed", "certs/server.key", "setup/setup-code", "capture-adapters"} {
+		write(t, filepath.Join(from, planted), "planted", 0o600)
 	}
+	write(t, filepath.Join(to, "auth", "credentials.sealed"), "the service's own", 0o600)
 
 	if err := datamigrate.Copy(from, to, os.Getuid(), os.Getgid()); err != nil {
 		t.Fatalf("Copy: %v", err)
 	}
 
-	for path, want := range map[string]struct {
-		body string
-		perm os.FileMode
-	}{
-		"trellis.db":       {"surveys", 0o600},
-		"certs/server.crt": {"cert", 0o644},
-	} {
-		body, err := os.ReadFile(filepath.Join(to, path))
-		if err != nil || string(body) != want.body {
-			t.Errorf("%s = %q, %v; want %q", path, body, err, want.body)
+	for name, body := range map[string]string{datamigrate.SurveyDB: "surveys", datamigrate.SurveyDB + "-wal": "wal"} {
+		got, err := os.ReadFile(filepath.Join(to, name))
+		if err != nil || string(got) != body {
+			t.Errorf("%s = %q, %v; want %q", name, got, err, body)
 		}
-		if info, err := os.Stat(filepath.Join(to, path)); err != nil || info.Mode().Perm() != want.perm {
-			t.Errorf("%s mode = %v, %v; want %v", path, info.Mode().Perm(), err, want.perm)
+		if info, err := os.Stat(filepath.Join(to, name)); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("%s mode = %v, %v; want 0600", name, info.Mode().Perm(), err)
 		}
 	}
-	// The source directory is 0700; a copy left to the umask would be wider.
-	if info, err := os.Stat(filepath.Join(to, "certs")); err != nil || info.Mode().Perm() != 0o700 {
-		t.Errorf("certs mode = %v, %v; want 0700", info.Mode().Perm(), err)
+	for _, planted := range []string{"certs", "setup", "capture-adapters"} {
+		if _, err := os.Stat(filepath.Join(to, planted)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s was migrated: %v", planted, err)
+		}
 	}
-	if _, err := os.Stat(filepath.Join(to, instance.LockFileName)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("instance lock copied: %v", err)
+	if got, _ := os.ReadFile(filepath.Join(to, "auth", "credentials.sealed")); string(got) != "the service's own" {
+		t.Errorf("the service's account was replaced: %q", got)
 	}
-	if _, err := os.Stat(filepath.Join(from, "trellis.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(from, datamigrate.SurveyDB)); err != nil {
 		t.Errorf("source not left in place: %v", err)
 	}
 }
 
 func TestCopyRefuses(t *testing.T) {
+	hold := func(t *testing.T, dir string) {
+		t.Helper()
+		lock, err := instance.Acquire(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = lock.Release() })
+	}
 	tests := []struct {
 		name    string
 		prepare func(t *testing.T, from, to string)
@@ -121,31 +123,50 @@ func TestCopyRefuses(t *testing.T) {
 		wantMsg string
 	}{
 		{
-			name: "target in use",
+			name: "target already has surveys",
 			prepare: func(t *testing.T, from, to string) {
-				write(t, filepath.Join(from, "trellis.db"), "old", 0o600)
-				write(t, filepath.Join(to, "trellis.db"), "new", 0o600)
+				write(t, filepath.Join(from, datamigrate.SurveyDB), "old", 0o600)
+				write(t, filepath.Join(to, datamigrate.SurveyDB), "new", 0o600)
 			},
 			wantErr: datamigrate.ErrTargetInUse,
 		},
 		{
-			name: "symbolic link",
+			name:    "no surveys in the source",
+			prepare: func(*testing.T, string, string) {},
+			wantErr: datamigrate.ErrNoSurveys,
+		},
+		{
+			name: "survey database is a link",
 			prepare: func(t *testing.T, from, _ string) {
-				write(t, filepath.Join(from, "trellis.db"), "old", 0o600)
-				if err := os.Symlink("/etc/shadow", filepath.Join(from, "certs")); err != nil {
+				if err := os.Symlink("/etc/shadow", filepath.Join(from, datamigrate.SurveyDB)); err != nil {
 					t.Fatal(err)
 				}
 			},
 			wantMsg: "refusing to migrate",
 		},
 		{
-			name: "store held by a running daemon",
+			name: "journal is a link",
 			prepare: func(t *testing.T, from, _ string) {
-				lock, err := instance.Acquire(from)
-				if err != nil {
+				write(t, filepath.Join(from, datamigrate.SurveyDB), "old", 0o600)
+				if err := os.Symlink("/etc/shadow", filepath.Join(from, datamigrate.SurveyDB+"-wal")); err != nil {
 					t.Fatal(err)
 				}
-				t.Cleanup(func() { _ = lock.Release() })
+			},
+			wantMsg: "refusing to migrate",
+		},
+		{
+			name: "source held by a running daemon",
+			prepare: func(t *testing.T, from, _ string) {
+				write(t, filepath.Join(from, datamigrate.SurveyDB), "old", 0o600)
+				hold(t, from)
+			},
+			wantErr: datamigrate.ErrInUse,
+		},
+		{
+			name: "target held by the running service",
+			prepare: func(t *testing.T, from, to string) {
+				write(t, filepath.Join(from, datamigrate.SurveyDB), "old", 0o600)
+				hold(t, to)
 			},
 			wantErr: datamigrate.ErrInUse,
 		},
@@ -154,7 +175,6 @@ func TestCopyRefuses(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			from, to := t.TempDir(), t.TempDir()
 			tt.prepare(t, from, to)
-			before, _ := os.ReadDir(to)
 
 			err := datamigrate.Copy(from, to, os.Getuid(), os.Getgid())
 			switch {
@@ -165,25 +185,11 @@ func TestCopyRefuses(t *testing.T) {
 			case tt.wantMsg != "" && !strings.Contains(err.Error(), tt.wantMsg):
 				t.Fatalf("Copy = %v, want it to mention %q", err, tt.wantMsg)
 			}
-			if after, _ := os.ReadDir(to); len(after) != len(before) {
-				t.Errorf("target changed: %d entries before, %d after", len(before), len(after))
+			if !errors.Is(tt.wantErr, datamigrate.ErrTargetInUse) {
+				if _, err := os.Lstat(filepath.Join(to, datamigrate.SurveyDB)); !errors.Is(err, os.ErrNotExist) {
+					t.Errorf("a refused copy left %s behind: %v", datamigrate.SurveyDB, err)
+				}
 			}
 		})
-	}
-}
-
-func TestCopyRemovesAPartialCopy(t *testing.T) {
-	from, to := t.TempDir(), t.TempDir()
-	write(t, filepath.Join(from, "a", "readable"), "x", 0o600)
-	write(t, filepath.Join(from, "b", "unreadable"), "x", 0o000)
-	if os.Getuid() == 0 {
-		t.Skip("root reads a 0000 file")
-	}
-
-	if err := datamigrate.Copy(from, to, os.Getuid(), os.Getgid()); err == nil {
-		t.Fatal("Copy of an unreadable file succeeded")
-	}
-	if empty, err := datamigrate.Empty(to); err != nil || !empty {
-		t.Errorf("target left with a partial copy (empty=%v, err=%v)", empty, err)
 	}
 }

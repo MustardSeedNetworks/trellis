@@ -22,7 +22,8 @@ const setupUsage = `Usage: trellisd setup [--username NAME] --generate-password
 Creates the operator account without the browser, for a headless or scripted
 install. The username defaults to admin. --generate-password prints a random
 password once; --password-stdin reads the first line of standard input. Run it with the same TRELLIS_DATA_DIR
-the daemon uses, while the daemon is stopped.
+the daemon uses, while the daemon is stopped. On Linux, run as root for the
+service (sudo systemctl stop trellisd first); it writes as the trellis account.
 
 Flags:
 `
@@ -85,6 +86,9 @@ func setupCommand(ctx context.Context, args []string, stdin io.Reader, stdout, s
 func claimAccount(ctx context.Context, username, password string) error {
 	dataDir, err := resolveDataDir()
 	if err != nil {
+		return err
+	}
+	if err := becomeServiceAccount(dataDir); err != nil {
 		return err
 	}
 	lock, err := instance.Acquire(dataDir)

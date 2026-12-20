@@ -42,18 +42,24 @@ and the service ran as `NT SERVICE\Trellis`.
    so `trellisd setup` and the daemon open the same store. `TRELLIS_DATA_DIR`
    still overrides it, for development and tests.
 4. **The postinstall migrates one operator's surveys there** (§29).
-   - It migrates only into an unclaimed `/var/lib/trellis`, and only when
-     exactly one account has `~/.local/share/trellis`. Root cannot read another
-     user's `XDG_DATA_HOME`, so a store kept elsewhere is not found; the message
-     names the command that moves it.
-   - It refuses a tree containing a link or anything but files and
-     directories, and it does not copy while a trellisd still holds that
-     directory's instance lock, because a live SQLite copy is not consistent.
-   - It copies rather than moves and leaves the source untouched. The copy is
-     then owned by `trellis`, because the credential store and the approvals
-     file trust only their owner.
-   - It runs on every install and upgrade and does nothing once the target is
-     claimed.
+   - It moves the survey database (`surveys.db` and its `-wal`/`-shm`
+     journal) and nothing else. The operator account, TLS certificate, setup
+     state, recovery files and adapter approvals stay behind: they sat in a
+     directory the operator could write, and the system service must not adopt
+     credentials or approvals from one. The service starts unclaimed and the
+     operator claims it with its setup code, or runs `sudo trellisd setup`,
+     which writes as the `trellis` account.
+   - It migrates only when `/var/lib/trellis` has no survey database yet,
+     neither directory's instance lock is held (a live SQLite copy is not
+     consistent), and exactly one account has a survey database under
+     `~/.local/share/trellis`. Root cannot read another user's
+     `XDG_DATA_HOME`, so a store kept elsewhere is not found; the message names
+     the command that moves it.
+   - It refuses a link or anything but a regular file. It copies rather than
+     moves and leaves the source untouched; the copy is owned by `trellis` with
+     mode 0600.
+   - It runs on every install and upgrade and does nothing once the target has
+     surveys.
 5. **Removal stops and disables the unit. Purge deletes the account and
    `/var/lib/trellis`**; a plain remove keeps the surveys.
 
