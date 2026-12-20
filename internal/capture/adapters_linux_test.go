@@ -6,7 +6,6 @@ package capture
 
 import (
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/nl80211"
@@ -55,23 +54,8 @@ func TestPickStationWithNone(t *testing.T) {
 	}
 }
 
-func TestCapabilityCommandNamesWhatEachModeNeeds(t *testing.T) {
-	tests := []struct {
-		mode Mode
-		want string
-	}{
-		{ModeScan, "sudo setcap cap_net_admin+ep /"},
-		{ModeMonitor, "sudo setcap cap_net_admin,cap_net_raw+ep /"},
-	}
-	for _, tt := range tests {
-		if got := CapabilityCommand(tt.mode); !strings.HasPrefix(got, tt.want) {
-			t.Errorf("CapabilityCommand(%s) = %q, want it to start %q and name the executable by path", tt.mode, got, tt.want)
-		}
-	}
-}
-
-// A process holding every capability, as root does, needs no command; one
-// without them is told the command. Which of the two this test runs as is the
+// A process holding every capability, as the service does, is not refused;
+// one without them is told which are missing. Which of the two this test runs as is the
 // host's, so it asserts whichever answer matches the real effective set.
 func TestRequireCapabilitiesMatchesTheEffectiveSet(t *testing.T) {
 	effective, err := effectiveCapabilities()
@@ -88,8 +72,8 @@ func TestRequireCapabilitiesMatchesTheEffectiveSet(t *testing.T) {
 		switch {
 		case holds && err != nil:
 			t.Errorf("RequireCapabilities(%s) = %v with every capability held", mode, err)
-		case !holds && (!isCapErr || capErr.Command != CapabilityCommand(mode)):
-			t.Errorf("RequireCapabilities(%s) = %v, want a CapabilityError carrying %q", mode, err, CapabilityCommand(mode))
+		case !holds && (!isCapErr || capErr.Mode != mode || len(capErr.Missing) == 0):
+			t.Errorf("RequireCapabilities(%s) = %v, want a CapabilityError naming what is missing", mode, err)
 		}
 	}
 }

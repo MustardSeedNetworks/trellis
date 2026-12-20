@@ -171,8 +171,9 @@ describe('CaptureAdapters', () => {
     expect(approveCaptureAdapter).not.toHaveBeenCalled();
   });
 
-  it('shows a refusal with the command that fixes it', async () => {
-    const setcap = 'sudo setcap cap_net_admin,cap_net_raw+ep /usr/bin/trellisd';
+  it('shows a refusal with the step that fixes it', async () => {
+    const remedy =
+      "The trellisd service's unit grants these. Use Trellis from the trellisd service rather than a trellisd started by hand, then choose the adapter again.";
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, GRANT)));
     approveCaptureAdapter.mockRejectedValue(
       connectFailure(
@@ -180,7 +181,7 @@ describe('CaptureAdapters', () => {
         Code.PermissionDenied,
         {
           code: 'permission_denied',
-          hint: `Run \`${setcap}\` on this host, restart Trellis, then choose the adapter again.`,
+          hint: remedy,
           requestId: 'req-select',
         },
       ),
@@ -191,7 +192,7 @@ describe('CaptureAdapters', () => {
     expect(await screen.findByTestId('capture-adapter-error')).toHaveTextContent(
       'needs (CAP_NET_RAW)',
     );
-    expect(screen.getByTestId('action-error-hint')).toHaveTextContent(setcap);
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent(remedy);
     expect(screen.getByTestId('capture-adapter-dialog')).toBeInTheDocument();
   });
 });

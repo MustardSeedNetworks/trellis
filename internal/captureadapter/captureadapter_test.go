@@ -158,7 +158,7 @@ type recorder struct {
 func (r *recorder) use(s survey.Scanner, err error) { r.scanner, r.err = s, err }
 
 func TestApprove(t *testing.T) {
-	capErr := &capture.CapabilityError{Mode: monitor, Missing: []string{"CAP_NET_RAW"}, Command: "sudo setcap x"}
+	capErr := &capture.CapabilityError{Mode: monitor, Missing: []string{"CAP_NET_RAW"}}
 	tests := []struct {
 		name        string
 		host        *fakeHost

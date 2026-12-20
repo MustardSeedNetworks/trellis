@@ -83,13 +83,17 @@ func Open(name string, mode Mode) (Scanner, error) {
 }
 
 // CapabilityError is a mode this process lacks the Linux capabilities for.
-// Linux grants them to the executable, which takes effect at its next start.
+// trellisd.service grants them in its unit (ADR-0015), so a process without
+// them is one started some other way.
 type CapabilityError struct {
 	Mode    Mode
 	Missing []string
-	// Command is the exact line that grants what the mode needs.
-	Command string
 }
+
+// CapabilityRemedy is the next step for a [CapabilityError]: no command, since
+// the service already holds what a scan needs.
+const CapabilityRemedy = "The trellisd service's unit grants these. Use Trellis from the trellisd " +
+	"service rather than a trellisd started by hand, then choose the adapter again."
 
 func (e *CapabilityError) Error() string {
 	return fmt.Sprintf("capture: %s mode needs %s, which trellisd does not hold",

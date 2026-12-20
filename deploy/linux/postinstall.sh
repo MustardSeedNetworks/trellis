@@ -1,11 +1,24 @@
 #!/bin/sh
-# Offers the one optional step after install, and changes nothing itself
-# (ADR-0007): the certificate is trusted from the browser, on the computer
-# that browses, so nothing here needs root or the operator's data directory.
+# Migrates an operator's surveys from the old user unit's store, then enables
+# and starts trellisd.service (ADR-0015). Nothing here needs a terminal step
+# afterwards.
+#
+# dpkg passes a word ("configure"); rpm passes a number and runs the old
+# package's %preun after this script on an upgrade, so on rpm the service is
+# started by posttrans instead, once that has run.
+set -e
+
+/usr/bin/trellisd migrate-data ||
+    echo "Trellis could not migrate surveys from a home directory; see the message above." >&2
+
+case "$1" in
+[0-9]*) ;;
+*) /usr/share/trellis/start-service.sh ;;
+esac
+
 cat <<'MSG'
-Trellis is installed. Start it once (trellisd, or systemctl --user start
-trellisd) and open https://127.0.0.1:8446. If the browser warns the connection
-is not private, open Settings > Daemon > Trust this certificate (or the link
-under the sign-in form) and install the download.
+Trellis is installed and running as the trellisd service. Open
+https://127.0.0.1:8446 on this computer; the setup page says where the one-time
+setup code is.
 MSG
 exit 0

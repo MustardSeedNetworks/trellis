@@ -159,9 +159,8 @@ mode support of the three platforms, so it is the natural first host for Tier 2.
 | unprivileged, `scan dump` (cached) | 11 BSSes |
 
 Triggering needs `CAP_NET_ADMIN`; reading the cache does not. Unlike macOS this
-is a real privilege boundary, and where the capability comes from — a file
-capability on trellisd, a minimal helper that only triggers, or cached-only
-results — is open (ADR-0006, "Open question for the Linux backend").
+is a real privilege boundary, and the capability comes from the service unit
+(ADR-0015).
 Cached-only is not a free option: the cache is stale, and stays empty if nothing
 else on the host ever scans. This backend therefore reports `ErrPermission`
 rather than quietly serving the cache. For the same reason a scan the kernel
@@ -170,24 +169,18 @@ the radio) is `ErrScanAborted`, not a success: the table it leaves mixes the
 partial sweep with older entries. The walk records nothing for that sweep and
 takes the next one.
 
-The `.deb` and `.rpm` deliberately do **not** grant the capability
-(ADR-0007): a postinstall `setcap` would hand every local user the ability to
-reconfigure the host's network interfaces as a side effect of installing a
-survey tool. It is an explicit operator step on a host where that trade is
-acceptable —
+The `.deb` and `.rpm` run trellisd as `trellisd.service` under the `trellis`
+account, with `AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW` in the unit
+(ADR-0015). `CAP_NET_RAW` is monitor mode's packet socket. The binary carries
+no file capability, so only the service holds them: a user who runs
+`/usr/bin/trellisd` by hand cannot reconfigure the host's interfaces, and
+choosing an adapter from such a process is refused with a pointer to the
+service. Without the capabilities Trellis still imports, analyses and reports;
+it just cannot trigger a sweep. To check what the service holds:
 
 ```bash
-sudo setcap cap_net_admin+ep /usr/bin/trellisd
-# monitor mode also opens a raw packet socket:
-sudo setcap cap_net_admin,cap_net_raw+ep /usr/bin/trellisd
+grep CapEff /proc/$(systemctl show -p MainPID --value trellisd)/status   # 0000000000003000
 ```
-
-— and without it Trellis still imports, analyses and reports; it just cannot
-trigger a sweep. Choosing an adapter in Settings that the process lacks the
-capability for is refused with the line for the running binary's own path;
-restart Trellis after running it, since a file capability applies at exec.
-Running `trellisd` under `sudo` is the other way, at the cost of writing
-surveys into root's data directory.
 
 **One implementation note that cost real time.** The scan-complete notification
 must be received on a _second_ netlink socket. Multicast notifications carry
@@ -275,7 +268,8 @@ to come from the AP's own BSS Load element in both modes.
   kernel's own band list (so the regulatory domain is already applied), and
   frames are read from an `AF_PACKET` socket and decoded from radiotap.
   Requires `CAP_NET_ADMIN` and `CAP_NET_RAW`; choosing monitor mode without
-  them is refused with the exact `setcap` command. 5 and 6 GHz wait on
+  them is refused with a pointer to the trellisd service, whose unit grants
+  both. 5 and 6 GHz wait on
   hardware: the only adapter with proven monitor mode is 2.4 GHz-only (#11).
 - **Windows:** not attempted. Native Wifi exposes no monitor mode through the
   documented API, so it would mean shipping Npcap — a packaging decision, not

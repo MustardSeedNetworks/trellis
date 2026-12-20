@@ -1,6 +1,6 @@
 # ADR-0014 — The administrator approves capture adapters from Settings, applied without a restart
 
-Status: Accepted · Date: 2026-12-16 · Adopts roots `pkg/ifpolicy` (F-29);
+Status: Accepted, amended by [ADR-0015](ADR-0015-fleet-service-model.md) (#2, #5, Windows) · Date: 2026-12-16 · Adopts roots `pkg/ifpolicy` (F-29);
 fleet policy msn-owner-decisions §28/§29; plan row D-TRL-33; builds on ADR-0013
 
 ## Context

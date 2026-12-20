@@ -15,12 +15,10 @@
 #   - cosign keyless signing of every artifact
 #   - syft SBOM per archive
 #   - SHA-256 checksums
-#   - .deb/.rpm packages via nfpm — the binary, the licence and a systemd
-#     *user* unit that ships disabled. Per ADR-0007 there is no system
-#     service, no service user, no /etc config and no port: trellisd serves
-#     one operator on loopback and keeps surveys in their own XDG data
-#     directory. That is why this block looks nothing like seed/stem/niac's.
-#     SBOMs cover the packages as well as the archives.
+#   - .deb/.rpm packages via nfpm — the binary, the licence and the system
+#     trellisd.service, run as the trellis account with its capabilities in
+#     the unit (ADR-0015), the fleet's shape. SBOMs cover the packages as well
+#     as the archives.
 #
 # Deliberately NOT covered (unlike stem/seed/niac):
 #   - Native C dataplane — Trellis has no C dataplane.
@@ -162,8 +160,8 @@ nfpms:
       Trellis - Wi-Fi survey and planning by Mustard Seed Networks
       .
       trellisd walks a floor with a supported adapter, imports surveys captured
-      by other tools, and renders coverage heatmaps and PDF reports. It serves
-      its UI on loopback for the operator who launched it.
+      by other tools, and renders coverage heatmaps and PDF reports. It runs as
+      the trellisd service and serves its UI on loopback.
     license: BUSL-1.1
     section: net
     priority: optional
@@ -179,14 +177,23 @@ nfpms:
         {{- if eq .Arch "arm64" }}{{ $rpmarch = "aarch64" }}{{ end -}}
         trellis-{{ .Version }}-1.{{ $rpmarch }}
       {{- end -}}
-    # No dependency on systemd: the unit below is a user unit that ships
-    # disabled, so a machine without systemd installs the binary and loses
-    # nothing it would otherwise have had.
+    dependencies:
+      - systemd
     contents:
-      - src: ./deploy/systemd/trellisd.user.service
-        dst: /usr/lib/systemd/user/trellisd.service
+      - src: ./deploy/linux/trellisd.service
+        dst: /usr/lib/systemd/system/trellisd.service
         file_info:
           mode: 0o644
+      - src: ./deploy/linux/start-service.sh
+        dst: /usr/share/trellis/start-service.sh
+        file_info:
+          mode: 0o755
+      - dst: /var/lib/trellis
+        type: dir
+        file_info:
+          mode: 0o750
+          owner: trellis
+          group: trellis
       - src: ./LICENSE
         dst: /usr/share/doc/trellis/LICENSE
         file_info:
@@ -195,12 +202,17 @@ nfpms:
         dst: /usr/share/doc/trellis/WIFI-CAPTURE.md
         file_info:
           mode: 0o644
-    # Nothing is enabled, started, chowned or created at install time
-    # (ADR-0007): the package owns nothing outside /usr, which is also why
-    # remove and purge are the same operation and no survey is ever deleted by
-    # one. The one script only prints the optional install-ca step.
+    # The account is created before the files land, so /var/lib/trellis can be
+    # owned by it; the postinstall migrates a user-unit store and starts the
+    # service. rpm starts it in posttrans instead (see postinstall.sh).
     scripts:
+      preinstall: ./deploy/linux/preinstall.sh
       postinstall: ./deploy/linux/postinstall.sh
+      preremove: ./deploy/linux/preremove.sh
+      postremove: ./deploy/linux/postremove.sh
+    rpm:
+      scripts:
+        posttrans: ./deploy/linux/posttrans.sh
     bindir: /usr/bin
 
 sboms:
