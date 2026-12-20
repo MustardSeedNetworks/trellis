@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,6 +23,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	fsession "github.com/MustardSeedNetworks/roots/pkg/session"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
@@ -439,7 +441,17 @@ func TestTheOldAuthRoutesAreGone(t *testing.T) {
 }
 
 func setupBody(code, username, password string) string {
-	b, _ := json.Marshal(map[string]string{"code": code, "username": username, "password": password})
+	return setupBodyWithUpdates(code, username, password, "on")
+}
+
+// setupBodyWithUpdates is setupBody with the update choice given; "" leaves
+// the field out, as a setup page that skipped the step would.
+func setupBodyWithUpdates(code, username, password, updates string) string {
+	body := map[string]string{"code": code, "username": username, "password": password}
+	if updates != "" {
+		body["updates"] = updates
+	}
+	b, _ := json.Marshal(body)
 	return string(b)
 }
 
@@ -473,6 +485,65 @@ func TestSetupClaimsTheDaemonWithTheCodeFromTheFile(t *testing.T) {
 	}
 	if again := post(t, f.mux, "/api/v1/setup/complete", setupBody(code, "intruder", otherPassword), "127.0.0.1", nil); again.Code != http.StatusConflict {
 		t.Fatalf("a second setup returned %d, want 409", again.Code)
+	}
+}
+
+// The update choice is required, and refused before the code is spent: a
+// setup page that skipped the step must not turn updates on by saying
+// nothing, and the operator keeps the code to try again.
+func TestSetupRequiresTheUpdateChoice(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	code := readFile(t, setupCodeFile(t, f.mux))
+
+	for i, updates := range []string{"", "maybe", "ON"} {
+		rec := post(t, f.mux, "/api/v1/setup/complete", setupBodyWithUpdates(code, testUsername, testPassword, updates), fmt.Sprintf("10.9.0.%d", i), nil)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("updates %q: setup = %d %q, want 400", updates, rec.Code, rec.Body)
+		}
+		if got := refusal(t, rec); got.Code != apierr.InvalidInput || got.Field != "updates" {
+			t.Errorf("updates %q: refused as %+v, want invalid_input on updates", updates, got)
+		}
+		if claimed, _ := auth.Claimed(f.store); claimed {
+			t.Fatalf("updates %q: a refused setup claimed the store", updates)
+		}
+		if _, err := os.Stat(filepath.Join(f.dataDir, update.SettingsName)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("updates %q: a refused setup wrote the update settings: %v", updates, err)
+		}
+	}
+	if rec := post(t, f.mux, "/api/v1/setup/complete", setupBody(code, testUsername, testPassword), "10.9.1.1", nil); rec.Code != http.StatusOK {
+		t.Fatalf("setup with the original code after refusals = %d, want 200: %s", rec.Code, rec.Body)
+	}
+}
+
+// The choice is saved with the claim: on checks for releases, off is the
+// air-gapped install that never calls out.
+func TestSetupSavesTheUpdateChoice(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		updates string
+		want    update.Mode
+	}{
+		{"on", update.ModeCheck},
+		{"off", update.ModeOff},
+	}
+	for _, tc := range tests {
+		t.Run(tc.updates, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			code := readFile(t, setupCodeFile(t, f.mux))
+			rec := post(t, f.mux, "/api/v1/setup/complete", setupBodyWithUpdates(code, testUsername, testPassword, tc.updates), "127.0.0.1", nil)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("setup = %d, want 200: %s", rec.Code, rec.Body)
+			}
+			settings, err := update.LoadSettings(f.dataDir)
+			if err != nil {
+				t.Fatalf("LoadSettings: %v", err)
+			}
+			if settings.Mode != tc.want {
+				t.Errorf("update mode after setup with %q = %q, want %q", tc.updates, settings.Mode, tc.want)
+			}
+		})
 	}
 }
 

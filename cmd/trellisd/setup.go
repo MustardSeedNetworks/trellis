@@ -13,15 +13,18 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	rootspassword "github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
-const setupUsage = `Usage: trellisd setup [--username NAME] --generate-password
-       trellisd setup [--username NAME] --password-stdin
+const setupUsage = `Usage: trellisd setup [--username NAME] [--updates on|off] --generate-password
+       trellisd setup [--username NAME] [--updates on|off] --password-stdin
 
 Creates the operator account without the browser, for a headless or scripted
 install. The username defaults to admin. --generate-password prints a random
-password once; --password-stdin reads the first line of standard input. Run it with the same TRELLIS_DATA_DIR
+password once; --password-stdin reads the first line of standard input. --updates is the
+setup page's update choice: on (the default) looks for releases, off never
+calls out. Run it with the same TRELLIS_DATA_DIR
 the daemon uses, while the daemon is stopped. On Linux, run as root for the
 service (sudo systemctl stop trellisd first); it writes as the trellis account.
 
@@ -35,6 +38,7 @@ func setupCommand(ctx context.Context, args []string, stdin io.Reader, stdout, s
 	username := fs.String("username", setupcode.DefaultUsername, "the operator's username")
 	generate := fs.Bool("generate-password", false, "generate a random password and print it once")
 	fromStdin := fs.Bool("password-stdin", false, "read the password from the first line of standard input")
+	updates := fs.String("updates", string(setupcode.UpdatesOn), "look for updates: on or off")
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(fs.Output(), setupUsage)
 		fs.PrintDefaults()
@@ -55,6 +59,11 @@ func setupCommand(ctx context.Context, args []string, stdin io.Reader, stdout, s
 		_, _ = fmt.Fprintln(stderr, "trellisd setup: give exactly one of --generate-password and --password-stdin")
 		return exitUsage
 	}
+	choice := setupcode.Updates(*updates)
+	if err := choice.Validate(); err != nil {
+		_, _ = fmt.Fprintf(stderr, "trellisd setup: --updates: %v\n", err)
+		return exitUsage
+	}
 
 	var password string
 	var err error
@@ -68,7 +77,7 @@ func setupCommand(ctx context.Context, args []string, stdin io.Reader, stdout, s
 		return exitFailure
 	}
 
-	if err := claimAccount(ctx, *username, password); err != nil {
+	if err := claimAccount(ctx, *username, password, choice); err != nil {
 		_, _ = fmt.Fprintf(stderr, "trellisd setup: %v\n", err)
 		return exitFailure
 	}
@@ -83,7 +92,7 @@ func setupCommand(ctx context.Context, args []string, stdin io.Reader, stdout, s
 // claimAccount claims the store under the data directory, holding the
 // instance lock so it cannot race a running daemon claiming it through the
 // setup page.
-func claimAccount(ctx context.Context, username, password string) error {
+func claimAccount(ctx context.Context, username, password string, updates setupcode.Updates) error {
 	dataDir, err := resolveDataDir()
 	if err != nil {
 		return err
@@ -107,6 +116,17 @@ func claimAccount(ctx context.Context, username, password string) error {
 	store, err := auth.OpenStore(dataDir, trust)
 	if err != nil {
 		return err
+	}
+	// Before the claim, as the setup page does: a missing choice reads as on.
+	// An install already set up keeps the choice it made.
+	claimed, err := auth.Claimed(store)
+	if err != nil {
+		return err
+	}
+	if !claimed {
+		if err := update.SaveSetupChoice(dataDir, updates); err != nil {
+			return fmt.Errorf("save the update choice: %w", err)
+		}
 	}
 	if err := auth.Claim(ctx, store, username, password, rootspassword.Hash); err != nil {
 		if errors.Is(err, credstore.ErrClaimed) {

@@ -4,6 +4,8 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
@@ -49,6 +52,7 @@ func TestSetupRefusesABadCommandLine(t *testing.T) {
 		{"both password sources", []string{"--username", "op", "--generate-password", "--password-stdin"}, "exactly one of"},
 		{"positional argument", []string{"--username", "op", "--generate-password", "extra"}, `unexpected argument "extra"`},
 		{"unknown flag", []string{"--password", "x"}, "flag provided but not defined"},
+		{"bad update choice", []string{"--updates", "maybe", "--generate-password"}, `updates must be "on" or "off"`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -83,6 +87,40 @@ func TestSetupFromStdinClaimsTheDaemonsStore(t *testing.T) {
 	}
 	if user, _ := storedHash(t, dataDir); user != testUsername {
 		t.Fatalf("a refused setup replaced the account with %q", user)
+	}
+}
+
+// --updates is the setup page's choice, saved with the claim; leaving it out
+// is the page's default, on.
+func TestSetupSavesTheUpdateChoice(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want update.Mode
+	}{
+		{"default", nil, update.ModeCheck},
+		{"on", []string{"--updates", "on"}, update.ModeCheck},
+		{"off", []string{"--updates", "off"}, update.ModeOff},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			t.Setenv(envDataDir, dataDir)
+			args := append([]string{"--password-stdin"}, tc.args...)
+			if code, _, stderr := runSetup(t, testPassword+"\n", args...); code != exitOK {
+				t.Fatalf("setup %q = %d, stderr %q", args, code, stderr)
+			}
+			settings, err := update.LoadSettings(dataDir)
+			if err != nil {
+				t.Fatalf("LoadSettings: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(dataDir, update.SettingsName)); err != nil {
+				t.Fatalf("setup saved no update choice: %v", err)
+			}
+			if settings.Mode != tc.want {
+				t.Errorf("update mode after setup %q = %q, want %q", args, settings.Mode, tc.want)
+			}
+		})
 	}
 }
 
