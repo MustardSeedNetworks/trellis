@@ -61,7 +61,7 @@ func TestCaptureCapabilityReportsWhatTheDaemonLearned(t *testing.T) {
 // while Trellis runs shows on the next one.
 func TestCaptureCapabilityReadsTheConsentLive(t *testing.T) {
 	handler := api.NewSurveyServiceHandler(mustManager(t, t.TempDir(), nil, nil, nil, nil))
-	get := func() surveyv1.LocationConsent {
+	get := func() string {
 		t.Helper()
 		resp, err := handler.GetCaptureCapability(t.Context(), &surveyv1.GetCaptureCapabilityRequest{})
 		if err != nil {
@@ -69,7 +69,7 @@ func TestCaptureCapabilityReadsTheConsentLive(t *testing.T) {
 		}
 		return resp.GetLocationConsent()
 	}
-	if got := get(); got != surveyv1.LocationConsent_LOCATION_CONSENT_UNSPECIFIED {
+	if got := get(); got != "" {
 		t.Errorf("no consent source: %v, want not applicable", got)
 	}
 
@@ -77,13 +77,13 @@ func TestCaptureCapabilityReadsTheConsentLive(t *testing.T) {
 	handler.SetLocationConsent(func(context.Context) capture.Consent { return state })
 	for _, tt := range []struct {
 		state capture.Consent
-		want  surveyv1.LocationConsent
+		want  string
 	}{
-		{capture.ConsentDenied, surveyv1.LocationConsent_LOCATION_CONSENT_DENIED},
-		{capture.ConsentGranted, surveyv1.LocationConsent_LOCATION_CONSENT_GRANTED},
-		{capture.ConsentNotDetermined, surveyv1.LocationConsent_LOCATION_CONSENT_NOT_DETERMINED},
-		{capture.ConsentUnknown, surveyv1.LocationConsent_LOCATION_CONSENT_UNKNOWN},
-		{capture.ConsentNotApplicable, surveyv1.LocationConsent_LOCATION_CONSENT_UNSPECIFIED},
+		{capture.ConsentDenied, "denied"},
+		{capture.ConsentGranted, "granted"},
+		{capture.ConsentNotDetermined, "not_determined"},
+		{capture.ConsentUnknown, "unknown"},
+		{capture.ConsentNotApplicable, ""},
 	} {
 		state = tt.state
 		if got := get(); got != tt.want {

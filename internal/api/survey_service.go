@@ -148,18 +148,18 @@ func (h *SurveyServiceHandler) GetCaptureCapability(
 	}, nil
 }
 
-func locationConsent(c capture.Consent) surveyv1.LocationConsent {
+func locationConsent(c capture.Consent) string {
 	switch c {
 	case capture.ConsentGranted:
-		return surveyv1.LocationConsent_LOCATION_CONSENT_GRANTED
+		return "granted"
 	case capture.ConsentDenied:
-		return surveyv1.LocationConsent_LOCATION_CONSENT_DENIED
+		return "denied"
 	case capture.ConsentNotDetermined:
-		return surveyv1.LocationConsent_LOCATION_CONSENT_NOT_DETERMINED
+		return "not_determined"
 	case capture.ConsentUnknown:
-		return surveyv1.LocationConsent_LOCATION_CONSENT_UNKNOWN
+		return "unknown"
 	default:
-		return surveyv1.LocationConsent_LOCATION_CONSENT_UNSPECIFIED
+		return ""
 	}
 }
 
