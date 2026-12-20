@@ -109,7 +109,7 @@ Windows gates WLAN scanning on the signed-in user's Location consent, which a
 service never holds (#152), so the scan helper does the scanning: it starts at
 every sign-in, runs as that user, and scans for the service over a local
 socket. Turn on Settings > Privacy & security > Location and allow desktop
-apps; Settings in Trellis shows whether the consent is on. The service runs only the
+apps; `GetCaptureCapability` reports whether it is on. The service runs only the
 `trellisd.exe` in `C:\Program Files\Trellis`: `trellisd service install`
 refuses any other copy, and an upgrade with `install.ps1` moves a service an
 earlier release registered elsewhere. `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`

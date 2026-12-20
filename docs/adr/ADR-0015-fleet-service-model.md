@@ -69,14 +69,18 @@ and the service ran as `NT SERVICE\Trellis`.
    macOS Wi-Fi helper. `trellis-scanhelper.exe` is a GUI-subsystem build, so
    no console window opens, and it starts at every sign-in from the
    machine-wide Run key.
-   - The service listens on the named pipe `\\.\pipe\trellis-scan`, and the
-     helper connects to it. The pipe is created first-instance only, with a
-     DACL that admits SYSTEM and interactive users.
-   - The service accepts a helper only if its executable is the installed
+   - The service listens on an AF_UNIX socket,
+     `%ProgramData%\Trellis\run\scan.sock`, and the helper connects to it.
+     Go serves AF_UNIX on Windows with deadlines and no new dependency. The
+     socket's DACL lets interactive users connect, and its directory lets them
+     enter but not create, so only the service can put a socket there.
+   - Each end reads the other's process ID from the socket
+     (`SIO_AF_UNIX_GETPEERPID`), never from anything the peer says. The
+     service accepts a helper only if its executable is the installed
      `trellis-scanhelper.exe` and it runs in the active console session. The
      newest such connection replaces the last.
-   - The helper accepts a server only if it runs as SYSTEM, so a user who
-     creates the pipe first cannot collect another user's scans.
+   - The helper answers a server only if it runs as SYSTEM, so a socket some
+     other process managed to open cannot collect a user's scans.
    - The protocol is newline-delimited JSON, one reply per request: `scan` an
      adapter by GUID, and `consent` to read the Location setting.
    - Adapters are still listed by the service itself; WLAN enumeration needs
