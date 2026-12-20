@@ -20,7 +20,13 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 function pending(step: object = SETUP_CODE, expiresAt = EXPIRES_AT) {
-  return { needsSetup: true, defaultUsername: 'admin', setupCodeStep: step, expiresAt };
+  return {
+    needsSetup: true,
+    defaultUsername: 'admin',
+    defaultUpdates: 'on',
+    setupCodeStep: step,
+    expiresAt,
+  };
 }
 
 /**
@@ -134,7 +140,40 @@ describe('SetupPage', () => {
       code: 'ABCD-EFGH',
       username: 'surveyor',
       password: 'a-long-passphrase',
+      updates: 'on',
     });
+  });
+
+  // An air-gapped site turns updates off at setup, before anything can call out.
+  it('sends the update choice the operator picks', async () => {
+    const send = daemon(() => jsonResponse(200, { username: 'surveyor', csrfToken: 'tok' }));
+    render(<SetupPage onAuthenticated={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId('setup-updates-on')).toBeChecked());
+
+    await userEvent.click(screen.getByTestId('setup-updates-off'));
+    await fill('ABCD-EFGH', 'surveyor', 'a-long-passphrase');
+
+    await waitFor(() => expect(posts(send)).toHaveLength(1));
+    const [, init] = posts(send)[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ updates: 'off' });
+  });
+
+  // A daemon that names no default leaves the choice to the operator; the
+  // page never sends one the operator was not shown.
+  it('refuses to submit until an update choice is made', async () => {
+    const { defaultUpdates: _, ...noDefault } = pending();
+    const send = daemon(
+      () => jsonResponse(200, { username: 'surveyor', csrfToken: 'tok' }),
+      () => noDefault,
+    );
+    render(<SetupPage onAuthenticated={vi.fn()} />);
+    await screen.findByTestId('setup-code-command');
+    expect(screen.getByTestId('setup-updates-on')).not.toBeChecked();
+
+    await fill('ABCD-EFGH', 'surveyor', 'a-long-passphrase');
+
+    expect(await screen.findByTestId('setup-error')).toBeInTheDocument();
+    expect(posts(send)).toHaveLength(0);
   });
 
   it('refuses mismatched passwords without calling the daemon', async () => {

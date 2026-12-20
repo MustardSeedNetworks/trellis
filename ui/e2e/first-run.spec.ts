@@ -47,6 +47,8 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   await expect(page.getByTestId('setup-code-command-shell')).not.toBeEmpty();
   await expect(page.getByTestId('setup-code-expires')).toBeVisible();
   await expect(page.getByTestId('setup-username')).toHaveValue('admin');
+  // Updates start on, the fleet default; the operator sees the choice before it is sent.
+  await expect(page.getByTestId('setup-updates-on')).toBeChecked();
   const codePath = setupStep.file;
   const code = readFileSync(codePath, 'utf8').trim();
 

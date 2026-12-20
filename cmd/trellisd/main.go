@@ -32,10 +32,12 @@ const (
 	// browser on the same machine. A TRELLIS_ADDR that would put the API on a
 	// network is refused by requireBindAllowed until the operator account is
 	// set up (#439, the feature #160 gated; ADR-0012).
-	defaultAddr         = "127.0.0.1:8446"
-	shutdownGracePeriod = 10 * time.Second
-	readHeaderTimeout   = 5 * time.Second
-	readTimeout         = 30 * time.Second
+	defaultAddr = "127.0.0.1:8446"
+	// defaultPort is defaultAddr's port, the one the first-run link names.
+	defaultPort         uint16 = 8446
+	shutdownGracePeriod        = 10 * time.Second
+	readHeaderTimeout          = 5 * time.Second
+	readTimeout                = 30 * time.Second
 	// writeTimeout is generous: report generation and heatmap rendering can
 	// take a few seconds on large surveys.
 	writeTimeout = 120 * time.Second

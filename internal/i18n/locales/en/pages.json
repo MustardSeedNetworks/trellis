@@ -215,7 +215,13 @@
     "submit": "Create account",
     "submitting": "Creating account…",
     "subtitle": "Trellis has no account yet. Read the setup code on the computer running it, then enter it below. Trellis also wrote the file's path to its log.",
-    "title": "Set up Trellis"
+    "title": "Set up Trellis",
+    "updates": "Updates",
+    "updatesHint": "You can change this later in Settings.",
+    "updatesOn": "On",
+    "updatesOnHint": "Trellis checks for new releases and shows them here.",
+    "updatesOff": "Off",
+    "updatesOffHint": "Trellis never contacts the internet to check. Choose this for an air-gapped site."
   },
   "signOutFailed": {
     "dismiss": "Dismiss",

@@ -58,7 +58,9 @@ setup code ([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)).
 sudo apt install ./trellisd_<version>_amd64.deb    # or: sudo dnf install ./trellisd-<version>-1.x86_64.rpm
 ```
 
-Then open <https://127.0.0.1:8446> and [set it up](#first-run).
+The install prints the setup link, with its one-time code, to open in a browser
+on that computer; [first run](#first-run) explains the page. Run
+`sudo trellisd setup link` to print it again while Trellis is not set up.
 
 ### macOS (Apple silicon only)
 
@@ -154,7 +156,8 @@ restarts the daemon in place, so the service manager records no failure.
 For a headless or scripted install, stop the daemon and run
 `trellisd setup --generate-password` (prints a password once) or
 `--password-stdin`, with the same `TRELLIS_DATA_DIR` the daemon uses. The
-account is named `admin` unless you pass `--username NAME`; a username has no
+account is named `admin` unless you pass `--username NAME`, and Trellis looks
+for updates unless you pass `--updates off`, the setup page's air-gapped choice; a username has no
 spaces and is at most 64 characters. On Linux run it for the service as
 `sudo systemctl stop trellisd && sudo trellisd setup --generate-password`; it
 writes as the `trellis` account.

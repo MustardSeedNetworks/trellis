@@ -22,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/stepup"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 )
 
 // HeaderCSRFToken is the header carrying the per-session CSRF token, the same
@@ -68,6 +69,8 @@ var (
 // Gate is the daemon's authentication surface: setup, login, refresh,
 // logout and recovery, and the check every RPC goes through afterwards.
 type Gate struct {
+	// dataDir is where the setup choice for updates is saved.
+	dataDir  string
 	store    *credstore.Store
 	sessions *session.Manager
 	csrf     *csrf.Manager
@@ -132,6 +135,7 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 	}
 
 	g := &Gate{
+		dataDir:   dataDir,
 		store:     store,
 		sessions:  sessions,
 		csrf:      csrfManager,
@@ -344,8 +348,17 @@ func (g *Gate) handleSetup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, setupcode.Unavailable("trellisd", g.setupErr))
 		return
 	}
+	if err := body.Updates.Validate(); err != nil {
+		writeError(w, r, errSetupUpdates.WithCause(err))
+		return
+	}
 
 	err := g.setup.Redeem(r.Context(), body.Code, func(ctx context.Context) error {
+		// Saved before the claim: until it is, a missing choice reads as on,
+		// and an install set up with updates off must never call out.
+		if err := update.SaveSetupChoice(g.dataDir, body.Updates); err != nil {
+			return fmt.Errorf("save the update choice: %w", err)
+		}
 		return Claim(ctx, g.store, body.Username, body.Password, g.cappedHash(ctx, client))
 	})
 	switch {

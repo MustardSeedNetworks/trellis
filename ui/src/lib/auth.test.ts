@@ -183,7 +183,12 @@ describe('auth', () => {
     vi.stubGlobal('fetch', send);
 
     await expect(
-      setup({ code: 'ABCD-EFGH', username: 'surveyor', password: 'a-long-passphrase' }),
+      setup({
+        code: 'ABCD-EFGH',
+        username: 'surveyor',
+        password: 'a-long-passphrase',
+        updates: 'on',
+      }),
     ).resolves.toBe('surveyor');
     expect(currentCsrfToken()).toBe('tok-4');
     const [url, init] = send.mock.calls[0] as [string, RequestInit];
@@ -192,6 +197,7 @@ describe('auth', () => {
       code: 'ABCD-EFGH',
       username: 'surveyor',
       password: 'a-long-passphrase',
+      updates: 'on',
     });
   });
 
@@ -231,7 +237,7 @@ describe('auth', () => {
       ),
     );
     await expect(
-      setup({ code: 'code', username: 'surveyor', password: 'pw' }),
+      setup({ code: 'code', username: 'surveyor', password: 'pw', updates: 'on' }),
     ).rejects.toMatchObject({
       code: 'rate_limited',
       field: 'password',
@@ -242,7 +248,7 @@ describe('auth', () => {
   it('reads a refusal without a body from its status', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 409 })));
     await expect(
-      setup({ code: 'code', username: 'surveyor', password: 'pw' }),
+      setup({ code: 'code', username: 'surveyor', password: 'pw', updates: 'on' }),
     ).rejects.toMatchObject({
       code: 'conflict',
       message: expect.stringContaining('409'),

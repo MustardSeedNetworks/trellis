@@ -11,7 +11,9 @@ import (
 	"strconv"
 	"syscall"
 
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
+	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
 // serviceUser is the account trellisd.service runs as.
@@ -51,4 +53,27 @@ func becomeServiceAccount(dataDir string) error {
 		return fmt.Errorf("become %s: %w", serviceUser, err)
 	}
 	return nil
+}
+
+// readerTrust is the trust for a root process that only reads the service's
+// data directory, such as `setup link` asking whether setup is done: the
+// trellis account owns that directory, and the process's own trust (root and
+// its effective user) would refuse it. Writes keep becomeServiceAccount, so
+// root never trusts a directory another account controls to write into.
+func readerTrust(dataDir string) (securedir.Options, error) {
+	trust, err := auth.Trust()
+	if err != nil || os.Geteuid() != 0 || dataDir != apppaths.ServiceDataDir {
+		return trust, err
+	}
+	account, err := user.Lookup(serviceUser)
+	if err != nil {
+		return securedir.Options{}, fmt.Errorf("%s belongs to the %s account, which does not exist; install the package: %w",
+			dataDir, serviceUser, err)
+	}
+	uid, err := strconv.Atoi(account.Uid)
+	if err != nil {
+		return securedir.Options{}, err
+	}
+	trust.ExtraTrustedUIDs = append(trust.ExtraTrustedUIDs, uid)
+	return trust, nil
 }

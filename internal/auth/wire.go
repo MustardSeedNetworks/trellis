@@ -58,6 +58,9 @@ var (
 	errUnclaimed = apierr.New(apierr.Precondition,
 		"Trellis is not set up yet, so there is no password to recover.",
 		"Reload the page and set Trellis up with the setup code.")
+	errSetupUpdates = apierr.Invalid("updates",
+		"Choose whether Trellis looks for updates.",
+		"Pick On or Off on the setup page, then try again.")
 	errSetupCode = apierr.Invalid("code",
 		"That setup code does not match the one in the file.",
 		"Copy the code from the setup-code file named on this page, then try again.")
