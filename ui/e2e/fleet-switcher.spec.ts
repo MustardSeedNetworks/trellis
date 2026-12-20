@@ -16,10 +16,7 @@ test.describe('fleet app switcher', () => {
     await page.getByTestId('rail-apps').click();
     const stem = page.getByTestId('rail-apps-stem');
     const hostname = new URL(page.url()).hostname;
-    await expect(stem).toHaveAttribute(
-      'href',
-      new RegExp(`//${hostname.replace(/\./g, '\\.')}:8444/$`),
-    );
+    await expect(stem).toHaveAttribute('href', `https://${hostname}:8444/`);
     await expect(stem).toHaveAttribute('target', '_blank');
   });
 
