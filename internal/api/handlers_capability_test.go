@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/trellis/internal/api"
+	"github.com/MustardSeedNetworks/trellis/internal/capture"
 
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
 )
@@ -53,5 +54,40 @@ func TestCaptureCapabilityReportsWhatTheDaemonLearned(t *testing.T) {
 	if resp.GetReason() != "capture: permission denied" ||
 		resp.GetRemedy() != "enable Trellis in System Settings" {
 		t.Errorf("reported %q / %q", resp.GetReason(), resp.GetRemedy())
+	}
+}
+
+// The consent is read on every call, so a grant made in the OS's settings
+// while Trellis runs shows on the next one.
+func TestCaptureCapabilityReadsTheConsentLive(t *testing.T) {
+	handler := api.NewSurveyServiceHandler(mustManager(t, t.TempDir(), nil, nil, nil, nil))
+	get := func() surveyv1.LocationConsent {
+		t.Helper()
+		resp, err := handler.GetCaptureCapability(t.Context(), &surveyv1.GetCaptureCapabilityRequest{})
+		if err != nil {
+			t.Fatalf("GetCaptureCapability: %v", err)
+		}
+		return resp.GetLocationConsent()
+	}
+	if got := get(); got != surveyv1.LocationConsent_LOCATION_CONSENT_UNSPECIFIED {
+		t.Errorf("no consent source: %v, want not applicable", got)
+	}
+
+	state := capture.ConsentDenied
+	handler.SetLocationConsent(func(context.Context) capture.Consent { return state })
+	for _, tt := range []struct {
+		state capture.Consent
+		want  surveyv1.LocationConsent
+	}{
+		{capture.ConsentDenied, surveyv1.LocationConsent_LOCATION_CONSENT_DENIED},
+		{capture.ConsentGranted, surveyv1.LocationConsent_LOCATION_CONSENT_GRANTED},
+		{capture.ConsentNotDetermined, surveyv1.LocationConsent_LOCATION_CONSENT_NOT_DETERMINED},
+		{capture.ConsentUnknown, surveyv1.LocationConsent_LOCATION_CONSENT_UNKNOWN},
+		{capture.ConsentNotApplicable, surveyv1.LocationConsent_LOCATION_CONSENT_UNSPECIFIED},
+	} {
+		state = tt.state
+		if got := get(); got != tt.want {
+			t.Errorf("consent %v reported as %v, want %v", tt.state, got, tt.want)
+		}
 	}
 }

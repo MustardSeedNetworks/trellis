@@ -162,6 +162,7 @@ func run(parent context.Context) error {
 	// still serves imported surveys, so a missing backend is reported and not
 	// fatal.
 	surveyHandler := api.NewSurveyServiceHandler(manager)
+	surveyHandler.SetLocationConsent(locationConsent)
 	readiness := &captureReadiness{ctx: ctx, radio: manager, handler: surveyHandler}
 	defer readiness.stop()
 	adapters := captureadapter.NewController(captureadapter.Open(dataDir), captureHost(),

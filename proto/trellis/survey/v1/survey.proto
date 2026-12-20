@@ -817,6 +817,26 @@ message GetCaptureCapabilityResponse {
   // permission, for instance. Empty when nothing they can do would help,
   // which is itself worth saying rather than implying.
   string remedy = 3;
+
+  // location_consent is the OS location consent a scan's network names
+  // depend on, read when this is asked rather than remembered from start:
+  // macOS asks CoreWLAN, the Windows service asks the signed-in user's scan
+  // helper, and Linux has no such consent (ADR-0015).
+  LocationConsent location_consent = 4;
+}
+
+// LocationConsent is the state of the OS location consent capture needs.
+enum LocationConsent {
+  // This OS has no location consent: Linux.
+  LOCATION_CONSENT_UNSPECIFIED = 0;
+  LOCATION_CONSENT_GRANTED = 1;
+  // The user, or a policy, turned it off.
+  LOCATION_CONSENT_DENIED = 2;
+  // Never asked yet: macOS prompts when Trellis.app first asks.
+  LOCATION_CONSENT_NOT_DETERMINED = 3;
+  // The state cannot be read now: on Windows, no signed-in user's scan
+  // helper is connected to the service.
+  LOCATION_CONSENT_UNKNOWN = 4;
 }
 
 message ScanRequest {}
