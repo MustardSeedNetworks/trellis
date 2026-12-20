@@ -19,7 +19,8 @@ const (
 )
 
 const usageText = `Usage: trellisd [--version]
-       trellisd setup --username NAME --generate-password|--password-stdin
+       trellisd setup [--username NAME] [--updates on|off] --generate-password|--password-stdin
+       trellisd setup link [--wait DURATION] [--open] | trellisd setup reset
        trellisd install-ca [--cert FILE] [--uninstall|--print-fingerprint]
        trellisd service install|start|stop|status|uninstall   (Windows only)
        trellisd migrate-data [--from DIR]                      (Linux only)

@@ -19,6 +19,8 @@ import (
 
 const setupUsage = `Usage: trellisd setup [--username NAME] [--updates on|off] --generate-password
        trellisd setup [--username NAME] [--updates on|off] --password-stdin
+       trellisd setup link [--wait DURATION] [--open]
+       trellisd setup reset
 
 Creates the operator account without the browser, for a headless or scripted
 install. The username defaults to admin. --generate-password prints a random
@@ -33,6 +35,9 @@ Flags:
 
 // setupCommand runs `trellisd setup` and returns the exit code.
 func setupCommand(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) > 0 && (args[0] == setupLinkVerb || args[0] == setupResetVerb) {
+		return setupInstallerCommand(ctx, args[0], args[1:], stdout, stderr)
+	}
 	fs := flag.NewFlagSet("trellisd setup", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	username := fs.String("username", setupcode.DefaultUsername, "the operator's username")
