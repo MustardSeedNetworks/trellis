@@ -82,8 +82,10 @@ test('walks continuously and stops when told', async ({ page }) => {
   await expect(page.getByTestId('toggle-continuous')).toHaveText('Stop walking');
 
   // Points accrue with nobody clicking — the whole difference from stop-and-go.
-  // Three, not one: one could be the start's own sweep.
-  await expect(page.getByTestId('capture-pin')).toHaveCount(3, { timeout: 30000 });
+  // Three, not one: one could be the start's own sweep. At least three, not
+  // exactly: the pins are re-read on a poll while the walk keeps storing
+  // points, so one read can go from two pins straight to four.
+  await expect(page.getByTestId('capture-pin').nth(2)).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('capture-status')).toContainText('Walking at');
 
   // Moving the pin moves the walk rather than taking a one-shot point there.
