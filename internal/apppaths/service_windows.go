@@ -12,9 +12,9 @@ import (
 	"golang.org/x/sys/windows/svc"
 )
 
-// underService reports whether this process was started by the Service
+// UnderService reports whether this process was started by the Service
 // Control Manager.
-func underService() bool {
+func UnderService() bool {
 	inService, err := svc.IsWindowsService()
 	return err == nil && inService
 }

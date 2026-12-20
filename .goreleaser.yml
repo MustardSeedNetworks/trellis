@@ -118,6 +118,23 @@ builds:
       - -buildvcs=false
     ldflags: *ldflags
 
+  # The per-user scan helper (ADR-0015): the service cannot hold Windows'
+  # Location consent, so this scans as the user signed in at the console.
+  # Built for the GUI subsystem so starting it at sign-in opens no window.
+  - id: trellis-windows-scanhelper
+    main: ./cmd/trellis-scanhelper
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    binary: trellis-scanhelper
+    env:
+      - CGO_ENABLED=0
+    goos: [windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+      - -buildvcs=false
+    ldflags:
+      - -s -w -H=windowsgui
+
 archives:
   - id: linux-archive
     ids: [trellis-linux-amd64, trellis-linux-arm64]
@@ -135,10 +152,11 @@ archives:
     formats: [tar.gz]
 
   - id: windows-archive
-    ids: [trellis-windows]
+    ids: [trellis-windows, trellis-windows-scanhelper]
     name_template: "trellis-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
     formats: [zip]
-    # install.ps1 registers the Trellis Windows service (deploy/windows).
+    # install.ps1 registers the Trellis Windows service and the scan helper
+    # (deploy/windows).
     files:
       - src: LICENSE
         dst: LICENSE

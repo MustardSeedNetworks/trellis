@@ -78,9 +78,6 @@ func TestCopyKeepsTreeAndModes(t *testing.T) {
 	write(t, filepath.Join(from, "trellis.db"), "surveys", 0o600)
 	write(t, filepath.Join(from, "certs", "server.crt"), "cert", 0o644)
 	write(t, filepath.Join(from, instance.LockFileName), "", 0o600)
-	if err := os.Chmod(filepath.Join(from, "certs"), 0o750); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.Mkdir(filepath.Join(to, "lost+found"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -104,8 +101,9 @@ func TestCopyKeepsTreeAndModes(t *testing.T) {
 			t.Errorf("%s mode = %v, %v; want %v", path, info.Mode().Perm(), err, want.perm)
 		}
 	}
-	if info, err := os.Stat(filepath.Join(to, "certs")); err != nil || info.Mode().Perm() != 0o750 {
-		t.Errorf("certs mode = %v, %v; want 0750", info.Mode().Perm(), err)
+	// The source directory is 0700; a copy left to the umask would be wider.
+	if info, err := os.Stat(filepath.Join(to, "certs")); err != nil || info.Mode().Perm() != 0o700 {
+		t.Errorf("certs mode = %v, %v; want 0700", info.Mode().Perm(), err)
 	}
 	if _, err := os.Stat(filepath.Join(to, instance.LockFileName)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("instance lock copied: %v", err)

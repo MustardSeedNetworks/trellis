@@ -100,6 +100,10 @@ jobs:
         windows_service:
           - 'deploy/windows/**'
           - 'cmd/trellisd/service*'
+          - 'cmd/trellisd/datadir*'
+          - 'cmd/trellisd/capture_backend*'
+          - 'cmd/trellis-scanhelper/**'
+          - 'internal/scanhelper/**'
           - 'cmd/trellisd/hostguard*'
           - 'internal/apppaths/**'
           - 'scripts/test-windows-install.ps1'
@@ -885,7 +889,7 @@ jobs:
           path: internal/api/ui/
 
       - name: Run every Windows-tagged test
-        run: go test -count=1 ./internal/capture/... ./cmd/trellisd/... ./internal/apppaths/...
+        run: go test -count=1 ./internal/capture/... ./internal/scanhelper/... ./cmd/trellisd/... ./internal/apppaths/...
 
       - name: Lint install.ps1
         shell: pwsh
@@ -910,6 +914,8 @@ jobs:
           go build -trimpath -buildvcs=false \
             -ldflags "-s -w -X ${pkg}.Version=0.0.0-ci -X ${pkg}.Commit=$(git rev-parse --short HEAD) -X ${pkg}.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X ${pkg}.UIBuildHash=${hash}" \
             -o "${zip}/trellisd.exe" ./cmd/trellisd
+          go build -trimpath -buildvcs=false -ldflags "-s -w -H=windowsgui" \
+            -o "${zip}/trellis-scanhelper.exe" ./cmd/trellis-scanhelper
           cp deploy/windows/install.ps1 LICENSE "${zip}/"
 
       - name: Install, run and uninstall

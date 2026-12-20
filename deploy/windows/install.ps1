@@ -5,30 +5,29 @@
 #   .\install.ps1 -SkipTrust   the same, without trusting Trellis's certificate
 #   .\install.ps1 -Uninstall   remove the service and the program files
 #
-# Installs trellisd.exe and registers a Windows service named Trellis. Nothing
-# is left running and nothing starts at boot: the service is the operator's
-# opt-in (`trellisd service start`), as the systemd user unit is on Linux
-# (ADR-0007).
+# Installs trellisd.exe and registers the Trellis Windows service, which starts
+# automatically and is started now, and installs the scan helper, which starts
+# at every sign-in (ADR-0015).
+#
+# The service runs as LocalSystem, so the adapter approvals it writes are
+# SYSTEM's and are trusted. It serves HTTPS on loopback and asks for a
+# sign-in. On first start it writes a one-time setup code to
+# <data>\setup\setup-code and logs the path; open https://127.0.0.1:8446 and
+# enter it to create the operator account.
+#
+# Windows gates WLAN scanning on the signed-in user's Location consent, which a
+# service never holds (#152). trellis-scanhelper.exe runs in the user's session
+# from the machine-wide Run key and scans for the service over a local socket
+# under %ProgramData%\Trellis\run. It is started now for the user who ran
+# this, and at sign-in for everyone.
 #
 # Trusting Trellis's certificate is on by default, and -SkipTrust turns it off:
 # it lets your browser open Trellis without a security warning. The service
-# writes its own certificate on first start, so a service that has never run is
-# started just long enough to write it, then stopped; the certificate is then
-# trusted in LocalMachine\Root with `trellisd install-ca --service`, which keeps
-# an administrators-only record of it. -Uninstall removes that trust by the
+# writes its own certificate on first start; it is then trusted in
+# LocalMachine\Root with `trellisd install-ca --service`, which keeps an
+# administrators-only record of it. -Uninstall removes that trust by the
 # record.
 # Surveys are never deleted; they live under %ProgramData%\Trellis\data.
-#
-# The service runs as the virtual account NT SERVICE\Trellis, never as
-# LocalSystem. It serves HTTPS on loopback and asks for a sign-in. On first
-# start it writes a one-time setup code to <data>\setup\setup-code and logs
-# the path; open https://127.0.0.1:8446 and enter it to create the operator
-# account.
-#
-# The service cannot scan Wi-Fi. Windows gates WLAN scanning on a per-user
-# Location grant in an interactive session, which a service never has (#152).
-# It serves imported surveys and reports; run trellisd.exe from your own
-# session to survey with a live adapter.
 [CmdletBinding()]
 param(
     [switch]$Uninstall,
@@ -40,9 +39,14 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $InstallDir = Join-Path $env:ProgramFiles "Trellis"
 $BinaryName = "trellisd.exe"
+$HelperName = "trellis-scanhelper.exe"
 $ServiceName = "Trellis"
 $SourceBinary = Join-Path $ScriptDir $BinaryName
+$SourceHelper = Join-Path $ScriptDir $HelperName
 $InstalledBinary = Join-Path $InstallDir $BinaryName
+$InstalledHelper = Join-Path $InstallDir $HelperName
+$RunKey = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run"
+$RunValue = "TrellisScanHelper"
 $DataRoot = Join-Path $env:ProgramData "Trellis"
 $DataDir = if ($env:TRELLIS_DATA_DIR) { $env:TRELLIS_DATA_DIR } else { Join-Path $DataRoot "data" }
 $CertFile = Join-Path $DataDir "certs\server.crt"
@@ -64,6 +68,11 @@ function Invoke-ServiceStop {
     return $false
 }
 
+function Stop-ScanHelpers {
+    # Every user's helper, so the binary can be replaced or removed.
+    Get-Process -Name "trellis-scanhelper" -ErrorAction SilentlyContinue | Stop-Process -Force
+}
+
 function Invoke-PathCleanup {
     $MachinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
     $Entries = @($MachinePath -split ";" | Where-Object { $_ -and ($_.TrimEnd("\") -ne $InstallDir) })
@@ -81,6 +90,8 @@ if ($Uninstall) {
             Write-Warning "Trellis's certificate was not removed from LocalMachine\Root; remove the trellisd certificate in certlm.msc."
         }
     }
+    Remove-ItemProperty -Path $RunKey -Name $RunValue -ErrorAction SilentlyContinue
+    Stop-ScanHelpers
     if ($null -ne (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
         [void](Invoke-ServiceStop)
         & $InstalledBinary service uninstall
@@ -99,17 +110,21 @@ if ($Uninstall) {
     exit 0
 }
 
-if (-not (Test-Path $SourceBinary)) {
-    Write-Error "Cannot find $BinaryName next to install.ps1. Extract the complete archive before installing."
-    exit 1
+foreach ($Source in @($SourceBinary, $SourceHelper)) {
+    if (-not (Test-Path $Source)) {
+        Write-Error "Cannot find $(Split-Path -Leaf $Source) next to install.ps1. Extract the complete archive before installing."
+        exit 1
+    }
 }
 
 Write-Host "Installing Trellis..." -ForegroundColor Green
 
-$WasRunning = Invoke-ServiceStop
+[void](Invoke-ServiceStop)
+Stop-ScanHelpers
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Copy-Item $SourceBinary $InstalledBinary -Force
+Copy-Item $SourceHelper $InstalledHelper -Force
 
 $MachinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
 if (@($MachinePath -split ";") -notcontains $InstallDir) {
@@ -131,9 +146,9 @@ if ($LASTEXITCODE -ne 0) {
     exit $ExitCode
 }
 
-# The service runs as the virtual account NT SERVICE\Trellis, which exists once
-# the service does, so the directories are secured after it is registered and
-# before it can be started.
+# The directories are secured after the service is registered and before it
+# is started. Only SYSTEM and Administrators may own or write them: the
+# service is LocalSystem, and roots' ifpolicy trusts only files they own.
 #
 # Anyone may create a folder under %ProgramData% before this script does, so an
 # existing directory is trusted only if it already looks like ours, and is never
@@ -147,17 +162,23 @@ if ($LASTEXITCODE -ne 0) {
 #     remove. No recursive icacls over a tree someone else may have built.
 $SystemSid = New-Object Security.Principal.SecurityIdentifier("S-1-5-18")
 $AdminsSid = New-Object Security.Principal.SecurityIdentifier("S-1-5-32-544")
-$ServiceSid = (New-Object Security.Principal.NTAccount("NT SERVICE\$ServiceName")).Translate([Security.Principal.SecurityIdentifier])
+$InteractiveSid = New-Object Security.Principal.SecurityIdentifier("S-1-5-4")
+# Before ADR-0015 the service ran as NT SERVICE\Trellis and owned what it
+# wrote. Those files are taken over for Administrators below, once.
+try {
+    $OldServiceSid = (New-Object Security.Principal.NTAccount("NT SERVICE\$ServiceName")).Translate([Security.Principal.SecurityIdentifier]).Value
+} catch {
+    $OldServiceSid = $null
+}
 $Expected = @{}
 $Expected[$SystemSid.Value] = [Security.AccessControl.FileSystemRights]::FullControl
 $Expected[$AdminsSid.Value] = [Security.AccessControl.FileSystemRights]::FullControl
-$Expected[$ServiceSid.Value] = [Security.AccessControl.FileSystemRights]::Modify
 
 function Get-TrustedDescriptor {
     $Security = New-Object Security.AccessControl.DirectorySecurity
     $Security.SetAccessRuleProtection($true, $false)
     $Security.SetOwner($AdminsSid)
-    foreach ($Sid in @($SystemSid, $AdminsSid, $ServiceSid)) {
+    foreach ($Sid in @($SystemSid, $AdminsSid)) {
         $Rule = New-Object Security.AccessControl.FileSystemAccessRule($Sid, $Expected[$Sid.Value],
             "ContainerInherit, ObjectInherit", "None", "Allow")
         $Security.AddAccessRule($Rule)
@@ -175,9 +196,9 @@ function Assert-TrustedDescriptor([string]$Path) {
         $Expected.ContainsKey($Sid) -and $_.AccessControlType -eq "Allow" -and ($_.FileSystemRights -bor $Synchronize) -eq ($Expected[$Sid] -bor $Synchronize) -and -not $_.IsInherited
     })
     $Owner = $Acl.GetOwner([Security.Principal.SecurityIdentifier])
-    if (-not $Acl.AreAccessRulesProtected -or $Rules.Count -ne 3 -or $Granted.Count -ne 3 -or $Owner -ne $AdminsSid) {
+    if (-not $Acl.AreAccessRulesProtected -or $Rules.Count -ne 2 -or $Granted.Count -ne 2 -or $Owner -ne $AdminsSid) {
         $Found = ($Rules | ForEach-Object { "$($_.IdentityReference) $($_.AccessControlType) $($_.FileSystemRights) inherited=$($_.IsInherited)" }) -join "; "
-        Write-Error "$Path did not end with exactly SYSTEM, Administrators and the Trellis service (owner $Owner, protected $($Acl.AreAccessRulesProtected); found: $Found). Inspect it and remove it, then run install.ps1 again."
+        Write-Error "$Path did not end with exactly SYSTEM and Administrators (owner $Owner, protected $($Acl.AreAccessRulesProtected); found: $Found). Inspect it and remove it, then run install.ps1 again."
         exit 1
     }
 }
@@ -190,7 +211,7 @@ function Protect-Directory([string]$Path) {
             Write-Error "$Path is not a plain directory or contains a junction or symbolic link. Inspect it and remove it, then run install.ps1 again."
             exit 1
         }
-        $Trusted = @($SystemSid.Value, $AdminsSid.Value, $ServiceSid.Value)
+        $Trusted = @($SystemSid.Value, $AdminsSid.Value, $OldServiceSid) | Where-Object { $_ }
         $Owners = @(@($Item) + @(Get-ChildItem -LiteralPath $Path -Recurse -Force) | ForEach-Object {
             (Get-Acl -LiteralPath $_.FullName).GetOwner([Security.Principal.SecurityIdentifier]).Value
         })
@@ -200,6 +221,12 @@ function Protect-Directory([string]$Path) {
             exit 1
         }
         Set-Acl -LiteralPath $Path -AclObject (Get-TrustedDescriptor)
+        # /L acts on a link itself, though none is left by now.
+        & icacls.exe $Path /setowner "*$($AdminsSid.Value)" /T /C /L /Q | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Could not give Administrators ownership of $Path. Inspect it, then run install.ps1 again."
+            exit 1
+        }
     } else {
         [void][IO.Directory]::CreateDirectory($Path, (Get-TrustedDescriptor))
     }
@@ -212,28 +239,44 @@ if ($DataDir -ne $DataRoot) {
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $DataRoot "logs") | Out-Null
 
-if ($WasRunning) {
-    # An upgrade keeps the service's environment as the operator left it;
-    # `service install` above reapplied it to the new binary.
-    Write-Host "  Restarting Windows service..."
-    & $InstalledBinary service start
-    if ($LASTEXITCODE -ne 0) {
-        $ExitCode = $LASTEXITCODE
-        Write-Error "Trellis service startup failed with exit code $ExitCode."
-        exit $ExitCode
-    }
+# The scan helper's socket directory: interactive users may traverse it and
+# read the socket's name, but only SYSTEM and Administrators create anything
+# in it, so nobody else can put a socket where helpers look. The service sets
+# the socket's own DACL, which lets an interactive user connect.
+$RunDir = Join-Path $DataRoot "run"
+$RunSecurity = New-Object Security.AccessControl.DirectorySecurity
+$RunSecurity.SetAccessRuleProtection($true, $false)
+$RunSecurity.SetOwner($AdminsSid)
+foreach ($Grant in @(@($SystemSid, "FullControl"), @($AdminsSid, "FullControl"), @($InteractiveSid, "ReadAndExecute"))) {
+    $RunSecurity.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($Grant[0], $Grant[1], "None", "None", "Allow")))
+}
+if (Test-Path -LiteralPath $RunDir) {
+    Set-Acl -LiteralPath $RunDir -AclObject $RunSecurity
+} else {
+    [void][IO.Directory]::CreateDirectory($RunDir, $RunSecurity)
+}
+
+Write-Host "  Starting Windows service..."
+& $InstalledBinary service start
+if ($LASTEXITCODE -ne 0) {
+    $ExitCode = $LASTEXITCODE
+    Write-Error "Trellis service startup failed with exit code $ExitCode."
+    exit $ExitCode
+}
+
+# Started at every sign-in, for every user; started now, unelevated, for the
+# user at this desktop (explorer.exe launches it in their own session).
+Set-ItemProperty -Path $RunKey -Name $RunValue -Value "`"$InstalledHelper`""
+try {
+    Start-Process -FilePath "explorer.exe" -ArgumentList "`"$InstalledHelper`""
+} catch {
+    Write-Warning "The scan helper was not started now; it starts at the next sign-in."
 }
 
 if (-not $SkipTrust) {
     Write-Host "  Trusting Trellis's certificate: lets your browser open Trellis without a security warning (-SkipTrust to opt out)..."
-    if (-not (Test-Path -LiteralPath $CertFile) -and (Get-Service -Name $ServiceName).Status -ne "Running") {
-        & $InstalledBinary service start
-        if ($LASTEXITCODE -eq 0) {
-            for ($i = 0; $i -lt 30 -and -not (Test-Path -LiteralPath $CertFile); $i++) {
-                Start-Sleep -Seconds 1
-            }
-            [void](Invoke-ServiceStop)
-        }
+    for ($i = 0; $i -lt 30 -and -not (Test-Path -LiteralPath $CertFile); $i++) {
+        Start-Sleep -Seconds 1
     }
     if (Test-Path -LiteralPath $CertFile) {
         # Read once, checked to be Trellis's own constrained certificate,
@@ -249,7 +292,8 @@ if (-not $SkipTrust) {
 
 Write-Host ""
 Write-Host "Installation complete!" -ForegroundColor Green
-Write-Host "  Service: $ServiceName (manual start, not started)"
+Write-Host "  Service: $ServiceName (automatic start, running)"
+Write-Host "  Scanner: $InstalledHelper (starts at sign-in)"
 Write-Host "  Data:    $DataDir"
 Write-Host ""
 Write-Host "Commands (elevated):"
@@ -257,7 +301,6 @@ Write-Host "  trellisd service start      - Start the service, then open https:/
 Write-Host "                                and enter the setup code from $DataDir\setup\setup-code"
 Write-Host "  trellisd service stop       - Stop the service"
 Write-Host "  trellisd service status     - Check service status"
-Write-Host "  sc config Trellis start= auto   - Start the service with Windows"
 Write-Host ""
-Write-Host "For a live Wi-Fi survey, run trellisd.exe from your own session instead;"
-Write-Host "the service cannot hold the Location permission Windows requires to scan."
+Write-Host "Wi-Fi scanning needs Location on: Settings > Privacy & security > Location,"
+Write-Host "with 'Let desktop apps access your location' allowed."

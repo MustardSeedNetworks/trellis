@@ -23,17 +23,9 @@ import (
 const (
 	serviceName        = "Trellis"
 	serviceDisplayName = "Trellis Wi-Fi Survey Daemon"
-	serviceDescription = "Serves the Trellis survey API on loopback. Live Wi-Fi scanning needs an interactive user session; run trellisd in one for surveys."
+	serviceDescription = "Serves the Trellis survey API on loopback. It scans Wi-Fi through the scan helper of the user signed in at the console."
 
-	// serviceAccount is the service's virtual account: a per-service identity
-	// with no password and no rights of its own, so the data directory can be
-	// granted to this service alone rather than to every LocalService process.
-	// Not LocalSystem: the daemon serves a browser on a plain-HTTP, credential-
-	// less loopback port (ADR-0007), and anything that reaches it through that
-	// port must not land in a machine account.
-	serviceAccount = `NT SERVICE\` + serviceName
-
-	// serviceRestartDelay matches RestartSec in the Linux user unit.
+	// serviceRestartDelay matches RestartSec in the Linux unit.
 	serviceRestartDelay = 5 * time.Second
 	// serviceFailureWindow is how long before the SCM forgets earlier failures.
 	serviceFailureWindow = 24 * time.Hour
@@ -45,9 +37,11 @@ const (
 // the service's account.
 const installDirName = "Trellis"
 
-// trellisService is the service as the SCM registers it. Manual start: the
-// service is the operator's opt-in, as `systemctl --user enable` is on Linux
-// (ADR-0007). `sc config Trellis start= auto` makes it start with the machine.
+// trellisService is the service as the SCM registers it: LocalSystem, so the
+// adapter approvals it writes are SYSTEM's and roots' ifpolicy trusts them,
+// and automatic, so it is running whenever a user signs in and their scan
+// helper connects (ADR-0015). Every request it serves is signed in over TLS
+// (ADR-0012).
 func trellisService(env []string) (winservice.Service, error) {
 	programFiles, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
 	if err != nil {
@@ -59,8 +53,7 @@ func trellisService(env []string) (winservice.Service, error) {
 		Description: serviceDescription,
 		Args:        []string{"service", string(actionRun)},
 		InstallDir:  filepath.Join(programFiles, installDirName),
-		Account:     serviceAccount,
-		StartType:   winservice.StartManual,
+		StartType:   winservice.StartAutomatic,
 		// Restart every failure, five seconds apart; a failed bind exits
 		// non-zero without crashing, and roots counts that as a failure.
 		Recovery:    winservice.Recovery{RestartDelay: serviceRestartDelay, ResetPeriod: serviceFailureWindow},
@@ -132,11 +125,7 @@ func checkDataDir() error {
 	if dataDir == "" {
 		return errors.New(envDataDir + " is not set in the service environment; reinstall the service")
 	}
-	trust, err := serviceTrust()
-	if err != nil {
-		return err
-	}
-	verified, err := verifyDataDir(dataDir, trust)
+	verified, err := verifyDataDir(dataDir, serviceTrust)
 	if err != nil {
 		return fmt.Errorf("data directory %s: %w", dataDir, err)
 	}
@@ -180,8 +169,8 @@ func installService(out io.Writer) error {
 	if !created {
 		verb = "updated"
 	}
-	_, _ = fmt.Fprintf(out, "Service %s %s (manual start, as %s).\n  data dir: %s\n",
-		serviceName, verb, serviceAccount, strings.TrimPrefix(env[0], envDataDir+"="))
+	_, _ = fmt.Fprintf(out, "Service %s %s (automatic start, as LocalSystem).\n  data dir: %s\n",
+		serviceName, verb, strings.TrimPrefix(env[0], envDataDir+"="))
 	_, _ = fmt.Fprintln(out, "Start it with: trellisd service start")
 	return nil
 }

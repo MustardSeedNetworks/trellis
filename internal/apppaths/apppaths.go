@@ -74,7 +74,7 @@ func HomeDataDir() string {
 // silent — including the warning that says a survey will record no network
 // names. ~/Library/Logs is where the Console app looks.
 func LogFile() (string, error) {
-	if underService() {
+	if UnderService() {
 		return serviceLogFile()
 	}
 

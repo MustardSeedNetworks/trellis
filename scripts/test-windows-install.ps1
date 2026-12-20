@@ -36,15 +36,28 @@ function Show-ServiceLog {
         Format-List TimeCreated, Message
 }
 
-function Assert-ThreeAce([string]$Path) {
-    $Allowed = @("NT AUTHORITY\SYSTEM", "BUILTIN\Administrators", "NT SERVICE\Trellis")
+function Wait-Session([string]$After) {
+    $Session = $null
+    for ($i = 0; $i -lt 30 -and $null -eq $Session; $i++) {
+        try {
+            $Session = Invoke-RestMethod -Uri "$Url/api/v1/auth/session" -TimeoutSec 2 -SkipCertificateCheck
+        } catch {
+            Start-Sleep -Seconds 1
+        }
+    }
+    if ($null -eq $Session) { Show-ServiceLog; throw "$Url/api/v1/auth/session never answered $After" }
+    return $Session
+}
+
+function Assert-TwoAce([string]$Path) {
+    $Allowed = @("NT AUTHORITY\SYSTEM", "BUILTIN\Administrators")
     $Acl = Get-Acl -LiteralPath $Path
     Assert-That ($Acl.Owner -eq "BUILTIN\Administrators") "$Path is owned by Administrators (got $($Acl.Owner))"
     Assert-That ($Acl.AreAccessRulesProtected) "$Path does not inherit from its parent"
     $Identities = @($Acl.Access | ForEach-Object { $_.IdentityReference.Value })
-    Assert-That ($Identities.Count -eq 3) "$Path has exactly three ACEs (got $($Identities -join ', '))"
+    Assert-That ($Identities.Count -eq 2) "$Path has exactly two ACEs (got $($Identities -join ', '))"
     $Extra = @($Identities | Where-Object { $Allowed -notcontains $_ })
-    Assert-That ($Extra.Count -eq 0) "$Path grants only SYSTEM, Administrators and the service (extra: $($Extra -join ', '))"
+    Assert-That ($Extra.Count -eq 0) "$Path grants only SYSTEM and Administrators (extra: $($Extra -join ', '))"
 }
 
 # --- 1. A user-owned data directory is refused, not repaired --------------------------
@@ -68,11 +81,11 @@ Remove-Item -LiteralPath $DataRoot -Recurse -Force
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 & icacls.exe $DataRoot /grant "*S-1-5-32-545:(OI)(CI)(M)" | Out-Null
 & icacls.exe $DataDir /grant "*S-1-5-32-545:(OI)(CI)(M)" | Out-Null
-Assert-That ((Get-Acl $DataDir).Access.Count -gt 3) "precondition: the data dir carries an extra user ACE"
+Assert-That ((Get-Acl $DataDir).Access.Count -gt 2) "precondition: the data dir carries an extra user ACE"
 
 Assert-That ((Invoke-Installer @()) -eq 0) "install.ps1 succeeds over an admin-owned data dir"
-Assert-ThreeAce $DataRoot
-Assert-ThreeAce $DataDir
+Assert-TwoAce $DataRoot
+Assert-TwoAce $DataDir
 
 # Trust is on by default: the service wrote its certificate during the install
 # and install-ca put exactly that certificate in LocalMachine\Root.
@@ -85,9 +98,23 @@ $TrustedSha256 = ($Trusted.GetCertHash([Security.Cryptography.HashAlgorithmName]
 # --- 3. Service shape -----------------------------------------------------------------
 $Service = Get-CimInstance Win32_Service -Filter "Name='Trellis'"
 Assert-That ($null -ne $Service) "service Trellis exists"
-Assert-That ($Service.StartName -eq "NT SERVICE\Trellis") "service runs as NT SERVICE\Trellis (got $($Service.StartName))"
-Assert-That ($Service.StartMode -eq "Manual") "service is manual start (got $($Service.StartMode))"
-Assert-That ($Service.State -eq "Stopped") "service is not started by the install (got $($Service.State))"
+Assert-That ($Service.StartName -eq "LocalSystem") "service runs as LocalSystem (got $($Service.StartName))"
+Assert-That ($Service.StartMode -eq "Auto") "service starts automatically (got $($Service.StartMode))"
+Assert-That ($Service.State -eq "Running") "the install started the service (got $($Service.State))"
+
+# The scan helper (ADR-0015): installed, started at every sign-in, and the
+# service listens for it on a socket only it can create.
+$Helper = Join-Path $InstallDir "trellis-scanhelper.exe"
+Assert-That (Test-Path -LiteralPath $Helper) "the scan helper is installed"
+$RunEntry = (Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).TrellisScanHelper
+Assert-That ($RunEntry -eq "`"$Helper`"") "the scan helper starts at sign-in (got $RunEntry)"
+$RunDir = Join-Path $DataRoot "run"
+$RunAcl = Get-Acl -LiteralPath $RunDir
+$Interactive = @($RunAcl.Access | Where-Object { $_.IdentityReference.Value -eq "NT AUTHORITY\INTERACTIVE" })
+Assert-That ($Interactive.Count -eq 1 -and ($Interactive[0].FileSystemRights -band [Security.AccessControl.FileSystemRights]::CreateFiles) -eq 0) "interactive users may enter the socket directory but not create in it"
+$Socket = Join-Path $RunDir "scan.sock"
+for ($i = 0; $i -lt 30 -and -not (Test-Path -LiteralPath $Socket); $i++) { Start-Sleep -Seconds 1 }
+Assert-That (Test-Path -LiteralPath $Socket) "the service listens for the scan helper at $Socket"
 
 # --- 4. A junction makes the installer refuse -----------------------------------------
 $Target = Join-Path $env:RUNNER_TEMP "junction-target"
@@ -123,7 +150,7 @@ $Rpc = & curl.exe -sk -o NUL -w "%{http_code}" -X POST -H "Content-Type: applica
 Assert-That ($Rpc -eq "401") "an anonymous RPC is refused with 401 (got $Rpc)"
 
 # The fresh service is unclaimed and wrote its setup code under its data
-# directory, through securedir with the virtual account trusted. That the file
+# directory, through securedir as LocalSystem. That the file
 # exists and the setup status names it is the service-mode proof of the trust model.
 $Status = Invoke-RestMethod -Uri "$Url/api/v1/setup/status" -TimeoutSec 5 -SkipCertificateCheck
 Assert-That ($Status.needsSetup) "the fresh service is unclaimed"
@@ -147,15 +174,7 @@ Assert-That ($Claim.StatusCode -eq 200) "setup with the code claims the service 
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
 & $Daemon service start
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service restart exited $LASTEXITCODE" }
-$Session = $null
-for ($i = 0; $i -lt 30 -and $null -eq $Session; $i++) {
-    try {
-        $Session = Invoke-RestMethod -Uri "$Url/api/v1/auth/session" -TimeoutSec 2 -SkipCertificateCheck
-    } catch {
-        Start-Sleep -Seconds 1
-    }
-}
-if ($null -eq $Session) { Show-ServiceLog; throw "$Url/api/v1/auth/session never answered after a restart" }
+$Session = Wait-Session "after a restart"
 Assert-That ($Session.claimed) "the account survives a service restart"
 $Login = Invoke-WebRequest -Uri "$Url/api/v1/auth/login" -Method Post -ContentType "application/json" -SkipCertificateCheck -SkipHttpErrorCheck `
     -Body (@{ username = "ci-operator"; password = $Password } | ConvertTo-Json)
@@ -186,17 +205,8 @@ $ImagePath = (Get-ItemProperty $ServiceKey).ImagePath
 Assert-That ($ImagePath -like "*$Daemon*") "the upgrade moved the service to $Daemon (got $ImagePath)"
 Assert-That (@((Get-ItemProperty $ServiceKey).Environment) -contains "TRELLIS_ADDR=127.0.0.1:8446") "the upgrade kept the service's TRELLIS_ADDR"
 Remove-Item -Recurse -Force $Elsewhere
-& $Daemon service start
-if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start after the upgrade exited $LASTEXITCODE" }
-$Session = $null
-for ($i = 0; $i -lt 30 -and $null -eq $Session; $i++) {
-    try {
-        $Session = Invoke-RestMethod -Uri "$Url/api/v1/auth/session" -TimeoutSec 2 -SkipCertificateCheck
-    } catch {
-        Start-Sleep -Seconds 1
-    }
-}
-if ($null -eq $Session) { Show-ServiceLog; throw "$Url/api/v1/auth/session never answered after the upgrade" }
+Assert-That ((Get-Service Trellis).Status -eq "Running") "the upgrade started the service again"
+$Session = Wait-Session "after the upgrade"
 Assert-That ($Session.claimed) "the account survives the upgrade"
 
 # --- 5d. -Uninstall removes the trust while the certificate is still there ---------
@@ -209,8 +219,7 @@ Assert-That ((Invoke-Installer @("-Uninstall")) -eq 0) "install.ps1 -Uninstall s
 Assert-That (-not (Test-Path "Cert:\LocalMachine\Root\$($Trusted.Thumbprint)")) "-Uninstall removed the trust it added"
 Assert-That ((Invoke-Installer @("-SkipTrust")) -eq 0) "install.ps1 -SkipTrust reinstalls"
 Assert-That (-not (Test-Path "Cert:\LocalMachine\Root\$($Trusted.Thumbprint)")) "-SkipTrust leaves the certificate untrusted"
-& $Daemon service start
-if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start after the reinstall exited $LASTEXITCODE" }
+Assert-That ((Get-Service Trellis).Status -eq "Running") "the reinstall started the service"
 
 # --- 6. Stop; a missing data directory makes the service refuse to start --------------
 & $Daemon service stop
@@ -231,5 +240,7 @@ Assert-That (-not (Test-Path $DataDir)) "the service did not create the missing 
 # --- 7. Uninstall ---------------------------------------------------------------------
 Assert-That ((Invoke-Installer @("-Uninstall")) -eq 0) "install.ps1 -Uninstall succeeds"
 Assert-That ($null -eq (Get-Service Trellis -ErrorAction SilentlyContinue)) "service removed"
+$RunEntry = (Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).TrellisScanHelper
+Assert-That ($null -eq $RunEntry) "the scan helper no longer starts at sign-in"
 Assert-That (-not (Test-Path $InstallDir)) "program files removed"
 Assert-That (Test-Path $DataRoot) "the data root was kept"

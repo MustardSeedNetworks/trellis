@@ -32,7 +32,8 @@ const (
 
 // ErrCannotRecord means this daemon could not write an approval file it would
 // then trust: on Windows, ifpolicy trusts only files SYSTEM or Administrators
-// own, and a survey session's trellisd is neither (ADR-0014).
+// own, which the service (LocalSystem, ADR-0015) writes and a trellisd run
+// unelevated in a user's session does not.
 var ErrCannotRecord = errors.New("this daemon cannot record adapter approvals")
 
 // Store is where a daemon keeps adapter approvals and the adapter in use.
@@ -41,9 +42,10 @@ type Store struct {
 	selection string
 }
 
-// Open is the store in a data directory. trellisd runs as the operator (a
-// user service, or the app), so the files are its own: no root helper stands
-// between the daemon and them, unlike Stem's (stem ADR-0013).
+// Open is the store in a data directory. The files are the daemon's own (the
+// trellis account's on Linux, SYSTEM's on Windows, the operator's in the macOS
+// app), so no root helper stands between the daemon and them, unlike Stem's
+// (stem ADR-0013).
 func Open(dataDir string) Store {
 	return Store{
 		approvals: ifpolicy.File[Entry]{

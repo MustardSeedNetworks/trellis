@@ -91,27 +91,25 @@ that folder yourself if you want them gone.
 ### Windows
 
 Extract `trellis-<version>-windows-amd64.zip` (or `-arm64`) and run `install.ps1`
-from an elevated PowerShell. It installs `trellisd.exe` to
-`C:\Program Files\Trellis` and registers a Windows service named `Trellis`
-that runs as its own virtual account (`NT SERVICE\Trellis`, never LocalSystem),
-keeps surveys and its log under `%ProgramData%\Trellis` (owned by Administrators,
-writable only by SYSTEM, Administrators and the service), and is **neither
-started nor set to start at boot**, the counterpart of the disabled Linux user
-unit:
+from an elevated PowerShell. It installs `trellisd.exe` and
+`trellis-scanhelper.exe` to `C:\Program Files\Trellis`, registers a Windows
+service named `Trellis` that runs as LocalSystem, starts with Windows and is
+started now, and keeps surveys and its log under `%ProgramData%\Trellis`
+(owned by Administrators, writable only by SYSTEM and Administrators)
+([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)):
 
 ```powershell
 .\install.ps1                  # install, or upgrade in place; trusts Trellis's certificate
 .\install.ps1 -SkipTrust       # the same, leaving the certificate untrusted
-trellisd service start         # then open https://127.0.0.1:8446
-trellisd service status        # also: stop, uninstall
-sc config Trellis start= auto  # optional: start with Windows
+trellisd service status        # also: start, stop, uninstall
 .\install.ps1 -Uninstall       # surveys under %ProgramData%\Trellis are kept
 ```
 
-The service serves imported surveys and reports but **cannot scan Wi-Fi**:
-Windows gates WLAN scanning on a per-user Location grant in an interactive
-session, which a service never has (#152). To survey with a live adapter, run
-`trellisd.exe` from your own session. The service runs only the
+Windows gates WLAN scanning on the signed-in user's Location consent, which a
+service never holds (#152), so the scan helper does the scanning: it starts at
+every sign-in, runs as that user, and scans for the service over a local
+socket. Turn on Settings > Privacy & security > Location and allow desktop
+apps; Settings in Trellis shows whether the consent is on. The service runs only the
 `trellisd.exe` in `C:\Program Files\Trellis`: `trellisd service install`
 refuses any other copy, and an upgrade with `install.ps1` moves a service an
 earlier release registered elsewhere. `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`
