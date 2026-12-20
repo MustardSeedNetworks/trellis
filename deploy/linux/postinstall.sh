@@ -17,8 +17,8 @@ case "$1" in
 esac
 
 cat <<'MSG'
-Trellis is installed and running as the trellisd service. Open
-https://127.0.0.1:8446 on this computer; the setup page says where the one-time
-setup code is.
+Trellis is installed as the trellisd service, which starts with the computer.
+Open https://127.0.0.1:8446 on this computer; the setup page says where the
+one-time setup code is.
 MSG
 exit 0
