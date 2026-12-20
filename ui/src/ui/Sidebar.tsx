@@ -21,6 +21,7 @@ import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnecti
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
+import { safeGetItem, safeSetItem } from '@/lib/storage';
 import { useAuth } from '@/ui/AuthGate';
 import msnLogo from '../assets/msn-logo.svg';
 import { iconSizes } from '../constants/sizes';
@@ -62,15 +63,13 @@ export function Sidebar({
   const { t: tPages } = useTranslation('pages');
   const { signOut } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const [chosenCollapsed, setChosenCollapsed] = useState(
-    () => localStorage.getItem(STORAGE_KEY) === 'true',
-  );
+  const [chosenCollapsed, setChosenCollapsed] = useState(() => safeGetItem(STORAGE_KEY) === 'true');
 
   const collapsed = !drawer && chosenCollapsed;
 
   useEffect(() => {
     if (!drawer) {
-      localStorage.setItem(STORAGE_KEY, String(chosenCollapsed));
+      safeSetItem(STORAGE_KEY, String(chosenCollapsed));
     }
   }, [chosenCollapsed, drawer]);
 
