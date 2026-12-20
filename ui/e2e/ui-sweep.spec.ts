@@ -309,10 +309,10 @@ async function startWalking(page: Page) {
   await expect(page.getByTestId('capture-surface')).toBeEnabled();
   await page.getByTestId('toggle-continuous').click();
   await expect(page.getByTestId('toggle-continuous')).toHaveText('Stop walking');
-  // Three points, so Coverage has a field to draw rather than its empty state.
-  await expect(page.getByTestId('capture-pin')).toHaveCount(3, {
-    timeout: 30_000,
-  });
+  // At least three points, so Coverage has a field to draw rather than its
+  // empty state. Not exactly three: the walk keeps storing points and the pins
+  // are re-read on a poll, so one read can go from two pins straight to four.
+  await expect(page.getByTestId('capture-pin').nth(2)).toBeVisible({ timeout: 30_000 });
 }
 
 /**
