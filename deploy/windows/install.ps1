@@ -68,7 +68,7 @@ function Invoke-ServiceStop {
     return $false
 }
 
-function Stop-ScanHelpers {
+function Stop-ScanHelper {
     # Every user's helper, so the binary can be replaced or removed.
     Get-Process -Name "trellis-scanhelper" -ErrorAction SilentlyContinue | Stop-Process -Force
 }
@@ -91,7 +91,7 @@ if ($Uninstall) {
         }
     }
     Remove-ItemProperty -Path $RunKey -Name $RunValue -ErrorAction SilentlyContinue
-    Stop-ScanHelpers
+    Stop-ScanHelper
     if ($null -ne (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
         [void](Invoke-ServiceStop)
         & $InstalledBinary service uninstall
@@ -120,7 +120,7 @@ foreach ($Source in @($SourceBinary, $SourceHelper)) {
 Write-Host "Installing Trellis..." -ForegroundColor Green
 
 [void](Invoke-ServiceStop)
-Stop-ScanHelpers
+Stop-ScanHelper
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Copy-Item $SourceBinary $InstalledBinary -Force
@@ -163,13 +163,6 @@ if ($LASTEXITCODE -ne 0) {
 $SystemSid = New-Object Security.Principal.SecurityIdentifier("S-1-5-18")
 $AdminsSid = New-Object Security.Principal.SecurityIdentifier("S-1-5-32-544")
 $InteractiveSid = New-Object Security.Principal.SecurityIdentifier("S-1-5-4")
-# Before ADR-0015 the service ran as NT SERVICE\Trellis and owned what it
-# wrote. Those files are taken over for Administrators below, once.
-try {
-    $OldServiceSid = (New-Object Security.Principal.NTAccount("NT SERVICE\$ServiceName")).Translate([Security.Principal.SecurityIdentifier]).Value
-} catch {
-    $OldServiceSid = $null
-}
 $Expected = @{}
 $Expected[$SystemSid.Value] = [Security.AccessControl.FileSystemRights]::FullControl
 $Expected[$AdminsSid.Value] = [Security.AccessControl.FileSystemRights]::FullControl
@@ -211,27 +204,26 @@ function Protect-Directory([string]$Path) {
             Write-Error "$Path is not a plain directory or contains a junction or symbolic link. Inspect it and remove it, then run install.ps1 again."
             exit 1
         }
-        $Trusted = @($SystemSid.Value, $AdminsSid.Value, $OldServiceSid) | Where-Object { $_ }
+        $Trusted = @($SystemSid.Value, $AdminsSid.Value)
         $Owners = @(@($Item) + @(Get-ChildItem -LiteralPath $Path -Recurse -Force) | ForEach-Object {
             (Get-Acl -LiteralPath $_.FullName).GetOwner([Security.Principal.SecurityIdentifier]).Value
         })
         $Untrusted = @($Owners | Where-Object { $Trusted -notcontains $_ })
         if ($Untrusted.Count -gt 0) {
-            Write-Error "$Path, or something under it, is owned by $($Untrusted[0]), not SYSTEM, Administrators or the Trellis service. Inspect it and remove it, then run install.ps1 again."
+            Write-Error "$Path, or something under it, is owned by $($Untrusted[0]), not SYSTEM or Administrators. Inspect it and remove it, then run install.ps1 again."
             exit 1
         }
         Set-Acl -LiteralPath $Path -AclObject (Get-TrustedDescriptor)
-        # /L acts on a link itself, though none is left by now.
-        & icacls.exe $Path /setowner "*$($AdminsSid.Value)" /T /C /L /Q | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            Write-Error "Could not give Administrators ownership of $Path. Inspect it, then run install.ps1 again."
-            exit 1
-        }
     } else {
         [void][IO.Directory]::CreateDirectory($Path, (Get-TrustedDescriptor))
     }
     Assert-TrustedDescriptor $Path
 }
+
+# A socket is a reparse point, which Protect-Directory refuses; the service is
+# stopped, so the one it left is stale, and it makes a new one when it starts.
+$RunDir = Join-Path $DataRoot "run"
+Remove-Item -LiteralPath (Join-Path $RunDir "scan.sock") -Force -ErrorAction SilentlyContinue
 
 Protect-Directory $DataRoot
 if ($DataDir -ne $DataRoot) {
@@ -241,14 +233,18 @@ New-Item -ItemType Directory -Force -Path (Join-Path $DataRoot "logs") | Out-Nul
 
 # The scan helper's socket directory: interactive users may traverse it and
 # read the socket's name, but only SYSTEM and Administrators create anything
-# in it, so nobody else can put a socket where helpers look. The service sets
-# the socket's own DACL, which lets an interactive user connect.
-$RunDir = Join-Path $DataRoot "run"
+# in it, so nobody else can put a socket where helpers look. The socket the
+# service creates inherits read and write for interactive users, which is what
+# connecting to it takes on Windows.
 $RunSecurity = New-Object Security.AccessControl.DirectorySecurity
 $RunSecurity.SetAccessRuleProtection($true, $false)
 $RunSecurity.SetOwner($AdminsSid)
-foreach ($Grant in @(@($SystemSid, "FullControl"), @($AdminsSid, "FullControl"), @($InteractiveSid, "ReadAndExecute"))) {
-    $RunSecurity.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($Grant[0], $Grant[1], "None", "None", "Allow")))
+foreach ($Grant in @(
+        @($SystemSid, "FullControl", "ObjectInherit", "None"),
+        @($AdminsSid, "FullControl", "ObjectInherit", "None"),
+        @($InteractiveSid, "ReadAndExecute", "None", "None"),
+        @($InteractiveSid, "Read, Write", "ObjectInherit", "InheritOnly"))) {
+    $RunSecurity.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($Grant[0], $Grant[1], $Grant[2], $Grant[3], "Allow")))
 }
 if (Test-Path -LiteralPath $RunDir) {
     Set-Acl -LiteralPath $RunDir -AclObject $RunSecurity

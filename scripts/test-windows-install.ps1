@@ -110,11 +110,15 @@ $RunEntry = (Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\R
 Assert-That ($RunEntry -eq "`"$Helper`"") "the scan helper starts at sign-in (got $RunEntry)"
 $RunDir = Join-Path $DataRoot "run"
 $RunAcl = Get-Acl -LiteralPath $RunDir
-$Interactive = @($RunAcl.Access | Where-Object { $_.IdentityReference.Value -eq "NT AUTHORITY\INTERACTIVE" })
-Assert-That ($Interactive.Count -eq 1 -and ($Interactive[0].FileSystemRights -band [Security.AccessControl.FileSystemRights]::CreateFiles) -eq 0) "interactive users may enter the socket directory but not create in it"
+$OnDir = @($RunAcl.Access | Where-Object {
+    $_.IdentityReference.Value -eq "NT AUTHORITY\INTERACTIVE" -and $_.PropagationFlags -ne "InheritOnly"
+})
+Assert-That ($OnDir.Count -eq 1 -and ($OnDir[0].FileSystemRights -band [Security.AccessControl.FileSystemRights]::CreateFiles) -eq 0) "interactive users may enter the socket directory but not create in it"
 $Socket = Join-Path $RunDir "scan.sock"
 for ($i = 0; $i -lt 30 -and -not (Test-Path -LiteralPath $Socket); $i++) { Start-Sleep -Seconds 1 }
 Assert-That (Test-Path -LiteralPath $Socket) "the service listens for the scan helper at $Socket"
+$OnSocket = @((Get-Acl -LiteralPath $Socket).Access | Where-Object { $_.IdentityReference.Value -eq "NT AUTHORITY\INTERACTIVE" })
+Assert-That ($OnSocket.Count -eq 1 -and ($OnSocket[0].FileSystemRights -band [Security.AccessControl.FileSystemRights]::WriteData) -ne 0) "interactive users may connect to the socket"
 
 # --- 4. A junction makes the installer refuse -----------------------------------------
 $Target = Join-Path $env:RUNNER_TEMP "junction-target"

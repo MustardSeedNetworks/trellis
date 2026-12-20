@@ -28,12 +28,6 @@ const HelperExe = "trellis-scanhelper.exe"
 // sioAFUnixGetPeerPID is SIO_AF_UNIX_GETPEERPID: _WSAIOR(IOC_VENDOR, 256).
 const sioAFUnixGetPeerPID = 0x58000100
 
-// socketSDDL lets SYSTEM and Administrators do anything with the socket file
-// and an interactive user connect to it, which on Windows takes write access.
-// Its directory (install.ps1) lets interactive users traverse but not create,
-// so nobody but the service can put a socket at this path.
-const socketSDDL = "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGW;;;IU)"
-
 // SocketPath is the service's socket, in the run directory install.ps1
 // creates under %ProgramData%\Trellis.
 func SocketPath() (string, error) {
@@ -53,31 +47,16 @@ func InstalledHelper() (string, error) {
 	return filepath.Join(programFiles, "Trellis", HelperExe), nil
 }
 
-// Listen opens the service's socket, replacing one a stopped service left, and
-// gives it the DACL helpers connect through.
+// Listen opens the service's socket, replacing one a stopped service left.
+// The socket inherits its DACL from the run directory install.ps1 secures:
+// SYSTEM and Administrators, and read and write for interactive users, which
+// connecting takes on Windows.
 func Listen(ctx context.Context, path string) (net.Listener, error) {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("remove the old scan helper socket: %w", err)
 	}
 	var lc net.ListenConfig
-	ln, err := lc.Listen(ctx, "unix", path)
-	if err != nil {
-		return nil, err
-	}
-	sd, err := windows.SecurityDescriptorFromString(socketSDDL)
-	if err == nil {
-		var dacl *windows.ACL
-		if dacl, _, err = sd.DACL(); err == nil {
-			err = windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT,
-				windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION,
-				nil, nil, dacl, nil)
-		}
-	}
-	if err != nil {
-		_ = ln.Close()
-		return nil, fmt.Errorf("secure the scan helper socket: %w", err)
-	}
-	return ln, nil
+	return lc.Listen(ctx, "unix", path)
 }
 
 // Dial connects a helper to the service's socket.

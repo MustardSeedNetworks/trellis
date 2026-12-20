@@ -221,3 +221,55 @@ func (s slowHelper) Scan(ctx context.Context, _ string) ([]wifi.ScannedNetwork, 
 }
 
 func (slowHelper) Consent() capture.Consent { return capture.ConsentGranted }
+
+// A consent read during a scan answers from the helper's last reply instead of
+// waiting the scan out; before any reply it is unknown.
+func TestConsentDoesNotWaitForAScan(t *testing.T) {
+	helper := &gatedHelper{started: make(chan struct{}), release: make(chan struct{})}
+	srv := serve(t, helper, accept)
+
+	scanned := make(chan error, 1)
+	go func() {
+		_, err := srv.Scan(t.Context(), "")
+		scanned <- err
+	}()
+	<-helper.started
+	if got := srv.Consent(t.Context()); got != capture.ConsentUnknown {
+		t.Errorf("Consent before any reply = %v, want unknown", got)
+	}
+	close(helper.release)
+	if err := <-scanned; err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+
+	helper.started, helper.release = make(chan struct{}), make(chan struct{})
+	go func() {
+		_, err := srv.Scan(t.Context(), "")
+		scanned <- err
+	}()
+	<-helper.started
+	if got := srv.Consent(t.Context()); got != capture.ConsentDenied {
+		t.Errorf("Consent during a scan = %v, want the last reply's denied", got)
+	}
+	close(helper.release)
+	if err := <-scanned; err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+}
+
+// gatedHelper holds each scan until release closes. The test swaps the
+// channels only between scans, when no helper goroutine reads them.
+type gatedHelper struct {
+	started, release chan struct{}
+}
+
+func (g *gatedHelper) Scan(ctx context.Context, _ string) ([]wifi.ScannedNetwork, error) {
+	close(g.started)
+	select {
+	case <-g.release:
+	case <-ctx.Done():
+	}
+	return nil, nil
+}
+
+func (*gatedHelper) Consent() capture.Consent { return capture.ConsentDenied }

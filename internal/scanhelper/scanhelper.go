@@ -26,6 +26,7 @@ import (
 	"log/slog"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
@@ -94,6 +95,16 @@ type Server struct {
 type helperConn struct {
 	net.Conn
 	reader *bufio.Reader
+
+	// consent is the consent the helper last reported, which every reply
+	// carries, for a read that arrives while a scan holds the connection.
+	consent atomic.Int64
+}
+
+func newHelperConn(conn net.Conn) *helperConn {
+	c := &helperConn{Conn: conn, reader: bufio.NewReaderSize(conn, 64<<10)}
+	c.consent.Store(int64(capture.ConsentUnknown))
+	return c
 }
 
 // NewServer returns a server that admits a connection only when verify
@@ -122,7 +133,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 			continue
 		}
 		slog.Info("scan helper connected", "event", "scanhelper.connected")
-		s.replace(&helperConn{Conn: conn, reader: bufio.NewReaderSize(conn, 64<<10)})
+		s.replace(newHelperConn(conn))
 		if s.onConnect != nil {
 			s.onConnect()
 		}
@@ -167,10 +178,22 @@ func (s *Server) Scan(ctx context.Context, adapter string) ([]wifi.ScannedNetwor
 	return resp.Networks, nil
 }
 
-// Consent asks the helper for the user's Location consent. With no helper,
-// or one that does not answer, the consent cannot be read.
+// Consent asks the helper for the user's Location consent. While a scan holds
+// the helper it answers with the consent the helper last reported rather than
+// wait for the scan. With no helper, or one that does not answer, the consent
+// cannot be read.
 func (s *Server) Consent(ctx context.Context) capture.Consent {
-	resp, err := s.do(ctx, Request{Op: OpConsent})
+	if err := ctx.Err(); err != nil {
+		return capture.ConsentUnknown
+	}
+	if !s.mu.TryLock() {
+		if conn := s.current(); conn != nil {
+			return capture.Consent(conn.consent.Load())
+		}
+		return capture.ConsentUnknown
+	}
+	defer s.mu.Unlock()
+	resp, err := s.doLocked(ctx, Request{Op: OpConsent})
 	if err != nil || resp.Error != "" {
 		return capture.ConsentUnknown
 	}
@@ -183,6 +206,11 @@ func (s *Server) do(ctx context.Context, req Request) (Response, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.doLocked(ctx, req)
+}
+
+// doLocked sends req and reads its reply; the caller holds mu.
+func (s *Server) doLocked(ctx context.Context, req Request) (Response, error) {
 	conn := s.current()
 	if conn == nil {
 		return Response{}, ErrNoHelper
@@ -206,6 +234,7 @@ func (s *Server) do(ctx context.Context, req Request) (Response, error) {
 		s.drop(conn)
 		return Response{}, fmt.Errorf("%w: %w", ErrNoHelper, err)
 	}
+	conn.consent.Store(int64(resp.Consent))
 	return resp, nil
 }
 
@@ -254,11 +283,11 @@ func answer(ctx context.Context, h Handler, req Request) Response {
 	case OpScan:
 		networks, err := h.Scan(ctx, req.Adapter)
 		if err != nil {
-			return Response{Error: err.Error(), Kind: kindOf(err)}
+			return Response{Error: err.Error(), Kind: kindOf(err), Consent: h.Consent()}
 		}
-		return Response{Networks: networks}
+		return Response{Networks: networks, Consent: h.Consent()}
 	default:
-		return Response{Error: fmt.Sprintf("unknown operation %q", req.Op)}
+		return Response{Error: fmt.Sprintf("unknown operation %q", req.Op), Consent: h.Consent()}
 	}
 }
 

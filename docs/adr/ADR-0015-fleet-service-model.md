@@ -78,8 +78,11 @@ and the service ran as `NT SERVICE\Trellis`.
    - The service listens on an AF_UNIX socket,
      `%ProgramData%\Trellis\run\scan.sock`, and the helper connects to it.
      Go serves AF_UNIX on Windows with deadlines and no new dependency. The
-     socket's DACL lets interactive users connect, and its directory lets them
-     enter but not create, so only the service can put a socket there.
+     socket inherits from its directory a DACL that lets interactive users
+     connect, and the directory lets them enter but not create, so only the
+     service can put a socket there. An upgrade deletes the stale socket while
+     the service is stopped, because a socket is a reparse point and the
+     installer refuses those under its data root.
    - Each end reads the other's process ID from the socket
      (`SIO_AF_UNIX_GETPEERPID`), never from anything the peer says. The
      service accepts a helper only if its executable is the installed
