@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.25.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.24.1...v0.25.0) (2026-12-20)
+
+
+### Features
+
+* adopt the shared roots mechanisms ([#1332](https://github.com/MustardSeedNetworks/trellis/issues/1332)) ([652ec1d](https://github.com/MustardSeedNetworks/trellis/commit/652ec1d07c59b1eadc1c7dab670b0811c4abf87c))
+* list sibling Mustard Seed apps in the rail (SW-TRL) ([#1344](https://github.com/MustardSeedNetworks/trellis/issues/1344)) ([1899bd0](https://github.com/MustardSeedNetworks/trellis/commit/1899bd00eca3068f285a5a72db50226444427fc2))
+* **ui:** adopt the ui-shared shell kit (F-63, F-65, F-69, F-70) ([#1330](https://github.com/MustardSeedNetworks/trellis/issues/1330)) ([a9c2faf](https://github.com/MustardSeedNetworks/trellis/commit/a9c2faf7fc105faa26f9b6f53aca72e4d84e4c9e))
+
+
+### Bug Fixes
+
+* **deps:** update dependency react-i18next to v18 ([#1059](https://github.com/MustardSeedNetworks/trellis/issues/1059)) ([0583e1a](https://github.com/MustardSeedNetworks/trellis/commit/0583e1a08ed5b69d606ec3dcb44c1023f4bfbe89))
+* **ui:** give Live and Reports help of their own ([#1335](https://github.com/MustardSeedNetworks/trellis/issues/1335)) ([c9c5fec](https://github.com/MustardSeedNetworks/trellis/commit/c9c5fecdcf7d21dff1a0805d4c73cbb8fad2447a))
+* **ui:** keep the rail working when site data is blocked ([#1337](https://github.com/MustardSeedNetworks/trellis/issues/1337)) ([bd3042d](https://github.com/MustardSeedNetworks/trellis/commit/bd3042d2abc1840286de39830b57a86bee156b44))
+
+
+### Tests
+
+* **e2e:** wait for at least three pins while a walk runs ([#1338](https://github.com/MustardSeedNetworks/trellis/issues/1338)) ([3abb006](https://github.com/MustardSeedNetworks/trellis/commit/3abb00646f5e82896d96a9c675e38284f0309325)), closes [#1334](https://github.com/MustardSeedNetworks/trellis/issues/1334)
+* **e2e:** wait for the adapter list to redraw after a switch ([#1326](https://github.com/MustardSeedNetworks/trellis/issues/1326)) ([8ba56fa](https://github.com/MustardSeedNetworks/trellis/commit/8ba56faf67ab36397d7f5a03fb9d79ff18909929))
+
+
+### Continuous Integration
+
+* adopt shared setup composites and repo-check tools (.github v1.19.7) ([#1325](https://github.com/MustardSeedNetworks/trellis/issues/1325)) ([02ea785](https://github.com/MustardSeedNetworks/trellis/commit/02ea78534a9745a23500632f0750078d2a75da90))
+* cancel PR runs only on push, lint install.ps1 offline and warm main's caches ([#1340](https://github.com/MustardSeedNetworks/trellis/issues/1340)) ([f34f19b](https://github.com/MustardSeedNetworks/trellis/commit/f34f19bc722d5b815db13f279f17758d44018802))
+* pin .github v1.19.8 ([#1333](https://github.com/MustardSeedNetworks/trellis/issues/1333)) ([0a50f8b](https://github.com/MustardSeedNetworks/trellis/commit/0a50f8b8ed4fc8ba748f9888e347422b1a2b9c63))
+
+
+### Miscellaneous
+
+* **deps:** update mustardseednetworks/.github action to v1.19.11 ([#1327](https://github.com/MustardSeedNetworks/trellis/issues/1327)) ([d9f5a54](https://github.com/MustardSeedNetworks/trellis/commit/d9f5a5461f85327046f6fa52f17f9a01aaa5b3d3))
+
 ## [0.24.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.24.0...v0.24.1) (2026-12-19)
 
 
