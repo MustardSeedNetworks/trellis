@@ -68,7 +68,7 @@ function Invoke-ServiceStop {
     return $false
 }
 
-function Stop-ScanHelper {
+function Invoke-ScanHelperStop {
     # Every user's helper, so the binary can be replaced or removed.
     Get-Process -Name "trellis-scanhelper" -ErrorAction SilentlyContinue | Stop-Process -Force
 }
@@ -91,7 +91,7 @@ if ($Uninstall) {
         }
     }
     Remove-ItemProperty -Path $RunKey -Name $RunValue -ErrorAction SilentlyContinue
-    Stop-ScanHelper
+    Invoke-ScanHelperStop
     if ($null -ne (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
         [void](Invoke-ServiceStop)
         & $InstalledBinary service uninstall
@@ -120,7 +120,7 @@ foreach ($Source in @($SourceBinary, $SourceHelper)) {
 Write-Host "Installing Trellis..." -ForegroundColor Green
 
 [void](Invoke-ServiceStop)
-Stop-ScanHelper
+Invoke-ScanHelperStop
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Copy-Item $SourceBinary $InstalledBinary -Force
