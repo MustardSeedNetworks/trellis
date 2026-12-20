@@ -33,36 +33,43 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
 }, testInfo) => {
   const port = FIRST_RUN_PORTS[testInfo.project.name as keyof typeof FIRST_RUN_PORTS];
   test.skip(port === undefined, 'no unclaimed daemon for this project');
-  await page.goto(`https://127.0.0.1:${port}/`);
+  // The installer's first-run link carries the code in the fragment. This one
+  // is wrong, so the refusal also proves the field comes back.
+  await page.goto(`https://127.0.0.1:${port}/setup#code=WRONG-CODE`);
 
   // An unclaimed daemon shows setup, never the app and never a sign-in form.
-  await expect(page.getByTestId('setup-form')).toBeVisible();
+  await expect(page.getByTestId('setup-wizard')).toBeVisible();
   await expect(page.getByTestId('page-header-title')).toHaveCount(0);
+  // The code left the address bar and history as soon as the page read it.
+  expect(new URL(page.url()).hash).toBe('');
   const setup = await setupStatus(page);
   const setupStep = setup.setupCodeStep;
   if (!setup.needsSetup || !setupStep || !setup.expiresAt) {
     throw new Error(`an unclaimed daemon's setup status is incomplete: ${JSON.stringify(setup)}`);
   }
-  await expect(page.getByTestId('setup-code-command')).toHaveText(setupStep.command);
-  await expect(page.getByTestId('setup-code-command-shell')).not.toBeEmpty();
-  await expect(page.getByTestId('setup-code-expires')).toBeVisible();
+  // The link's code fills nothing to type.
+  await expect(page.getByTestId('setup-code')).toHaveCount(0);
   await expect(page.getByTestId('setup-username')).toHaveValue('admin');
-  // Updates start on, the fleet default; the operator sees the choice before it is sent.
-  await expect(page.getByTestId('setup-updates-on')).toBeChecked();
   const codePath = setupStep.file;
   const code = readFileSync(codePath, 'utf8').trim();
 
-  // A wrong code is refused and keeps the form.
-  await page.getByTestId('setup-code').fill('WRONG-CODE');
   await page.getByTestId('setup-username').fill(USERNAME);
   await page.getByTestId('setup-password').fill(PASSWORD);
-  await page.getByTestId('setup-confirm').fill(PASSWORD);
+  await page.getByTestId('setup-account-continue').click();
+  // Updates start on, the fleet default; the operator sees the choice before it is sent.
+  await expect(page.getByTestId('setup-updates-on')).toBeChecked();
   await page.getByTestId('setup-submit').click();
-  await expect(page.getByTestId('setup-error')).toBeVisible();
 
+  // A wrong code is refused and goes back to the account step, now with the
+  // field and the command that reads the right one.
+  await expect(page.getByTestId('setup-code')).toBeVisible();
+  await expect(page.getByTestId('setup-code-step')).toContainText(setupStep.command);
   await page.getByTestId('setup-code').fill(code);
+  await page.getByTestId('setup-account-continue').click();
   await page.getByTestId('setup-submit').click();
   await expect(page.getByTestId('page-header-title')).toBeVisible();
+  // The link's page is the app once the daemon is claimed.
+  expect(new URL(page.url()).pathname).toBe('/');
   expect(existsSync(codePath), 'the spent setup code file is still on disk').toBe(false);
   // A claimed daemon names nobody to anyone.
   expect(await setupStatus(page)).toEqual({ needsSetup: false });

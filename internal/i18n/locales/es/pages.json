@@ -210,18 +210,67 @@
     "title": "Informes"
   },
   "setup": {
-    "code": "Código de configuración",
-    "expires": "El código funciona hasta las {{time}}.",
-    "submit": "Crear cuenta",
-    "submitting": "Creando cuenta…",
-    "subtitle": "Trellis aún no tiene cuenta. Lee el código de configuración en el equipo donde se ejecuta y escríbelo abajo. Trellis también escribió la ruta del archivo en su registro.",
+    "account": {
+      "code": "Código de configuración",
+      "codeFromLink": "El código de configuración vino con el enlace, así que no hay nada que escribir.",
+      "expires": "El código funciona hasta las {{time}}.",
+      "intro": "Trellis aún no tiene cuenta. Lea el código de configuración en el equipo donde se ejecuta y elija el nombre y la contraseña del administrador. Trellis también escribió la ruta del archivo en su registro.",
+      "required": "Complete este campo.",
+      "title": "Crear el administrador"
+    },
+    "back": "Atrás",
+    "continue": "Continuar",
+    "loading": "Cargando…",
+    "progress": "Pasos de configuración",
+    "rateLimitedNoWait": "Demasiados intentos. Espere un momento e inténtelo de nuevo.",
+    "rateLimited_one": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundo.",
+    "rateLimited_other": "Demasiados intentos. Inténtelo de nuevo en {{count}} segundos.",
+    "readiness": {
+      "allReady": "Este equipo está listo para el estudio.",
+      "approve": "Aprobar",
+      "approvePassword": "Su contraseña",
+      "approveSubmit": "Aprobar",
+      "consentOn": "En {{os}}:",
+      "installer": "El instalador debería haber hecho esto:",
+      "intro": "Lo que Trellis necesita en este equipo para medir la red Wi-Fi.",
+      "openSettings": "Abrir Configuración",
+      "pending": "Los elementos pendientes quedan en Configuración; puede terminarlos más tarde.",
+      "recheck": "Comprobar de nuevo",
+      "state": {
+        "approve": "Necesita su aprobación",
+        "consent": "Necesita permiso",
+        "missing": "Falta",
+        "ready": "Listo"
+      },
+      "title": "Preparación del equipo"
+    },
+    "retry": "Reintentar",
+    "secure": {
+      "intro": "Añada una segunda forma de demostrar que es usted al iniciar sesión.",
+      "passkey": "Añadir una llave de acceso",
+      "passkeyCancelled": "No se creó ninguna llave de acceso. Inténtelo de nuevo u omita este paso.",
+      "passkeyDone": "Llave de acceso añadida.",
+      "passkeyUnsupported": "Este navegador no puede crear una llave de acceso.",
+      "skip": "Omitir por ahora",
+      "title": "Proteja su cuenta",
+      "totp": "Usar una aplicación de autenticación",
+      "totpCode": "Código de la aplicación",
+      "totpConfirm": "Confirmar",
+      "totpDone": "Aplicación de autenticación añadida.",
+      "totpSecret": "O escriba esta clave en la aplicación:"
+    },
+    "statusErrorTitle": "La configuración no puede comenzar",
+    "stepOf": "Paso {{step}} de {{total}}",
     "title": "Configurar Trellis",
-    "updates": "Actualizaciones",
-    "updatesHint": "Puede cambiarlo más tarde en Configuración.",
-    "updatesOn": "Activadas",
-    "updatesOnHint": "Trellis busca nuevas versiones y las muestra aquí.",
-    "updatesOff": "Desactivadas",
-    "updatesOffHint": "Trellis nunca se conecta a internet para comprobarlo. Elija esta opción para un sitio aislado."
+    "updates": {
+      "label": "Actualizaciones automáticas",
+      "off": "Desactivadas",
+      "offDescription": "Trellis nunca se conecta a internet para comprobarlas. Elija esto en un sitio aislado.",
+      "on": "Activadas (recomendado)",
+      "onDescription": "Trellis busca nuevas versiones y las muestra aquí. Puede cambiarlo más tarde en Configuración.",
+      "submit": "Crear cuenta",
+      "title": "Actualizaciones"
+    }
   },
   "signOutFailed": {
     "dismiss": "Descartar",

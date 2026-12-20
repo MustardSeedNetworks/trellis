@@ -123,10 +123,14 @@ function toSession(body: SessionResponse): Session {
  * a daemon that is up and failing is a different problem, with a different
  * next step, from one that is down.
  */
-async function getJSON<T>(url: string, valid: (value: unknown) => value is T): Promise<T> {
+async function getJSON<T>(
+  url: string,
+  valid: (value: unknown) => value is T,
+  signal?: AbortSignal,
+): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(url, { credentials: 'same-origin' });
+    response = await fetch(url, { credentials: 'same-origin', signal });
   } catch {
     throw new DaemonUnreachableError();
   }
@@ -161,8 +165,8 @@ export async function fetchSession(): Promise<Session> {
  * setup code, and until when it works. Asking after the code lapsed is what
  * renews it.
  */
-export function fetchSetupStatus(): Promise<SetupStatus> {
-  return getJSON(SETUP_STATUS_URL, isSetupStatus);
+export function fetchSetupStatus(signal?: AbortSignal): Promise<SetupStatus> {
+  return getJSON(SETUP_STATUS_URL, isSetupStatus, signal);
 }
 
 /**
@@ -223,7 +227,7 @@ async function renew(): Promise<boolean> {
 }
 
 /** send posts body to url, throwing AuthError with the daemon's answer. */
-async function send(url: string, body: object): Promise<Response> {
+async function send(url: string, body: object, signal?: AbortSignal): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -231,6 +235,7 @@ async function send(url: string, body: object): Promise<Response> {
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal,
     });
   } catch (error) {
     throw new AuthError(toApiError(error));
@@ -254,8 +259,8 @@ export async function login(username: string, password: string): Promise<string>
 }
 
 /** setup claims an unclaimed daemon and signs the browser in. */
-export async function setup(request: SetupCompleteRequest): Promise<string> {
-  return readIssued(await send(SETUP_URL, request));
+export async function setup(request: SetupCompleteRequest, signal?: AbortSignal): Promise<string> {
+  return readIssued(await send(SETUP_URL, request, signal));
 }
 
 /**

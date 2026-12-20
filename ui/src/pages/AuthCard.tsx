@@ -5,23 +5,22 @@ import { useTranslation } from 'react-i18next';
 import { ProductMark } from '@/ui/ProductMark';
 
 /**
- * The frame the setup, sign-in and recovery forms share.
+ * The frame the setup, sign-in and recovery screens share.
  *
  * It is deliberately the whole viewport rather than a modal over the app: there
  * is nothing behind it to look at, and a survey tool that appeared to be
  * loading data it cannot read would be worse than one that says what it wants.
  */
-export function AuthCard({
+export function AuthFrame({
   testId,
   title,
-  subtitle,
-  onSubmit,
+  className = 'max-w-sm',
   children,
 }: {
-  testId: string;
+  testId?: string;
   title: string;
-  subtitle: ReactNode;
-  onSubmit: (event: FormEvent) => void;
+  /** The panel's width. */
+  className?: string;
   children: ReactNode;
 }) {
   const { t } = useTranslation('pages');
@@ -29,9 +28,8 @@ export function AuthCard({
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-surface-base px-4 py-6 text-text-primary">
-      <form
-        onSubmit={onSubmit}
-        className="panel w-full max-w-sm p-6"
+      <section
+        className={`panel w-full p-6 ${className}`}
         data-testid={testId}
         aria-labelledby={headingId}
       >
@@ -47,10 +45,33 @@ export function AuthCard({
         <h2 id={headingId} className="mt-6 text-lg font-semibold">
           {title}
         </h2>
+        {children}
+      </section>
+    </div>
+  );
+}
+
+/** AuthCard is the frame around one form: sign-in or recovery. */
+export function AuthCard({
+  testId,
+  title,
+  subtitle,
+  onSubmit,
+  children,
+}: {
+  testId: string;
+  title: string;
+  subtitle: ReactNode;
+  onSubmit: (event: FormEvent) => void;
+  children: ReactNode;
+}) {
+  return (
+    <AuthFrame title={title}>
+      <form onSubmit={onSubmit} data-testid={testId} aria-label={title}>
         <div className="mt-1 text-sm text-text-secondary">{subtitle}</div>
         {children}
       </form>
-    </div>
+    </AuthFrame>
   );
 }
 

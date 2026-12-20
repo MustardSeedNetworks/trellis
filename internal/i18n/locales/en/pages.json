@@ -210,18 +210,67 @@
     "title": "Reports"
   },
   "setup": {
-    "code": "Setup code",
-    "expires": "The code works until {{time}}.",
-    "submit": "Create account",
-    "submitting": "Creating account…",
-    "subtitle": "Trellis has no account yet. Read the setup code on the computer running it, then enter it below. Trellis also wrote the file's path to its log.",
+    "account": {
+      "code": "Setup code",
+      "codeFromLink": "The setup code came with the link, so there is nothing to type.",
+      "expires": "The code works until {{time}}.",
+      "intro": "Trellis has no account yet. Read the setup code on the computer running it, then choose the administrator's name and password. Trellis also wrote the file's path to its log.",
+      "required": "Fill in this field.",
+      "title": "Create the administrator"
+    },
+    "back": "Back",
+    "continue": "Continue",
+    "loading": "Loading…",
+    "progress": "Setup steps",
+    "rateLimitedNoWait": "Too many attempts. Wait a moment, then try again.",
+    "rateLimited_one": "Too many attempts. Try again in {{count}} second.",
+    "rateLimited_other": "Too many attempts. Try again in {{count}} seconds.",
+    "readiness": {
+      "allReady": "This computer is ready to survey.",
+      "approve": "Approve",
+      "approvePassword": "Your password",
+      "approveSubmit": "Approve",
+      "consentOn": "On {{os}}:",
+      "installer": "The installer should have done this:",
+      "intro": "What Trellis needs on this computer to measure Wi-Fi.",
+      "openSettings": "Open Settings",
+      "pending": "Open items stay in Settings; you can finish them later.",
+      "recheck": "Check again",
+      "state": {
+        "approve": "Needs your approval",
+        "consent": "Needs permission",
+        "missing": "Missing",
+        "ready": "Ready"
+      },
+      "title": "Host readiness"
+    },
+    "retry": "Retry",
+    "secure": {
+      "intro": "Add a second way to prove it is you when you sign in.",
+      "passkey": "Add a passkey",
+      "passkeyCancelled": "No passkey was created. Try again, or skip this step.",
+      "passkeyDone": "Passkey added.",
+      "passkeyUnsupported": "This browser cannot create a passkey.",
+      "skip": "Skip for now",
+      "title": "Secure your account",
+      "totp": "Use an authenticator app",
+      "totpCode": "Code from the app",
+      "totpConfirm": "Confirm",
+      "totpDone": "Authenticator app added.",
+      "totpSecret": "Or type this key into the app:"
+    },
+    "statusErrorTitle": "Setup cannot start",
+    "stepOf": "Step {{step}} of {{total}}",
     "title": "Set up Trellis",
-    "updates": "Updates",
-    "updatesHint": "You can change this later in Settings.",
-    "updatesOn": "On",
-    "updatesOnHint": "Trellis checks for new releases and shows them here.",
-    "updatesOff": "Off",
-    "updatesOffHint": "Trellis never contacts the internet to check. Choose this for an air-gapped site."
+    "updates": {
+      "label": "Automatic updates",
+      "off": "Off",
+      "offDescription": "Trellis never contacts the internet to check. Choose this for an air-gapped site.",
+      "on": "On (recommended)",
+      "onDescription": "Trellis checks for new releases and shows them here. You can change this later in Settings.",
+      "submit": "Create account",
+      "title": "Updates"
+    }
   },
   "signOutFailed": {
     "dismiss": "Dismiss",

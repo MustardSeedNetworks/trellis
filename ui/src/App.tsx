@@ -13,7 +13,7 @@ import { useConnectionStatus } from '@mustardseednetworks/ui-shared/useConnectio
 import type { ReactNode } from 'react';
 import { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Route, Routes, useLocation } from 'react-router';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 import { PageErrorBoundary } from '@/components/ErrorBoundary';
 import { type PageConfig, usePages } from '@/pageRegistry';
 import { CommandPalette } from '@/ui/CommandPalette';
@@ -93,6 +93,8 @@ export function App() {
               }
             />
           ))}
+          {/* The first-run link's page; once the daemon is claimed it is the app. */}
+          <Route path="/setup" element={<Navigate to="/" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
