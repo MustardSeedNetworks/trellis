@@ -68,6 +68,17 @@ interface SessionResponse {
   authenticated?: boolean;
   username?: string;
   csrfToken?: string;
+  passkeyOrigin?: string;
+}
+
+let passkeyOrigin = '';
+
+/**
+ * currentPasskeyOrigin is the one origin the daemon's passkeys work on, as
+ * the last session probe reported it; '' when passkeys are off.
+ */
+export function currentPasskeyOrigin(): string {
+  return passkeyOrigin;
 }
 
 /**
@@ -163,6 +174,7 @@ function isSessionResponse(value: unknown): value is SessionResponse {
 export async function fetchSession(signal?: AbortSignal): Promise<Session> {
   const body = await getJSON(SESSION_URL, isSessionResponse, signal);
   csrfToken = body.csrfToken ?? '';
+  passkeyOrigin = typeof body.passkeyOrigin === 'string' ? body.passkeyOrigin : '';
   return toSession(body);
 }
 
@@ -241,11 +253,12 @@ async function send(
   body: object,
   signal?: AbortSignal,
   headers: Record<string, string> = {},
+  method: 'POST' | 'PATCH' | 'DELETE' = 'POST',
 ): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(url, {
-      method: 'POST',
+      method,
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
@@ -261,7 +274,7 @@ async function send(
 }
 
 /**
- * sendSigned posts for the signed-in session, carrying its CSRF token and any
+ * sendSigned sends for the signed-in session, carrying its CSRF token and any
  * headers the route asks for besides (a step-up token).
  */
 export function sendSigned(
@@ -269,8 +282,27 @@ export function sendSigned(
   body: object,
   signal?: AbortSignal,
   headers: Record<string, string> = {},
+  method: 'POST' | 'PATCH' | 'DELETE' = 'POST',
 ): Promise<Response> {
-  return send(url, body, signal, { 'X-CSRF-Token': csrfToken, ...headers });
+  return send(url, body, signal, { 'X-CSRF-Token': csrfToken, ...headers }, method);
+}
+
+/**
+ * sendAnonymous posts a pre-session step (a passkey sign-in) and returns its
+ * JSON answer. It carries no CSRF token: there is no session yet.
+ */
+export async function sendAnonymous(
+  url: string,
+  body: object,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const response = await send(url, body, signal);
+  return response.json();
+}
+
+/** signInWith keeps the session a completed sign-in issued. */
+export async function signInWith(url: string, body: object, signal?: AbortSignal): Promise<void> {
+  await readIssued(await send(url, body, signal));
 }
 
 /** readIssued keeps the CSRF token a new session came with. */

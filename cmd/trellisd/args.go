@@ -28,8 +28,10 @@ const usageText = `Usage: trellisd [--version]
 Serves the Trellis survey API over HTTPS. On first start it writes a one-time
 setup code to a private file under the data directory and logs the path; the
 setup page asks for it. trellisd is configured through the environment:
-TRELLIS_ADDR, TRELLIS_DATA_DIR, TRELLIS_TLS_CERT and TRELLIS_TLS_KEY. The
-Wi-Fi adapter and capture mode are chosen in Settings.
+TRELLIS_ADDR, TRELLIS_DATA_DIR, TRELLIS_TLS_CERT, TRELLIS_TLS_KEY and
+TRELLIS_PUBLIC_ORIGIN (the https:// address passkeys work on; by default
+https://localhost on the port it serves). The Wi-Fi adapter and capture mode
+are chosen in Settings.
 
 Flags:
 `

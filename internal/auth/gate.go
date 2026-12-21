@@ -87,6 +87,10 @@ type Gate struct {
 	totp     *totp.Authenticator
 	// passwords changes the signed-in operator's password.
 	passwords *passwordchange.Changer
+	// passkeys is nil until EnablePasskeys, and stays nil when they are off.
+	passkeys *passkeys
+	// grants are the password resets passkey proofs earned.
+	grants *recovery.Grants
 	// now is the clock the authenticator checks codes against; a test sets it.
 	now func() time.Time
 	// hash is password.Hash; a test swaps it to count and time what reaches
@@ -151,6 +155,7 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 		setup:     setup,
 		setupErr:  setupErr,
 		recovery:  rec,
+		grants:    recovery.NewGrants(),
 		stepups:   stepup.New(guard, nil),
 		now:       time.Now,
 		hash:      password.Hash,
@@ -197,6 +202,9 @@ func (g *Gate) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/setup/complete", g.handleSetup)
 	mux.HandleFunc("GET /api/v1/recovery/status", g.handleRecoveryStatus)
 	mux.HandleFunc("POST /api/v1/recovery/complete", g.handleRecover)
+	mux.HandleFunc("POST /api/v1/recovery/passkey/begin", g.handleRecoveryPasskeyBegin)
+	mux.HandleFunc("POST /api/v1/recovery/passkey/finish", g.handleRecoveryPasskeyFinish)
+	mux.HandleFunc("POST /api/v1/recovery/passkey/complete", g.handleRecoveryPasskeyComplete)
 	mux.HandleFunc("GET /api/v1/auth/session", g.handleSession)
 	mux.HandleFunc("POST /api/v1/auth/login", g.handleLogin)
 	mux.HandleFunc("POST /api/v1/auth/logout", g.handleLogout)
@@ -208,6 +216,13 @@ func (g *Gate) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/totp/confirm", g.handleTOTPConfirm)
 	mux.HandleFunc("POST /api/v1/auth/totp/remove", g.handleTOTPRemove)
 	mux.HandleFunc("POST /api/v1/auth/password", g.handlePasswordChange)
+	mux.HandleFunc("POST /api/v1/auth/login/passkey/begin", g.handleLoginPasskeyBegin)
+	mux.HandleFunc("POST /api/v1/auth/login/passkey/finish", g.handleLoginPasskeyFinish)
+	mux.Handle("GET /api/v1/auth/passkeys", g.RequireSession(http.HandlerFunc(g.handlePasskeyList)))
+	mux.HandleFunc("POST /api/v1/auth/passkeys/begin", g.handlePasskeyBegin)
+	mux.HandleFunc("POST /api/v1/auth/passkeys/finish", g.handlePasskeyFinish)
+	mux.HandleFunc("PATCH /api/v1/auth/passkeys/{id}", g.handlePasskeyRename)
+	mux.HandleFunc("DELETE /api/v1/auth/passkeys/{id}", g.handlePasskeyRemove)
 }
 
 // Authenticate checks the session a request carries and returns its claims.
@@ -250,12 +265,15 @@ func (g *Gate) RequireSession(next http.Handler) http.Handler {
 
 // sessionResponse is what /api/v1/auth/session answers. How to read the setup
 // code or ask for a recovery token is the business of the setup and recovery
-// status routes.
+// status routes. PasskeyOrigin is the one origin passkeys work on, absent when
+// they are off, so a page loaded from another name or an IP address can say
+// why it offers none.
 type sessionResponse struct {
 	Claimed       bool   `json:"claimed"`
 	Authenticated bool   `json:"authenticated"`
 	Username      string `json:"username,omitempty"`
 	CSRFToken     string `json:"csrfToken,omitempty"`
+	PasskeyOrigin string `json:"passkeyOrigin,omitempty"`
 }
 
 // handleSession tells the UI which screen to show: setup on an unclaimed
@@ -269,7 +287,7 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !claimed {
-		apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{})
+		apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{PasskeyOrigin: g.passkeyOrigin()})
 		return
 	}
 
@@ -283,11 +301,12 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 			}
 			apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{
 				Claimed: true, Authenticated: true, Username: claims.Username, CSRFToken: token,
+				PasskeyOrigin: g.passkeyOrigin(),
 			})
 			return
 		}
 	}
-	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{Claimed: true})
+	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, sessionResponse{Claimed: true, PasskeyOrigin: g.passkeyOrigin()})
 }
 
 // handleSetupStatus says how the operator, on the host, reads the setup code:
@@ -549,6 +568,12 @@ func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 		}
 		slog.Info("password recovered; second factors cleared and sessions ended", "username", account.Username)
 		g.sessions.RevokeAll()
+		// The passkeys are gone: neither a ceremony nor a grant from one
+		// begun before may finish after.
+		g.grants.Clear()
+		if g.passkeys != nil {
+			g.passkeys.ceremonies.Clear()
+		}
 		g.guard.Reset()
 		g.limiter.Reset(client)
 		w.WriteHeader(http.StatusNoContent)
