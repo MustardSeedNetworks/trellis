@@ -65,15 +65,34 @@ daemon could never keep that operator signed in.
 
 Trellis enrols an authenticator app (TOTP) through roots `pkg/totp`, with
 enrolment bound to the browser session whose step-up began it, and changes a
-signed-in operator's password through roots `pkg/passwordchange`. It has no
-passkey enrolment yet. The store's fields for passkeys exist and recovery
-clears them, so adding enrolment later needs no store change.
+signed-in operator's password through roots `pkg/passwordchange`.
+
+Passkeys (roots `pkg/passkey`, kept in the credential store) are a way to sign
+in instead of the password, never a second factor: the authenticator app stays
+the only second factor. Adding or removing one takes a step-up, and a
+registration ceremony is bound to the browser session that began it. The
+relying party is one origin: `TRELLIS_PUBLIC_ORIGIN` when the operator sets it
+(checked at start, refused if it is not an HTTPS origin with a host name), else
+`https://localhost` on the bound port, which is why a bundle launch opens
+`localhost` rather than `127.0.0.1`. A page opened at any other address offers
+no passkeys and names the origin where they work. A passkey sign-in works while
+the password lock is on and lifts it; a refused assertion spends the client's
+attempt budget and is logged as `auth.forbidden` but never counts toward the
+lock, because it is not a password guess.
+
+"Forgot password" also offers passkey recovery (roots `pkg/recovery` grants):
+prove a passkey, then set a new password within five minutes. The account keeps
+its passkeys and authenticator app, every session ends, and the routes carry no
+CSRF token because there is no session to key one to. That exemption rests on
+the attempt budget and the lockout guard's hash caps on every step, ceremony and
+grant cookies that are HttpOnly, Secure and SameSite=Strict, routes that never
+read a session, and a reset that ends every session.
 
 ## Consequences
 
 - **Operator impact.** Every install, including an upgrade, starts unclaimed:
   the old environment credential is not read. The browser shows a certificate
-  warning for the self-signed certificate on `https://127.0.0.1:8446` until
+  warning for the self-signed certificate on `https://localhost:8446` until
   the operator trusts it or configures `TRELLIS_TLS_CERT`/`TRELLIS_TLS_KEY`.
 - The fleet port table's trellis row ("plain HTTP on loopback until a
   credential is configured") is superseded: trellis is HTTPS-only like seed,

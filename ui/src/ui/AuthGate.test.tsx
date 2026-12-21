@@ -311,6 +311,36 @@ describe('AuthGate', () => {
     expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
   });
 
+  it('says where passkeys work when the page is opened at another address', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(session({ ...ANONYMOUS, passkeyOrigin: 'https://localhost:8446' })),
+    );
+    render(
+      <AuthGate>
+        <div data-testid="shell" />
+      </AuthGate>,
+    );
+    expect(await screen.findByTestId('login-passkey-elsewhere')).toHaveTextContent(
+      'https://localhost:8446',
+    );
+    expect(screen.queryByTestId('login-passkey')).not.toBeInTheDocument();
+  });
+
+  it('says nothing about passkeys on the address they work on', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(session({ ...ANONYMOUS, passkeyOrigin: window.location.origin })),
+    );
+    render(
+      <AuthGate>
+        <div data-testid="shell" />
+      </AuthGate>,
+    );
+    expect(await screen.findByTestId('login-form')).toBeInTheDocument();
+    expect(screen.queryByTestId('login-passkey-elsewhere')).not.toBeInTheDocument();
+  });
+
   // An unreachable daemon is not an authentication answer: asking for a
   // password at nothing teaches the operator to type it anywhere, and a shell
   // of pages that all fail says nothing about why. It says so, and asks again.

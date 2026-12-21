@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fetchSession } from '@/lib/auth';
 import { AccountSettings } from './AccountSettings';
 
 function json(status: number, body: unknown): Response {
@@ -13,6 +14,39 @@ function json(status: number, body: unknown): Response {
 describe('AccountSettings', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  async function probedPasskeyOrigin(origin: string): Promise<void> {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(json(200, { claimed: true, passkeyOrigin: origin })),
+    );
+    await fetchSession();
+  }
+
+  it('lists passkeys on the passkey origin', async () => {
+    await probedPasskeyOrigin(window.location.origin);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/v1/auth/passkeys'
+          ? json(200, [{ id: 'pk-1', name: 'Laptop', createdAt: '2026-12-21T12:00:00Z' }])
+          : json(200, { enabled: false }),
+      ),
+    );
+    render(<AccountSettings />);
+    expect(await screen.findByTestId('account-passkey-pk-1')).toHaveTextContent('Laptop');
+    expect(screen.queryByTestId('account-passkey-elsewhere')).not.toBeInTheDocument();
+  });
+
+  it('says where passkeys work on another origin', async () => {
+    await probedPasskeyOrigin('https://trellis.example.com');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, { enabled: false })));
+    render(<AccountSettings />);
+    expect(await screen.findByTestId('account-passkey-elsewhere')).toHaveTextContent(
+      'https://trellis.example.com',
+    );
+    expect(screen.queryByTestId('account-passkeys')).not.toBeInTheDocument();
   });
 
   it('shows whether the authenticator app is on', async () => {
