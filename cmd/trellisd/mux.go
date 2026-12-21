@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1/surveyv1connect"
+	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 	"github.com/MustardSeedNetworks/trellis/internal/rpcerr"
 	"github.com/MustardSeedNetworks/trellis/internal/version"
@@ -37,6 +38,9 @@ type muxDeps struct {
 	// siblings finds the other Mustard Seed apps on this host, for the rail's
 	// app switcher. Served behind a session, unlike the routes around it.
 	siblings *fleet.Directory
+	// readiness is the host-readiness report, served behind a session: it
+	// names the host's adapters and what it is missing.
+	readiness http.Handler
 }
 
 // newMux builds the daemon's routing, including the auth interceptor the
@@ -65,6 +69,7 @@ func newMux(deps muxDeps) *http.ServeMux {
 		return map[string]string{"tlsFingerprint": deps.tlsFingerprint, buildinfo.StartedAtKey: deps.startedAt}
 	}))
 	mux.Handle("GET "+fleet.SiblingsPath, deps.gate.RequireSession(deps.siblings.Handler()))
+	mux.Handle("GET "+api.ReadinessPath, deps.gate.RequireSession(deps.readiness))
 	mux.Handle("GET "+certificatePath, certificateHandler(deps.certPath))
 	mux.Handle("/", deps.ui)
 

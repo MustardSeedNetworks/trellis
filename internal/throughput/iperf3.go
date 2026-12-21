@@ -189,3 +189,23 @@ func parseReport(out []byte) (float64, error) {
 	}
 	return *r.End.SumReceived.BitsPerSecond / bitsPerMegabit, nil
 }
+
+// Installed reports whether iperf3 is on this host's PATH, the binary a
+// Meter with no override runs.
+func Installed() bool {
+	_, err := exec.LookPath("iperf3")
+	return err == nil
+}
+
+// InstallHint is how an operator installs iperf3 on goos. The Linux packages
+// recommend it, so a default install already has it there.
+func InstallHint(goos string) string {
+	switch goos {
+	case "darwin":
+		return "Install it with `brew install iperf3`."
+	case "windows":
+		return "Download iperf3 for Windows from https://iperf.fr/iperf-download.php, put iperf3.exe on the PATH, then restart Trellis."
+	default:
+		return "Install it with your package manager (`sudo apt install iperf3` or `sudo dnf install iperf3`)."
+	}
+}

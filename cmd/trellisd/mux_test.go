@@ -23,6 +23,7 @@ import (
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1/surveyv1connect"
+	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -100,11 +101,12 @@ func gatedMuxAndGate(t *testing.T) (*http.ServeMux, *auth.Gate) {
 	}
 
 	return newMux(muxDeps{
-		survey:   surveyv1connect.UnimplementedSurveyServiceHandler{},
-		daemon:   daemonv1connect.UnimplementedDaemonServiceHandler{},
-		gate:     gate,
-		ui:       http.NotFoundHandler(),
-		siblings: siblings,
+		survey:    surveyv1connect.UnimplementedSurveyServiceHandler{},
+		daemon:    daemonv1connect.UnimplementedDaemonServiceHandler{},
+		gate:      gate,
+		ui:        http.NotFoundHandler(),
+		readiness: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }),
+		siblings:  siblings,
 	}), gate
 }
 
@@ -292,6 +294,30 @@ func TestGatedMuxServesTheBuildContractKeys(t *testing.T) {
 	}
 	if body["product"] != fleet.Trellis {
 		t.Errorf("/__version product = %q, want %q", body["product"], fleet.Trellis)
+	}
+}
+
+// The readiness report names the host's adapters and what it lacks, so it is
+// served to a signed-in operator only.
+func TestGatedMuxServesReadinessOnlyWithASession(t *testing.T) {
+	mux := gatedMux(t)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, api.ReadinessPath, nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("anonymous GET %s = %d, want 401", api.ReadinessPath, rec.Code)
+	}
+
+	cookies, _ := loginThroughMux(t, mux)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, api.ReadinessPath, nil)
+	req = req.WithContext(context.WithValue(req.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8446}))
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("signed-in GET %s = %d %q, want the readiness handler", api.ReadinessPath, rec.Code, rec.Body.String())
 	}
 }
 
