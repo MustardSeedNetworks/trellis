@@ -175,7 +175,7 @@ func run(parent context.Context) error {
 	// runs again with someone to scan as. One that connects before the
 	// controller exists is seen by the controller's first Start.
 	var started atomic.Pointer[captureadapter.Controller]
-	host, consent, err := captureBackend(ctx, func() {
+	host, consent, closeBackend, err := captureBackend(ctx, func() {
 		if c := started.Load(); c != nil {
 			c.Start()
 		}
@@ -183,6 +183,7 @@ func run(parent context.Context) error {
 	if err != nil {
 		return err
 	}
+	defer closeBackend()
 	surveyHandler.SetLocationConsent(consent)
 	adapters := captureadapter.NewController(captureadapter.Open(dataDir), host,
 		func(scanner survey.Scanner, err error) {

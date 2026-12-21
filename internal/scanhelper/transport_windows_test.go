@@ -5,7 +5,9 @@
 package scanhelper
 
 import (
+	"errors"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -59,5 +61,51 @@ func TestSocketPeerChecks(t *testing.T) {
 	}
 	if err := <-accepted; err != nil {
 		t.Fatalf("server side: %v", err)
+	}
+}
+
+// A crash leaves scan.sock behind, and Windows Installer cannot delete a
+// socket, so the next start must: Listen removes the dead socket's reparse
+// point and serves on the same path. A clean Close deletes the file itself.
+func TestListenReplacesDeadSocket(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "scan.sock")
+	dead, err := Listen(t.Context(), path)
+	if err != nil {
+		t.Fatalf("Listen: %v", err)
+	}
+	dead.(*net.UnixListener).SetUnlinkOnClose(false)
+	if err := dead.Close(); err != nil {
+		t.Fatalf("close the first listener: %v", err)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("the dead socket is gone before the restart: %v", err)
+	}
+
+	ln, err := Listen(t.Context(), path)
+	if err != nil {
+		t.Fatalf("Listen over a dead socket: %v", err)
+	}
+	accepted := make(chan error, 1)
+	go func() {
+		conn, err := ln.Accept()
+		if err == nil {
+			_ = conn.Close()
+		}
+		accepted <- err
+	}()
+	conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatalf("dial the new socket: %v", err)
+	}
+	_ = conn.Close()
+	if err := <-accepted; err != nil {
+		t.Fatalf("accept on the new socket: %v", err)
+	}
+
+	if err := ln.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("after Close, Lstat(%s) = %v; want the socket deleted", path, err)
 	}
 }
