@@ -182,12 +182,16 @@ func TestInstallHintPerPlatform(t *testing.T) {
 	t.Parallel()
 	tests := map[string]string{
 		"darwin":  "`brew install iperf3`",
-		"linux":   "`sudo dnf install iperf3`",
+		"linux":   "iperf3 package",
 		"windows": "https://iperf.fr/iperf-download.php",
 	}
 	for goos, want := range tests {
 		if got := InstallHint(goos); !strings.Contains(got, want) {
 			t.Errorf("InstallHint(%s) = %q, want %q in it", goos, got, want)
+		}
+		// A hint is read by whoever is signed in, so it never asks for sudo.
+		if got := InstallHint(goos); strings.Contains(got, "sudo") {
+			t.Errorf("InstallHint(%s) = %q, asks for sudo", goos, got)
 		}
 	}
 }
