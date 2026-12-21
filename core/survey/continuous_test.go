@@ -310,7 +310,7 @@ func TestContinuousCaptureSurvivesOneBadSweep(t *testing.T) {
 func TestContinuousCaptureWaitsOutAnAdapterThatComesBack(t *testing.T) {
 	t.Parallel()
 
-	scanner := &droppingScanner{measureFirst: 2, dropFor: 10}
+	scanner := &droppingScanner{measureFirst: 2}
 	mgr, id := walkingSurvey(t, scanner)
 	if err := mgr.StartContinuousCapture(id, 1, 1); err != nil {
 		t.Fatalf("StartContinuousCapture: %v", err)
@@ -319,7 +319,8 @@ func TestContinuousCaptureWaitsOutAnAdapterThatComesBack(t *testing.T) {
 
 	deadline := time.Now().Add(5 * time.Second)
 	// Two measured sweeps, then more failures than the three that end a walk
-	// which never measured.
+	// which never measured. The adapter stays away until the test plugs it
+	// back in, so the status read here cannot race its return.
 	for scanner.calls.Load() < 7 {
 		if time.Now().After(deadline) {
 			t.Fatalf("only %d sweeps after 5s", scanner.calls.Load())
@@ -334,18 +335,32 @@ func TestContinuousCaptureWaitsOutAnAdapterThatComesBack(t *testing.T) {
 		t.Errorf("Interruption = %q, want the radio's own message", status.Interruption)
 	}
 
-	waitForSamples(t, mgr, id, 3)
-	if status := mgr.CapturingAt(id); status == nil || !status.Running || status.Interruption != "" {
-		t.Fatalf("capture = %+v, want it running with the interruption cleared", status)
+	scanner.back.Store(true)
+	// The loop stores a sweep's sample before it clears the interruption, so
+	// wait for the status, not the sample count.
+	deadline = time.Now().Add(5 * time.Second)
+	for {
+		status = mgr.CapturingAt(id)
+		if status == nil || !status.Running {
+			t.Fatalf("capture = %+v, want it running after the adapter came back", status)
+		}
+		if status.Interruption == "" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("capture = %+v after 5s, want the interruption cleared", status)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
+	waitForSamples(t, mgr, id, 3)
 }
 
-// droppingScanner measures measureFirst sweeps, fails the next dropFor with
-// the error the capture backend gives for a missing adapter, then measures
-// again.
+// droppingScanner measures measureFirst sweeps, then fails with the error
+// the capture backend gives for a missing adapter until back is set.
 type droppingScanner struct {
-	measureFirst, dropFor int32
-	calls                 atomic.Int32
+	measureFirst int32
+	calls        atomic.Int32
+	back         atomic.Bool
 }
 
 func (s *droppingScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
@@ -353,7 +368,7 @@ func (s *droppingScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, erro
 		return nil, err
 	}
 	n := s.calls.Add(1)
-	if n > s.measureFirst && n <= s.measureFirst+s.dropFor {
+	if n > s.measureFirst && !s.back.Load() {
 		return nil, errors.New("capture: no Wi-Fi interface")
 	}
 	return []wifi.ScannedNetwork{
