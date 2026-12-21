@@ -67,6 +67,14 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   await page.getByTestId('setup-code').fill(code);
   await page.getByTestId('setup-account-continue').click();
   await page.getByTestId('setup-submit').click();
+  // The claim signed the browser in; the wizard ends on this host's readiness,
+  // read from the daemon's report.
+  const capture = page.locator('[data-testid="setup-readiness-item"][data-item-id="capture"]');
+  await expect(capture).toBeVisible();
+  await expect(
+    page.locator('[data-testid="setup-readiness-item"][data-item-id="iperf3"]'),
+  ).toBeVisible();
+  await page.getByTestId('setup-readiness-continue').click();
   await expect(page.getByTestId('page-header-title')).toBeVisible();
   // The link's page is the app once the daemon is claimed.
   expect(new URL(page.url()).pathname).toBe('/');

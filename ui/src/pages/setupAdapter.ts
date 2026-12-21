@@ -1,17 +1,20 @@
+import type { ApproveTarget } from '@mustardseednetworks/auth-ui/readiness';
 import type {
+  ReadinessCapability,
   SetupAdapter,
   SetupClaimOutcome,
   SetupCopy,
   SetupTestIds,
 } from '@mustardseednetworks/auth-ui/setup';
 import type { TFunction } from 'i18next';
-import { fetchSetupStatus, setup } from '@/lib/auth';
+import { AuthError, fetchSetupStatus, setup } from '@/lib/auth';
+import { fetchReadiness } from '@/lib/readiness';
 
 /**
  * Trellis's half of the shared first-run wizard (auth-ui `setup`): the setup
- * routes and every string, translated. The wizard owns the steps and their
- * order. Trellis offers no second factor and reports no host readiness yet, so
- * the wizard is Account then Updates, and the claim ends it.
+ * routes, the host readiness report and every string, translated. The wizard
+ * owns the steps and their order. Trellis offers no second factor yet, so the
+ * wizard is Account, Updates, then Host readiness.
  */
 
 // Every test ID is setup-<name>, as in the other products' wizards.
@@ -26,6 +29,7 @@ export const setupTestIds: SetupTestIds = {
   stepHeading: id('step-heading'),
   codeInput: id('code'),
   codeStep: id('code-step'),
+  codeStepCopy: id('code-step-copy'),
   usernameInput: id('username'),
   passwordInput: id('password'),
   accountContinue: id('account-continue'),
@@ -73,6 +77,8 @@ export function setupCopy(t: SetupT): SetupCopy {
         posix: t('auth.hostCommand.terminal'),
         'powershell-admin': t('auth.hostCommand.powershell'),
       },
+      copy: t('setup.account.copy'),
+      copied: t('setup.account.copied'),
       codeFromLink: t('setup.account.codeFromLink'),
       expires: (at) => t('setup.account.expires', { time: at.toLocaleTimeString() }),
       username: t('login.username'),
@@ -100,6 +106,7 @@ export function setupCopy(t: SetupT): SetupCopy {
       totpConfirm: t('setup.secure.totpConfirm'),
       totpDone: t('setup.secure.totpDone'),
       passkeyDone: t('setup.secure.passkeyDone'),
+      passkeyRecovers: t('setup.secure.passkeyRecovers'),
       passkeyUnsupported: t('setup.secure.passkeyUnsupported'),
       passkeyCancelled: t('setup.secure.passkeyCancelled'),
     },
@@ -124,6 +131,22 @@ export function setupCopy(t: SetupT): SetupCopy {
     },
   };
 }
+
+/**
+ * The host readiness step. Trellis reports no item an administrator approves
+ * from the page yet, so an approve target is one this daemon never sent.
+ */
+export const setupReadiness: ReadinessCapability = {
+  load: (signal) => fetchReadiness(signal),
+  approve(target: ApproveTarget): Promise<void> {
+    return Promise.reject(
+      new AuthError({
+        code: 'internal',
+        message: `Trellis approves nothing through ${target.route ?? target.procedure}.`,
+      }),
+    );
+  },
+};
 
 export interface SetupAdapterOptions {
   t: SetupT;
@@ -151,6 +174,7 @@ export function createSetupAdapter({
     },
     onAlreadySetUp,
     onComplete: (outcome) => (outcome === 'signed-in' ? onSignedIn(claimedAs) : onAlreadySetUp()),
+    readiness: setupReadiness,
     copy: setupCopy(t),
     testIds: setupTestIds,
   };

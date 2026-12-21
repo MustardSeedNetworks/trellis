@@ -213,6 +213,8 @@
     "account": {
       "code": "Setup code",
       "codeFromLink": "The setup code came with the link, so there is nothing to type.",
+      "copied": "Copied",
+      "copy": "Copy",
       "expires": "The code works until {{time}}.",
       "intro": "Trellis has no account yet. Read the setup code on the computer running it, then choose the administrator's name and password. Trellis also wrote the file's path to its log.",
       "required": "Fill in this field.",
@@ -250,6 +252,7 @@
       "passkey": "Add a passkey",
       "passkeyCancelled": "No passkey was created. Try again, or skip this step.",
       "passkeyDone": "Passkey added.",
+      "passkeyRecovers": "This passkey can also reset your password if you forget it.",
       "passkeyUnsupported": "This browser cannot create a passkey.",
       "skip": "Skip for now",
       "title": "Secure your account",

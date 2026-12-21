@@ -213,6 +213,8 @@
     "account": {
       "code": "Código de configuración",
       "codeFromLink": "El código de configuración vino con el enlace, así que no hay nada que escribir.",
+      "copied": "Copiado",
+      "copy": "Copiar",
       "expires": "El código funciona hasta las {{time}}.",
       "intro": "Trellis aún no tiene cuenta. Lea el código de configuración en el equipo donde se ejecuta y elija el nombre y la contraseña del administrador. Trellis también escribió la ruta del archivo en su registro.",
       "required": "Complete este campo.",
@@ -250,6 +252,7 @@
       "passkey": "Añadir una llave de acceso",
       "passkeyCancelled": "No se creó ninguna llave de acceso. Inténtelo de nuevo u omita este paso.",
       "passkeyDone": "Llave de acceso añadida.",
+      "passkeyRecovers": "Esta llave de acceso también puede restablecer su contraseña si la olvida.",
       "passkeyUnsupported": "Este navegador no puede crear una llave de acceso.",
       "skip": "Omitir por ahora",
       "title": "Proteja su cuenta",
