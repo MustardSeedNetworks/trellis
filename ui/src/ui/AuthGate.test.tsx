@@ -94,12 +94,25 @@ describe('AuthGate', () => {
       },
       expiresAt: '2026-11-28T12:00:00Z',
     };
+    const READINESS = {
+      ready: false,
+      items: [
+        { id: 'capture', state: 'ready', title: 'Wi-Fi capture' },
+        {
+          id: 'iperf3',
+          state: 'missing',
+          title: 'iperf3 for throughput tests',
+          action: { installer: 'sudo apt install iperf3' },
+        },
+      ],
+    };
 
     /** An unclaimed daemon whose setup status is status and whose claim answers complete. */
     function unclaimed(status: () => Response, complete?: () => Response) {
       const send = vi.fn().mockImplementation(async (url: string) => {
         if (url === '/api/v1/setup/status') return status();
         if (url === '/api/v1/setup/complete' && complete) return complete();
+        if (url === '/api/v1/readiness') return session(READINESS);
         return session({ claimed: false, authenticated: false });
       });
       vi.stubGlobal('fetch', send);
@@ -147,6 +160,13 @@ describe('AuthGate', () => {
       await userEvent.click(screen.getByTestId('setup-updates-off'));
       await userEvent.click(screen.getByTestId('setup-submit'));
 
+      // The wizard ends on the host's readiness report, after the claim.
+      const items = await screen.findAllByTestId('setup-readiness-item');
+      expect(items.map((item) => item.dataset.itemId)).toEqual(['capture', 'iperf3']);
+      expect(items[1]).toHaveAttribute('data-state', 'missing');
+      expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByTestId('setup-readiness-continue'));
+
       expect(await screen.findByTestId('shell')).toBeInTheDocument();
       expect(claimBody(send)).toEqual({
         code: 'ABCD-1234',
@@ -173,6 +193,7 @@ describe('AuthGate', () => {
       expect(screen.queryByTestId('setup-code')).not.toBeInTheDocument();
       await userEvent.click(screen.getByTestId('setup-account-continue'));
       await userEvent.click(await screen.findByTestId('setup-submit'));
+      await userEvent.click(await screen.findByTestId('setup-readiness-continue'));
 
       expect(await screen.findByTestId('shell')).toBeInTheDocument();
       expect(claimBody(send)).toMatchObject({ code: 'LINK-CODE', username: 'admin' });

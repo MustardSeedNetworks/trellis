@@ -117,13 +117,13 @@ function toSession(body: SessionResponse): Session {
 }
 
 /**
- * getJSON reads one of the daemon's unauthenticated GET routes. It rejects
+ * getJSON reads one of the daemon's GET routes. It rejects
  * with DaemonUnreachableError when there is no response at all, and with
  * AuthError when the daemon answered with a fault or a body of another shape:
  * a daemon that is up and failing is a different problem, with a different
  * next step, from one that is down.
  */
-async function getJSON<T>(
+export async function getJSON<T>(
   url: string,
   valid: (value: unknown) => value is T,
   signal?: AbortSignal,
