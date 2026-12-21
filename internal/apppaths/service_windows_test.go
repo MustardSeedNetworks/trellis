@@ -8,7 +8,27 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
+
+// The service and every CLI verb share one store under ProgramData, never a
+// per-user folder: the installer sets no environment for the service.
+func TestDataDirIsUnderProgramData(t *testing.T) {
+	t.Parallel()
+
+	programData, err := windows.KnownFolderPath(windows.FOLDERID_ProgramData, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := DataDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(programData, "Trellis", "data"); got != want {
+		t.Fatalf("DataDir() = %q, want %q", got, want)
+	}
+}
 
 func TestServiceLogFile(t *testing.T) {
 	t.Parallel()

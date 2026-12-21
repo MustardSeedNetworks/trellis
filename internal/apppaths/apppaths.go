@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 )
 
@@ -24,35 +23,13 @@ import (
 const appName = "Trellis"
 
 // DataDir returns the default location for the survey store, as an absolute
-// path: the app's per-user folder on macOS, %AppData%\Trellis on Windows (the
-// service sets its own), and the service's state directory on Linux.
+// path: the app's per-user folder on macOS, and the service's state directory
+// on Linux and Windows.
 //
 // TRELLIS_DATA_DIR overrides it. Nothing here reads the working directory —
 // see the package comment for why that is not an option.
 func DataDir() (string, error) {
-	switch runtime.GOOS {
-	case "darwin":
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("resolve home directory: %w", err)
-		}
-		return filepath.Join(home, HomeDataDir()), nil
-
-	case "windows":
-		// %AppData%. os.UserConfigDir is the only Go API that reads the
-		// known-folder path rather than assuming a layout under the profile.
-		dir, err := os.UserConfigDir()
-		if err != nil {
-			return "", fmt.Errorf("resolve application data directory: %w", err)
-		}
-		return filepath.Join(dir, appName), nil
-
-	default:
-		// The system service's state directory (ADR-0015). It is the default
-		// rather than only the unit's environment, so `trellisd setup` run by
-		// an administrator opens the store the service does.
-		return ServiceDataDir, nil
-	}
+	return platformDataDir()
 }
 
 // ServiceDataDir is where trellisd.service keeps its data on Linux, owned by

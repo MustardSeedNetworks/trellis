@@ -4,7 +4,6 @@ package main
 
 import (
 	"bytes"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -49,30 +48,26 @@ func TestParseServiceAction(t *testing.T) {
 func TestServiceEnvironment(t *testing.T) {
 	t.Parallel()
 
-	programData := filepath.Join("C:", "ProgramData")
-	defaultData := envDataDir + "=" + filepath.Join(programData, "Trellis", "data")
-
 	tests := []struct {
 		name string
 		env  map[string]string
 		want []string
 	}{
 		{
-			name: "nothing set puts the data dir under ProgramData",
-			want: []string{defaultData},
+			name: "nothing set leaves the service on the default data dir",
 		},
 		{
-			name: "an explicit data dir wins",
+			name: "an explicit data dir is carried",
 			env:  map[string]string{envDataDir: `D:\surveys`},
 			want: []string{envDataDir + `=D:\surveys`},
 		},
 		{
 			name: "settings are copied in a fixed order",
 			env: map[string]string{
-				envTLSKey: "k.pem", envTLSCert: "c.pem", envAddr: "127.0.0.1:9000",
+				envTLSKey: "k.pem", envTLSCert: "c.pem", envAddr: "127.0.0.1:9000", envDataDir: `D:\surveys`,
 			},
 			want: []string{
-				defaultData,
+				envDataDir + `=D:\surveys`,
 				envAddr + "=127.0.0.1:9000",
 				envTLSCert + "=c.pem",
 				envTLSKey + "=k.pem",
@@ -81,13 +76,12 @@ func TestServiceEnvironment(t *testing.T) {
 		{
 			name: "unrelated variables are ignored",
 			env:  map[string]string{"PATH": "x", "TRELLIS_UNKNOWN": "y", "TRELLIS_CAPTURE_MODE": "monitor"},
-			want: []string{defaultData},
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := serviceEnvironment(func(k string) string { return tc.env[k] }, programData)
+			got := serviceEnvironment(func(k string) string { return tc.env[k] })
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("serviceEnvironment() = %q, want %q", got, tc.want)
 			}

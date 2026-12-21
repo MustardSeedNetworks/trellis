@@ -202,7 +202,7 @@ $Elsewhere = Join-Path $env:RUNNER_TEMP "trellis-elsewhere"
 New-Item -ItemType Directory -Force -Path $Elsewhere | Out-Null
 Copy-Item $Daemon (Join-Path $Elsewhere "trellisd.exe") -Force
 & sc.exe config Trellis binPath= "`"$(Join-Path $Elsewhere 'trellisd.exe')`" service run" | Out-Host
-$ServiceEnv = @((Get-ItemProperty $ServiceKey).Environment) + "TRELLIS_ADDR=127.0.0.1:8446"
+$ServiceEnv = @((Get-ItemProperty $ServiceKey).Environment | Where-Object { $_ }) + "TRELLIS_ADDR=127.0.0.1:8446"
 Set-ItemProperty $ServiceKey -Name Environment -Value ([string[]]$ServiceEnv) -Type MultiString
 Assert-That ((Invoke-Installer @()) -eq 0) "install.ps1 upgrades in place over a data dir the service has written to"
 $ImagePath = (Get-ItemProperty $ServiceKey).ImagePath
@@ -226,9 +226,15 @@ Assert-That (-not (Test-Path "Cert:\LocalMachine\Root\$($Trusted.Thumbprint)")) 
 Assert-That ((Get-Service Trellis).Status -eq "Running") "the reinstall started the service"
 
 # --- 6. Stop; a missing data directory makes the service refuse to start --------------
+# The service sets no TRELLIS_DATA_DIR, as the fleet MSI does not: it uses the
+# default every CLI verb does. It only verifies that directory; an elevated
+# `trellisd setup reset`, which the MSI runs before starting the service,
+# creates it for SYSTEM and Administrators alone.
 & $Daemon service stop
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
 Assert-That ((Get-Service Trellis).Status -eq "Stopped") "service stopped"
+$Registered = @((Get-ItemProperty $ServiceKey).Environment | Where-Object { $_ -like "TRELLIS_DATA_DIR=*" })
+Assert-That ($Registered.Count -eq 0) "the service runs on the default data dir (got $($Registered -join ', '))"
 
 # A plain delete, as an administrator removing the surveys would do it. Not
 # Remove-Item -Force: that rewrites each file's attributes first, which needs a
@@ -240,6 +246,15 @@ Assert-That ($LASTEXITCODE -ne 0) "service start fails when the data dir is miss
 $Logged = (Test-Path $LogFile) -and ((Get-Content $LogFile -Raw) -match "does not exist")
 Assert-That $Logged "the service logged that the data dir does not exist"
 Assert-That (-not (Test-Path $DataDir)) "the service did not create the missing data dir"
+
+& $Daemon setup reset | Out-Host
+Assert-That ($LASTEXITCODE -eq 0) "setup reset recreates the default data dir (exit $LASTEXITCODE)"
+Assert-TwoAce $DataDir
+& $Daemon service start
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start exited $LASTEXITCODE over the recreated data dir" }
+Wait-Session "after setup reset recreated the data dir" | Out-Null
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
 
 # --- 7. Uninstall ---------------------------------------------------------------------
 Assert-That ((Invoke-Installer @("-Uninstall")) -eq 0) "install.ps1 -Uninstall succeeds"
