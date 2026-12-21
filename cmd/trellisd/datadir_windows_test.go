@@ -67,13 +67,14 @@ func assertPrivate(t *testing.T, path string) {
 // The default data directory holds the TLS key and the credential store, so
 // it and the log directory are created for SYSTEM and Administrators alone,
 // with no access for Users and nothing inherited from %ProgramData%. CI's
-// runner is elevated.
+// runner is elevated; its temp directory sits under a profile owned by the
+// runner's account, so verification trusts that account as well.
 func TestPrepareDirsCreatesThemPrivate(t *testing.T) {
 	t.Parallel()
 
 	root := filepath.Join(t.TempDir(), "Trellis")
 	dataDir, logDir := filepath.Join(root, "data"), filepath.Join(root, "logs")
-	if err := prepareDirs(dataDir, logDir); err != nil {
+	if err := prepareDirs(dataDir, logDir, currentUserTrust(t)); err != nil {
 		t.Fatalf("prepareDirs: %v", err)
 	}
 	assertPrivate(t, dataDir)
@@ -91,7 +92,7 @@ func TestPrepareDirsRefusesALoosenedDataDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	setDACL(t, dataDir, "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FW;;;BU)")
-	if err := prepareDirs(dataDir, filepath.Join(root, "logs")); !errors.Is(err, securedir.ErrUnsafeAccess) {
+	if err := prepareDirs(dataDir, filepath.Join(root, "logs"), currentUserTrust(t)); !errors.Is(err, securedir.ErrUnsafeAccess) {
 		t.Fatalf("prepareDirs() = %v, want %v", err, securedir.ErrUnsafeAccess)
 	}
 	sd, err := windows.GetNamedSecurityInfo(dataDir, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)

@@ -39,18 +39,18 @@ func prepareDefaultDataDir(dir string) error {
 	if err != nil {
 		return err
 	}
-	return prepareDirs(dir, logDir)
+	return prepareDirs(dir, logDir, serviceTrust)
 }
 
-// prepareDirs creates whichever of dataDir and logDir is missing, then
-// verifies dataDir.
-func prepareDirs(dir, logDir string) error {
+// prepareDirs creates whichever of dataDir and logDir is missing, always for
+// SYSTEM and Administrators, then verifies dataDir under trust.
+func prepareDirs(dir, logDir string, trust securedir.Options) error {
 	for _, path := range []string{dir, logDir} {
 		if err := ensureMissing(path); err != nil {
 			return err
 		}
 	}
-	if _, err := verifyDataDir(dir, serviceTrust); err != nil {
+	if _, err := verifyDataDir(dir, trust); err != nil {
 		return fmt.Errorf("data directory %s: %w", dir, err)
 	}
 	return nil
