@@ -231,7 +231,7 @@
       "code": "Código del autenticador",
       "expired": "No se aceptó ese código o el inicio de sesión tardó demasiado. Inicia sesión de nuevo con tu contraseña y luego introduce el código que muestra la aplicación ahora.",
       "intro": "Abre la aplicación de autenticación que configuraste para Trellis e introduce el código que muestra ahora.",
-      "invalid": "Ese código no es correcto. Introduce el código que muestra la aplicación ahora; cada código funciona una vez.",
+      "invalid": "Ese código era incorrecto. Introduce tu contraseña y un código nuevo.",
       "submit": "Verificar",
       "title": "Introduce el código del autenticador"
     },
