@@ -326,6 +326,7 @@
       "passkey": "Add a passkey",
       "passkeyCancelled": "No passkey was created. Try again, or skip this step.",
       "passkeyDone": "Passkey added.",
+      "passkeyElsewhere": "Passkeys work only at {{origin}}. To add one during setup, open Trellis at that address.",
       "passkeyRecovers": "This passkey can also reset your password if you forget it.",
       "passkeyUnsupported": "This browser cannot create a passkey.",
       "skip": "Skip for now",
