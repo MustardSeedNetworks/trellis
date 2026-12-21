@@ -202,7 +202,7 @@ func (g *Gate) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/refresh", g.handleRefresh)
 	mux.HandleFunc("POST /api/v1/auth/step-up", g.handleStepUp)
 	mux.HandleFunc("POST /api/v1/auth/login/totp", g.handleLoginTOTP)
-	mux.HandleFunc("GET /api/v1/auth/totp", g.handleTOTPStatus)
+	mux.Handle("GET /api/v1/auth/totp", g.RequireSession(http.HandlerFunc(g.handleTOTPStatus)))
 	mux.HandleFunc("POST /api/v1/auth/totp/begin", g.handleTOTPBegin)
 	mux.HandleFunc("POST /api/v1/auth/totp/confirm", g.handleTOTPConfirm)
 	mux.HandleFunc("POST /api/v1/auth/totp/remove", g.handleTOTPRemove)

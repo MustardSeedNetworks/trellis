@@ -108,7 +108,8 @@ func (f *totpFixture) enabled(t *testing.T) bool {
 	var out struct {
 		Enabled bool `json:"enabled"`
 	}
-	if err := json.Unmarshal(get(t, f.mux, "/api/v1/auth/totp", f.session), &out); err != nil {
+	// A browser's GET carries the cookies only, no CSRF token.
+	if err := json.Unmarshal(get(t, f.mux, "/api/v1/auth/totp", session{cookies: f.session.cookies}), &out); err != nil {
 		t.Fatal(err)
 	}
 	return out.Enabled
@@ -245,6 +246,25 @@ func TestTOTPWrongCodesLockSignIn(t *testing.T) {
 	rec, _ := loginFrom(t, f.mux, testUsername, testPassword, "10.0.2.1")
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("login after five wrong codes = %d (%s), want the locked 401", rec.Code, rec.Body)
+	}
+}
+
+// A locked account gets no guess at the code step, even with the right code.
+func TestTOTPLockedCodeStepOpensNoSession(t *testing.T) {
+	t.Parallel()
+	f := newTOTPFixture(t)
+	secret := f.enrol(t)
+	tokens := make([]string, 6)
+	for i := range tokens {
+		client := fmt.Sprintf("10.0.3.%d", i)
+		tokens[i] = f.challenge(t, client)
+	}
+	for i := range 5 {
+		_ = loginTOTP(t, f, fmt.Sprintf("10.0.3.%d", i), tokens[i], "000000")
+	}
+	res := loginTOTP(t, f, "10.0.3.5", tokens[5], f.code(t, secret))
+	if res.Code == http.StatusOK || len(res.Result().Cookies()) != 0 {
+		t.Fatalf("the right code on a locked account = %d with cookies, want a refusal", res.Code)
 	}
 }
 

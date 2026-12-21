@@ -102,7 +102,10 @@ func (g *Gate) codeRefusal(w http.ResponseWriter, r *http.Request, err error, wr
 }
 
 // handleLoginTOTP redeems the challenge a correct password earned. The
-// challenge is spent whatever the code, so one password buys one guess.
+// challenge is spent whatever the code, so one password buys one guess. The
+// code step spends from the same attempt budget as the password step, and a
+// completed sign-in returns it, so mistyped codes cost attempts like
+// mistyped passwords do.
 func (g *Gate) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 	client := clientAddr(r)
 	if !g.allowAttempt(w, r, client) {
@@ -145,10 +148,8 @@ func (g *Gate) sessionFor(w http.ResponseWriter, r *http.Request, client string)
 	return claims, true
 }
 
+// handleTOTPStatus serves behind RequireSession: a read needs no CSRF token.
 func (g *Gate) handleTOTPStatus(w http.ResponseWriter, r *http.Request) {
-	if _, ok := g.sessionFor(w, r, clientAddr(r)); !ok {
-		return
-	}
 	enabled, err := g.totpEnabled()
 	if err != nil {
 		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
