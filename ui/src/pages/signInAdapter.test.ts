@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthError } from '@/lib/auth';
+import { type CommonT, createSignInAdapter, type PagesT, signInFailure } from './signInAdapter';
+
+const t = ((key: string, options?: Record<string, unknown>) =>
+  options ? `${key} ${JSON.stringify(options)}` : key) as unknown as PagesT;
+const tc = ((key: string) => key) as unknown as CommonT;
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+describe('signInFailure', () => {
+  // The shared form shows any failure but credentials and rate limits as one
+  // sentence, so a fault brings its next step and request ID into it.
+  it('words a fault with its next step and request ID', () => {
+    const failure = signInFailure(
+      t,
+      tc,
+      new AuthError({ code: 'internal', message: 'boom', requestId: 'REQ1', status: 500 }),
+    );
+    expect(failure.message).toBe(
+      'login.errors.fault login.errors.faultHint login.errors.requestId {"id":"REQ1"}',
+    );
+    expect(failure.requestId).toBe('REQ1');
+  });
+
+  it('words a daemon that did not answer as unreachable', () => {
+    expect(signInFailure(t, tc, new TypeError('Failed to fetch')).message).toBe(
+      'actionError.network actionError.networkHint',
+    );
+  });
+
+  // The form tells these apart by code and field; they pass through untouched.
+  it.each([
+    { code: 'unauthenticated', field: 'code' },
+    { code: 'rate_limited', retryAfter: 30 },
+  ] as const)('passes $code through', (refusal) => {
+    const error = new AuthError({ message: 'from the daemon', ...refusal });
+    expect(signInFailure(t, tc, error)).toMatchObject(refusal);
+  });
+});
+
+describe('createSignInAdapter', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('maps an enrolled account to the code step', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(200, { mfaRequired: true, mfaToken: 'mfa-1' })),
+    );
+    const adapter = createSignInAdapter(t, tc, undefined);
+    await expect(
+      adapter.password({ username: 'surveyor', password: 'pw' }, new AbortController().signal),
+    ).resolves.toEqual({ status: 'totp-required', challenge: 'mfa-1' });
+  });
+
+  it('keeps each notice on the test ID it had', () => {
+    expect(createSignInAdapter(t, tc, undefined).testIds.notice).toBe('login-notice');
+    expect(createSignInAdapter(t, tc, 'expired').testIds.notice).toBe('login-session-expired');
+    expect(createSignInAdapter(t, tc, 'recovered').testIds.notice).toBe('login-recovered');
+  });
+
+  it('offers no passkey sign-in', () => {
+    expect(createSignInAdapter(t, tc, undefined).passkey).toBeUndefined();
+  });
+});

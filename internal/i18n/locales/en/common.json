@@ -135,6 +135,7 @@
   "settings": {
     "about": "About",
     "aboutHint": "What this daemon reports about itself. Read only.",
+    "account": "Account",
     "appearance": "Appearance",
     "built": "Built",
     "captureMode": "Capture mode",

@@ -151,16 +151,16 @@ anonymous.describe('signing in', () => {
         'Look in the daemon log for the line with the request ID shown here.',
       );
       await expect(error).not.toContainText('reach');
-      await expect(error.getByTestId('action-error-request-id')).toHaveText(
-        'E2ELOGINFAULT0000000000000',
-      );
+      // The shared sign-in form shows one sentence, so the request ID that
+      // finds the log line is in it.
+      await expect(error).toContainText('E2ELOGINFAULT0000000000000');
 
       await page.unroute('**/api/v1/auth/login');
       await page.route('**/api/v1/auth/login', (route) => route.abort('connectionrefused'));
       await page.getByTestId('login-password').fill('not-checked-here');
       await page.getByTestId('login-submit').click();
       await expect(error).toContainText('Could not reach the Trellis daemon.');
-      await expect(error.getByTestId('action-error-request-id')).toHaveCount(0);
+      await expect(error).not.toContainText('E2ELOGINFAULT0000000000000');
     },
   );
 });

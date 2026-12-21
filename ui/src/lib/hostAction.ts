@@ -1,5 +1,5 @@
 import { ConnectError } from '@connectrpc/connect';
-import { responseToApiError } from '@mustardseednetworks/auth-ui/errors';
+import { responseToApiError, toApiError } from '@mustardseednetworks/auth-ui/errors';
 import { startedAtFrom, waitForRestart } from '@mustardseednetworks/auth-ui/restart';
 import { isStepUpGrant } from '@mustardseednetworks/auth-ui/stepup';
 import { AuthError, currentCsrfToken, DaemonUnreachableError } from '@/lib/auth';
@@ -19,7 +19,7 @@ const STEP_UP_URL = '/api/v1/auth/step-up';
 const VERSION_URL = '/__version';
 
 /** stepUp trades the password for a token for one host action. */
-export async function stepUp(password: string): Promise<string> {
+export async function stepUp(password: string, signal?: AbortSignal): Promise<string> {
   let response: Response;
   try {
     response = await fetch(STEP_UP_URL, {
@@ -27,8 +27,12 @@ export async function stepUp(password: string): Promise<string> {
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': currentCsrfToken() },
       body: JSON.stringify({ password }),
+      signal,
     });
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) {
+      throw new AuthError(toApiError(error));
+    }
     throw new DaemonUnreachableError();
   }
   if (!response.ok) {

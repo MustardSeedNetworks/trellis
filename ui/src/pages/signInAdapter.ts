@@ -1,0 +1,179 @@
+import { type ApiError, toApiError } from '@mustardseednetworks/auth-ui/errors';
+import type {
+  FileRecoveryAdapter,
+  FileRecoveryCopy,
+  FileRecoveryTestIds,
+  SignInAdapter,
+  SignInTestIds,
+} from '@mustardseednetworks/auth-ui/signin';
+import type { TFunction } from 'i18next';
+import { AuthError, fetchRecoveryStatus, login, loginTotp, recover } from '@/lib/auth';
+
+/**
+ * Trellis's half of the shared sign-in and file-recovery screens (auth-ui
+ * `signin`): the session routes, the operator's wording and the test IDs the
+ * E2E suite has always used. There is no passkey sign-in: Trellis has no
+ * passkeys yet.
+ */
+
+export type PagesT = TFunction<'pages'>;
+export type CommonT = TFunction<'common'>;
+
+/** Why the operator is at the sign-in form, when there is something to say. */
+export type SignInNotice = 'expired' | 'recovered';
+
+export const signInTestIds: SignInTestIds = {
+  page: 'login-form',
+  heading: 'login-heading',
+  notice: 'login-notice',
+  usernameInput: 'login-username',
+  passwordInput: 'login-password',
+  submit: 'login-submit',
+  forgotPassword: 'login-forgot',
+  passkey: 'login-passkey',
+  totpCodeInput: 'login-totp-code',
+  totpSubmit: 'login-totp-submit',
+  totpBack: 'login-totp-back',
+  error: 'login-error',
+};
+
+/** Each notice keeps the test ID it had before the screen was shared. */
+const noticeTestIds: Record<SignInNotice, string> = {
+  expired: 'login-session-expired',
+  recovered: 'login-recovered',
+};
+
+export const recoveryTestIds: FileRecoveryTestIds = {
+  page: 'recovery-form',
+  heading: 'recovery-heading',
+  triggerStep: 'recovery-trigger-command',
+  triggerCopy: 'recovery-trigger-copy',
+  tokenStep: 'recovery-token-command',
+  tokenCopy: 'recovery-token-copy',
+  expires: 'recovery-token-expires',
+  tokenInput: 'recovery-token',
+  passwordInput: 'recovery-password',
+  submit: 'recovery-submit',
+  cancel: 'recovery-cancel',
+  usePasskey: 'recovery-use-passkey',
+  statusError: 'recovery-poll-error',
+  error: 'recovery-error',
+  done: 'recovery-done',
+  signIn: 'recovery-sign-in',
+};
+
+/**
+ * signInFailure words a sign-in the daemon could not complete in the
+ * operator's language. The shared form shows wrong credentials and rate limits
+ * in its own copy and any other failure as one sentence, so a fault carries
+ * its next step and the request ID that finds its log line in that sentence.
+ * The daemon's sentences are English; a failure is told apart by its code.
+ */
+export function signInFailure(t: PagesT, tc: CommonT, error: unknown): ApiError {
+  const failure = toApiError(error);
+  const worded = (message: string): AuthError => new AuthError({ ...failure, message });
+  switch (failure.code) {
+    case 'network':
+      return worded(`${tc('actionError.network')} ${tc('actionError.networkHint')}`);
+    case 'invalid_input':
+      return worded(`${t('login.errors.badRequest')} ${t('login.errors.badRequestHint')}`);
+    case 'internal': {
+      const id = failure.requestId
+        ? ` ${t('login.errors.requestId', { id: failure.requestId })}`
+        : '';
+      return worded(`${t('login.errors.fault')} ${t('login.errors.faultHint')}${id}`);
+    }
+    default:
+      return failure;
+  }
+}
+
+function rateLimited(t: PagesT, seconds: number | undefined): string {
+  return seconds === undefined
+    ? t('login.errors.rateLimited')
+    : t('login.errors.rateLimitedFor', { count: seconds });
+}
+
+export function createSignInAdapter(
+  t: PagesT,
+  tc: CommonT,
+  notice: SignInNotice | undefined,
+): SignInAdapter {
+  const reword = async <T>(work: Promise<T>): Promise<T> => {
+    try {
+      return await work;
+    } catch (error) {
+      throw signInFailure(t, tc, error);
+    }
+  };
+  return {
+    password: ({ username, password }, signal) => reword(login(username, password, signal)),
+    totp: ({ challenge, code }, signal) => reword(loginTotp(challenge, code, signal)),
+    copy: {
+      title: t('login.title'),
+      username: t('login.username'),
+      password: t('login.password'),
+      submit: t('login.submit'),
+      required: t('auth.errors.empty'),
+      invalid: t('login.errors.credentials'),
+      forgotPassword: t('login.forgot'),
+      // Trellis offers no passkey sign-in, so the form never shows these.
+      passkey: '',
+      passkeyUnknown: '',
+      passkeyCancelled: '',
+      totpTitle: t('login.totp.title'),
+      totpIntro: t('login.totp.intro'),
+      totpCode: t('login.totp.code'),
+      totpSubmit: t('login.totp.submit'),
+      totpBack: t('login.totp.back'),
+      totpInvalid: t('login.totp.invalid'),
+      totpExpired: t('login.totp.expired'),
+      rateLimited: (seconds) => rateLimited(t, seconds),
+    },
+    testIds: notice ? { ...signInTestIds, notice: noticeTestIds[notice] } : signInTestIds,
+  };
+}
+
+/**
+ * createRecoveryAdapter wires the recovery form; onRecovered runs once a new
+ * password is saved, so the sign-in form can say so.
+ */
+function hostSteps(t: PagesT): FileRecoveryCopy['triggerStep'] {
+  return {
+    posix: t('auth.hostCommand.terminal'),
+    'powershell-admin': t('auth.hostCommand.powershell'),
+  };
+}
+
+export function createRecoveryAdapter(t: PagesT, onRecovered: () => void): FileRecoveryAdapter {
+  return {
+    status: (signal) => fetchRecoveryStatus(signal),
+    async complete(request, signal) {
+      await recover(request, signal);
+      onRecovered();
+    },
+    copy: {
+      title: t('recovery.title'),
+      intro: t('recovery.intro'),
+      triggerStep: hostSteps(t),
+      tokenStep: hostSteps(t),
+      copy: t('auth.hostCommand.copy'),
+      copied: t('auth.hostCommand.copied'),
+      expires: (at) => t('recovery.expires', { time: at.toLocaleTimeString() }),
+      token: t('recovery.token'),
+      password: t('auth.newPassword'),
+      passwordHint: t('auth.passwordHint'),
+      submit: t('recovery.submit'),
+      required: t('auth.errors.empty'),
+      tokenInvalid: t('recovery.tokenInvalid'),
+      done: t('recovery.done'),
+      signIn: t('recovery.signIn'),
+      cancel: t('recovery.cancel'),
+      // Trellis has no passkey recovery, so the form never shows this.
+      usePasskey: '',
+      statusFailed: t('recovery.statusFailed'),
+      rateLimited: (seconds) => rateLimited(t, seconds),
+    },
+    testIds: recoveryTestIds,
+  };
+}

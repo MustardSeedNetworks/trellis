@@ -1,9 +1,35 @@
 {
+  "account": {
+    "cancel": "Cancel",
+    "currentPassword": "Current password",
+    "password": {
+      "change": "Change password",
+      "heading": "Password",
+      "save": "Save password",
+      "saved": "Password changed. Every other session was signed out."
+    },
+    "passwordWrong": "That password is not correct.",
+    "signOut": {
+      "heading": "Session"
+    },
+    "title": "Account security",
+    "totp": {
+      "code": "Code from the app",
+      "codeWrong": "That code is not correct. Enter the code the app shows now.",
+      "enabled": "Authenticator app added.",
+      "heading": "Authenticator app",
+      "off": "Off: sign-in asks only for your password.",
+      "on": "On: sign-in asks for a code from your authenticator app.",
+      "remove": "Remove the authenticator app",
+      "removed": "Authenticator app removed.",
+      "secret": "Type this key into your authenticator app:",
+      "setUp": "Set up an authenticator app",
+      "verify": "Verify"
+    }
+  },
   "auth": {
-    "confirmPassword": "Confirm password",
     "errors": {
-      "empty": "Fill in every field.",
-      "mismatch": "The two passwords do not match."
+      "empty": "Fill in every field."
     },
     "hostCommand": {
       "copied": "Copied",
@@ -160,34 +186,43 @@
       "badRequest": "The daemon could not read the sign-in request.",
       "badRequestHint": "Reload the page, then try again.",
       "credentials": "That username and password do not match.",
-      "credentialsHint": "Check the username and password. After repeated failed attempts sign-in pauses for a while. If the password is lost, use Forgot your password?",
       "fault": "The daemon could not complete the sign-in.",
       "faultHint": "Look in the daemon log for the line with the request ID shown here.",
       "rateLimited": "Too many sign-in attempts from this address.",
-      "rateLimitedHint": "Wait a few minutes, then try again."
+      "rateLimitedFor_one": "Too many attempts. Try again in {{count}} second.",
+      "rateLimitedFor_other": "Too many attempts. Try again in {{count}} seconds.",
+      "requestId": "Request ID: {{id}}."
     },
     "forgot": "Forgot your password?",
     "password": "Password",
     "sessionExpired": "Your session expired. Sign in again.",
     "signOut": "Sign out",
     "submit": "Sign in",
-    "submitting": "Signing in…",
-    "subtitle": "Sign in as the operator of this Trellis.",
     "tagline": "Wi-Fi survey and planning",
     "title": "Sign in",
+    "totp": {
+      "back": "Back",
+      "code": "Authenticator code",
+      "expired": "This sign-in took too long. Sign in again with your password.",
+      "intro": "Open the authenticator app you set up for Trellis and enter the code it shows now.",
+      "invalid": "That code is not correct. Enter the code the app shows now; each code works once.",
+      "submit": "Verify",
+      "title": "Enter your authenticator code"
+    },
     "trustCertificate": "Browser warns this connection is not private? Trust Trellis's certificate",
     "username": "Username"
   },
   "recovery": {
     "cancel": "Back to sign in",
-    "clearsFactors": "Resetting the password also removes any authenticator and passkeys, and signs out every session.",
     "done": "Password reset. Sign in with the new password.",
     "expires": "The token works until {{time}}.",
-    "stepToken": "Within a few seconds Trellis writes a one-time token. Read it, then enter it below.",
-    "stepTrigger": "First, create the file that asks Trellis for a recovery token.",
+    "intro": "On the computer running Trellis, create the file that asks for a recovery token. Within a few seconds Trellis writes a one-time token; read it and enter it below with a new password. Resetting the password also removes the authenticator app and signs out every session.",
+    "signIn": "Sign in",
+    "statusFailed": "Could not ask Trellis for the recovery status. Trying again.",
     "submit": "Reset password",
     "title": "Reset your password",
-    "token": "Recovery token"
+    "token": "Recovery token",
+    "tokenInvalid": "That recovery token is not valid. Create the request file again for a new token."
   },
   "reports": {
     "analysis": "Findings",
@@ -261,7 +296,7 @@
       "totpCode": "Code from the app",
       "totpConfirm": "Confirm",
       "totpDone": "Authenticator app added.",
-      "totpSecret": "Or type this key into the app:"
+      "totpSecret": "Type this key into your authenticator app:"
     },
     "statusErrorTitle": "Setup cannot start",
     "stepOf": "Step {{step}} of {{total}}",

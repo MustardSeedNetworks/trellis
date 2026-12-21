@@ -12,6 +12,7 @@ import {
   type SetupCompleteRequest,
   type SetupStatus,
 } from '@mustardseednetworks/auth-ui/firstrun';
+import type { PasswordSignIn } from '@mustardseednetworks/auth-ui/signin';
 
 /**
  * The operator's session with trellisd.
@@ -35,6 +36,8 @@ import {
  */
 const SESSION_URL = '/api/v1/auth/session';
 const LOGIN_URL = '/api/v1/auth/login';
+const LOGIN_TOTP_URL = '/api/v1/auth/login/totp';
+const PASSWORD_URL = '/api/v1/auth/password';
 const LOGOUT_URL = '/api/v1/auth/logout';
 const REFRESH_URL = '/api/v1/auth/refresh';
 const SETUP_STATUS_URL = '/api/v1/setup/status';
@@ -131,7 +134,10 @@ export async function getJSON<T>(
   let response: Response;
   try {
     response = await fetch(url, { credentials: 'same-origin', signal });
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) {
+      throw new AuthError(toApiError(error));
+    }
     throw new DaemonUnreachableError();
   }
   if (!response.ok) {
@@ -154,8 +160,8 @@ function isSessionResponse(value: unknown): value is SessionResponse {
 }
 
 /** fetchSession asks the daemon which screen to show. */
-export async function fetchSession(): Promise<Session> {
-  const body = await getJSON(SESSION_URL, isSessionResponse);
+export async function fetchSession(signal?: AbortSignal): Promise<Session> {
+  const body = await getJSON(SESSION_URL, isSessionResponse, signal);
   csrfToken = body.csrfToken ?? '';
   return toSession(body);
 }
@@ -174,8 +180,8 @@ export function fetchSetupStatus(signal?: AbortSignal): Promise<SetupStatus> {
  * host and, once one is outstanding, how to read it. Asking is what makes the
  * daemon notice the request.
  */
-export function fetchRecoveryStatus(): Promise<RecoveryStatus> {
-  return getJSON(RECOVERY_STATUS_URL, isRecoveryStatus);
+export function fetchRecoveryStatus(signal?: AbortSignal): Promise<RecoveryStatus> {
+  return getJSON(RECOVERY_STATUS_URL, isRecoveryStatus, signal);
 }
 
 const sessionLost = new Set<() => void>();
@@ -226,14 +232,22 @@ async function renew(): Promise<boolean> {
   return false;
 }
 
-/** send posts body to url, throwing AuthError with the daemon's answer. */
-async function send(url: string, body: object, signal?: AbortSignal): Promise<Response> {
+/**
+ * send posts body to url, throwing AuthError with the daemon's answer. A
+ * cancelled request rejects as aborted, never as an unreachable daemon.
+ */
+async function send(
+  url: string,
+  body: object,
+  signal?: AbortSignal,
+  headers: Record<string, string> = {},
+): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(url, {
       method: 'POST',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
       signal,
     });
@@ -246,6 +260,19 @@ async function send(url: string, body: object, signal?: AbortSignal): Promise<Re
   return response;
 }
 
+/**
+ * sendSigned posts for the signed-in session, carrying its CSRF token and any
+ * headers the route asks for besides (a step-up token).
+ */
+export function sendSigned(
+  url: string,
+  body: object,
+  signal?: AbortSignal,
+  headers: Record<string, string> = {},
+): Promise<Response> {
+  return send(url, body, signal, { 'X-CSRF-Token': csrfToken, ...headers });
+}
+
 /** readIssued keeps the CSRF token a new session came with. */
 async function readIssued(response: Response): Promise<string> {
   const body = (await response.json()) as { username?: string; csrfToken?: string };
@@ -253,9 +280,60 @@ async function readIssued(response: Response): Promise<string> {
   return body.username ?? '';
 }
 
-/** login signs in and resolves the operator's username. */
-export async function login(username: string, password: string): Promise<string> {
-  return readIssued(await send(LOGIN_URL, { username, password }));
+interface LoginResponse {
+  mfaRequired?: boolean;
+  mfaToken?: string;
+  csrfToken?: string;
+}
+
+/**
+ * login checks the username and password. With no second factor it signs in;
+ * with an authenticator app enrolled the daemon opens no session yet and
+ * answers with the one-time challenge the code step redeems.
+ */
+export async function login(
+  username: string,
+  password: string,
+  signal?: AbortSignal,
+): Promise<PasswordSignIn> {
+  const response = await send(LOGIN_URL, { username, password }, signal);
+  const body = (await response.json()) as LoginResponse;
+  if (body.mfaRequired && body.mfaToken) {
+    return { status: 'totp-required', challenge: body.mfaToken };
+  }
+  csrfToken = body.csrfToken ?? '';
+  return { status: 'signed-in' };
+}
+
+/**
+ * loginTotp completes a sign-in with the authenticator code. A refusal is the
+ * sign-in's, not a lapsed session's: it never renews or ends anything.
+ */
+export async function loginTotp(
+  challenge: string,
+  code: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await readIssued(await send(LOGIN_TOTP_URL, { mfaToken: challenge, code }, signal));
+}
+
+/**
+ * changePassword replaces the operator's password. Every other session ends;
+ * this one is replaced by a new one, whose CSRF token it keeps. It resolves
+ * 'signed-out' when the change stood but the daemon could not open that new
+ * session, so the operator signs in again with the new password.
+ */
+export async function changePassword(
+  input: { currentPassword: string; newPassword: string },
+  signal?: AbortSignal,
+): Promise<'signed-in' | 'signed-out'> {
+  const response = await sendSigned(PASSWORD_URL, input, signal);
+  if (response.status === 204) {
+    csrfToken = '';
+    return 'signed-out';
+  }
+  await readIssued(response);
+  return 'signed-in';
 }
 
 /** setup claims an unclaimed daemon and signs the browser in. */
@@ -267,8 +345,11 @@ export async function setup(request: SetupCompleteRequest, signal?: AbortSignal)
  * recover sets a new password with a token read from the daemon's host. It
  * signs nobody in: every session ends, and the operator signs in afresh.
  */
-export async function recover(request: RecoveryCompleteRequest): Promise<void> {
-  await send(RECOVER_URL, request);
+export async function recover(
+  request: RecoveryCompleteRequest,
+  signal?: AbortSignal,
+): Promise<void> {
+  await send(RECOVER_URL, request, signal);
 }
 
 /** LogoutError means the daemon did not confirm the session ended. */
