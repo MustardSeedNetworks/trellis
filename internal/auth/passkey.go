@@ -63,8 +63,6 @@ var (
 		"Name the passkey in 1 to 64 characters.", "Use a name you will recognise, such as the device it is on.")
 	errPasskeyNotFound = apierr.New(apierr.NotFound,
 		"That passkey is not on this account.", "Reload the page to see the current list.")
-	errPasskeyDuplicate = apierr.New(apierr.Conflict,
-		"That passkey is already on this account.", "Use another authenticator, or keep the one you have.")
 )
 
 // passkeys is the relying party and its pending ceremonies, set once the
@@ -240,7 +238,9 @@ func (g *Gate) handlePasskeyFinish(w http.ResponseWriter, r *http.Request) {
 		slog.Info("passkey added", "username", claims.Username, "name", name)
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, credstore.ErrInvalid):
-		writeError(w, r, errPasskeyDuplicate.WithCause(err))
+		// One the account already holds (the authenticator was told to
+		// exclude it), or a record past the store's bounds.
+		writeError(w, r, errPasskeyRejected.WithCause(err))
 	default:
 		writeError(w, r, g.fault(err, "The daemon could not save the passkey."))
 	}

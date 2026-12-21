@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
 // The passkey recovery routes carry no CSRF token. Each test below pins one
@@ -186,6 +188,30 @@ func TestPasskeyRecoveryIsRateLimitedNotLocking(t *testing.T) {
 		if rec := post(t, f.mux, "/api/v1/recovery/passkey/"+path, "{}", client, nil); rec.Code != http.StatusTooManyRequests {
 			t.Errorf("a sixth %s returned %d, want 429", path, rec.Code)
 		}
+	}
+}
+
+// The new password is hashed on the gate's capped path, and only for a live
+// grant: a caller without one never reaches Argon2.
+func TestPasskeyRecoveryHashesOnlyForAGrant(t *testing.T) {
+	f, a := enrolledPasskeyFixture(t)
+	var hashed int
+	auth.SetHasher(f.gate, func(plaintext string) (string, error) {
+		hashed++
+		return password.Hash(plaintext)
+	})
+	if rec := completeRecovery(t, f, "10.6.0.1", http.Header{}, "not-a-grant", otherPassword); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("a made-up grant returned %d", rec.Code)
+	}
+	if hashed != 0 {
+		t.Fatalf("a made-up grant reached the hasher %d times", hashed)
+	}
+	finished, browser := proveRecovery(t, f, a, "10.6.0.2", nil)
+	if rec := completeRecovery(t, f, "10.6.0.2", browser, readGrant(t, finished), otherPassword); rec.Code != http.StatusNoContent {
+		t.Fatalf("complete returned %d: %s", rec.Code, rec.Body)
+	}
+	if hashed != 1 {
+		t.Fatalf("the reset hashed %d times, want once on the gate's hasher", hashed)
 	}
 }
 

@@ -77,6 +77,18 @@ test('adds a passkey, signs in with it, and resets the password with it', async 
   await page.getByTestId('login-password').fill(changed);
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('sidebar')).toBeVisible({ timeout: 30_000 });
+
+  // Rename it, then remove it with the password; the password stays a way in.
+  const account = await openAccount(page);
+  const row = account.locator('[data-testid^="account-passkey-"][data-testid$="-rename"]');
+  await row.click();
+  await account.getByTestId('account-passkey-name').fill('Renamed key');
+  await account.getByTestId('account-confirm').click();
+  await expect(account.getByTestId('account-passkeys')).toContainText('Renamed key');
+  await account.locator('[data-testid^="account-passkey-"][data-testid$="-remove"]').click();
+  await account.getByTestId('account-current-password').fill(changed);
+  await account.getByTestId('account-confirm').click();
+  await expect(account.getByTestId('account-passkeys')).not.toContainText('Renamed key');
 });
 
 test('names the passkey origin on a page opened at the IP address', async ({ page }) => {

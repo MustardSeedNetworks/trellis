@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
@@ -217,6 +218,31 @@ func TestPasskeySignInLiftsThePasswordLock(t *testing.T) {
 	}
 	if rec, _ := loginFrom(t, f.mux, testUsername, testPassword, "10.0.2.3"); rec.Code != http.StatusOK {
 		t.Fatalf("the password after a passkey sign-in returned %d, want the lock lifted", rec.Code)
+	}
+}
+
+// A passkey is a whole sign-in, not a first factor: an account with an
+// authenticator app still signs in with a passkey alone, as in Seed and
+// auth-ui's SignIn contract. The app stays the second factor after a password.
+func TestPasskeySignInNeedsNoAuthenticatorCode(t *testing.T) {
+	f := newPasskeyFixture(t)
+	a := newSoftAuthenticator(t, testPasskeyRPID, testPasskeyOrigin)
+	enrolPasskey(t, f, signIn(t, f.mux), a, "Laptop")
+	if err := f.store.Update(func(acct *credstore.Account) error {
+		acct.TOTPSecret = "JBSWY3DPEHPK3PXP"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if rec, _ := login(t, f.mux, testUsername, testPassword); !strings.Contains(rec.Body.String(), `"mfaRequired":true`) {
+		t.Fatalf("the password with TOTP enrolled answered %s, want the code step", rec.Body)
+	}
+	rec := passkeySignIn(t, f, a, "10.0.7.1")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("passkey sign-in with TOTP enrolled returned %d: %s", rec.Code, rec.Body)
+	}
+	if p := probe(t, f.mux, renewedSession(t, rec)); !p.Authenticated {
+		t.Fatal("the passkey sign-in opened no session")
 	}
 }
 
