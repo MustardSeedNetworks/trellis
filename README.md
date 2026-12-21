@@ -157,6 +157,14 @@ which command-line clients such as curl read; `trellisd install-ca
 --print-fingerprint` and the `tlsFingerprint` in
 `https://127.0.0.1:8446/__version` must match.
 
+A renewed certificate is served without a restart: trellisd notices the files
+changing within a few seconds, and on Linux and macOS a SIGHUP (`sudo systemctl
+reload trellisd`) reads them at once. A pair that does not load is logged and
+the old one keeps serving.
+
+`trellisd open` opens the running Trellis in the default browser, on whichever
+port it bound; the Trellis entry in the Linux app menu runs it.
+
 After the claim, setup offers an authenticator app as a second factor, or a
 passkey. For the app, type the key it shows into the app and enter the app's
 first code; sign-in then asks for a code after the password. A passkey signs

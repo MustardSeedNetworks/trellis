@@ -61,11 +61,8 @@ func TestReceivePairIsWhatTheDaemonServes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen over the received pair: %v", err)
 	}
+	served := ln.Fingerprint()
 	_ = ln.Close()
-	served, err := servedFingerprint(servedCertPath(dataDir))
-	if err != nil {
-		t.Fatal(err)
-	}
 	opts, err := caOptions(filepath.Join(scratch, httpserver.DefaultCertFileName))
 	if err != nil {
 		t.Fatal(err)

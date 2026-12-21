@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Trellis
+GenericName=Wi-Fi Survey
+Comment=Open the Trellis Wi-Fi survey page in your browser
+Exec=trellisd open
+Icon=trellis
+Terminal=false
+Categories=Network;Monitor;
+Keywords=wifi;survey;wireless;heatmap;

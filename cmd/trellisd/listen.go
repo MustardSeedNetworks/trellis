@@ -56,7 +56,7 @@ type listenConfig struct {
 // Loopback is TLS too. Every request needs a session now, and the session
 // cookies are Secure, which WebKit withholds from http://127.0.0.1, so a
 // plain-HTTP loopback daemon could never keep a Safari user signed in.
-func listen(ctx context.Context, cfg listenConfig) (net.Listener, error) {
+func listen(ctx context.Context, cfg listenConfig) (*httpserver.Listener, error) {
 	logger := slog.Default()
 
 	certFile, keyFile := cleanPath(os.Getenv(envTLSCert)), cleanPath(os.Getenv(envTLSKey))
@@ -174,16 +174,4 @@ func servedCertPath(dataDir string) string {
 		return path
 	}
 	return certLocator(dataDir).Resolve().CertPath
-}
-
-// servedFingerprint is the SHA-256 fingerprint of the certificate at path,
-// the one listen serves. /__version reports it, and install-ca prints the same
-// digest, so an operator can check that the certificate they trusted is the
-// one the daemon serves.
-func servedFingerprint(path string) (string, error) {
-	fp, err := httpserver.FingerprintFile(path)
-	if err != nil {
-		return "", fmt.Errorf("fingerprint the served certificate %s: %w", path, err)
-	}
-	return fp, nil
 }
