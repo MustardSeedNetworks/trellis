@@ -237,6 +237,7 @@
       "intro": "Lo que Trellis necesita en este equipo para medir la red Wi-Fi.",
       "openSettings": "Abrir Configuración",
       "pending": "Los elementos pendientes quedan en Configuración; puede terminarlos más tarde.",
+      "pendingInSettings": "Algunos elementos aún necesitan atención.",
       "recheck": "Comprobar de nuevo",
       "state": {
         "approve": "Necesita su aprobación",

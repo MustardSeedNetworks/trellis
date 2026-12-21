@@ -25,7 +25,6 @@ const ids = {
  */
 export function HostReadiness() {
   const { t } = useTranslation('pages');
-  const { t: tc } = useTranslation('common');
   const titleId = useId();
   const queryClient = useQueryClient();
   const readiness = useMemo<ReadinessCapability>(() => {
@@ -53,7 +52,7 @@ export function HostReadiness() {
         readiness={readiness}
         copy={{
           ...copy.readiness,
-          pending: tc('settings.readinessPending'),
+          pending: t('setup.readiness.pendingInSettings'),
           loading: copy.loading,
           retry: copy.retry,
           rateLimited: copy.rateLimited,
