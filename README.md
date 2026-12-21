@@ -136,7 +136,7 @@ Set the service up in the browser: its setup code is in
 
 Every install starts with no account and no default password. On first start
 `trellisd` writes a one-time setup code to `setup/setup-code` under its data
-directory and logs the path; the setup page at `https://127.0.0.1:8446` shows
+directory and logs the path; the setup page at `https://localhost:8446` shows
 the same path. Read the code on that machine, enter it with the username and
 password you choose, and you are signed in. The code works once and for 15
 minutes; the page renews it after that.
@@ -152,11 +152,21 @@ which command-line clients such as curl read; `trellisd install-ca
 --print-fingerprint` and the `tlsFingerprint` in
 `https://127.0.0.1:8446/__version` must match.
 
-After the claim, setup offers an authenticator app as a second factor: type
-the key it shows into the app and enter the app's first code. Sign-in then asks
-for a code after the password. Settings > Account changes the password (every
-other session is signed out), adds or removes the authenticator app (both ask
-for the password again; removing also takes a current code), and signs out.
+After the claim, setup offers an authenticator app as a second factor, or a
+passkey. For the app, type the key it shows into the app and enter the app's
+first code; sign-in then asks for a code after the password. A passkey signs
+you in on its own, with no password, and "Forgot password" can reset the
+password with it (your passkeys and authenticator app stay; every session is
+signed out). Settings > Account changes the password (every other session is
+signed out), adds, renames or removes passkeys, adds or removes the
+authenticator app (adding or removing either asks for the password again;
+removing the app also takes a current code), and signs out.
+
+Passkeys work on one address: `https://localhost` on the port Trellis serves,
+or the `https://` origin you set in `TRELLIS_PUBLIC_ORIGIN` (a host name, not
+an IP address; Trellis refuses to start with anything else). A page opened at
+another address, such as `https://127.0.0.1:8446`, offers no passkeys and
+names the address where they work.
 
 To restart Trellis, for example after an upgrade, use Settings > Daemon >
 Restart Trellis. It asks for your password again, signs everyone out, and

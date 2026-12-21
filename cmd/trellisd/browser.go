@@ -31,12 +31,13 @@ func bundleLaunchURL(exe string, addr net.Addr) (string, bool) {
 		return "", false
 	}
 	// A claimed daemon may bind every interface; the browser is on this
-	// machine, and loopback is covered by the generated certificate.
-	ip := tcp.IP
-	if ip == nil || ip.IsUnspecified() {
-		ip = net.IPv4(127, 0, 0, 1)
+	// machine. Loopback opens as localhost, which the generated certificate
+	// names and which is the origin passkeys work on by default.
+	host := tcp.IP.String()
+	if tcp.IP == nil || tcp.IP.IsUnspecified() || tcp.IP.IsLoopback() {
+		host = "localhost"
 	}
-	u := url.URL{Scheme: "https", Host: net.JoinHostPort(ip.String(), strconv.Itoa(tcp.Port)), Path: "/"}
+	u := url.URL{Scheme: "https", Host: net.JoinHostPort(host, strconv.Itoa(tcp.Port)), Path: "/"}
 	return u.String(), true
 }
 

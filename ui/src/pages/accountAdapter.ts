@@ -1,12 +1,19 @@
 import type { AccountAdapter, AccountTestIds } from '@mustardseednetworks/auth-ui/account';
 import { beginTotp, confirmTotp, removeTotp, totpEnabled } from '@/lib/account';
 import { AuthError, changePassword, LogoutError, logout } from '@/lib/auth';
+import {
+  beginPasskey,
+  finishPasskey,
+  listPasskeys,
+  removePasskey,
+  renamePasskey,
+} from '@/lib/passkeys';
 import { type PagesT, rateLimitedCopy } from './signInAdapter';
 
 /**
  * Trellis's half of the shared account-security screen (auth-ui `account`):
- * the password change, the authenticator app and sign-out. There are no
- * passkeys yet, so that section is not offered.
+ * the password change, passkeys, the authenticator app and sign-out. Passkeys
+ * are offered only on the origin they work on.
  */
 
 // Every test ID is account-<name>.
@@ -34,9 +41,6 @@ export const accountTestIds: AccountTestIds = {
   signOut: id('sign-out'),
 };
 
-/** Copy for a section Trellis does not offer. */
-const none = (): string => '';
-
 export interface AccountAdapterOptions {
   t: PagesT;
   /**
@@ -44,9 +48,15 @@ export interface AccountAdapterOptions {
    * could not open the new session, so the operator signs in again.
    */
   onSessionEnded: () => void;
+  /** This page is on the origin the daemon's passkeys work on. */
+  passkeysHere: boolean;
 }
 
-export function createAccountAdapter({ t, onSessionEnded }: AccountAdapterOptions): AccountAdapter {
+export function createAccountAdapter({
+  t,
+  onSessionEnded,
+  passkeysHere,
+}: AccountAdapterOptions): AccountAdapter {
   return {
     async changePassword(input, signal) {
       if ((await changePassword(input, signal)) === 'signed-out') {
@@ -64,6 +74,17 @@ export function createAccountAdapter({ t, onSessionEnded }: AccountAdapterOption
         });
       }
     },
+    ...(passkeysHere
+      ? {
+          passkeys: {
+            list: listPasskeys,
+            begin: beginPasskey,
+            finish: finishPasskey,
+            rename: renamePasskey,
+            remove: removePasskey,
+          },
+        }
+      : {}),
     totp: {
       enabled: totpEnabled,
       begin: beginTotp,
@@ -85,25 +106,24 @@ export function createAccountAdapter({ t, onSessionEnded }: AccountAdapterOption
         save: t('account.password.save'),
         saved: t('account.password.saved'),
       },
-      // Trellis offers no passkeys, so the screen never shows these.
       passkeys: {
-        heading: '',
-        intro: '',
-        none: '',
-        add: '',
-        name: '',
-        defaultName: '',
-        save: '',
-        created: none,
-        lastUsed: none,
-        rename: '',
-        remove: '',
-        removeConfirm: none,
-        added: '',
-        renamed: '',
-        removed: '',
-        cancelled: '',
-        unsupported: '',
+        heading: t('account.passkeys.heading'),
+        intro: t('account.passkeys.intro'),
+        none: t('account.passkeys.none'),
+        add: t('account.passkeys.add'),
+        name: t('account.passkeys.name'),
+        defaultName: t('account.passkeys.defaultName'),
+        save: t('account.passkeys.save'),
+        created: (at) => t('account.passkeys.created', { date: at.toLocaleDateString() }),
+        lastUsed: (at) => t('account.passkeys.lastUsed', { date: at.toLocaleDateString() }),
+        rename: t('account.passkeys.rename'),
+        remove: t('account.passkeys.remove'),
+        removeConfirm: (name) => t('account.passkeys.removeConfirm', { name }),
+        added: t('account.passkeys.added'),
+        renamed: t('account.passkeys.renamed'),
+        removed: t('account.passkeys.removed'),
+        cancelled: t('account.passkeys.cancelled'),
+        unsupported: t('account.passkeys.unsupported'),
       },
       totp: {
         heading: t('account.totp.heading'),

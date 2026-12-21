@@ -10,16 +10,22 @@ describe('createAccountAdapter', () => {
     vi.unstubAllGlobals();
   });
 
-  it('offers the authenticator app and no passkeys', () => {
-    const adapter = createAccountAdapter({ t, onSessionEnded: () => {} });
+  it('offers no passkeys away from the passkey origin', () => {
+    const adapter = createAccountAdapter({ t, passkeysHere: false, onSessionEnded: () => {} });
     expect(adapter.totp).toBeDefined();
     expect(adapter.passkeys).toBeUndefined();
+  });
+
+  it('offers passkeys on the passkey origin', () => {
+    const adapter = createAccountAdapter({ t, passkeysHere: true, onSessionEnded: () => {} });
+    expect(adapter.passkeys).toBeDefined();
+    expect(adapter.copy.passkeys.removeConfirm('Laptop')).toBe('account.passkeys.removeConfirm');
   });
 
   it('sends the operator to sign in when the change ended the session', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
     const ended = vi.fn();
-    await createAccountAdapter({ t, onSessionEnded: ended }).changePassword(
+    await createAccountAdapter({ t, passkeysHere: false, onSessionEnded: ended }).changePassword(
       { currentPassword: 'old', newPassword: 'new' },
       signal,
     );
@@ -37,7 +43,7 @@ describe('createAccountAdapter', () => {
       ),
     );
     const ended = vi.fn();
-    await createAccountAdapter({ t, onSessionEnded: ended }).changePassword(
+    await createAccountAdapter({ t, passkeysHere: false, onSessionEnded: ended }).changePassword(
       { currentPassword: 'old', newPassword: 'new' },
       signal,
     );
@@ -58,7 +64,7 @@ describe('createAccountAdapter', () => {
       ),
     );
     await expect(
-      createAccountAdapter({ t, onSessionEnded: () => {} }).signOut(signal),
+      createAccountAdapter({ t, passkeysHere: false, onSessionEnded: () => {} }).signOut(signal),
     ).rejects.toMatchObject({ code: 'internal', message: 'signOutFailed.message' });
   });
 });

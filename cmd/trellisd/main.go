@@ -61,6 +61,10 @@ const (
 
 	envAddr    = "TRELLIS_ADDR"
 	envDataDir = "TRELLIS_DATA_DIR"
+	// envPublicOrigin is the HTTPS origin operators browse to when it is not
+	// https://localhost on the bound port, for passkeys (a reverse proxy's
+	// name, say). Passkeys work on that one origin only.
+	envPublicOrigin = "TRELLIS_PUBLIC_ORIGIN"
 	// envRestarted marks a process image that a restart the operator asked
 	// for started (reexec keeps the environment), so a bundle launch does not
 	// open a second browser tab on the page the operator already has.
@@ -103,6 +107,13 @@ func run(parent context.Context) error {
 	dataDir, err := resolveDataDir()
 	if err != nil {
 		return err
+	}
+
+	publicOrigin := os.Getenv(envPublicOrigin)
+	if publicOrigin != "" {
+		if err := auth.ValidatePublicOrigin(publicOrigin); err != nil {
+			return fmt.Errorf("%s=%q: %w", envPublicOrigin, publicOrigin, err)
+		}
 	}
 
 	addr := os.Getenv(envAddr)
@@ -217,6 +228,12 @@ func run(parent context.Context) error {
 		return err
 	}
 	boundAddr := ln.Addr().String()
+	// The default relying party names the port the fallback settled on.
+	if tcp, ok := ln.Addr().(*net.TCPAddr); ok {
+		if err := gate.EnablePasskeys(publicOrigin, tcp.Port); err != nil {
+			return fmt.Errorf("enable passkeys: %w", err)
+		}
+	}
 	uiHandler, err := api.UIHandler()
 	if err != nil {
 		return err

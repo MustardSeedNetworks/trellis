@@ -18,17 +18,21 @@ func TestBundleLaunchURL(t *testing.T) {
 		want  string
 		opens bool
 	}{
-		{"bundle on the canonical port", bundled, loopback(8446), "https://127.0.0.1:8446/", true},
-		{"bundle after a port fallback", bundled, loopback(8447), "https://127.0.0.1:8447/", true},
+		{"bundle on the canonical port", bundled, loopback(8446), "https://localhost:8446/", true},
+		{"bundle after a port fallback", bundled, loopback(8447), "https://localhost:8447/", true},
 		{
 			"bundle bound to every interface", bundled,
-			&net.TCPAddr{IP: net.IPv4zero, Port: 8448}, "https://127.0.0.1:8448/", true,
+			&net.TCPAddr{IP: net.IPv4zero, Port: 8448}, "https://localhost:8448/", true,
 		},
 		{
 			"bundle bound to IPv6 loopback", bundled,
-			&net.TCPAddr{IP: net.IPv6loopback, Port: 8446}, "https://[::1]:8446/", true,
+			&net.TCPAddr{IP: net.IPv6loopback, Port: 8446}, "https://localhost:8446/", true,
 		},
-		{"bundle copied outside Applications", "/Users/s/Desktop/Trellis.app/Contents/MacOS/trellisd", loopback(8446), "https://127.0.0.1:8446/", true},
+		{
+			"bundle bound to one LAN address", bundled,
+			&net.TCPAddr{IP: net.IPv4(192, 0, 2, 10), Port: 8446}, "https://192.0.2.10:8446/", true,
+		},
+		{"bundle copied outside Applications", "/Users/s/Desktop/Trellis.app/Contents/MacOS/trellisd", loopback(8446), "https://localhost:8446/", true},
 		{"CLI install", "/usr/local/bin/trellisd", loopback(8446), "", false},
 		{"systemd install", "/usr/bin/trellisd", loopback(8446), "", false},
 		{"go run build cache", "/tmp/go-build123/b001/exe/trellisd", loopback(8446), "", false},

@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { E2E_USERNAME, FIRST_RUN_PORTS } from './e2e/daemons';
+import { E2E_USERNAME, FIRST_RUN_PORTS, PASSKEY_PORT } from './e2e/daemons';
 
 /**
  * Trellis E2E.
@@ -21,7 +21,8 @@ import { E2E_USERNAME, FIRST_RUN_PORTS } from './e2e/daemons';
  * `trellisd setup --password-stdin` and the run's generated password, and
  * e2e/fixtures.ts signs each worker in. Two more daemons start unclaimed, one
  * per browser, for the first-run spec: claiming is one-shot, so the two
- * browsers cannot share one.
+ * browsers cannot share one. A last claimed daemon is the passkey spec's,
+ * whose password reset would sign every other test out.
  */
 const PORT = 18446;
 const baseURL = `https://127.0.0.1:${PORT}`;
@@ -29,11 +30,14 @@ const baseURL = `https://127.0.0.1:${PORT}`;
 const binary = 'bin/trellisd-e2e';
 const build = process.env.E2E_SKIP_BUILD === '1' ? '' : 'make build-e2e && ';
 
-/** A claimed daemon: set up with the run's password, then served. */
-const claimedDaemon =
-  `cd .. && ${build}D="$(mktemp -d)" && ` +
-  `printf '%s\n' "$E2E_PASSWORD" | TRELLIS_DATA_DIR="$D" ${binary} setup --username ${E2E_USERNAME} --password-stdin && ` +
-  `TRELLIS_ADDR=127.0.0.1:${PORT} TRELLIS_DATA_DIR="$D" exec ${binary}`;
+/** A claimed daemon on port: set up with the run's password, then served. */
+function claimedDaemon(port: number, buildFirst: string) {
+  return (
+    `cd .. && ${buildFirst}D="$(mktemp -d)" && ` +
+    `printf '%s\n' "$E2E_PASSWORD" | TRELLIS_DATA_DIR="$D" ${binary} setup --username ${E2E_USERNAME} --password-stdin && ` +
+    `TRELLIS_ADDR=127.0.0.1:${port} TRELLIS_DATA_DIR="$D" exec ${binary}`
+  );
+}
 
 /** An unclaimed daemon on port, waiting for its setup page. */
 function unclaimedDaemon(port: number) {
@@ -104,7 +108,7 @@ export default defineConfig({
       // CI builds that binary on ubuntu-24.04 and runs the suite in a
       // Playwright image that has no Go. E2E_SKIP_BUILD=1 starts the binary
       // the daemon job already wrote; a local run builds through the Makefile.
-      command: claimedDaemon,
+      command: claimedDaemon(PORT, build),
       url: `${baseURL}/__version`,
       ignoreHTTPSErrors: true,
       reuseExistingServer: false,
@@ -114,5 +118,15 @@ export default defineConfig({
     },
     unclaimedDaemon(FIRST_RUN_PORTS.chromium),
     unclaimedDaemon(FIRST_RUN_PORTS.webkit),
+    // passkeys.spec.ts resets this one's password, so it is the spec's own.
+    {
+      command: claimedDaemon(PASSKEY_PORT, ''),
+      url: `https://127.0.0.1:${PASSKEY_PORT}/__version`,
+      ignoreHTTPSErrors: true,
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
   ],
 });
