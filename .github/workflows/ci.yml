@@ -910,6 +910,13 @@ jobs:
         shell: pwsh
         run: ./scripts/test-windows-install.ps1 -ZipDir "${env:RUNNER_TEMP}\zip"
 
+      # The same cycle with install.ps1 under PowerShell 7, whose .NET dropped
+      # Directory.CreateDirectory(path, DirectorySecurity). The first run left
+      # the data root behind, which the script takes over and removes first.
+      - name: Install, run and uninstall under PowerShell 7
+        shell: pwsh
+        run: ./scripts/test-windows-install.ps1 -ZipDir "${env:RUNNER_TEMP}\zip" -Shell pwsh
+
       - name: Show the service log on failure
         if: failure()
         shell: pwsh
