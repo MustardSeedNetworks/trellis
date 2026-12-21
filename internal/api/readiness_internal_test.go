@@ -118,7 +118,7 @@ func TestReadinessItems(t *testing.T) {
 func TestIperf3ItemNamesThePlatformsInstaller(t *testing.T) {
 	t.Parallel()
 	for goos, want := range map[string]string{
-		"linux": "sudo apt install iperf3", "darwin": "brew install iperf3", "windows": "iperf.fr",
+		"linux": "iperf3 package", "darwin": "brew install iperf3", "windows": "iperf.fr",
 	} {
 		item := iperf3Item(false, goos)
 		if item.Action == nil || !strings.Contains(item.Action.Installer, want) {

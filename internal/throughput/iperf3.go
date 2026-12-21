@@ -198,7 +198,8 @@ func Installed() bool {
 }
 
 // InstallHint is how an operator installs iperf3 on goos. The Linux packages
-// recommend it, so a default install already has it there.
+// recommend it, so a default install already has it there; one installed
+// without recommended packages names the package, not a privileged command.
 func InstallHint(goos string) string {
 	switch goos {
 	case "darwin":
@@ -206,6 +207,6 @@ func InstallHint(goos string) string {
 	case "windows":
 		return "Download iperf3 for Windows from https://iperf.fr/iperf-download.php, put iperf3.exe on the PATH, then restart Trellis."
 	default:
-		return "Install it with your package manager (`sudo apt install iperf3` or `sudo dnf install iperf3`)."
+		return "Install the iperf3 package, which Trellis's package recommends."
 	}
 }
