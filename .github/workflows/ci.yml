@@ -219,10 +219,9 @@ jobs:
   # GOOS=windows on every event and has no only-new-issues input. This repo
   # has not had that CI gate; `make lint` still runs the Windows pass locally.
   #
-  # No libpcap. Trellis does not link it. Node is for `npx --package` in
-  # buf.gen.ui.yaml. npm ci is the install this job ran before
-  # `make check-generated`; the generator version comes from that file, not
-  # from node_modules.
+  # No libpcap. Trellis does not link it. Node and ui-install are for
+  # buf.gen.ui.yaml, which runs protoc-gen-es from ui/node_modules at the
+  # version ui/package.json pins, so `make check-generated` fetches nothing.
   backend:
     needs: changes
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci_infra == 'true'

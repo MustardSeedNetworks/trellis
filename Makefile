@@ -53,16 +53,21 @@ BUF_VERSION := $(lastword $(subst @, ,$(BUF_INSTALL)))
 BUF := $(shell go env GOPATH)/bin/buf
 
 # Code generators are pinned in buf.gen.yaml and buf.gen.ui.yaml
-# (`go run <module>@<version>`, `npx --package=@bufbuild/protoc-gen-es@<version>`),
-# not installed onto PATH. A PATH binary is a second, invisible pin: CI and a
+# (`go run <module>@<version>`) and ui/package.json (protoc-gen-es, run from
+# ui/node_modules), not installed onto PATH. A PATH binary is a second, invisible pin: CI and a
 # laptop generate different bytes and `make check-generated` fails for a
 # reason that is not in the diff. See those files for why this is not a BSR
 # remote plugin.
 generate: buf
 	$(BUF) generate
 
-generate-ts: buf
+generate-ts: buf ui/node_modules/.package-lock.json
 	$(BUF) generate --template buf.gen.ui.yaml
+
+# npm writes this file on every install, so it is older than the lockfile
+# exactly when node_modules may not hold the pinned protoc-gen-es.
+ui/node_modules/.package-lock.json: ui/package-lock.json
+	cd ui && npm ci
 
 # Regenerates and fails if the result differs from what is committed, so a
 # .proto edited without regenerating — or a generated file edited by hand —
