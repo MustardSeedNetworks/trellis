@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.26.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.25.0...v0.26.0) (2026-12-21)
+
+
+### Features
+
+* approve a stored capture adapter from host readiness (FR-TRL) ([#1359](https://github.com/MustardSeedNetworks/trellis/issues/1359)) ([b6aba84](https://github.com/MustardSeedNetworks/trellis/commit/b6aba84e8b2778a67874bb40db4faadb1257dd55))
+* **daemon:** serve the host readiness report; recommend iperf3 ([#1357](https://github.com/MustardSeedNetworks/trellis/issues/1357)) ([7b0d782](https://github.com/MustardSeedNetworks/trellis/commit/7b0d7823d30473e243f8065bb1421f2b75de16d7))
+* first-run installers and the setup update choice (FR-TRL, FR-F3/F4) ([#1351](https://github.com/MustardSeedNetworks/trellis/issues/1351)) ([87e49f3](https://github.com/MustardSeedNetworks/trellis/commit/87e49f3d827b80ec1b7d4cac5ba73f591479caa2))
+* fleet service model — Linux system unit, Windows scan helper (ADR-0015) ([#1341](https://github.com/MustardSeedNetworks/trellis/issues/1341)) ([bdb97ea](https://github.com/MustardSeedNetworks/trellis/commit/bdb97eae49449f14f66fb8259290e6bfefeb122c))
+* **ui:** adopt the fleet setup wizard and first-run link (FR-TRL-UI) ([#1352](https://github.com/MustardSeedNetworks/trellis/issues/1352)) ([ce1ade1](https://github.com/MustardSeedNetworks/trellis/commit/ce1ade1f8a0f2df3e174c1c0c0ee62ac8469d589))
+* **ui:** adopt the fleet TrustCertificate (F-61) ([#1360](https://github.com/MustardSeedNetworks/trellis/issues/1360)) ([615281f](https://github.com/MustardSeedNetworks/trellis/commit/615281fd4425ffbf3fed5354fd117ef99754d97f))
+* **ui:** host readiness in Settings on the shared ReadinessPanel (F-90) ([#1372](https://github.com/MustardSeedNetworks/trellis/issues/1372)) ([a35a5ee](https://github.com/MustardSeedNetworks/trellis/commit/a35a5ee4fe9c727e1f8c8728d4e0946f9afb38e7))
+* **ui:** host readiness step in the setup wizard (FR-TRL-UI) ([#1358](https://github.com/MustardSeedNetworks/trellis/issues/1358)) ([8c3d8a9](https://github.com/MustardSeedNetworks/trellis/commit/8c3d8a972ee9cbfee56a04325f000076e9a7c60f))
+* **windows:** default the data dir to %ProgramData%\Trellis\data ([#1356](https://github.com/MustardSeedNetworks/trellis/issues/1356)) ([e348e37](https://github.com/MustardSeedNetworks/trellis/commit/e348e3759b5cb92dc24c9c368e5a0db1416e693e))
+
+
+### Bug Fixes
+
+* **deps:** update connectrpc to v2.4.1 ([#1370](https://github.com/MustardSeedNetworks/trellis/issues/1370)) ([6878b15](https://github.com/MustardSeedNetworks/trellis/commit/6878b15fc46cf5570942f4ba73eb3847a0e4a678))
+* **deps:** update frontend dependencies ([#1365](https://github.com/MustardSeedNetworks/trellis/issues/1365)) ([2a7b394](https://github.com/MustardSeedNetworks/trellis/commit/2a7b394514d61cc79365b9f1648bcbdfbb255d67))
+* **deps:** update module connectrpc.com/connect/v2 to v2.2.0 ([#1371](https://github.com/MustardSeedNetworks/trellis/issues/1371)) ([5ad87df](https://github.com/MustardSeedNetworks/trellis/commit/5ad87df419837c8482e804f841ed02b2c254201a))
+* **windows:** install.ps1 under PowerShell 7 (D-TRL-39) ([#1373](https://github.com/MustardSeedNetworks/trellis/issues/1373)) ([537f41e](https://github.com/MustardSeedNetworks/trellis/commit/537f41eb1dd4ca42b0cd67a510be8c17f3d4062f))
+
+
+### Code Refactoring
+
+* **daemon:** serve and drain through roots httpserver (F-45) ([#1353](https://github.com/MustardSeedNetworks/trellis/issues/1353)) ([b300232](https://github.com/MustardSeedNetworks/trellis/commit/b300232bf8363d084a26167b5f0687d4cab649e1))
+
+
+### Continuous Integration
+
+* drop the common:table. i18n allowlist now the shared checker counts ui-shared's keys ([#1348](https://github.com/MustardSeedNetworks/trellis/issues/1348)) ([1af2f5d](https://github.com/MustardSeedNetworks/trellis/commit/1af2f5d2f714dd3559ce44bbcbdf57b792b3ff9d))
+* scan for secrets with the fleet's reusable gitleaks workflow ([#1361](https://github.com/MustardSeedNetworks/trellis/issues/1361)) ([cc3d055](https://github.com/MustardSeedNetworks/trellis/commit/cc3d0555bf55b2fef68665f5f43f25af75e1266a))
+
+
+### Miscellaneous
+
+* **deps:** adopt ui-shared 0.4.1 ([#1346](https://github.com/MustardSeedNetworks/trellis/issues/1346)) ([d55b780](https://github.com/MustardSeedNetworks/trellis/commit/d55b780881e7fc66262a043b4c8f5b941ab58516))
+* **deps:** update dependency zizmor to v1.33.1 ([#1366](https://github.com/MustardSeedNetworks/trellis/issues/1366)) ([1d3b27a](https://github.com/MustardSeedNetworks/trellis/commit/1d3b27aca97b31404f4ebe5d51a9d664f7e078e3))
+* **deps:** update github actions ([#1364](https://github.com/MustardSeedNetworks/trellis/issues/1364)) ([a83dcff](https://github.com/MustardSeedNetworks/trellis/commit/a83dcff1ac42554048997fa7b3b19a1110c1fe71))
+* **deps:** update module github.com/golangci/golangci-lint/v2 to v2.16.0 ([#1367](https://github.com/MustardSeedNetworks/trellis/issues/1367)) ([874a364](https://github.com/MustardSeedNetworks/trellis/commit/874a364ad7cd1e3bd3daafce267c8d4432d4a661))
+* **deps:** update pre-commit hook zizmorcore/zizmor-pre-commit to v1.33.1 ([#1369](https://github.com/MustardSeedNetworks/trellis/issues/1369)) ([620681d](https://github.com/MustardSeedNetworks/trellis/commit/620681dd969ecb8bbe9d2b86377c129e96ad460e))
+* **packaging:** name the Linux package trellisd ([#1350](https://github.com/MustardSeedNetworks/trellis/issues/1350)) ([3fd7817](https://github.com/MustardSeedNetworks/trellis/commit/3fd7817992720a22cbeb0d2fb7308aabe97640d4))
+
 ## [0.25.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.24.1...v0.25.0) (2026-12-20)
 
 
