@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AuthError } from '@/lib/auth';
+import { AuthError, currentCsrfToken } from '@/lib/auth';
 import {
   type CommonT,
   createRecoveryAdapter,
@@ -61,20 +61,42 @@ describe('createSignInAdapter', () => {
       'fetch',
       vi.fn().mockResolvedValue(jsonResponse(200, { mfaRequired: true, mfaToken: 'mfa-1' })),
     );
-    const adapter = createSignInAdapter(t, tc, undefined);
+    const adapter = createSignInAdapter(t, tc, undefined, false);
     await expect(
       adapter.password({ username: 'surveyor', password: 'pw' }, new AbortController().signal),
     ).resolves.toEqual({ status: 'totp-required', challenge: 'mfa-1' });
   });
 
   it('keeps each notice on the test ID it had', () => {
-    expect(createSignInAdapter(t, tc, undefined).testIds.notice).toBe('login-notice');
-    expect(createSignInAdapter(t, tc, 'expired').testIds.notice).toBe('login-session-expired');
-    expect(createSignInAdapter(t, tc, 'recovered').testIds.notice).toBe('login-recovered');
+    expect(createSignInAdapter(t, tc, undefined, false).testIds.notice).toBe('login-notice');
+    expect(createSignInAdapter(t, tc, 'expired', false).testIds.notice).toBe(
+      'login-session-expired',
+    );
+    expect(createSignInAdapter(t, tc, 'recovered', false).testIds.notice).toBe('login-recovered');
   });
 
-  it('offers no passkey sign-in', () => {
-    expect(createSignInAdapter(t, tc, undefined).passkey).toBeUndefined();
+  it('offers no passkey sign-in away from the passkey origin', () => {
+    expect(createSignInAdapter(t, tc, undefined, false).passkey).toBeUndefined();
+  });
+
+  it('signs in with a passkey on the passkey origin', async () => {
+    const send = vi.fn(async (url: string) =>
+      url.endsWith('/begin')
+        ? jsonResponse(200, { challenge: 'Y2hhbGxlbmdl' })
+        : jsonResponse(200, { username: 'surveyor', csrfToken: 'tok-9' }),
+    );
+    vi.stubGlobal('fetch', send);
+    const passkey = createSignInAdapter(t, tc, undefined, true).passkey;
+    if (!passkey) throw new Error('no passkey sign-in on the passkey origin');
+    const { signal } = new AbortController();
+    await expect(passkey.begin(signal)).resolves.toMatchObject({ challenge: 'Y2hhbGxlbmdl' });
+    const credential = { id: 'cred' } as unknown as AuthenticationResponseJSON;
+    await passkey.finish(credential, signal);
+    expect(send.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/auth/login/passkey/begin',
+      '/api/v1/auth/login/passkey/finish',
+    ]);
+    expect(currentCsrfToken()).toBe('tok-9');
   });
 });
 
@@ -98,7 +120,7 @@ describe('createSignInAdapter totp', () => {
         }),
       ),
     );
-    const failure = await createSignInAdapter(t, tc, undefined)
+    const failure = await createSignInAdapter(t, tc, undefined, false)
       .totp({ challenge: 'mfa-1', code: '000000' }, signal)
       .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(AuthError);
@@ -117,7 +139,7 @@ describe('createSignInAdapter totp', () => {
       ),
     );
     await expect(
-      createSignInAdapter(t, tc, undefined).totp({ challenge: 'mfa-1', code: '1' }, signal),
+      createSignInAdapter(t, tc, undefined, false).totp({ challenge: 'mfa-1', code: '1' }, signal),
     ).rejects.toMatchObject({ code: 'rate_limited', retryAfter: 900 });
   });
 });

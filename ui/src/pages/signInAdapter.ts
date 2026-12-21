@@ -1,5 +1,9 @@
 import { type ApiError, toApiError } from '@mustardseednetworks/auth-ui/errors';
 import type {
+  PasskeyRecoveryAdapter,
+  PasskeyRecoveryTestIds,
+} from '@mustardseednetworks/auth-ui/recovery';
+import type {
   FileRecoveryAdapter,
   FileRecoveryCopy,
   FileRecoveryTestIds,
@@ -8,12 +12,19 @@ import type {
 } from '@mustardseednetworks/auth-ui/signin';
 import type { TFunction } from 'i18next';
 import { AuthError, fetchRecoveryStatus, login, loginTotp, recover } from '@/lib/auth';
+import {
+  beginPasskeyRecovery,
+  beginPasskeySignIn,
+  completePasskeyRecovery,
+  finishPasskeyRecovery,
+  finishPasskeySignIn,
+} from '@/lib/passkeys';
 
 /**
- * Trellis's half of the shared sign-in and file-recovery screens (auth-ui
- * `signin`): the session routes, the operator's wording and the test IDs the
- * E2E suite has always used. There is no passkey sign-in: Trellis has no
- * passkeys yet.
+ * Trellis's half of the shared sign-in and recovery screens (auth-ui
+ * `signin` and `recovery`): the session routes, the operator's wording and the
+ * test IDs the E2E suite has always used. Passkey sign-in and passkey recovery
+ * are offered only on the origin the daemon's passkeys work on.
  */
 
 export type PagesT = TFunction<'pages'>;
@@ -100,6 +111,7 @@ export function createSignInAdapter(
   t: PagesT,
   tc: CommonT,
   notice: SignInNotice | undefined,
+  passkeysHere: boolean,
 ): SignInAdapter {
   const reword = async <T>(work: Promise<T>): Promise<T> => {
     try {
@@ -124,6 +136,15 @@ export function createSignInAdapter(
           : signInFailure(t, tc, error);
       }
     },
+    ...(passkeysHere
+      ? {
+          passkey: {
+            begin: (signal: AbortSignal) => reword(beginPasskeySignIn(signal)),
+            finish: (credential: AuthenticationResponseJSON, signal: AbortSignal) =>
+              reword(finishPasskeySignIn(credential, signal)),
+          },
+        }
+      : {}),
     copy: {
       title: t('login.title'),
       username: t('login.username'),
@@ -132,10 +153,9 @@ export function createSignInAdapter(
       required: t('auth.errors.empty'),
       invalid: t('login.errors.credentials'),
       forgotPassword: t('login.forgot'),
-      // Trellis offers no passkey sign-in, so the form never shows these.
-      passkey: '',
-      passkeyUnknown: '',
-      passkeyCancelled: '',
+      passkey: t('login.passkey.button'),
+      passkeyUnknown: t('login.passkey.unknown'),
+      passkeyCancelled: t('login.passkey.cancelled'),
       totpTitle: t('login.totp.title'),
       totpIntro: t('login.totp.intro'),
       totpCode: t('login.totp.code'),
@@ -184,11 +204,57 @@ export function createRecoveryAdapter(t: PagesT, onRecovered: () => void): FileR
       done: t('recovery.done'),
       signIn: t('recovery.signIn'),
       cancel: t('recovery.cancel'),
-      // Trellis has no passkey recovery, so the form never shows this.
-      usePasskey: '',
+      usePasskey: t('recovery.usePasskey'),
       statusFailed: t('recovery.statusFailed'),
       rateLimited: rateLimitedCopy(t),
     },
     testIds: recoveryTestIds,
+  };
+}
+
+export const passkeyRecoveryTestIds: PasskeyRecoveryTestIds = {
+  page: 'passkey-recovery',
+  heading: 'passkey-recovery-heading',
+  start: 'passkey-recovery-start',
+  cancel: 'passkey-recovery-cancel',
+  passwordInput: 'passkey-recovery-password',
+  submit: 'passkey-recovery-submit',
+  error: 'passkey-recovery-error',
+  done: 'passkey-recovery-done',
+  signIn: 'passkey-recovery-sign-in',
+};
+
+/**
+ * createPasskeyRecoveryAdapter wires "Forgot password" for an operator with a
+ * passkey: prove it, then choose a new password. onSignIn leaves for sign-in,
+ * after Cancel or once the password is saved.
+ */
+export function createPasskeyRecoveryAdapter(
+  t: PagesT,
+  onSignIn: () => void,
+): PasskeyRecoveryAdapter {
+  return {
+    begin: (signal) => beginPasskeyRecovery(signal),
+    finish: (credential, signal) => finishPasskeyRecovery(credential, signal),
+    complete: (request, signal) => completePasskeyRecovery(request, signal),
+    onSignIn,
+    copy: {
+      title: t('passkeyRecovery.title'),
+      intro: t('passkeyRecovery.intro'),
+      start: t('passkeyRecovery.start'),
+      cancel: t('recovery.cancel'),
+      password: t('auth.newPassword'),
+      passwordHint: t('auth.passwordHint'),
+      submit: t('passkeyRecovery.submit'),
+      required: t('auth.errors.empty'),
+      done: t('passkeyRecovery.done'),
+      signIn: t('recovery.signIn'),
+      noPasskey: t('passkeyRecovery.noPasskey'),
+      cancelled: t('passkeyRecovery.cancelled'),
+      unsupported: t('passkeyRecovery.unsupported'),
+      grantExpired: t('passkeyRecovery.grantExpired'),
+      rateLimited: rateLimitedCopy(t),
+    },
+    testIds: passkeyRecoveryTestIds,
   };
 }

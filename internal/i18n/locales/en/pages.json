@@ -2,6 +2,26 @@
   "account": {
     "cancel": "Cancel",
     "currentPassword": "Current password",
+    "passkeys": {
+      "add": "Add a passkey",
+      "added": "Passkey added.",
+      "cancelled": "No passkey was created.",
+      "created": "Added {{date}}",
+      "defaultName": "This device",
+      "elsewhere": "Passkeys work only at {{origin}}. Open Trellis at that address to add or manage them.",
+      "heading": "Passkeys",
+      "intro": "A passkey signs you in without your password, using this device's screen lock or a security key. It can also reset your password if you forget it.",
+      "lastUsed": "Last used {{date}}",
+      "name": "Passkey name",
+      "none": "No passkeys yet.",
+      "remove": "Remove",
+      "removeConfirm": "Remove the passkey \"{{name}}\"? You can still sign in with your password.",
+      "removed": "Passkey removed.",
+      "rename": "Rename",
+      "renamed": "Passkey renamed.",
+      "save": "Save",
+      "unsupported": "This browser cannot create or use passkeys."
+    },
     "password": {
       "change": "Change password",
       "heading": "Password",
@@ -194,6 +214,12 @@
       "requestId": "Request ID: {{id}}."
     },
     "forgot": "Forgot your password?",
+    "passkey": {
+      "button": "Sign in with a passkey",
+      "cancelled": "No passkey was used. Try again, or sign in with your password.",
+      "elsewhere": "Passkeys work only at {{origin}}. Open Trellis at that address to sign in with one.",
+      "unknown": "That passkey does not sign in to this Trellis. Choose the passkey you added here, or sign in with your password."
+    },
     "password": "Password",
     "sessionExpired": "Your session expired. Sign in again.",
     "signOut": "Sign out",
@@ -212,6 +238,17 @@
     "trustCertificate": "Browser warns this connection is not private? Trust Trellis's certificate",
     "username": "Username"
   },
+  "passkeyRecovery": {
+    "cancelled": "No passkey was used. Try again, or use the recovery file on this computer.",
+    "done": "Your new password is saved, and every session was signed out. Sign in with it now.",
+    "grantExpired": "The passkey check expired before the password was saved. Use the passkey again.",
+    "intro": "Use a passkey you added to Trellis to prove it is you, then choose a new password. Your passkeys and authenticator app stay set up, and every session signs out.",
+    "noPasskey": "That passkey is not one you added to Trellis. Use the recovery file on this computer instead.",
+    "start": "Use a passkey",
+    "submit": "Save new password",
+    "title": "Reset your password with a passkey",
+    "unsupported": "This browser cannot use passkeys. Use the recovery file on this computer instead."
+  },
   "recovery": {
     "cancel": "Back to sign in",
     "done": "Password reset. Sign in with the new password.",
@@ -222,7 +259,8 @@
     "submit": "Reset password",
     "title": "Reset your password",
     "token": "Recovery token",
-    "tokenInvalid": "That recovery token is not valid. Create the request file again for a new token."
+    "tokenInvalid": "That recovery token is not valid. Create the request file again for a new token.",
+    "usePasskey": "Use a passkey instead"
   },
   "reports": {
     "analysis": "Findings",

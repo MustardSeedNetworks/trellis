@@ -7,13 +7,14 @@ import type {
 import type { TFunction } from 'i18next';
 import { beginTotp, confirmTotp } from '@/lib/account';
 import { fetchSetupStatus, setup } from '@/lib/auth';
+import { beginPasskey, finishPasskey, passkeyAvailability } from '@/lib/passkeys';
 import { createReadiness } from '@/lib/readiness';
 
 /**
  * Trellis's half of the shared first-run wizard (auth-ui `setup`): the setup
  * routes, the host readiness report and every string, translated. The wizard
  * owns the steps and their order: Account, Updates, Secure your account (an
- * authenticator app; Trellis has no passkeys yet), then Host readiness.
+ * authenticator app, or a passkey where passkeys work), then Host readiness.
  *
  * The secure step's begin receives the password the operator typed to claim
  * the daemon, and trades it for a step-up token; nothing here keeps it. No QR
@@ -161,6 +162,15 @@ export function createSetupAdapter({
     onAlreadySetUp,
     onComplete: (outcome) => (outcome === 'signed-in' ? onSignedIn() : onAlreadySetUp()),
     totp: { begin: beginTotp, confirm: confirmTotp },
+    ...(passkeyAvailability().state === 'here'
+      ? {
+          passkey: {
+            begin: beginPasskey,
+            finish: (credential: RegistrationResponseJSON, signal: AbortSignal) =>
+              finishPasskey(credential, t('account.passkeys.defaultName'), signal),
+          },
+        }
+      : {}),
     readiness: createReadiness(),
     copy: setupCopy(t),
     testIds: setupTestIds,

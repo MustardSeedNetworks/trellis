@@ -33,10 +33,13 @@ func newSoftAuthenticator(t *testing.T, rpID, origin string) *softAuthenticator 
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := make([]byte, 16)
+	id := make([]byte, credentialIDBytes)
 	_, _ = rand.Read(id)
 	return &softAuthenticator{rpID: rpID, origin: origin, key: key, id: id}
 }
+
+// credentialIDBytes is the length of the credential ID the authenticator mints.
+const credentialIDBytes = 16
 
 const (
 	flagUserPresent  = 0x01
@@ -70,7 +73,7 @@ func (a *softAuthenticator) authenticatorData(t *testing.T, attested bool) []byt
 		t.Fatal(err)
 	}
 	data = append(data, make([]byte, 16)...) // zero AAGUID
-	data = binary.BigEndian.AppendUint16(data, uint16(len(a.id)))
+	data = binary.BigEndian.AppendUint16(data, uint16(credentialIDBytes))
 	data = append(data, a.id...)
 	return append(data, cose...)
 }

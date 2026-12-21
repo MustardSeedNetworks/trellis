@@ -288,16 +288,11 @@ export function sendSigned(
 }
 
 /**
- * sendAnonymous posts a pre-session step (a passkey sign-in) and returns its
- * JSON answer. It carries no CSRF token: there is no session yet.
+ * sendAnonymous posts a pre-session step (a passkey sign-in or recovery). It
+ * carries no CSRF token: there is no session yet.
  */
-export async function sendAnonymous(
-  url: string,
-  body: object,
-  signal?: AbortSignal,
-): Promise<unknown> {
-  const response = await send(url, body, signal);
-  return response.json();
+export function sendAnonymous(url: string, body: object, signal?: AbortSignal): Promise<Response> {
+  return send(url, body, signal);
 }
 
 /** signInWith keeps the session a completed sign-in issued. */

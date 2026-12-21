@@ -1,5 +1,10 @@
 import type { PasskeyEntry } from '@mustardseednetworks/auth-ui/account';
 import {
+  isPasskeyRecoveryGrant,
+  type PasskeyRecoveryCompleteRequest,
+  type PasskeyRecoveryGrant,
+} from '@mustardseednetworks/auth-ui/firstrun';
+import {
   AuthError,
   currentPasskeyOrigin,
   getJSON,
@@ -123,7 +128,9 @@ export async function removePasskey(
 export async function beginPasskeySignIn(
   signal?: AbortSignal,
 ): Promise<PublicKeyCredentialRequestOptionsJSON> {
-  const body = await sendAnonymous(`${LOGIN_PASSKEY_URL}/begin`, {}, signal);
+  const body: unknown = await (
+    await sendAnonymous(`${LOGIN_PASSKEY_URL}/begin`, {}, signal)
+  ).json();
   if (!hasChallenge(body)) throw malformed('passkey sign-in');
   return body as PublicKeyCredentialRequestOptionsJSON;
 }
@@ -134,4 +141,45 @@ export async function finishPasskeySignIn(
   signal?: AbortSignal,
 ): Promise<void> {
   await signInWith(`${LOGIN_PASSKEY_URL}/finish`, credential, signal);
+}
+
+const RECOVERY_PASSKEY_URL = '/api/v1/recovery/passkey';
+
+/** beginPasskeyRecovery starts the passkey check behind "Forgot password". */
+export async function beginPasskeyRecovery(
+  signal?: AbortSignal,
+): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  const body: unknown = await (
+    await sendAnonymous(`${RECOVERY_PASSKEY_URL}/begin`, {}, signal)
+  ).json();
+  if (!hasChallenge(body)) throw malformed('passkey check');
+  return body as PublicKeyCredentialRequestOptionsJSON;
+}
+
+/**
+ * finishPasskeyRecovery proves the passkey and returns the grant that lets
+ * this browser set a new password; no session is opened.
+ */
+export async function finishPasskeyRecovery(
+  credential: AuthenticationResponseJSON,
+  signal?: AbortSignal,
+): Promise<PasskeyRecoveryGrant> {
+  const body: unknown = await (
+    await sendAnonymous(`${RECOVERY_PASSKEY_URL}/finish`, credential, signal)
+  ).json();
+  if (!isPasskeyRecoveryGrant(body)) {
+    throw new AuthError({
+      code: 'internal',
+      message: 'The daemon answered the passkey check without a grant.',
+    });
+  }
+  return body;
+}
+
+/** completePasskeyRecovery spends the grant on a new password; every session ends. */
+export async function completePasskeyRecovery(
+  request: PasskeyRecoveryCompleteRequest,
+  signal?: AbortSignal,
+): Promise<void> {
+  await sendAnonymous(`${RECOVERY_PASSKEY_URL}/complete`, request, signal);
 }

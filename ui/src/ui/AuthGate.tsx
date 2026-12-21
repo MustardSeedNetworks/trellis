@@ -1,3 +1,4 @@
+import { PasskeyRecovery } from '@mustardseednetworks/auth-ui/recovery';
 import {
   type AuthGateAdapter,
   FileRecovery,
@@ -14,9 +15,11 @@ import { createContext, use, useCallback, useEffect, useMemo, useState } from 'r
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import { DaemonUnreachableError, fetchSession, logout, onSessionLost } from '@/lib/auth';
+import { passkeyAvailability } from '@/lib/passkeys';
 import { AuthFrame } from '@/pages/AuthFrame';
 import { FirstRunSetup } from '@/pages/FirstRunSetup';
 import {
+  createPasskeyRecoveryAdapter,
   createRecoveryAdapter,
   createSignInAdapter,
   type SignInNotice,
@@ -187,7 +190,10 @@ function ProbeFailureView({ failure }: { failure: ProbeFailure }) {
   );
 }
 
-/** The sign-in form, or the recovery form behind its "Forgot password" link. */
+/**
+ * The sign-in form, or recovery behind its "Forgot password" link: from the
+ * host file, or with a passkey where passkeys work.
+ */
 function SignedOut({
   view,
   navigation,
@@ -203,14 +209,36 @@ function SignedOut({
 }) {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
-  const signIn = useMemo(() => createSignInAdapter(t, tc, notice), [t, tc, notice]);
+  // The probe that chose this screen read the daemon's passkey origin.
+  const passkeys = passkeyAvailability();
+  const passkeysHere = passkeys.state === 'here';
+  const signIn = useMemo(
+    () => createSignInAdapter(t, tc, notice, passkeysHere),
+    [t, tc, notice, passkeysHere],
+  );
   const recovery = useMemo(() => createRecoveryAdapter(t, onRecovered), [t, onRecovered]);
+  // Its own done screen says the password was saved, and Cancel leads back
+  // the same way, so sign-in gets no notice from it.
+  const passkeyRecovery = useMemo(
+    () => createPasskeyRecoveryAdapter(t, () => navigation.show('sign-in')),
+    [t, navigation],
+  );
 
-  // Trellis has no passkeys, so passkey recovery is never offered.
-  if (view === 'file-recovery') {
+  if (view === 'passkey-recovery' && passkeysHere) {
     return (
       <AuthFrame className="max-w-lg">
-        <FileRecovery adapter={recovery} onSignIn={() => navigation.show('sign-in')} />
+        <PasskeyRecovery adapter={passkeyRecovery} />
+      </AuthFrame>
+    );
+  }
+  if (view !== 'sign-in') {
+    return (
+      <AuthFrame className="max-w-lg">
+        <FileRecovery
+          adapter={recovery}
+          onSignIn={() => navigation.show('sign-in')}
+          {...(passkeysHere ? { onUsePasskey: () => navigation.show('passkey-recovery') } : {})}
+        />
       </AuthFrame>
     );
   }
@@ -231,12 +259,19 @@ function SignedOut({
         }}
         onForgotPassword={() => navigation.show('file-recovery')}
         extras={
-          <details className="text-xs text-text-muted" data-testid="sign-in-trust-certificate">
-            <summary className="cursor-pointer">{t('login.trustCertificate')}</summary>
-            <div className="mt-2">
-              <TrustCertificate />
-            </div>
-          </details>
+          <>
+            {passkeys.state === 'elsewhere' ? (
+              <p className="text-xs text-text-muted" data-testid="login-passkey-elsewhere">
+                {t('login.passkey.elsewhere', { origin: passkeys.origin })}
+              </p>
+            ) : null}
+            <details className="text-xs text-text-muted" data-testid="sign-in-trust-certificate">
+              <summary className="cursor-pointer">{t('login.trustCertificate')}</summary>
+              <div className="mt-2">
+                <TrustCertificate />
+              </div>
+            </details>
+          </>
         }
       />
     </AuthFrame>

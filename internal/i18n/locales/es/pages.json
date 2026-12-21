@@ -2,6 +2,26 @@
   "account": {
     "cancel": "Cancelar",
     "currentPassword": "Contraseña actual",
+    "passkeys": {
+      "add": "Agregar una llave de acceso",
+      "added": "Llave de acceso agregada.",
+      "cancelled": "No se creó ninguna llave de acceso.",
+      "created": "Agregada el {{date}}",
+      "defaultName": "Este dispositivo",
+      "elsewhere": "Las llaves de acceso solo funcionan en {{origin}}. Abra Trellis en esa dirección para agregarlas o administrarlas.",
+      "heading": "Llaves de acceso",
+      "intro": "Una llave de acceso inicia su sesión sin contraseña, con el bloqueo de pantalla de este dispositivo o una llave de seguridad. También puede restablecer su contraseña si la olvida.",
+      "lastUsed": "Último uso: {{date}}",
+      "name": "Nombre de la llave",
+      "none": "Todavía no hay llaves de acceso.",
+      "remove": "Quitar",
+      "removeConfirm": "¿Quitar la llave de acceso «{{name}}»? Podrá seguir iniciando sesión con su contraseña.",
+      "removed": "Llave de acceso quitada.",
+      "rename": "Cambiar nombre",
+      "renamed": "Nombre de la llave cambiado.",
+      "save": "Guardar",
+      "unsupported": "Este navegador no puede crear ni usar llaves de acceso."
+    },
     "password": {
       "change": "Cambiar la contraseña",
       "heading": "Contraseña",
@@ -194,6 +214,12 @@
       "requestId": "ID de solicitud: {{id}}."
     },
     "forgot": "¿Olvidaste tu contraseña?",
+    "passkey": {
+      "button": "Iniciar sesión con una llave de acceso",
+      "cancelled": "No se usó ninguna llave de acceso. Inténtelo de nuevo o inicie sesión con su contraseña.",
+      "elsewhere": "Las llaves de acceso solo funcionan en {{origin}}. Abra Trellis en esa dirección para iniciar sesión con una.",
+      "unknown": "Esa llave de acceso no inicia sesión en este Trellis. Elija la llave que agregó aquí o inicie sesión con su contraseña."
+    },
     "password": "Contraseña",
     "sessionExpired": "Tu sesión caducó. Inicia sesión de nuevo.",
     "signOut": "Cerrar sesión",
@@ -212,6 +238,17 @@
     "trustCertificate": "¿El navegador avisa de que la conexión no es privada? Confía en el certificado de Trellis",
     "username": "Usuario"
   },
+  "passkeyRecovery": {
+    "cancelled": "No se usó ninguna llave de acceso. Inténtelo de nuevo o use el archivo de recuperación de este equipo.",
+    "done": "Su contraseña nueva está guardada y se cerraron todas las sesiones. Inicie sesión con ella ahora.",
+    "grantExpired": "La comprobación de la llave de acceso caducó antes de guardar la contraseña. Use la llave de nuevo.",
+    "intro": "Use una llave de acceso que agregó a Trellis para demostrar que es usted y luego elija una contraseña nueva. Sus llaves de acceso y la aplicación de autenticación se conservan, y se cierran todas las sesiones.",
+    "noPasskey": "Esa llave de acceso no es una que agregó a Trellis. Use el archivo de recuperación de este equipo.",
+    "start": "Usar una llave de acceso",
+    "submit": "Guardar la contraseña nueva",
+    "title": "Restablecer la contraseña con una llave de acceso",
+    "unsupported": "Este navegador no puede usar llaves de acceso. Use el archivo de recuperación de este equipo."
+  },
   "recovery": {
     "cancel": "Volver a iniciar sesión",
     "done": "Contraseña restablecida. Inicia sesión con la nueva contraseña.",
@@ -222,7 +259,8 @@
     "submit": "Restablecer contraseña",
     "title": "Restablece tu contraseña",
     "token": "Token de recuperación",
-    "tokenInvalid": "Ese token de recuperación no es válido. Crea de nuevo el archivo de solicitud para obtener otro."
+    "tokenInvalid": "Ese token de recuperación no es válido. Crea de nuevo el archivo de solicitud para obtener otro.",
+    "usePasskey": "Usar una llave de acceso"
   },
   "reports": {
     "analysis": "Hallazgos",
