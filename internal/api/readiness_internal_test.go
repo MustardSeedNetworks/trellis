@@ -11,7 +11,9 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/readiness"
 
+	daemonv1connect "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
+	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
 )
 
 func TestReadinessItems(t *testing.T) {
@@ -140,5 +142,60 @@ func TestReadinessHandlerServesJSON(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), `"id":"capture"`) {
 		t.Errorf("body = %q, want the capture item", rec.Body.String())
+	}
+}
+
+// A stored adapter choice waiting on approval is an approve item that names
+// the adapter and mode and calls the RPC Settings uses; with none, there is
+// no item.
+func TestAdapterApprovalItem(t *testing.T) {
+	t.Parallel()
+	pending := captureadapter.Pending{Name: "wlan1", Label: "Alfa AWUS036ACM", Mode: capture.ModeMonitor}
+	tests := []struct {
+		name    string
+		pending func() (captureadapter.Pending, bool)
+		want    bool
+	}{
+		{"no reader", nil, false},
+		{"nothing pending", func() (captureadapter.Pending, bool) { return captureadapter.Pending{}, false }, false},
+		{"a selection waiting on approval", func() (captureadapter.Pending, bool) { return pending, true }, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			h := &SurveyServiceHandler{}
+			h.SetCaptureCapability(CaptureCapability{Available: true})
+			if tc.pending != nil {
+				h.SetPendingAdapter(tc.pending)
+			}
+			report, err := readiness.New(h.readinessItems(t.Context(), "linux", true)...)
+			if err != nil {
+				t.Fatalf("readiness.New: %v", err)
+			}
+			var item *readiness.Item
+			for i := range report.Items {
+				if report.Items[i].ID == readinessAdapter {
+					item = &report.Items[i]
+				}
+			}
+			if (item != nil) != tc.want {
+				t.Fatalf("adapter item = %+v, want present %v", item, tc.want)
+			}
+			if item == nil {
+				if !report.Ready {
+					t.Error("a host with nothing pending is not ready")
+				}
+				return
+			}
+			if item.State != readiness.StateApprove || report.Ready {
+				t.Errorf("state = %q, ready = %v; want approve, not ready", item.State, report.Ready)
+			}
+			if item.Action.Procedure != daemonv1connect.DaemonServiceApproveCaptureAdapterProcedure {
+				t.Errorf("procedure = %q", item.Action.Procedure)
+			}
+			if !strings.Contains(item.Detail, "Alfa AWUS036ACM") || !strings.Contains(item.Detail, "monitor") {
+				t.Errorf("detail %q does not name the adapter and mode it approves", item.Detail)
+			}
+		})
 	}
 }

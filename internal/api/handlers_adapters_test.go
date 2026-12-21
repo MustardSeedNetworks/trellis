@@ -144,6 +144,46 @@ func TestListCaptureAdaptersMarksWhatNeedsApproval(t *testing.T) {
 	}
 }
 
+// pending_approval is set only for a stored choice Start fell back from for
+// want of its approval, and approving that pair clears it.
+func TestListCaptureAdaptersReportsThePendingApproval(t *testing.T) {
+	dir := t.TempDir()
+	store := captureadapter.Open(dir)
+	if err := store.Select(captureadapter.Entry{Name: "wlan1", Mode: capture.ModeMonitor}); err != nil {
+		t.Fatalf("Select: %v", err)
+	}
+	c := captureadapter.NewController(store, linuxHost(), func(survey.Scanner, error) {})
+	c.Start()
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, c)
+
+	resp, err := h.ListCaptureAdapters(t.Context(), &daemonv1.ListCaptureAdaptersRequest{})
+	if err != nil {
+		t.Fatalf("ListCaptureAdapters: %v", err)
+	}
+	p := resp.GetPendingApproval()
+	if p.GetName() != "wlan1" || p.GetLabel() != "wlan1" || p.GetMode() != "monitor" {
+		t.Fatalf("pending_approval = %v, want wlan1 in monitor mode", p)
+	}
+	if _, err := h.ApproveCaptureAdapter(t.Context(),
+		&daemonv1.ApproveCaptureAdapterRequest{Name: p.GetName(), Mode: p.GetMode()}); err != nil {
+		t.Fatalf("ApproveCaptureAdapter: %v", err)
+	}
+	resp, err = h.ListCaptureAdapters(t.Context(), &daemonv1.ListCaptureAdaptersRequest{})
+	if err != nil {
+		t.Fatalf("ListCaptureAdapters: %v", err)
+	}
+	if resp.GetPendingApproval() != nil {
+		t.Errorf("pending_approval = %v after approving it", resp.GetPendingApproval())
+	}
+
+	// A fresh daemon has nothing pending.
+	fresh := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()))
+	resp, err = fresh.ListCaptureAdapters(t.Context(), &daemonv1.ListCaptureAdaptersRequest{})
+	if err != nil || resp.GetPendingApproval() != nil {
+		t.Errorf("fresh daemon: pending_approval = %v, %v; want none", resp.GetPendingApproval(), err)
+	}
+}
+
 // The audit line names the operator, the adapter, the mode and the outcome,
 // on success and on refusal.
 // Select needs no password, so it switches only to what is approved already

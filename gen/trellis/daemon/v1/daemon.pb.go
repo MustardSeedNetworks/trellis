@@ -65,10 +65,15 @@ func (*ListCaptureAdaptersRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListCaptureAdaptersResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Adapters      []*CaptureAdapter      `protobuf:"bytes,1,rep,name=adapters,proto3" json:"adapters,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Adapters []*CaptureAdapter      `protobuf:"bytes,1,rep,name=adapters,proto3" json:"adapters,omitempty"`
+	// pending_approval is the adapter chosen earlier whose approval is no
+	// longer recorded, so Trellis surveys with the auto-detected one instead.
+	// It is unset otherwise. Approving it is ApproveCaptureAdapter with its
+	// name and mode.
+	PendingApproval *PendingAdapterApproval `protobuf:"bytes,2,opt,name=pending_approval,json=pendingApproval,proto3" json:"pending_approval,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListCaptureAdaptersResponse) Reset() {
@@ -108,6 +113,78 @@ func (x *ListCaptureAdaptersResponse) GetAdapters() []*CaptureAdapter {
 	return nil
 }
 
+func (x *ListCaptureAdaptersResponse) GetPendingApproval() *PendingAdapterApproval {
+	if x != nil {
+		return x.PendingApproval
+	}
+	return nil
+}
+
+// PendingAdapterApproval is a stored adapter choice waiting on the
+// administrator's approval.
+type PendingAdapterApproval struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// name is a CaptureAdapter.name.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// label is the adapter's CaptureAdapter.label.
+	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// mode is "scan" or "monitor".
+	Mode          string `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PendingAdapterApproval) Reset() {
+	*x = PendingAdapterApproval{}
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PendingAdapterApproval) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PendingAdapterApproval) ProtoMessage() {}
+
+func (x *PendingAdapterApproval) ProtoReflect() protoreflect.Message {
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PendingAdapterApproval.ProtoReflect.Descriptor instead.
+func (*PendingAdapterApproval) Descriptor() ([]byte, []int) {
+	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PendingAdapterApproval) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PendingAdapterApproval) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *PendingAdapterApproval) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
 // CaptureAdapter is one Wi-Fi adapter on the host.
 type CaptureAdapter struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -132,7 +209,7 @@ type CaptureAdapter struct {
 
 func (x *CaptureAdapter) Reset() {
 	*x = CaptureAdapter{}
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[2]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -144,7 +221,7 @@ func (x *CaptureAdapter) String() string {
 func (*CaptureAdapter) ProtoMessage() {}
 
 func (x *CaptureAdapter) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[2]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -157,7 +234,7 @@ func (x *CaptureAdapter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureAdapter.ProtoReflect.Descriptor instead.
 func (*CaptureAdapter) Descriptor() ([]byte, []int) {
-	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{2}
+	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CaptureAdapter) GetName() string {
@@ -213,7 +290,7 @@ type CaptureAdapterMode struct {
 
 func (x *CaptureAdapterMode) Reset() {
 	*x = CaptureAdapterMode{}
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[3]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -225,7 +302,7 @@ func (x *CaptureAdapterMode) String() string {
 func (*CaptureAdapterMode) ProtoMessage() {}
 
 func (x *CaptureAdapterMode) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[3]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -238,7 +315,7 @@ func (x *CaptureAdapterMode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureAdapterMode.ProtoReflect.Descriptor instead.
 func (*CaptureAdapterMode) Descriptor() ([]byte, []int) {
-	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{3}
+	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CaptureAdapterMode) GetMode() string {
@@ -281,7 +358,7 @@ type SelectCaptureAdapterRequest struct {
 
 func (x *SelectCaptureAdapterRequest) Reset() {
 	*x = SelectCaptureAdapterRequest{}
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[4]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -293,7 +370,7 @@ func (x *SelectCaptureAdapterRequest) String() string {
 func (*SelectCaptureAdapterRequest) ProtoMessage() {}
 
 func (x *SelectCaptureAdapterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[4]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -306,7 +383,7 @@ func (x *SelectCaptureAdapterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectCaptureAdapterRequest.ProtoReflect.Descriptor instead.
 func (*SelectCaptureAdapterRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{4}
+	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SelectCaptureAdapterRequest) GetName() string {
@@ -335,7 +412,7 @@ type ApproveCaptureAdapterRequest struct {
 
 func (x *ApproveCaptureAdapterRequest) Reset() {
 	*x = ApproveCaptureAdapterRequest{}
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[5]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -347,7 +424,7 @@ func (x *ApproveCaptureAdapterRequest) String() string {
 func (*ApproveCaptureAdapterRequest) ProtoMessage() {}
 
 func (x *ApproveCaptureAdapterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[5]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -360,7 +437,7 @@ func (x *ApproveCaptureAdapterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveCaptureAdapterRequest.ProtoReflect.Descriptor instead.
 func (*ApproveCaptureAdapterRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{5}
+	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ApproveCaptureAdapterRequest) GetName() string {
@@ -389,7 +466,7 @@ type ApproveCaptureAdapterResponse struct {
 
 func (x *ApproveCaptureAdapterResponse) Reset() {
 	*x = ApproveCaptureAdapterResponse{}
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[6]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -401,7 +478,7 @@ func (x *ApproveCaptureAdapterResponse) String() string {
 func (*ApproveCaptureAdapterResponse) ProtoMessage() {}
 
 func (x *ApproveCaptureAdapterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[6]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -414,7 +491,7 @@ func (x *ApproveCaptureAdapterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveCaptureAdapterResponse.ProtoReflect.Descriptor instead.
 func (*ApproveCaptureAdapterResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{6}
+	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ApproveCaptureAdapterResponse) GetAdapters() []*CaptureAdapter {
@@ -443,7 +520,7 @@ type SelectCaptureAdapterResponse struct {
 
 func (x *SelectCaptureAdapterResponse) Reset() {
 	*x = SelectCaptureAdapterResponse{}
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[7]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -455,7 +532,7 @@ func (x *SelectCaptureAdapterResponse) String() string {
 func (*SelectCaptureAdapterResponse) ProtoMessage() {}
 
 func (x *SelectCaptureAdapterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[7]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -468,7 +545,7 @@ func (x *SelectCaptureAdapterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectCaptureAdapterResponse.ProtoReflect.Descriptor instead.
 func (*SelectCaptureAdapterResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{7}
+	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SelectCaptureAdapterResponse) GetAdapters() []*CaptureAdapter {
@@ -493,7 +570,7 @@ type RestartDaemonRequest struct {
 
 func (x *RestartDaemonRequest) Reset() {
 	*x = RestartDaemonRequest{}
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[8]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -505,7 +582,7 @@ func (x *RestartDaemonRequest) String() string {
 func (*RestartDaemonRequest) ProtoMessage() {}
 
 func (x *RestartDaemonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[8]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -518,7 +595,7 @@ func (x *RestartDaemonRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartDaemonRequest.ProtoReflect.Descriptor instead.
 func (*RestartDaemonRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{8}
+	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{9}
 }
 
 type RestartDaemonResponse struct {
@@ -532,7 +609,7 @@ type RestartDaemonResponse struct {
 
 func (x *RestartDaemonResponse) Reset() {
 	*x = RestartDaemonResponse{}
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[9]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -544,7 +621,7 @@ func (x *RestartDaemonResponse) String() string {
 func (*RestartDaemonResponse) ProtoMessage() {}
 
 func (x *RestartDaemonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[9]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -557,7 +634,7 @@ func (x *RestartDaemonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartDaemonResponse.ProtoReflect.Descriptor instead.
 func (*RestartDaemonResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{9}
+	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RestartDaemonResponse) GetStartedAt() string {
@@ -575,7 +652,7 @@ type GetConfigRequest struct {
 
 func (x *GetConfigRequest) Reset() {
 	*x = GetConfigRequest{}
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[10]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -587,7 +664,7 @@ func (x *GetConfigRequest) String() string {
 func (*GetConfigRequest) ProtoMessage() {}
 
 func (x *GetConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[10]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -600,7 +677,7 @@ func (x *GetConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetConfigRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{10}
+	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{11}
 }
 
 type GetConfigResponse struct {
@@ -622,7 +699,7 @@ type GetConfigResponse struct {
 
 func (x *GetConfigResponse) Reset() {
 	*x = GetConfigResponse{}
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[11]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -634,7 +711,7 @@ func (x *GetConfigResponse) String() string {
 func (*GetConfigResponse) ProtoMessage() {}
 
 func (x *GetConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[11]
+	mi := &file_trellis_daemon_v1_daemon_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -647,7 +724,7 @@ func (x *GetConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetConfigResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{11}
+	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetConfigResponse) GetListenAddr() string {
@@ -683,9 +760,14 @@ var File_trellis_daemon_v1_daemon_proto protoreflect.FileDescriptor
 const file_trellis_daemon_v1_daemon_proto_rawDesc = "" +
 	"\n" +
 	"\x1etrellis/daemon/v1/daemon.proto\x12\x11trellis.daemon.v1\"\x1c\n" +
-	"\x1aListCaptureAdaptersRequest\"\\\n" +
+	"\x1aListCaptureAdaptersRequest\"\xb2\x01\n" +
 	"\x1bListCaptureAdaptersResponse\x12=\n" +
-	"\badapters\x18\x01 \x03(\v2!.trellis.daemon.v1.CaptureAdapterR\badapters\"\xcb\x01\n" +
+	"\badapters\x18\x01 \x03(\v2!.trellis.daemon.v1.CaptureAdapterR\badapters\x12T\n" +
+	"\x10pending_approval\x18\x02 \x01(\v2).trellis.daemon.v1.PendingAdapterApprovalR\x0fpendingApproval\"V\n" +
+	"\x16PendingAdapterApproval\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12\x12\n" +
+	"\x04mode\x18\x03 \x01(\tR\x04mode\"\xcb\x01\n" +
 	"\x0eCaptureAdapter\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12#\n" +
@@ -739,41 +821,43 @@ func file_trellis_daemon_v1_daemon_proto_rawDescGZIP() []byte {
 	return file_trellis_daemon_v1_daemon_proto_rawDescData
 }
 
-var file_trellis_daemon_v1_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_trellis_daemon_v1_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_trellis_daemon_v1_daemon_proto_goTypes = []any{
 	(*ListCaptureAdaptersRequest)(nil),    // 0: trellis.daemon.v1.ListCaptureAdaptersRequest
 	(*ListCaptureAdaptersResponse)(nil),   // 1: trellis.daemon.v1.ListCaptureAdaptersResponse
-	(*CaptureAdapter)(nil),                // 2: trellis.daemon.v1.CaptureAdapter
-	(*CaptureAdapterMode)(nil),            // 3: trellis.daemon.v1.CaptureAdapterMode
-	(*SelectCaptureAdapterRequest)(nil),   // 4: trellis.daemon.v1.SelectCaptureAdapterRequest
-	(*ApproveCaptureAdapterRequest)(nil),  // 5: trellis.daemon.v1.ApproveCaptureAdapterRequest
-	(*ApproveCaptureAdapterResponse)(nil), // 6: trellis.daemon.v1.ApproveCaptureAdapterResponse
-	(*SelectCaptureAdapterResponse)(nil),  // 7: trellis.daemon.v1.SelectCaptureAdapterResponse
-	(*RestartDaemonRequest)(nil),          // 8: trellis.daemon.v1.RestartDaemonRequest
-	(*RestartDaemonResponse)(nil),         // 9: trellis.daemon.v1.RestartDaemonResponse
-	(*GetConfigRequest)(nil),              // 10: trellis.daemon.v1.GetConfigRequest
-	(*GetConfigResponse)(nil),             // 11: trellis.daemon.v1.GetConfigResponse
+	(*PendingAdapterApproval)(nil),        // 2: trellis.daemon.v1.PendingAdapterApproval
+	(*CaptureAdapter)(nil),                // 3: trellis.daemon.v1.CaptureAdapter
+	(*CaptureAdapterMode)(nil),            // 4: trellis.daemon.v1.CaptureAdapterMode
+	(*SelectCaptureAdapterRequest)(nil),   // 5: trellis.daemon.v1.SelectCaptureAdapterRequest
+	(*ApproveCaptureAdapterRequest)(nil),  // 6: trellis.daemon.v1.ApproveCaptureAdapterRequest
+	(*ApproveCaptureAdapterResponse)(nil), // 7: trellis.daemon.v1.ApproveCaptureAdapterResponse
+	(*SelectCaptureAdapterResponse)(nil),  // 8: trellis.daemon.v1.SelectCaptureAdapterResponse
+	(*RestartDaemonRequest)(nil),          // 9: trellis.daemon.v1.RestartDaemonRequest
+	(*RestartDaemonResponse)(nil),         // 10: trellis.daemon.v1.RestartDaemonResponse
+	(*GetConfigRequest)(nil),              // 11: trellis.daemon.v1.GetConfigRequest
+	(*GetConfigResponse)(nil),             // 12: trellis.daemon.v1.GetConfigResponse
 }
 var file_trellis_daemon_v1_daemon_proto_depIdxs = []int32{
-	2,  // 0: trellis.daemon.v1.ListCaptureAdaptersResponse.adapters:type_name -> trellis.daemon.v1.CaptureAdapter
-	3,  // 1: trellis.daemon.v1.CaptureAdapter.modes:type_name -> trellis.daemon.v1.CaptureAdapterMode
-	2,  // 2: trellis.daemon.v1.ApproveCaptureAdapterResponse.adapters:type_name -> trellis.daemon.v1.CaptureAdapter
-	2,  // 3: trellis.daemon.v1.SelectCaptureAdapterResponse.adapters:type_name -> trellis.daemon.v1.CaptureAdapter
-	10, // 4: trellis.daemon.v1.DaemonService.GetConfig:input_type -> trellis.daemon.v1.GetConfigRequest
-	8,  // 5: trellis.daemon.v1.DaemonService.RestartDaemon:input_type -> trellis.daemon.v1.RestartDaemonRequest
-	0,  // 6: trellis.daemon.v1.DaemonService.ListCaptureAdapters:input_type -> trellis.daemon.v1.ListCaptureAdaptersRequest
-	4,  // 7: trellis.daemon.v1.DaemonService.SelectCaptureAdapter:input_type -> trellis.daemon.v1.SelectCaptureAdapterRequest
-	5,  // 8: trellis.daemon.v1.DaemonService.ApproveCaptureAdapter:input_type -> trellis.daemon.v1.ApproveCaptureAdapterRequest
-	11, // 9: trellis.daemon.v1.DaemonService.GetConfig:output_type -> trellis.daemon.v1.GetConfigResponse
-	9,  // 10: trellis.daemon.v1.DaemonService.RestartDaemon:output_type -> trellis.daemon.v1.RestartDaemonResponse
-	1,  // 11: trellis.daemon.v1.DaemonService.ListCaptureAdapters:output_type -> trellis.daemon.v1.ListCaptureAdaptersResponse
-	7,  // 12: trellis.daemon.v1.DaemonService.SelectCaptureAdapter:output_type -> trellis.daemon.v1.SelectCaptureAdapterResponse
-	6,  // 13: trellis.daemon.v1.DaemonService.ApproveCaptureAdapter:output_type -> trellis.daemon.v1.ApproveCaptureAdapterResponse
-	9,  // [9:14] is the sub-list for method output_type
-	4,  // [4:9] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	3,  // 0: trellis.daemon.v1.ListCaptureAdaptersResponse.adapters:type_name -> trellis.daemon.v1.CaptureAdapter
+	2,  // 1: trellis.daemon.v1.ListCaptureAdaptersResponse.pending_approval:type_name -> trellis.daemon.v1.PendingAdapterApproval
+	4,  // 2: trellis.daemon.v1.CaptureAdapter.modes:type_name -> trellis.daemon.v1.CaptureAdapterMode
+	3,  // 3: trellis.daemon.v1.ApproveCaptureAdapterResponse.adapters:type_name -> trellis.daemon.v1.CaptureAdapter
+	3,  // 4: trellis.daemon.v1.SelectCaptureAdapterResponse.adapters:type_name -> trellis.daemon.v1.CaptureAdapter
+	11, // 5: trellis.daemon.v1.DaemonService.GetConfig:input_type -> trellis.daemon.v1.GetConfigRequest
+	9,  // 6: trellis.daemon.v1.DaemonService.RestartDaemon:input_type -> trellis.daemon.v1.RestartDaemonRequest
+	0,  // 7: trellis.daemon.v1.DaemonService.ListCaptureAdapters:input_type -> trellis.daemon.v1.ListCaptureAdaptersRequest
+	5,  // 8: trellis.daemon.v1.DaemonService.SelectCaptureAdapter:input_type -> trellis.daemon.v1.SelectCaptureAdapterRequest
+	6,  // 9: trellis.daemon.v1.DaemonService.ApproveCaptureAdapter:input_type -> trellis.daemon.v1.ApproveCaptureAdapterRequest
+	12, // 10: trellis.daemon.v1.DaemonService.GetConfig:output_type -> trellis.daemon.v1.GetConfigResponse
+	10, // 11: trellis.daemon.v1.DaemonService.RestartDaemon:output_type -> trellis.daemon.v1.RestartDaemonResponse
+	1,  // 12: trellis.daemon.v1.DaemonService.ListCaptureAdapters:output_type -> trellis.daemon.v1.ListCaptureAdaptersResponse
+	8,  // 13: trellis.daemon.v1.DaemonService.SelectCaptureAdapter:output_type -> trellis.daemon.v1.SelectCaptureAdapterResponse
+	7,  // 14: trellis.daemon.v1.DaemonService.ApproveCaptureAdapter:output_type -> trellis.daemon.v1.ApproveCaptureAdapterResponse
+	10, // [10:15] is the sub-list for method output_type
+	5,  // [5:10] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_trellis_daemon_v1_daemon_proto_init() }
@@ -787,7 +871,7 @@ func file_trellis_daemon_v1_daemon_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_trellis_daemon_v1_daemon_proto_rawDesc), len(file_trellis_daemon_v1_daemon_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

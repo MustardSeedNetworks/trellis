@@ -224,6 +224,38 @@ func (c *Controller) List() ([]AdapterState, error) {
 	return states, nil
 }
 
+// Pending is an adapter chosen earlier that Trellis no longer surveys with
+// because its approval is not recorded: the approvals file lost it, so Start
+// fell back to the auto-detected adapter. Approving it puts it back.
+type Pending struct {
+	Name  string
+	Label string
+	Mode  capture.Mode
+}
+
+// Pending reports the stored selection that waits on the administrator's
+// approval. ok is false when there is none to approve: nothing selected, the
+// selection in use or no longer on the host, or a daemon that cannot record
+// approvals (or trust its approvals file) and so could not keep one.
+func (c *Controller) Pending() (p Pending, ok bool) {
+	if !c.store.Writable() {
+		return Pending{}, false
+	}
+	selected, ok, err := c.store.Selected()
+	if err != nil || !ok {
+		return Pending{}, false
+	}
+	adapter, err := c.adapter(selected.Name, selected.Mode)
+	if err != nil {
+		return Pending{}, false
+	}
+	approved, err := c.store.Approved()
+	if err != nil || !needsApproval(adapter, selected, approved) {
+		return Pending{}, false
+	}
+	return Pending{Name: adapter.Name, Label: adapter.Label, Mode: selected.Mode}, true
+}
+
 // Select surveys with the named adapter in mode from the next scan on. It
 // takes no password, so it refuses with [ErrNotApproved] a choice that needs
 // an approval not yet recorded; Approve is the way to that one.

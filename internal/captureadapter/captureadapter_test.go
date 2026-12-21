@@ -349,3 +349,61 @@ func TestStartSurvivesAnUnreadableSelection(t *testing.T) {
 		t.Errorf("Start installed %v, want the auto-detected adapter", rec.scanner)
 	}
 }
+
+// Pending is the stored selection Start fell back from for want of its
+// approval, and nothing else; approving it clears it and surveys with it.
+func TestPending(t *testing.T) {
+	tests := []struct {
+		name     string
+		approved []Entry
+		selected Entry
+		host     *fakeHost
+		want     Pending
+		wantOK   bool
+	}{
+		{"nothing selected", nil, Entry{}, newFakeHost(scan, monitor), Pending{}, false},
+		{"approved selection in use", []Entry{{"wlan1", monitor}}, Entry{"wlan1", monitor},
+			newFakeHost(scan, monitor), Pending{}, false},
+		{"auto-detected adapter in scan mode", nil, Entry{"wlan0", scan}, newFakeHost(scan, monitor), Pending{}, false},
+		{"selection without its approval", nil, Entry{"wlan1", scan}, newFakeHost(scan, monitor),
+			Pending{Name: "wlan1", Label: "wlan1", Mode: scan}, true},
+		{"monitor approval withdrawn to scan", []Entry{{"wlan1", scan}}, Entry{"wlan1", monitor},
+			newFakeHost(scan, monitor), Pending{Name: "wlan1", Label: "wlan1", Mode: monitor}, true},
+		{"selected adapter unplugged", nil, Entry{"wlan9", scan}, newFakeHost(scan), Pending{}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := Open(t.TempDir())
+			for _, e := range tt.approved {
+				if _, err := store.Approve(e); err != nil {
+					t.Fatalf("Approve: %v", err)
+				}
+			}
+			if tt.selected != (Entry{}) {
+				if err := store.Select(tt.selected); err != nil {
+					t.Fatalf("Select: %v", err)
+				}
+			}
+			var rec recorder
+			c := NewController(store, tt.host, rec.use)
+			c.Start()
+			got, ok := c.Pending()
+			if ok != tt.wantOK || got != tt.want {
+				t.Fatalf("Pending = %+v, %v; want %+v, %v", got, ok, tt.want, tt.wantOK)
+			}
+			if !ok {
+				return
+			}
+			if _, err := c.Approve(got.Name, got.Mode); err != nil {
+				t.Fatalf("Approve the pending selection: %v", err)
+			}
+			if p, ok := c.Pending(); ok {
+				t.Errorf("Pending = %+v after approving it", p)
+			}
+			want := Entry{got.Name, got.Mode}
+			if rec.scanner != (scanner{want}) {
+				t.Errorf("installed %v after approval, want a backend reading %+v", rec.scanner, want)
+			}
+		})
+	}
+}

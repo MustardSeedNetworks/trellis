@@ -46,6 +46,25 @@ message ListCaptureAdaptersRequest {}
 
 message ListCaptureAdaptersResponse {
   repeated CaptureAdapter adapters = 1;
+
+  // pending_approval is the adapter chosen earlier whose approval is no
+  // longer recorded, so Trellis surveys with the auto-detected one instead.
+  // It is unset otherwise. Approving it is ApproveCaptureAdapter with its
+  // name and mode.
+  PendingAdapterApproval pending_approval = 2;
+}
+
+// PendingAdapterApproval is a stored adapter choice waiting on the
+// administrator's approval.
+message PendingAdapterApproval {
+  // name is a CaptureAdapter.name.
+  string name = 1;
+
+  // label is the adapter's CaptureAdapter.label.
+  string label = 2;
+
+  // mode is "scan" or "monitor".
+  string mode = 3;
 }
 
 // CaptureAdapter is one Wi-Fi adapter on the host.

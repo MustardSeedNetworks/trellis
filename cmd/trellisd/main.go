@@ -191,6 +191,7 @@ func run(parent context.Context) error {
 		})
 	started.Store(adapters)
 	adapters.Start()
+	surveyHandler.SetPendingAdapter(adapters.Pending)
 
 	// Every RPC is authenticated and CSRF-checked, loopback included: there
 	// is no default credential and no unauthenticated mode (ADR-0012). An
