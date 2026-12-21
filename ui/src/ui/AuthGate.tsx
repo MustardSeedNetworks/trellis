@@ -77,6 +77,8 @@ export function AuthGate({
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const [failure, setFailure] = useState<ProbeFailure | null>(null);
+  // What the probe last found; until it answers, 'checking'.
+  const [phase, setPhase] = useState<GateState | 'checking'>('checking');
   // Why the operator is at sign-in: a session the daemon refused to renew, or
   // a password just reset. A deliberate sign-out is neither.
   const [notice, setNotice] = useState<SignInNotice | undefined>();
@@ -85,12 +87,19 @@ export function AuthGate({
   const adapter = useMemo<AuthGateAdapter>(
     () => ({
       async probe(signal): Promise<GateState> {
+        setPhase('checking');
         for (;;) {
           try {
             const session = await fetchSession(signal);
+            const state: GateState =
+              session.state === 'unclaimed'
+                ? 'setup'
+                : session.state === 'authenticated'
+                  ? 'signed-in'
+                  : 'signed-out';
             setFailure(null);
-            if (session.state === 'unclaimed') return 'setup';
-            return session.state === 'authenticated' ? 'signed-in' : 'signed-out';
+            setPhase(state);
+            return state;
           } catch (error) {
             if (signal.aborted) throw error;
             // No response is a daemon that is down or starting. A daemon that
@@ -126,7 +135,7 @@ export function AuthGate({
   return (
     <>
       {failure ? <ProbeFailureView failure={failure} /> : null}
-      <div className={failure ? 'hidden' : 'contents'}>
+      <div className={frameClass(failure !== null, phase)}>
         <SharedAuthGate
           adapter={adapter}
           renderSetup={(recheck) => (
@@ -147,6 +156,17 @@ export function AuthGate({
       </div>
     </>
   );
+}
+
+/**
+ * The gate's own box: nothing around the signed-in app, the page's surface
+ * behind the screens before it, and the checking state centred on it.
+ */
+function frameClass(failed: boolean, phase: GateState | 'checking'): string {
+  if (failed) return 'hidden';
+  if (phase === 'signed-in') return 'contents';
+  const surface = 'min-h-screen bg-surface-base text-text-primary';
+  return phase === 'checking' ? `${surface} flex items-center justify-center` : surface;
 }
 
 function ProbeFailureView({ failure }: { failure: ProbeFailure }) {
