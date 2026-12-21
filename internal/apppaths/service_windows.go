@@ -23,11 +23,22 @@ func UnderService() bool {
 // and its profile is not somewhere an operator looks, so the log sits beside
 // the data directory under %ProgramData%\Trellis.
 func serviceLogFile() (string, error) {
+	dir, err := ServiceLogDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "trellisd.log"), nil
+}
+
+// ServiceLogDir is the directory the Windows service logs to,
+// %ProgramData%\Trellis\logs. The service only opens a log in it, so an
+// installer step creates it.
+func ServiceLogDir() (string, error) {
 	root, err := programDataRoot()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(root, "logs", "trellisd.log"), nil
+	return filepath.Join(root, "logs"), nil
 }
 
 // platformDataDir is %ProgramData%\Trellis\data for the service and every

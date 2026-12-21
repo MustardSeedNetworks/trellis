@@ -225,10 +225,11 @@ Assert-That ((Invoke-Installer @("-SkipTrust")) -eq 0) "install.ps1 -SkipTrust r
 Assert-That (-not (Test-Path "Cert:\LocalMachine\Root\$($Trusted.Thumbprint)")) "-SkipTrust leaves the certificate untrusted"
 Assert-That ((Get-Service Trellis).Status -eq "Running") "the reinstall started the service"
 
-# --- 6. Stop; a missing data directory is created again, private -------------------
+# --- 6. Stop; a missing data directory makes the service refuse to start --------------
 # The service sets no TRELLIS_DATA_DIR, as the fleet MSI does not: it uses the
-# default every CLI verb does, and creates it for SYSTEM and Administrators
-# alone when an administrator has deleted it.
+# default every CLI verb does. It only verifies that directory; an elevated
+# `trellisd setup reset`, which the MSI runs before starting the service,
+# creates it for SYSTEM and Administrators alone.
 & $Daemon service stop
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
 Assert-That ((Get-Service Trellis).Status -eq "Stopped") "service stopped"
@@ -241,9 +242,17 @@ Assert-That ($Registered.Count -eq 0) "the service runs on the default data dir 
 & cmd.exe /c rmdir /s /q $DataDir
 Assert-That (-not (Test-Path -LiteralPath $DataDir)) "an administrator can delete the data dir the service wrote to"
 & $Daemon service start
-if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start exited $LASTEXITCODE over a missing data dir" }
-Wait-Session "after the data dir was recreated" | Out-Null
+Assert-That ($LASTEXITCODE -ne 0) "service start fails when the data dir is missing (exit $LASTEXITCODE)"
+$Logged = (Test-Path $LogFile) -and ((Get-Content $LogFile -Raw) -match "does not exist")
+Assert-That $Logged "the service logged that the data dir does not exist"
+Assert-That (-not (Test-Path $DataDir)) "the service did not create the missing data dir"
+
+& $Daemon setup reset | Out-Host
+Assert-That ($LASTEXITCODE -eq 0) "setup reset recreates the default data dir (exit $LASTEXITCODE)"
 Assert-TwoAce $DataDir
+& $Daemon service start
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start exited $LASTEXITCODE over the recreated data dir" }
+Wait-Session "after setup reset recreated the data dir" | Out-Null
 & $Daemon service stop
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
 

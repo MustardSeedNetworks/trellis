@@ -121,9 +121,12 @@ func runService() error {
 // checkDataDir refuses to start on a data directory the service cannot trust,
 // and pins the daemon to the canonical path it verified.
 func checkDataDir() error {
-	dataDir, err := resolveDataDir()
-	if err != nil {
-		return err
+	dataDir := os.Getenv(envDataDir)
+	if dataDir == "" {
+		var err error
+		if dataDir, err = apppaths.DataDir(); err != nil {
+			return err
+		}
 	}
 	verified, err := verifyDataDir(dataDir, serviceTrust)
 	if err != nil {

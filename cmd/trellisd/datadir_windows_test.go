@@ -5,51 +5,100 @@
 package main
 
 import (
+	"errors"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+	"unsafe"
 
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"golang.org/x/sys/windows"
 )
 
-// sddlOf reads path's owner and DACL back as SDDL.
-func sddlOf(t *testing.T, path string) string {
+// fileAllAccess is FILE_ALL_ACCESS, SDDL's FA, which x/sys/windows does not name.
+const fileAllAccess = 0x1f01ff
+
+// assertPrivate fails unless path is owned by Administrators with a protected
+// DACL that grants full control to SYSTEM and Administrators and nobody else.
+func assertPrivate(t *testing.T, path string) {
 	t.Helper()
 	sd, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT,
 		windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
 	if err != nil {
 		t.Fatalf("read security of %s: %v", path, err)
 	}
-	return sd.String()
+	owner, _, err := sd.Owner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !owner.IsWellKnown(windows.WinBuiltinAdministratorsSid) {
+		t.Errorf("%s is owned by %s, want Administrators", path, owner)
+	}
+	control, _, err := sd.Control()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if control&windows.SE_DACL_PROTECTED == 0 {
+		t.Errorf("%s inherits from its parent: %s", path, sd)
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var granted []string
+	for i := range uint32(dacl.AceCount) {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if err := windows.GetAce(dacl, i, &ace); err != nil {
+			t.Fatal(err)
+		}
+		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
+		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE || ace.Mask != fileAllAccess {
+			t.Errorf("%s has an ACE other than full control: %s", path, sd)
+		}
+		granted = append(granted, sid.String())
+	}
+	slices.Sort(granted)
+	if want := []string{"S-1-5-18", "S-1-5-32-544"}; !slices.Equal(granted, want) {
+		t.Errorf("%s grants %v, want only SYSTEM and Administrators (%v)", path, granted, want)
+	}
 }
 
 // The default data directory holds the TLS key and the credential store, so
-// it is created for SYSTEM and Administrators alone, with no access for Users
-// and nothing inherited from %ProgramData%. CI's runner is elevated.
-func TestPrepareDefaultDataDirCreatesItPrivate(t *testing.T) {
+// it and the log directory are created for SYSTEM and Administrators alone,
+// with no access for Users and nothing inherited from %ProgramData%. CI's
+// runner is elevated.
+func TestPrepareDirsCreatesThemPrivate(t *testing.T) {
 	t.Parallel()
 
-	dir := filepath.Join(t.TempDir(), "Trellis", "data")
-	if err := prepareDefaultDataDir(dir); err != nil {
-		t.Fatalf("prepareDefaultDataDir: %v", err)
+	root := filepath.Join(t.TempDir(), "Trellis")
+	dataDir, logDir := filepath.Join(root, "data"), filepath.Join(root, "logs")
+	if err := prepareDirs(dataDir, logDir); err != nil {
+		t.Fatalf("prepareDirs: %v", err)
 	}
-	const want = "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
-	if got := sddlOf(t, dir); got != want {
-		t.Fatalf("created %s with %s, want %s", dir, got, want)
-	}
+	assertPrivate(t, dataDir)
+	assertPrivate(t, logDir)
 }
 
-// An existing directory is not repaired or re-owned: whoever made it, the
-// service's verifyDataDir is what judges it.
-func TestPrepareDefaultDataDirLeavesAnExistingOneAlone(t *testing.T) {
+// An existing directory is verified, never repaired: one that lets Users
+// write is refused and left as it was, for an administrator to inspect.
+func TestPrepareDirsRefusesALoosenedDataDir(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
-	setDACL(t, dir, "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FR;;;BU)")
-	before := sddlOf(t, dir)
-	if err := prepareDefaultDataDir(dir); err != nil {
-		t.Fatalf("prepareDefaultDataDir: %v", err)
+	root := filepath.Join(t.TempDir(), "Trellis")
+	dataDir := filepath.Join(root, "data")
+	if err := securedir.Ensure(dataDir, serviceTrust); err != nil {
+		t.Fatal(err)
 	}
-	if after := sddlOf(t, dir); after != before {
-		t.Fatalf("prepareDefaultDataDir changed %s from %s to %s", dir, before, after)
+	setDACL(t, dataDir, "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FW;;;BU)")
+	if err := prepareDirs(dataDir, filepath.Join(root, "logs")); !errors.Is(err, securedir.ErrUnsafeAccess) {
+		t.Fatalf("prepareDirs() = %v, want %v", err, securedir.ErrUnsafeAccess)
+	}
+	sd, err := windows.GetNamedSecurityInfo(dataDir, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := sd.String(); !strings.Contains(got, ";;;BU)") {
+		t.Fatalf("prepareDirs repaired %s: %s", dataDir, got)
 	}
 }
