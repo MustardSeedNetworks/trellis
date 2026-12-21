@@ -177,3 +177,17 @@ func TestIperf3Args(t *testing.T) {
 		t.Error("an unbound run still passed -B")
 	}
 }
+
+func TestInstallHintPerPlatform(t *testing.T) {
+	t.Parallel()
+	tests := map[string]string{
+		"darwin":  "`brew install iperf3`",
+		"linux":   "`sudo dnf install iperf3`",
+		"windows": "https://iperf.fr/iperf-download.php",
+	}
+	for goos, want := range tests {
+		if got := InstallHint(goos); !strings.Contains(got, want) {
+			t.Errorf("InstallHint(%s) = %q, want %q in it", goos, got, want)
+		}
+	}
+}

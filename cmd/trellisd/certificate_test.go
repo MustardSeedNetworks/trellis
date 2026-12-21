@@ -81,11 +81,12 @@ func TestCertificateDownload(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			mux := newMux(muxDeps{
-				survey:   surveyv1connect.UnimplementedSurveyServiceHandler{},
-				daemon:   daemonv1connect.UnimplementedDaemonServiceHandler{},
-				gate:     claimedGate(t),
-				ui:       http.NotFoundHandler(),
-				certPath: tc.certPath,
+				survey:    surveyv1connect.UnimplementedSurveyServiceHandler{},
+				daemon:    daemonv1connect.UnimplementedDaemonServiceHandler{},
+				gate:      claimedGate(t),
+				ui:        http.NotFoundHandler(),
+				readiness: http.NotFoundHandler(),
+				certPath:  tc.certPath,
 			})
 			rec := httptest.NewRecorder()
 			mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, certificatePath+tc.query, nil))
@@ -126,11 +127,12 @@ func TestCertificateDownload(t *testing.T) {
 // The download is a read: a write to it is not served.
 func TestCertificateDownloadIsReadOnly(t *testing.T) {
 	mux := newMux(muxDeps{
-		survey:   surveyv1connect.UnimplementedSurveyServiceHandler{},
-		daemon:   daemonv1connect.UnimplementedDaemonServiceHandler{},
-		gate:     claimedGate(t),
-		ui:       http.NotFoundHandler(),
-		certPath: writeCert(t, certOptions()),
+		survey:    surveyv1connect.UnimplementedSurveyServiceHandler{},
+		daemon:    daemonv1connect.UnimplementedDaemonServiceHandler{},
+		gate:      claimedGate(t),
+		ui:        http.NotFoundHandler(),
+		readiness: http.NotFoundHandler(),
+		certPath:  writeCert(t, certOptions()),
 	})
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, certificatePath+"?format=crt", nil))

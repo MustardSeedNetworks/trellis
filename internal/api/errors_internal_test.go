@@ -81,20 +81,6 @@ func TestCaptureRemediesAreTheNextStep(t *testing.T) {
 	}
 }
 
-func TestIperf3HintPerPlatform(t *testing.T) {
-	t.Parallel()
-	tests := map[string]string{
-		"darwin":  "`brew install iperf3`",
-		"linux":   "`sudo apt install iperf3`",
-		"windows": "iperf3.exe",
-	}
-	for goos, want := range tests {
-		if got := iperf3Hint(goos); !strings.Contains(got, want) {
-			t.Errorf("iperf3Hint(%s) = %q, want %q in it", goos, got, want)
-		}
-	}
-}
-
 // An OS failure the engine does not name is classified; one nobody recognises
 // is left for the interceptor to report as an internal fault, and a fallback
 // names the subsystem without the raw text.

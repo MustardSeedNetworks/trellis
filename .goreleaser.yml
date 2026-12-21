@@ -197,6 +197,10 @@ nfpms:
       {{- end -}}
     dependencies:
       - systemd
+    # The throughput test runs iperf3. Recommended, not required: a survey
+    # still records signal without it, and readiness names it when absent.
+    recommends:
+      - iperf3
     contents:
       - src: ./deploy/linux/trellisd.service
         dst: /usr/lib/systemd/system/trellisd.service

@@ -104,7 +104,7 @@ var domainErrors = []domainError{
 		"Export the survey again, or split it into smaller files."},
 	{throughput.ErrNotInstalled, apierr.Precondition,
 		"The host running Trellis does not have iperf3 installed.",
-		iperf3Hint(runtime.GOOS)},
+		throughput.InstallHint(runtime.GOOS)},
 	{throughput.ErrNoAddress, apierr.Precondition,
 		"The Wi-Fi interface has no IP address, so no throughput test can run.",
 		"Join the Wi-Fi network you are surveying, then retry."},
@@ -123,18 +123,6 @@ var domainErrors = []domainError{
 	{capture.ErrPermission, apierr.PermissionDenied,
 		"The operating system has not allowed Trellis to read Wi-Fi network names.",
 		capture.PermissionRemedy},
-}
-
-// iperf3Hint is how this platform installs iperf3.
-func iperf3Hint(goos string) string {
-	switch goos {
-	case "darwin":
-		return "Install it with `brew install iperf3`, then retry."
-	case "windows":
-		return "Download iperf3 for Windows, put iperf3.exe on the PATH, then restart Trellis."
-	default:
-		return "Install it with your package manager (`sudo apt install iperf3` or `sudo dnf install iperf3`), then retry."
-	}
 }
 
 // toAPIError turns an engine error into the error an operator is shown. A

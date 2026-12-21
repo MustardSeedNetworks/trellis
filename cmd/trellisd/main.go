@@ -239,7 +239,7 @@ func run(parent context.Context) error {
 	mux := newMux(muxDeps{
 		survey: surveyHandler, daemon: daemonHandler, gate: gate, ui: uiHandler,
 		tlsFingerprint: tlsFingerprint, certPath: certPath, startedAt: startedAt,
-		siblings: siblings,
+		siblings: siblings, readiness: surveyHandler.ReadinessHandler(),
 	})
 
 	// Published now rather than at Acquire: the port is not known until the
