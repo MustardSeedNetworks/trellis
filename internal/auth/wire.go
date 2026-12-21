@@ -84,19 +84,30 @@ func (g *Gate) choiceError(err error) error {
 	case errors.Is(err, credstore.ErrUsername):
 		return apierr.Invalid("username", "That username cannot be used.",
 			fmt.Sprintf("Use 1 to %d characters, with no spaces.", credstore.MaxUsernameRunes))
-	case errors.Is(err, passwordpolicy.ErrTooShort):
-		return apierr.Invalid("password", "That password is too short.",
-			fmt.Sprintf("Use at least %d characters.", passwordpolicy.MinLength))
-	case errors.Is(err, passwordpolicy.ErrTooLong):
-		return apierr.Invalid("password", "That password is too long.", "Use a shorter passphrase.")
-	case errors.Is(err, passwordpolicy.ErrBreached):
-		return apierr.Invalid("password", "That password appears in a known data breach.",
-			"Choose a password you have not used anywhere else.")
-	case errors.Is(err, passwordpolicy.ErrTooWeak):
-		return apierr.Invalid("password", "That password is too easy to guess.",
-			"Try a longer passphrase of unrelated words.")
+	}
+	if refusal := policyRefusal("password", err); refusal != nil {
+		return refusal
 	}
 	return g.fault(err, "The daemon could not save the account.")
+}
+
+// policyRefusal is the password policy's refusal of err on field, in the words
+// the form shows, or nil when err is not one.
+func policyRefusal(field string, err error) *apierr.Error {
+	switch {
+	case errors.Is(err, passwordpolicy.ErrTooShort):
+		return apierr.Invalid(field, "That password is too short.",
+			fmt.Sprintf("Use at least %d characters.", passwordpolicy.MinLength))
+	case errors.Is(err, passwordpolicy.ErrTooLong):
+		return apierr.Invalid(field, "That password is too long.", "Use a shorter passphrase.")
+	case errors.Is(err, passwordpolicy.ErrBreached):
+		return apierr.Invalid(field, "That password appears in a known data breach.",
+			"Choose a password you have not used anywhere else.")
+	case errors.Is(err, passwordpolicy.ErrTooWeak):
+		return apierr.Invalid(field, "That password is too easy to guess.",
+			"Try a longer passphrase of unrelated words.")
+	}
+	return nil
 }
 
 // fault is a failure of the daemon's own: the store, the session keys. The

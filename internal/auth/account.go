@@ -87,12 +87,15 @@ func Claimed(store *credstore.Store) (bool, error) {
 	}
 }
 
+// policyProductInput is the product's name, which a password must not lean on.
+const policyProductInput = "trellis"
+
 // CheckPassword applies the fleet password policy to a password the operator
 // is choosing. The breach lookup is never wired here: Trellis makes no
 // outbound call (no-phone-home), so the online check stays off.
 func CheckPassword(ctx context.Context, username, candidate string) error {
 	_, err := passwordpolicy.Check(ctx, candidate, passwordpolicy.Context{
-		UserInputs: []string{username, "trellis"},
+		UserInputs: []string{username, policyProductInput},
 	})
 	return err
 }

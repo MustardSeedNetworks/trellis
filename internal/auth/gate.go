@@ -16,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 	"github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/passwordchange"
 	"github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
@@ -84,6 +85,8 @@ type Gate struct {
 	recovery *recovery.Manager
 	stepups  *stepup.Store
 	totp     *totp.Authenticator
+	// passwords changes the signed-in operator's password.
+	passwords *passwordchange.Changer
 	// now is the clock the authenticator checks codes against; a test sets it.
 	now func() time.Time
 	// hash is password.Hash; a test swaps it to count and time what reaches
@@ -153,6 +156,9 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 		hash:      password.Hash,
 		faultHint: faultHint(logFile),
 	}
+	g.passwords = &passwordchange.Changer{
+		Guard: guard, Store: store, Sessions: sessions, UserInputs: []string{policyProductInput},
+	}
 	g.totp = totp.New(store, totpIssuer, func() time.Time { return g.now() })
 	claimed, err := Claimed(store)
 	if err != nil {
@@ -201,6 +207,7 @@ func (g *Gate) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/totp/begin", g.handleTOTPBegin)
 	mux.HandleFunc("POST /api/v1/auth/totp/confirm", g.handleTOTPConfirm)
 	mux.HandleFunc("POST /api/v1/auth/totp/remove", g.handleTOTPRemove)
+	mux.HandleFunc("POST /api/v1/auth/password", g.handlePasswordChange)
 }
 
 // Authenticate checks the session a request carries and returns its claims.
