@@ -103,3 +103,15 @@ func TestPrepareDirsRefusesALoosenedDataDir(t *testing.T) {
 		t.Fatalf("prepareDirs repaired %s: %s", dataDir, got)
 	}
 }
+
+// A directory owned outside SYSTEM and Administrators, or loosened, is refused
+// with the fix; the cause stays matchable.
+func TestRefusedDataDirNamesTheFix(t *testing.T) {
+	t.Parallel()
+	for _, cause := range []error{securedir.ErrUntrustedOwner, securedir.ErrUnsafeAccess, securedir.ErrReparsePoint} {
+		err := refusedDataDir(cause)
+		if !errors.Is(err, cause) || !strings.Contains(err.Error(), "trellisd setup reset") {
+			t.Errorf("refusedDataDir(%v) = %v, want it to keep the cause and name the fix", cause, err)
+		}
+	}
+}
