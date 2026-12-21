@@ -68,7 +68,7 @@ Trellis for macOS runs on Apple silicon (arm64) only; there is no Intel build.
 Install the notarized package from the release page:
 
 ```bash
-sudo installer -pkg trellis-<version>-darwin-arm64.pkg -target /     # or double-click it
+sudo installer -pkg trellisd-<version>-darwin-arm64.pkg -target /     # or double-click it
 open -a Trellis
 ```
 
@@ -92,7 +92,7 @@ that folder yourself if you want them gone.
 
 ### Windows
 
-Extract `trellis-<version>-windows-amd64.zip` (or `-arm64`) and run `install.ps1`
+Extract `trellisd-<version>-windows-amd64.zip` (or `-arm64`) and run `install.ps1`
 from an elevated PowerShell. It installs `trellisd.exe` and
 `trellis-scanhelper.exe` to `C:\Program Files\Trellis`, registers a Windows
 service named `Trellis` that runs as LocalSystem, starts with Windows and is
