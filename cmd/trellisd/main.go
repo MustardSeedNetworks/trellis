@@ -303,12 +303,19 @@ func run(parent context.Context) error {
 	}
 }
 
-// resolveDataDir is TRELLIS_DATA_DIR, or the platform's per-user data
-// directory. The daemon and `trellisd setup` must agree on it, or setup would
-// claim a store the daemon never opens.
+// resolveDataDir is TRELLIS_DATA_DIR, or the platform's default, made ready
+// for this process. The daemon and every CLI verb must agree on it, or setup
+// would claim a store the daemon never opens.
 func resolveDataDir() (string, error) {
 	if dir := os.Getenv(envDataDir); dir != "" {
 		return dir, nil
 	}
-	return apppaths.DataDir()
+	dir, err := apppaths.DataDir()
+	if err != nil {
+		return "", err
+	}
+	if err := prepareDefaultDataDir(dir); err != nil {
+		return "", err
+	}
+	return dir, nil
 }

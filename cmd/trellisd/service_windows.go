@@ -12,10 +12,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/winservice"
+	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
@@ -121,9 +121,9 @@ func runService() error {
 // checkDataDir refuses to start on a data directory the service cannot trust,
 // and pins the daemon to the canonical path it verified.
 func checkDataDir() error {
-	dataDir := os.Getenv(envDataDir)
-	if dataDir == "" {
-		return errors.New(envDataDir + " is not set in the service environment; reinstall the service")
+	dataDir, err := resolveDataDir()
+	if err != nil {
+		return err
 	}
 	verified, err := verifyDataDir(dataDir, serviceTrust)
 	if err != nil {
@@ -138,10 +138,6 @@ func checkDataDir() error {
 // to the install directory this way. Its environment carries over: a setting
 // the installing shell does not name keeps the value the service had.
 func installService(out io.Writer) error {
-	programData, err := windows.KnownFolderPath(windows.FOLDERID_ProgramData, 0)
-	if err != nil {
-		return fmt.Errorf("resolve ProgramData: %w", err)
-	}
 	existing, err := registeredEnvironment()
 	if err != nil {
 		return err
@@ -151,8 +147,13 @@ func installService(out io.Writer) error {
 		return err
 	}
 
-	env := serviceEnvironment(lookup, programData)
-	service, err := trellisService(env)
+	dataDir := lookup(envDataDir)
+	if dataDir == "" {
+		if dataDir, err = apppaths.DataDir(); err != nil {
+			return err
+		}
+	}
+	service, err := trellisService(serviceEnvironment(lookup))
 	if err != nil {
 		return err
 	}
@@ -170,7 +171,7 @@ func installService(out io.Writer) error {
 		verb = "updated"
 	}
 	_, _ = fmt.Fprintf(out, "Service %s %s (automatic start, as LocalSystem).\n  data dir: %s\n",
-		serviceName, verb, strings.TrimPrefix(env[0], envDataDir+"="))
+		serviceName, verb, dataDir)
 	_, _ = fmt.Fprintln(out, "Start it with: trellisd service start")
 	return nil
 }

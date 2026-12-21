@@ -5,7 +5,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 )
 
@@ -58,20 +57,14 @@ func validateServiceInstall(lookup func(string) string) error {
 // installing shell into the service's environment. None is a secret: a
 // service's Environment lives in the registry under HKLM, which every local
 // user can read, and the operator account is in the sealed credential store.
-var serviceEnvNames = []string{envAddr, envTLSCert, envTLSKey}
+// Without TRELLIS_DATA_DIR the service uses the default every CLI verb does,
+// %ProgramData%\Trellis\data, so an installer that sets no environment works.
+var serviceEnvNames = []string{envDataDir, envAddr, envTLSCert, envTLSKey}
 
-// serviceEnvironment builds the service's environment block. The data
-// directory is always explicit: the service runs as a virtual account whose
-// profile is not where an operator expects surveys, and the default
-// apppaths.DataDir resolves under it. Without a TRELLIS_DATA_DIR in the
-// installing shell it is %ProgramData%\Trellis\data.
-func serviceEnvironment(lookup func(string) string, programData string) []string {
-	dataDir := lookup(envDataDir)
-	if dataDir == "" {
-		dataDir = filepath.Join(programData, "Trellis", "data")
-	}
-
-	env := []string{envDataDir + "=" + dataDir}
+// serviceEnvironment builds the service's environment block from the
+// settings the installing shell names.
+func serviceEnvironment(lookup func(string) string) []string {
+	var env []string
 	for _, name := range serviceEnvNames {
 		if value := lookup(name); value != "" {
 			env = append(env, name+"="+value)

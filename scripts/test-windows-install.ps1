@@ -202,7 +202,7 @@ $Elsewhere = Join-Path $env:RUNNER_TEMP "trellis-elsewhere"
 New-Item -ItemType Directory -Force -Path $Elsewhere | Out-Null
 Copy-Item $Daemon (Join-Path $Elsewhere "trellisd.exe") -Force
 & sc.exe config Trellis binPath= "`"$(Join-Path $Elsewhere 'trellisd.exe')`" service run" | Out-Host
-$ServiceEnv = @((Get-ItemProperty $ServiceKey).Environment) + "TRELLIS_ADDR=127.0.0.1:8446"
+$ServiceEnv = @((Get-ItemProperty $ServiceKey).Environment | Where-Object { $_ }) + "TRELLIS_ADDR=127.0.0.1:8446"
 Set-ItemProperty $ServiceKey -Name Environment -Value ([string[]]$ServiceEnv) -Type MultiString
 Assert-That ((Invoke-Installer @()) -eq 0) "install.ps1 upgrades in place over a data dir the service has written to"
 $ImagePath = (Get-ItemProperty $ServiceKey).ImagePath
@@ -225,10 +225,15 @@ Assert-That ((Invoke-Installer @("-SkipTrust")) -eq 0) "install.ps1 -SkipTrust r
 Assert-That (-not (Test-Path "Cert:\LocalMachine\Root\$($Trusted.Thumbprint)")) "-SkipTrust leaves the certificate untrusted"
 Assert-That ((Get-Service Trellis).Status -eq "Running") "the reinstall started the service"
 
-# --- 6. Stop; a missing data directory makes the service refuse to start --------------
+# --- 6. Stop; a missing data directory is created again, private -------------------
+# The service sets no TRELLIS_DATA_DIR, as the fleet MSI does not: it uses the
+# default every CLI verb does, and creates it for SYSTEM and Administrators
+# alone when an administrator has deleted it.
 & $Daemon service stop
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
 Assert-That ((Get-Service Trellis).Status -eq "Stopped") "service stopped"
+$Registered = @((Get-ItemProperty $ServiceKey).Environment | Where-Object { $_ -like "TRELLIS_DATA_DIR=*" })
+Assert-That ($Registered.Count -eq 0) "the service runs on the default data dir (got $($Registered -join ', '))"
 
 # A plain delete, as an administrator removing the surveys would do it. Not
 # Remove-Item -Force: that rewrites each file's attributes first, which needs a
@@ -236,10 +241,11 @@ Assert-That ((Get-Service Trellis).Status -eq "Stopped") "service stopped"
 & cmd.exe /c rmdir /s /q $DataDir
 Assert-That (-not (Test-Path -LiteralPath $DataDir)) "an administrator can delete the data dir the service wrote to"
 & $Daemon service start
-Assert-That ($LASTEXITCODE -ne 0) "service start fails when the data dir is missing (exit $LASTEXITCODE)"
-$Logged = (Test-Path $LogFile) -and ((Get-Content $LogFile -Raw) -match "does not exist")
-Assert-That $Logged "the service logged that the data dir does not exist"
-Assert-That (-not (Test-Path $DataDir)) "the service did not create the missing data dir"
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start exited $LASTEXITCODE over a missing data dir" }
+Wait-Session "after the data dir was recreated" | Out-Null
+Assert-TwoAce $DataDir
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
 
 # --- 7. Uninstall ---------------------------------------------------------------------
 Assert-That ((Invoke-Installer @("-Uninstall")) -eq 0) "install.ps1 -Uninstall succeeds"
