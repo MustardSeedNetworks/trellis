@@ -1,12 +1,15 @@
 # End-to-end check of the Windows installer and service, run by the
 # windows-service job in ci.yml on an elevated windows-latest runner.
 #
-#   scripts/test-windows-install.ps1 -ZipDir <dir laid out like the release zip>
+#   scripts/test-windows-install.ps1 -ZipDir <dir laid out like the release zip> [-Shell pwsh]
 #
 # Fails on the first broken assertion or non-zero exit.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$ZipDir
+    [Parameter(Mandatory)][string]$ZipDir,
+    # The shell install.ps1 runs under: Windows PowerShell 5.1, the one every
+    # operator has, or PowerShell 7, whose .NET lacks some 5.1 APIs.
+    [ValidateSet("powershell.exe", "pwsh")][string]$Shell = "powershell.exe"
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,9 +27,8 @@ function Assert-That([bool]$Condition, [string]$Message) {
     Write-Host "ok: $Message"
 }
 
-# install.ps1 runs under Windows PowerShell 5.1, the shell an operator has.
 function Invoke-Installer([string[]]$Arguments) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Installer @Arguments | Out-Host
+    & $Shell -NoProfile -ExecutionPolicy Bypass -File $Installer @Arguments | Out-Host
     return $LASTEXITCODE
 }
 
