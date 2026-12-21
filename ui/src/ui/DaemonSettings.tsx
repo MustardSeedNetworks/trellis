@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import { daemonClient } from '@/lib/client';
 import { CaptureAdapters } from '@/ui/CaptureAdapters';
+import { HostReadiness } from '@/ui/HostReadiness';
 import { RestartTrellis } from '@/ui/RestartTrellis';
 import { SettingsFacts } from '@/ui/SettingsFacts';
 import { TrustCertificate } from '@/ui/TrustCertificate';
@@ -59,6 +60,7 @@ export function DaemonSettings() {
           ]}
         />
       )}
+      <HostReadiness />
       <CaptureAdapters />
       <section className="flex flex-col gap-2" aria-labelledby="trust-certificate-title">
         <h3 id="trust-certificate-title" className="text-sm font-semibold">

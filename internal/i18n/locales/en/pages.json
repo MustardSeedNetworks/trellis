@@ -237,6 +237,7 @@
       "intro": "What Trellis needs on this computer to measure Wi-Fi.",
       "openSettings": "Open Settings",
       "pending": "Open items stay in Settings; you can finish them later.",
+      "pendingInSettings": "Some items still need attention.",
       "recheck": "Check again",
       "state": {
         "approve": "Needs your approval",
