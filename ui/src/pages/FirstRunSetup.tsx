@@ -1,7 +1,7 @@
 import { SetupWizard } from '@mustardseednetworks/auth-ui/setup';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AuthFrame } from './AuthCard';
+import { AuthFrame } from './AuthFrame';
 import { createSetupAdapter } from './setupAdapter';
 
 /**
@@ -18,7 +18,7 @@ export function FirstRunSetup({
   /** The code from the first-run link, read once when the page loaded. */
   code: string | undefined;
   onAlreadySetUp: () => void;
-  onSignedIn: (username: string) => void;
+  onSignedIn: () => void;
 }) {
   const { t } = useTranslation('pages');
   const adapter = useMemo(

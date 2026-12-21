@@ -4,11 +4,12 @@ go 1.27.5
 
 require (
 	connectrpc.com/connect/v2 v2.2.0
-	github.com/MustardSeedNetworks/roots v0.65.3
+	github.com/MustardSeedNetworks/roots v0.66.0
 	github.com/go-pdf/fpdf v0.9.0
 	github.com/google/uuid v1.6.0
 	github.com/mdlayher/genetlink v1.4.0
 	github.com/mdlayher/netlink v1.11.2
+	github.com/pquerna/otp v1.5.0
 	github.com/pressly/goose/v3 v3.30.2
 	golang.org/x/sys v0.51.0
 	google.golang.org/protobuf v1.36.12
@@ -20,6 +21,7 @@ require (
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/asaskevich/govalidator v0.0.0-20230301143203-a9d515a09cc2 // indirect
+	github.com/boombuler/barcode v1.1.0 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/coder/websocket v1.8.15 // indirect

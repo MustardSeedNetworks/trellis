@@ -5,14 +5,19 @@ import type {
   SetupTestIds,
 } from '@mustardseednetworks/auth-ui/setup';
 import type { TFunction } from 'i18next';
+import { beginTotp, confirmTotp } from '@/lib/account';
 import { fetchSetupStatus, setup } from '@/lib/auth';
 import { createReadiness } from '@/lib/readiness';
 
 /**
  * Trellis's half of the shared first-run wizard (auth-ui `setup`): the setup
  * routes, the host readiness report and every string, translated. The wizard
- * owns the steps and their order. Trellis offers no second factor yet, so the
- * wizard is Account, Updates, then Host readiness.
+ * owns the steps and their order: Account, Updates, Secure your account (an
+ * authenticator app; Trellis has no passkeys yet), then Host readiness.
+ *
+ * The secure step's begin receives the password the operator typed to claim
+ * the daemon, and trades it for a step-up token; nothing here keeps it. No QR
+ * code is drawn, so the app is set up by typing in the key.
  */
 
 // Every test ID is setup-<name>, as in the other products' wizards.
@@ -133,8 +138,8 @@ export function setupCopy(t: SetupT): SetupCopy {
 export interface SetupAdapterOptions {
   t: SetupT;
   onAlreadySetUp: () => void;
-  /** The claim signed the browser in as username, and the wizard finished. */
-  onSignedIn: (username: string) => void;
+  /** The claim signed the browser in, and the wizard finished. */
+  onSignedIn: () => void;
 }
 
 /**
@@ -147,15 +152,15 @@ export function createSetupAdapter({
   onAlreadySetUp,
   onSignedIn,
 }: SetupAdapterOptions): SetupAdapter {
-  let claimedAs = '';
   return {
     status: (signal) => fetchSetupStatus(signal),
     async complete(request, signal): Promise<SetupClaimOutcome> {
-      claimedAs = (await setup(request, signal)) || request.username;
+      await setup(request, signal);
       return 'signed-in';
     },
     onAlreadySetUp,
-    onComplete: (outcome) => (outcome === 'signed-in' ? onSignedIn(claimedAs) : onAlreadySetUp()),
+    onComplete: (outcome) => (outcome === 'signed-in' ? onSignedIn() : onAlreadySetUp()),
+    totp: { begin: beginTotp, confirm: confirmTotp },
     readiness: createReadiness(),
     copy: setupCopy(t),
     testIds: setupTestIds,

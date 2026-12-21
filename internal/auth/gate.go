@@ -16,12 +16,14 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 	"github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/passwordchange"
 	"github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/stepup"
+	"github.com/MustardSeedNetworks/roots/pkg/totp"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 )
 
@@ -82,6 +84,11 @@ type Gate struct {
 	setupErr error
 	recovery *recovery.Manager
 	stepups  *stepup.Store
+	totp     *totp.Authenticator
+	// passwords changes the signed-in operator's password.
+	passwords *passwordchange.Changer
+	// now is the clock the authenticator checks codes against; a test sets it.
+	now func() time.Time
 	// hash is password.Hash; a test swaps it to count and time what reaches
 	// it. Setup and recovery call it through cappedHash.
 	hash func(string) (string, error)
@@ -145,9 +152,14 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 		setupErr:  setupErr,
 		recovery:  rec,
 		stepups:   stepup.New(guard, nil),
+		now:       time.Now,
 		hash:      password.Hash,
 		faultHint: faultHint(logFile),
 	}
+	g.passwords = &passwordchange.Changer{
+		Guard: guard, Store: store, Sessions: sessions, UserInputs: []string{policyProductInput},
+	}
+	g.totp = totp.New(store, totpIssuer, func() time.Time { return g.now() })
 	claimed, err := Claimed(store)
 	if err != nil {
 		g.Close()
@@ -190,6 +202,12 @@ func (g *Gate) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/logout", g.handleLogout)
 	mux.HandleFunc("POST /api/v1/auth/refresh", g.handleRefresh)
 	mux.HandleFunc("POST /api/v1/auth/step-up", g.handleStepUp)
+	mux.HandleFunc("POST /api/v1/auth/login/totp", g.handleLoginTOTP)
+	mux.Handle("GET /api/v1/auth/totp", g.RequireSession(http.HandlerFunc(g.handleTOTPStatus)))
+	mux.HandleFunc("POST /api/v1/auth/totp/begin", g.handleTOTPBegin)
+	mux.HandleFunc("POST /api/v1/auth/totp/confirm", g.handleTOTPConfirm)
+	mux.HandleFunc("POST /api/v1/auth/totp/remove", g.handleTOTPRemove)
+	mux.HandleFunc("POST /api/v1/auth/password", g.handlePasswordChange)
 }
 
 // Authenticate checks the session a request carries and returns its claims.
@@ -421,6 +439,15 @@ func (g *Gate) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch err := g.guard.CheckPassword(r.Context(), client, isAccount, hash, body.Password); {
+	case err == nil && account.TOTPSecret != "":
+		// The lock and the attempt budget stay as they are until the code
+		// step completes the sign-in.
+		pending, err := g.sessions.BeginSecondFactor(username)
+		if err != nil {
+			writeError(w, r, g.fault(err, "The daemon could not start the authenticator step."))
+			return
+		}
+		apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, mfaChallenge{MFARequired: true, MFAToken: pending.Token})
 	case err == nil:
 		g.guard.Reset()
 		authlog.Succeeded(r.Context(), slog.Default(), r, authlog.EventLogin, client, username)

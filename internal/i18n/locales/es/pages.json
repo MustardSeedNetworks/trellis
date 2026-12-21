@@ -1,9 +1,35 @@
 {
+  "account": {
+    "cancel": "Cancelar",
+    "currentPassword": "Contraseña actual",
+    "password": {
+      "change": "Cambiar la contraseña",
+      "heading": "Contraseña",
+      "save": "Guardar la contraseña",
+      "saved": "Contraseña cambiada. Se cerraron todas las demás sesiones."
+    },
+    "passwordWrong": "Esa contraseña no es correcta.",
+    "signOut": {
+      "heading": "Sesión"
+    },
+    "title": "Seguridad de la cuenta",
+    "totp": {
+      "code": "Código de la aplicación",
+      "codeWrong": "Ese código no es correcto. Introduce el código que muestra la aplicación ahora.",
+      "enabled": "Aplicación de autenticación añadida.",
+      "heading": "Aplicación de autenticación",
+      "off": "Desactivada: el inicio de sesión solo pide tu contraseña.",
+      "on": "Activada: el inicio de sesión pide un código de tu aplicación de autenticación.",
+      "remove": "Quitar la aplicación de autenticación",
+      "removed": "Aplicación de autenticación quitada.",
+      "secret": "Escribe esta clave en tu aplicación de autenticación:",
+      "setUp": "Configurar una aplicación de autenticación",
+      "verify": "Verificar"
+    }
+  },
   "auth": {
-    "confirmPassword": "Confirma la contraseña",
     "errors": {
-      "empty": "Rellena todos los campos.",
-      "mismatch": "Las dos contraseñas no coinciden."
+      "empty": "Rellena todos los campos."
     },
     "hostCommand": {
       "copied": "Copiado",
@@ -160,34 +186,43 @@
       "badRequest": "El daemon no pudo leer la solicitud de inicio de sesión.",
       "badRequestHint": "Recarga la página y vuelve a intentarlo.",
       "credentials": "El usuario y la contraseña no coinciden.",
-      "credentialsHint": "Comprueba el usuario y la contraseña. Tras varios intentos fallidos, el inicio de sesión se pausa un tiempo. Si perdiste la contraseña, usa «¿Olvidaste tu contraseña?».",
       "fault": "El daemon no pudo completar el inicio de sesión.",
       "faultHint": "Busca en el registro del daemon la línea con el ID de solicitud que se muestra aquí.",
       "rateLimited": "Demasiados intentos de inicio de sesión desde esta dirección.",
-      "rateLimitedHint": "Espera unos minutos y vuelve a intentarlo."
+      "rateLimitedFor_one": "Demasiados intentos. Vuelve a intentarlo en {{count}} segundo.",
+      "rateLimitedFor_other": "Demasiados intentos. Vuelve a intentarlo en {{count}} segundos.",
+      "requestId": "ID de solicitud: {{id}}."
     },
     "forgot": "¿Olvidaste tu contraseña?",
     "password": "Contraseña",
     "sessionExpired": "Tu sesión caducó. Inicia sesión de nuevo.",
     "signOut": "Cerrar sesión",
     "submit": "Iniciar sesión",
-    "submitting": "Iniciando sesión…",
-    "subtitle": "Inicia sesión como operador de este Trellis.",
     "tagline": "Estudio y planificación de Wi-Fi",
     "title": "Iniciar sesión",
+    "totp": {
+      "back": "Atrás",
+      "code": "Código del autenticador",
+      "expired": "No se aceptó ese código o el inicio de sesión tardó demasiado. Inicia sesión de nuevo con tu contraseña y luego introduce el código que muestra la aplicación ahora.",
+      "intro": "Abre la aplicación de autenticación que configuraste para Trellis e introduce el código que muestra ahora.",
+      "invalid": "Ese código no es correcto. Introduce el código que muestra la aplicación ahora; cada código funciona una vez.",
+      "submit": "Verificar",
+      "title": "Introduce el código del autenticador"
+    },
     "trustCertificate": "¿El navegador avisa de que la conexión no es privada? Confía en el certificado de Trellis",
     "username": "Usuario"
   },
   "recovery": {
     "cancel": "Volver a iniciar sesión",
-    "clearsFactors": "Restablecer la contraseña también elimina cualquier autenticador y llaves de acceso, y cierra todas las sesiones.",
     "done": "Contraseña restablecida. Inicia sesión con la nueva contraseña.",
     "expires": "El token funciona hasta las {{time}}.",
-    "stepToken": "En unos segundos Trellis escribe un token de un solo uso. Léelo y escríbelo abajo.",
-    "stepTrigger": "Primero, crea el archivo que pide a Trellis un token de recuperación.",
+    "intro": "En el equipo que ejecuta Trellis, crea el archivo que pide un token de recuperación. En unos segundos Trellis escribe un token de un solo uso; léelo e introdúcelo abajo con una contraseña nueva. Restablecer la contraseña también elimina la aplicación de autenticación y cierra todas las sesiones.",
+    "signIn": "Iniciar sesión",
+    "statusFailed": "No se pudo consultar a Trellis el estado de la recuperación. Se vuelve a intentar.",
     "submit": "Restablecer contraseña",
     "title": "Restablece tu contraseña",
-    "token": "Token de recuperación"
+    "token": "Token de recuperación",
+    "tokenInvalid": "Ese token de recuperación no es válido. Crea de nuevo el archivo de solicitud para obtener otro."
   },
   "reports": {
     "analysis": "Hallazgos",
@@ -261,7 +296,7 @@
       "totpCode": "Código de la aplicación",
       "totpConfirm": "Confirmar",
       "totpDone": "Aplicación de autenticación añadida.",
-      "totpSecret": "O escriba esta clave en la aplicación:"
+      "totpSecret": "Escriba esta clave en su aplicación de autenticación:"
     },
     "statusErrorTitle": "La configuración no puede comenzar",
     "stepOf": "Paso {{step}} de {{total}}",

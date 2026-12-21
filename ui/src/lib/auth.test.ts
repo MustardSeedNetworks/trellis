@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AuthError,
+  changePassword,
   currentCsrfToken,
   DaemonUnreachableError,
   fetchRecoveryStatus,
@@ -8,7 +9,9 @@ import {
   fetchSetupStatus,
   LogoutError,
   login,
+  loginTotp,
   logout,
+  onSessionLost,
   recover,
   resetCsrfToken,
   setup,
@@ -168,12 +171,94 @@ describe('auth', () => {
       .mockResolvedValue(jsonResponse(200, { username: 'surveyor', csrfToken: 'tok-2' }));
     vi.stubGlobal('fetch', send);
 
-    await expect(login('surveyor', 'a-long-passphrase')).resolves.toBe('surveyor');
+    await expect(login('surveyor', 'a-long-passphrase')).resolves.toEqual({ status: 'signed-in' });
     expect(currentCsrfToken()).toBe('tok-2');
 
     const [url, init] = send.mock.calls[0] as [string, RequestInit];
     expect(init.credentials).toBe('same-origin');
     expect(url).not.toContain('a-long-passphrase');
+  });
+
+  // An enrolled authenticator app: the password opens no session yet, only
+  // the challenge the code step redeems.
+  it('returns the authenticator challenge without a session for an enrolled account', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(200, { mfaRequired: true, mfaToken: 'mfa-1' })),
+    );
+    await expect(login('surveyor', 'a-long-passphrase')).resolves.toEqual({
+      status: 'totp-required',
+      challenge: 'mfa-1',
+    });
+    expect(currentCsrfToken()).toBe('');
+  });
+
+  it('completes the sign-in with the code and keeps the session it returns', async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(200, { username: 'surveyor', csrfToken: 'tok-mfa' }));
+    vi.stubGlobal('fetch', send);
+
+    await loginTotp('mfa-1', '123456');
+    expect(currentCsrfToken()).toBe('tok-mfa');
+    const [url, init] = send.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/auth/login/totp');
+    expect(JSON.parse(init.body as string)).toEqual({ mfaToken: 'mfa-1', code: '123456' });
+  });
+
+  // A refused code is the sign-in's answer, not a lapsed session: nothing is
+  // refreshed and nobody is told the session was lost.
+  it('rejects a wrong code without renewing or ending a session', async () => {
+    const send = vi.fn().mockResolvedValue(
+      jsonResponse(401, {
+        code: 'unauthenticated',
+        message: 'That authenticator code is not correct.',
+        field: 'code',
+      }),
+    );
+    vi.stubGlobal('fetch', send);
+    const lost = vi.fn();
+    const stop = onSessionLost(lost);
+
+    const failure = await loginTotp('mfa-1', '000000').catch((error: unknown) => error);
+    stop();
+    expect(failure).toMatchObject({ code: 'unauthenticated', field: 'code' });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(lost).not.toHaveBeenCalled();
+  });
+
+  it('changes the password with the CSRF token and keeps the new session token', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { csrfToken: 'tok-old' })));
+    await loginTotp('mfa-1', '123456');
+    const send = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(200, { username: 'surveyor', csrfToken: 'tok-new' }));
+    vi.stubGlobal('fetch', send);
+
+    await expect(
+      changePassword({ currentPassword: 'old passphrase', newPassword: 'new passphrase' }),
+    ).resolves.toBe('signed-in');
+    const [url, init] = send.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/auth/password');
+    expect(new Headers(init.headers).get('X-CSRF-Token')).toBe('tok-old');
+    expect(JSON.parse(init.body as string)).toEqual({
+      currentPassword: 'old passphrase',
+      newPassword: 'new passphrase',
+    });
+    expect(currentCsrfToken()).toBe('tok-new');
+  });
+
+  // The change stood but no new session could be opened: the daemon cleared
+  // the cookies, and the token goes with them.
+  it('drops the token when the password changed but the session did not survive', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { csrfToken: 'tok-old' })));
+    await loginTotp('mfa-1', '123456');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+
+    await expect(
+      changePassword({ currentPassword: 'old passphrase', newPassword: 'new passphrase' }),
+    ).resolves.toBe('signed-out');
+    expect(currentCsrfToken()).toBe('');
   });
 
   it('claims the daemon with the setup code and keeps the session it returns', async () => {

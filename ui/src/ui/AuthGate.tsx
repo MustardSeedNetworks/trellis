@@ -1,49 +1,70 @@
+import {
+  type AuthGateAdapter,
+  FileRecovery,
+  type GateState,
+  AuthGate as SharedAuthGate,
+  type SignedOutNavigation,
+  type SignedOutView,
+  SignIn,
+  useAuthGate,
+} from '@mustardseednetworks/auth-ui/signin';
 import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import type { ReactNode } from 'react';
 import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
-import {
-  DaemonUnreachableError,
-  fetchSession,
-  logout,
-  onSessionLost,
-  type Session,
-} from '@/lib/auth';
+import { DaemonUnreachableError, fetchSession, logout, onSessionLost } from '@/lib/auth';
+import { AuthFrame } from '@/pages/AuthFrame';
 import { FirstRunSetup } from '@/pages/FirstRunSetup';
-import { LoginPage } from '@/pages/LoginPage';
+import {
+  createRecoveryAdapter,
+  createSignInAdapter,
+  type SignInNotice,
+} from '@/pages/signInAdapter';
 import { DaemonUnreachable } from '@/ui/DaemonUnreachable';
+import { TrustCertificate } from '@/ui/TrustCertificate';
 
 interface AuthState {
   signOut: () => void;
+  /** Asks the daemon again, after the session ended under a signed-in screen. */
+  recheck: () => void;
 }
 
-const AuthContext = createContext<AuthState>({ signOut: () => {} });
+const AuthContext = createContext<AuthState>({
+  signOut: () => {},
+  recheck: () => {},
+});
 
-/** useAuth gives the shell the sign-out action. */
+/** useAuth gives the shell the sign-out action and the gate's re-probe. */
 export function useAuth(): AuthState {
   return use(AuthContext);
 }
 
-/** How long to wait before asking an unreachable daemon again. */
+/** How long to wait before asking an unreachable or failing daemon again. */
 export const PROBE_RETRY_MS = 5_000;
 
-type View =
-  | Session
-  | { state: 'checking' }
-  | { state: 'unreachable' }
-  | { state: 'fault'; error: unknown };
+/** A probe that got no usable answer; the probe keeps asking meanwhile. */
+type ProbeFailure = { kind: 'unreachable' } | { kind: 'fault'; error: unknown };
+
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+  });
+}
 
 /**
- * AuthGate decides whether the operator sees setup, sign-in or the app.
+ * AuthGate decides whether the operator sees setup, sign-in or the app, on the
+ * fleet's shared gate and screens (auth-ui `signin`).
  *
  * Every daemon asks who the operator is (ADR-0012). An unclaimed one shows the
- * fleet's setup wizard, which reads how to print its setup code; a claimed one shows the
- * sign-in form until there is a session. A session the daemon later refuses to
- * renew sends the operator back to the form, saying why.
+ * setup wizard; a claimed one shows sign-in until there is a session. A
+ * session the daemon later refuses to renew sends the operator back to
+ * sign-in, saying why.
  *
- * Signing out or losing the session asks the daemon again by remounting the
- * probe, so each answer starts from a clean view.
+ * The probe does not give up on a daemon that is down or failing: it says
+ * which, with a fault's next step and request ID, and asks again every few
+ * seconds, so the page recovers on its own once the daemon answers.
  */
 export function AuthGate({
   setupCode,
@@ -54,158 +75,216 @@ export function AuthGate({
   children: ReactNode;
 }) {
   const { t } = useTranslation('pages');
-  const [generation, setGeneration] = useState(0);
-  // Set only when the daemon refused to renew a session that had been live. A
-  // deliberate sign-out is not an expiry, and must not read as one.
-  const [expired, setExpired] = useState(false);
+  const { t: tc } = useTranslation('common');
+  const [failure, setFailure] = useState<ProbeFailure | null>(null);
+  // What the probe last found; until it answers, 'checking'.
+  const [phase, setPhase] = useState<GateState | 'checking'>('checking');
+  // Why the operator is at sign-in: a session the daemon refused to renew, or
+  // a password just reset. A deliberate sign-out is neither.
+  const [notice, setNotice] = useState<SignInNotice | undefined>();
 
-  // Set when the daemon did not confirm a sign-out. The session may still be
-  // live, so the app stays and says so rather than looking signed out.
-  const [signOutFailed, setSignOutFailed] = useState(false);
-
-  const signOut = useCallback(() => {
-    setSignOutFailed(false);
-    logout().then(
-      () => {
-        setExpired(false);
-        setGeneration((n) => n + 1);
+  // Stable: a new adapter makes the shared gate probe again.
+  const adapter = useMemo<AuthGateAdapter>(
+    () => ({
+      async probe(signal): Promise<GateState> {
+        setPhase('checking');
+        for (;;) {
+          try {
+            const session = await fetchSession(signal);
+            const state: GateState =
+              session.state === 'unclaimed'
+                ? 'setup'
+                : session.state === 'authenticated'
+                  ? 'signed-in'
+                  : 'signed-out';
+            setFailure(null);
+            setPhase(state);
+            return state;
+          } catch (error) {
+            if (signal.aborted) throw error;
+            // No response is a daemon that is down or starting. A daemon that
+            // answered with a fault is up and failing, and its message and
+            // log line say what to fix.
+            setFailure(
+              error instanceof DaemonUnreachableError
+                ? { kind: 'unreachable' }
+                : { kind: 'fault', error },
+            );
+            await wait(PROBE_RETRY_MS, signal);
+          }
+        }
       },
-      () => setSignOutFailed(true),
-    );
-  }, []);
-  const state = useMemo<AuthState>(() => ({ signOut }), [signOut]);
-
-  useEffect(
-    () =>
-      onSessionLost(() => {
-        setExpired(true);
-        setGeneration((n) => n + 1);
-      }),
-    [],
+      copy: {
+        checking: t('login.checking'),
+        unreachable: tc('connection.unreachableTitle'),
+        retry: tc('actionError.retry'),
+      },
+      testIds: {
+        checking: 'auth-checking',
+        unreachable: 'auth-unreachable',
+        retry: 'auth-retry',
+      },
+    }),
+    [t, tc],
   );
 
+  const recovered = useCallback(() => setNotice('recovered'), []);
+  const signedIn = useCallback(() => setNotice(undefined), []);
+  const expired = useCallback(() => setNotice('expired'), []);
+
   return (
-    <SessionProbe
-      key={generation}
-      expired={expired}
-      setupCode={setupCode}
-      onSignedIn={() => setExpired(false)}
-    >
-      <AuthContext value={state}>
-        {signOutFailed ? (
-          <div
-            className="fixed inset-x-0 top-0 z-50 mx-auto max-w-lg p-3"
-            data-testid="sign-out-failed"
-          >
-            <Alert
-              tone="error"
-              onDismiss={() => setSignOutFailed(false)}
-              dismissLabel={t('signOutFailed.dismiss')}
-            >
-              {t('signOutFailed.message')}
-            </Alert>
-          </div>
-        ) : null}
-        {children}
-      </AuthContext>
-    </SessionProbe>
+    <>
+      {failure ? <ProbeFailureView failure={failure} /> : null}
+      <div className={frameClass(failure !== null, phase)}>
+        <SharedAuthGate
+          adapter={adapter}
+          renderSetup={(recheck) => (
+            <FirstRunSetup code={setupCode} onAlreadySetUp={recheck} onSignedIn={recheck} />
+          )}
+          renderSignedOut={(view, navigation) => (
+            <SignedOut
+              view={view}
+              navigation={navigation}
+              notice={notice}
+              onSignedIn={signedIn}
+              onRecovered={recovered}
+            />
+          )}
+        >
+          <SignedIn onExpired={expired}>{children}</SignedIn>
+        </SharedAuthGate>
+      </div>
+    </>
   );
 }
 
 /**
- * SessionProbe asks the daemon once, on mount, and shows the screen its answer
- * calls for. A daemon that cannot be reached gets neither form, which would
- * invite an operator to type a password at nothing: it says the daemon is
- * unreachable and asks again until it answers.
+ * The gate's own box: nothing around the signed-in app, the page's surface
+ * behind the screens before it, and the checking state centred on it.
  */
-function SessionProbe({
-  expired,
-  setupCode,
+function frameClass(failed: boolean, phase: GateState | 'checking'): string {
+  if (failed) return 'hidden';
+  if (phase === 'signed-in') return 'contents';
+  const surface = 'min-h-screen bg-surface-base text-text-primary';
+  return phase === 'checking' ? `${surface} flex items-center justify-center` : surface;
+}
+
+function ProbeFailureView({ failure }: { failure: ProbeFailure }) {
+  const { t } = useTranslation('pages');
+  if (failure.kind === 'unreachable') {
+    return <DaemonUnreachable fullScreen />;
+  }
+  return (
+    <div
+      className="flex h-screen items-center justify-center bg-surface-base px-4 text-text-primary"
+      data-testid="daemon-fault"
+    >
+      <div className="panel w-full max-w-md p-6">
+        <h1 className="text-lg font-semibold">{t('login.daemonFault')}</h1>
+        <ActionFailure className="mt-4" error={failure.error} />
+      </div>
+    </div>
+  );
+}
+
+/** The sign-in form, or the recovery form behind its "Forgot password" link. */
+function SignedOut({
+  view,
+  navigation,
+  notice,
   onSignedIn,
-  children,
+  onRecovered,
 }: {
-  expired: boolean;
-  setupCode: string | undefined;
+  view: SignedOutView;
+  navigation: SignedOutNavigation;
+  notice: SignInNotice | undefined;
   onSignedIn: () => void;
-  children: ReactNode;
+  onRecovered: () => void;
 }) {
   const { t } = useTranslation('pages');
-  const [view, setView] = useState<View>({ state: 'checking' });
+  const { t: tc } = useTranslation('common');
+  const signIn = useMemo(() => createSignInAdapter(t, tc, notice), [t, tc, notice]);
+  const recovery = useMemo(() => createRecoveryAdapter(t, onRecovered), [t, onRecovered]);
 
-  useEffect(() => {
-    let live = true;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-
-    const probe = () => {
-      fetchSession()
-        .then((session) => {
-          if (live) {
-            setView(session);
-          }
-        })
-        .catch((error: unknown) => {
-          if (!live) {
-            return;
-          }
-          // No response is a daemon that is down or starting. A daemon that
-          // answered with a fault is up and failing, and its message and log
-          // line say what to fix. Either way the probe asks again, so the page
-          // recovers once the daemon answers.
-          setView(
-            error instanceof DaemonUnreachableError
-              ? { state: 'unreachable' }
-              : { state: 'fault', error },
-          );
-          retry = setTimeout(probe, PROBE_RETRY_MS);
-        });
-    };
-    probe();
-
-    return () => {
-      live = false;
-      clearTimeout(retry);
-    };
-  }, []);
-
-  const signedIn = useCallback(
-    (username: string) => {
-      onSignedIn();
-      setView({ state: 'authenticated', username });
-    },
-    [onSignedIn],
-  );
-  // Setup was finished elsewhere, so this browser has no session: sign in.
-  const alreadySetUp = useCallback(() => setView({ state: 'anonymous' }), []);
-
-  switch (view.state) {
-    case 'checking':
-      return (
-        <div
-          className="flex h-screen items-center justify-center bg-surface-base text-sm text-text-secondary"
-          data-testid="auth-checking"
-        >
-          {t('login.checking')}
-        </div>
-      );
-    case 'unreachable':
-      return <DaemonUnreachable fullScreen />;
-    case 'fault':
-      return (
-        <div
-          className="flex h-screen items-center justify-center bg-surface-base px-4 text-text-primary"
-          data-testid="daemon-fault"
-        >
-          <div className="panel w-full max-w-md p-6">
-            <h1 className="text-lg font-semibold">{t('login.daemonFault')}</h1>
-            <ActionFailure className="mt-4" error={view.error} />
-          </div>
-        </div>
-      );
-    case 'unclaimed':
-      return <FirstRunSetup code={setupCode} onAlreadySetUp={alreadySetUp} onSignedIn={signedIn} />;
-    case 'anonymous':
-      return <LoginPage sessionExpired={expired} onAuthenticated={signedIn} />;
-    case 'authenticated':
-      return children;
+  // Trellis has no passkeys, so passkey recovery is never offered.
+  if (view === 'file-recovery') {
+    return (
+      <AuthFrame className="max-w-lg">
+        <FileRecovery adapter={recovery} onSignIn={() => navigation.show('sign-in')} />
+      </AuthFrame>
+    );
   }
+  const noticeText =
+    notice === 'recovered'
+      ? t('recovery.done')
+      : notice === 'expired'
+        ? t('login.sessionExpired')
+        : undefined;
+  return (
+    <AuthFrame>
+      <SignIn
+        adapter={signIn}
+        notice={noticeText}
+        onSignedIn={() => {
+          onSignedIn();
+          navigation.recheck();
+        }}
+        onForgotPassword={() => navigation.show('file-recovery')}
+        extras={
+          <details className="text-xs text-text-muted" data-testid="sign-in-trust-certificate">
+            <summary className="cursor-pointer">{t('login.trustCertificate')}</summary>
+            <div className="mt-2">
+              <TrustCertificate />
+            </div>
+          </details>
+        }
+      />
+    </AuthFrame>
+  );
+}
+
+/**
+ * The signed-in app, with sign-out and session loss wired to the gate. A
+ * sign-out the daemon did not confirm keeps the app up and says so: the
+ * session may still be live, and the shell must not look signed out over it.
+ */
+function SignedIn({ onExpired, children }: { onExpired: () => void; children: ReactNode }) {
+  const { t } = useTranslation('pages');
+  const { recheck } = useAuthGate();
+  const [signOutFailed, setSignOutFailed] = useState(false);
+
+  const signOut = useCallback(() => {
+    setSignOutFailed(false);
+    logout().then(recheck, () => setSignOutFailed(true));
+  }, [recheck]);
+  const state = useMemo<AuthState>(() => ({ signOut, recheck }), [signOut, recheck]);
+
+  useEffect(
+    () =>
+      onSessionLost(() => {
+        onExpired();
+        recheck();
+      }),
+    [onExpired, recheck],
+  );
+
+  return (
+    <AuthContext value={state}>
+      {signOutFailed ? (
+        <div
+          className="fixed inset-x-0 top-0 z-50 mx-auto max-w-lg p-3"
+          data-testid="sign-out-failed"
+        >
+          <Alert
+            tone="error"
+            onDismiss={() => setSignOutFailed(false)}
+            dismissLabel={t('signOutFailed.dismiss')}
+          >
+            {t('signOutFailed.message')}
+          </Alert>
+        </div>
+      ) : null}
+      {children}
+    </AuthContext>
+  );
 }

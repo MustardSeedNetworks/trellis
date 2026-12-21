@@ -7,6 +7,7 @@ import {
 } from '@mustardseednetworks/auth-ui/firstrun';
 import { expect, test } from '@playwright/test';
 import { FIRST_RUN_PORTS } from './daemons';
+import { nextCode } from './totp';
 
 /**
  * First run and recovery, end to end, against a daemon nobody has claimed.
@@ -26,9 +27,10 @@ import { FIRST_RUN_PORTS } from './daemons';
 const USERNAME = 'first-operator';
 // Passphrases that clear the fleet policy; the daemon is throwaway.
 const PASSWORD = `${crypto.randomUUID()}-Aa1`;
+const CHANGED = `${crypto.randomUUID()}-Cc3`;
 const RECOVERED = `${crypto.randomUUID()}-Bb2`;
 
-test('claims a fresh daemon with the setup code, signs out, signs in, and recovers a lost password', async ({
+test('claims a fresh daemon with the setup code, enrols an authenticator app, signs in with a code, and recovers a lost password', async ({
   page,
 }, testInfo) => {
   const port = FIRST_RUN_PORTS[testInfo.project.name as keyof typeof FIRST_RUN_PORTS];
@@ -67,8 +69,20 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   await page.getByTestId('setup-code').fill(code);
   await page.getByTestId('setup-account-continue').click();
   await page.getByTestId('setup-submit').click();
-  // The claim signed the browser in; the wizard ends on this host's readiness,
-  // read from the daemon's report.
+
+  // The claim signed the browser in. The authenticator app is set up with the
+  // password typed for the claim (it buys the step-up), so nothing is asked
+  // again: the key the daemon generated is shown, and the app's first code
+  // saves it.
+  await page.getByTestId('setup-totp-start').click();
+  const secret = (await page.getByTestId('setup-totp-secret').textContent())?.trim() ?? '';
+  expect(secret).toMatch(/^[A-Z2-7]+$/);
+  const enrolled = await nextCode(secret);
+  await page.getByTestId('setup-totp-code').fill(enrolled.code);
+  await page.getByTestId('setup-totp-confirm').click();
+  await page.getByTestId('setup-secure-continue').click();
+
+  // The wizard ends on this host's readiness, read from the daemon's report.
   const capture = page.locator('[data-testid="setup-readiness-item"][data-item-id="capture"]');
   await expect(capture).toBeVisible();
   await expect(
@@ -95,9 +109,41 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('login-error')).toBeVisible();
 
+  // The right password is not enough with an authenticator app: the code
+  // step follows. A wrong code spends the challenge (one password buys one
+  // guess), so the form goes back to the password; the app's code then
+  // completes the sign-in.
   await page.getByTestId('login-password').fill(PASSWORD);
   await page.getByTestId('login-submit').click();
+  await expect(page.getByTestId('login-totp-code')).toBeVisible();
+  await expect(page.getByTestId('page-header-title')).toHaveCount(0);
+  const signInCode = (await nextCode(secret, enrolled.step)).code;
+  await page.getByTestId('login-totp-code').fill(signInCode === '000000' ? '111111' : '000000');
+  await page.getByTestId('login-totp-submit').click();
+  await expect(page.getByTestId('login-error')).toBeVisible();
+  await page.getByTestId('login-password').fill(PASSWORD);
+  await page.getByTestId('login-submit').click();
+  await page.getByTestId('login-totp-code').fill(signInCode);
+  await page.getByTestId('login-totp-submit').click();
   await expect(page.getByTestId('page-header-title')).toBeVisible();
+
+  // Settings > Account shows the authenticator app as on, and changes the
+  // password. The change replaces this session, and the next RPC carries the
+  // new session's CSRF token: the daemon's settings still load.
+  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  const settings = page.getByTestId('settings-drawer');
+  await settings.getByRole('tab', { name: /account/i }).click();
+  await expect(settings.getByTestId('account-totp-remove')).toBeVisible();
+  await settings.getByTestId('account-password-change').click();
+  await settings.getByTestId('account-current-password').fill(PASSWORD);
+  await settings.getByTestId('account-new-password').fill(CHANGED);
+  await settings.getByTestId('account-confirm').click();
+  // Checking the current password and hashing the new one are two Argon2
+  // derivations of 64 MiB each, behind the same caps as sign-in.
+  await expect(settings.getByTestId('account-success')).toBeVisible({ timeout: 30_000 });
+  await settings.getByRole('tab', { name: /daemon/i }).click();
+  await expect(settings.getByTestId('settings-daemon')).toContainText(`127.0.0.1:${port}`);
+  await page.keyboard.press('Escape');
 
   // Recovery: ask for a token by creating the trigger file on the host, read
   // the token the daemon writes, and set a new password.
@@ -105,7 +151,7 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   await page.getByTestId('login-forgot').click();
   const trigger = (await recoveryStatus(page)).triggerStep;
   if (!trigger) throw new Error('the recovery status has no trigger step');
-  await expect(page.getByTestId('recovery-trigger-command')).toHaveText(trigger.command);
+  await expect(page.getByTestId('recovery-trigger-command')).toContainText(trigger.command);
   writeFileSync(trigger.file, '');
   // The open form keeps asking, which is what makes the daemon notice the
   // trigger; the token's step and expiry then appear on it.
@@ -115,19 +161,21 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   if (!active.active || !active.tokenStep) {
     throw new Error(`no recovery token after the trigger: ${JSON.stringify(active)}`);
   }
-  await expect(page.getByTestId('recovery-token-command')).toHaveText(active.tokenStep.command);
+  await expect(page.getByTestId('recovery-token-command')).toContainText(active.tokenStep.command);
   const tokenPath = active.tokenStep.file;
   await page.getByTestId('recovery-token').fill(readFileSync(tokenPath, 'utf8').trim());
   await page.getByTestId('recovery-password').fill(RECOVERED);
-  await page.getByTestId('recovery-confirm').fill(RECOVERED);
   await page.getByTestId('recovery-submit').click();
+  await expect(page.getByTestId('recovery-done')).toBeVisible();
+  await page.getByTestId('recovery-sign-in').click();
   await expect(page.getByTestId('login-recovered')).toBeVisible();
 
   await page.getByTestId('login-username').fill(USERNAME);
-  await page.getByTestId('login-password').fill(PASSWORD);
+  await page.getByTestId('login-password').fill(CHANGED);
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('login-error')).toBeVisible();
 
+  // Recovery cleared the authenticator app: the new password alone signs in.
   await page.getByTestId('login-password').fill(RECOVERED);
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('page-header-title')).toBeVisible();
@@ -136,7 +184,6 @@ test('claims a fresh daemon with the setup code, signs out, signs in, and recove
   // out. A wrong password is refused at the step-up and keeps the session; the
   // right one restarts trellisd in place and the page lands on sign-in.
   await page.getByTestId('sidebar').getByTestId('rail-settings').click();
-  const settings = page.getByTestId('settings-drawer');
   await settings.getByRole('tab', { name: /daemon/i }).click();
   await settings.getByTestId('restart-trellis-open').click();
   const dialog = page.getByTestId('restart-trellis-dialog');

@@ -135,6 +135,7 @@
   "settings": {
     "about": "Acerca de",
     "aboutHint": "Lo que este daemon informa de sí mismo. Solo lectura.",
+    "account": "Cuenta",
     "appearance": "Apariencia",
     "built": "Compilado",
     "captureMode": "Modo de captura",

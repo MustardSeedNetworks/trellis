@@ -107,12 +107,36 @@ describe('AuthGate', () => {
       ],
     };
 
-    /** An unclaimed daemon whose setup status is status and whose claim answers complete. */
+    /**
+     * An unclaimed daemon whose setup status is status and whose claim answers
+     * complete. Once the claim succeeds, or the status says another browser
+     * finished setup, the session probe reports a claimed daemon, as trellisd
+     * does: signed in after this browser's claim, signed out after another's.
+     */
     function unclaimed(status: () => Response, complete?: () => Response) {
+      let claimed: 'no' | 'here' | 'elsewhere' = 'no';
       const send = vi.fn().mockImplementation(async (url: string) => {
-        if (url === '/api/v1/setup/status') return status();
-        if (url === '/api/v1/setup/complete' && complete) return complete();
+        if (url === '/api/v1/setup/status') {
+          const response = status();
+          const body: unknown = await response.clone().json();
+          if (
+            typeof body === 'object' &&
+            body !== null &&
+            'needsSetup' in body &&
+            !body.needsSetup
+          ) {
+            claimed = 'elsewhere';
+          }
+          return response;
+        }
+        if (url === '/api/v1/setup/complete' && complete) {
+          const response = complete();
+          if (response.ok) claimed = 'here';
+          return response;
+        }
         if (url === '/api/v1/readiness') return session(READINESS);
+        if (claimed === 'here') return session(SIGNED_IN);
+        if (claimed === 'elsewhere') return session(ANONYMOUS);
         return session({ claimed: false, authenticated: false });
       });
       vi.stubGlobal('fetch', send);
@@ -159,6 +183,8 @@ describe('AuthGate', () => {
       expect(await screen.findByTestId('setup-updates-on')).toBeChecked();
       await userEvent.click(screen.getByTestId('setup-updates-off'));
       await userEvent.click(screen.getByTestId('setup-submit'));
+      // The authenticator app is offered after the claim, and can wait.
+      await userEvent.click(await screen.findByTestId('setup-secure-skip'));
 
       // The wizard ends on the host's readiness report, after the claim.
       const items = await screen.findAllByTestId('setup-readiness-item');
@@ -174,7 +200,8 @@ describe('AuthGate', () => {
         password: 'a long enough passphrase',
         updates: 'off',
       });
-      expect(currentCsrfToken()).toBe('tok-setup');
+      // The probe after the wizard hands the session's token back.
+      expect(currentCsrfToken()).toBe('tok-1');
     });
 
     // The first-run link carried the code: there is no field to fill, and the
@@ -193,6 +220,7 @@ describe('AuthGate', () => {
       expect(screen.queryByTestId('setup-code')).not.toBeInTheDocument();
       await userEvent.click(screen.getByTestId('setup-account-continue'));
       await userEvent.click(await screen.findByTestId('setup-submit'));
+      await userEvent.click(await screen.findByTestId('setup-secure-skip'));
       await userEvent.click(await screen.findByTestId('setup-readiness-continue'));
 
       expect(await screen.findByTestId('shell')).toBeInTheDocument();
@@ -314,6 +342,107 @@ describe('AuthGate', () => {
     await act(() => vi.advanceTimersByTimeAsync(PROBE_RETRY_MS));
     expect(screen.queryByTestId('daemon-unreachable')).not.toBeInTheDocument();
     expect(screen.getByTestId('login-form')).toBeInTheDocument();
+  });
+
+  // An enrolled authenticator app: the password earns the code step, and the
+  // code opens the session.
+  it('signs in through the authenticator code step', async () => {
+    let signedIn = false;
+    const send = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url === '/api/v1/auth/login') return session({ mfaRequired: true, mfaToken: 'mfa-1' });
+      if (url === '/api/v1/auth/login/totp') {
+        signedIn = true;
+        return session({ username: 'surveyor', csrfToken: 'tok-mfa' });
+      }
+      return session(signedIn ? SIGNED_IN : ANONYMOUS);
+    });
+    vi.stubGlobal('fetch', send);
+    render(
+      <AuthGate>
+        <div data-testid="shell" />
+      </AuthGate>,
+    );
+    await userEvent.type(await screen.findByTestId('login-username'), 'surveyor');
+    await userEvent.type(screen.getByTestId('login-password'), 'a long enough passphrase');
+    await userEvent.click(screen.getByTestId('login-submit'));
+    expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
+    await userEvent.type(await screen.findByTestId('login-totp-code'), '123456');
+    await userEvent.click(screen.getByTestId('login-totp-submit'));
+
+    expect(await screen.findByTestId('shell')).toBeInTheDocument();
+    const totp = send.mock.calls.find(([url]) => url === '/api/v1/auth/login/totp');
+    expect(JSON.parse(totp?.[1]?.body as string)).toEqual({ mfaToken: 'mfa-1', code: '123456' });
+  });
+
+  // The daemon spends the challenge on a wrong code, so the form goes back to
+  // the password and says so, and the session is never reported lost.
+  it('returns to the password after a refused code', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/v1/auth/login') return session({ mfaRequired: true, mfaToken: 'mfa-1' });
+        if (url === '/api/v1/auth/login/totp') {
+          return new Response(
+            JSON.stringify({ code: 'unauthenticated', message: 'Wrong code.', field: 'code' }),
+            { status: 401, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return session(ANONYMOUS);
+      }),
+    );
+    render(
+      <AuthGate>
+        <div data-testid="shell" />
+      </AuthGate>,
+    );
+    await userEvent.type(await screen.findByTestId('login-username'), 'surveyor');
+    await userEvent.type(screen.getByTestId('login-password'), 'a long enough passphrase');
+    await userEvent.click(screen.getByTestId('login-submit'));
+    await userEvent.type(await screen.findByTestId('login-totp-code'), '000000');
+    await userEvent.click(screen.getByTestId('login-totp-submit'));
+
+    expect(await screen.findByTestId('login-password')).toBeInTheDocument();
+    expect(screen.getByTestId('login-error')).toHaveTextContent('That code was not accepted');
+    expect(screen.queryByTestId('login-session-expired')).not.toBeInTheDocument();
+  });
+
+  // Recovery: the form behind "Forgot your password?" resets the password,
+  // and sign-in then says it was reset.
+  it('recovers a lost password and says so at sign-in', async () => {
+    const send = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url === '/api/v1/recovery/status') {
+        return session({
+          active: true,
+          tokenStep: {
+            file: '/data/recovery/recovery-token',
+            command: 'cat token',
+            shell: 'posix',
+          },
+          expiresAt: '2026-12-21T12:15:00Z',
+        });
+      }
+      if (url === '/api/v1/recovery/complete') return new Response(null, { status: 204 });
+      return session(ANONYMOUS);
+    });
+    vi.stubGlobal('fetch', send);
+    render(
+      <AuthGate>
+        <div data-testid="shell" />
+      </AuthGate>,
+    );
+    await userEvent.click(await screen.findByTestId('login-forgot'));
+    expect(await screen.findByTestId('recovery-token-command')).toHaveTextContent('cat token');
+    await userEvent.type(screen.getByTestId('recovery-token'), 'TOKEN');
+    await userEvent.type(screen.getByTestId('recovery-password'), 'a new long passphrase');
+    await userEvent.click(screen.getByTestId('recovery-submit'));
+    await userEvent.click(await screen.findByTestId('recovery-sign-in'));
+
+    expect(await screen.findByTestId('login-recovered')).toHaveTextContent('Password reset.');
+    const complete = send.mock.calls.find(([url]) => url === '/api/v1/recovery/complete');
+    expect(JSON.parse(complete?.[1]?.body as string)).toEqual({
+      token: 'TOKEN',
+      password: 'a new long passphrase',
+    });
   });
 
   // A refresh the daemon refuses (revoked, or past its week) means the session
