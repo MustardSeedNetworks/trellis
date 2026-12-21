@@ -104,6 +104,8 @@ func runRestartable(ctx context.Context) error {
 // passes context.Background and stops on a signal.
 func run(parent context.Context) error {
 	runStart := time.Now()
+	hangups, stopHangups := notifyHangup()
+	defer stopHangups()
 	dataDir, err := resolveDataDir()
 	if err != nil {
 		return err
@@ -246,18 +248,14 @@ func run(parent context.Context) error {
 		StartedAt:  startedAt,
 		Restart:    func() { requestRestart(reexec.ErrRestart) },
 	}, adapters)
-	certPath := servedCertPath(dataDir)
-	tlsFingerprint, err := servedFingerprint(certPath)
-	if err != nil {
-		return err
-	}
+	reloadOnHangup(ctx, hangups, ln)
 	siblings, err := fleet.NewDirectory(fleet.Trellis)
 	if err != nil {
 		return err
 	}
 	mux := newMux(muxDeps{
 		survey: surveyHandler, daemon: daemonHandler, gate: gate, ui: uiHandler,
-		tlsFingerprint: tlsFingerprint, certPath: certPath, startedAt: startedAt,
+		tlsFingerprint: ln.Fingerprint, certPath: servedCertPath(dataDir), startedAt: startedAt,
 		siblings: siblings, readiness: surveyHandler.ReadinessHandler(),
 	})
 

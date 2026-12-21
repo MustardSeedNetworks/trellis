@@ -118,10 +118,7 @@ func TestServedFingerprintMatchesInstallCA(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = ln.Close() })
 
-	served, err := servedFingerprint(servedCertPath(dataDir))
-	if err != nil {
-		t.Fatalf("servedFingerprint: %v", err)
-	}
+	served := ln.Fingerprint()
 	opts, err := caOptions("")
 	if err != nil {
 		t.Fatal(err)

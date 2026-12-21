@@ -101,12 +101,13 @@ func gatedMuxAndGate(t *testing.T) (*http.ServeMux, *auth.Gate) {
 	}
 
 	return newMux(muxDeps{
-		survey:    surveyv1connect.UnimplementedSurveyServiceHandler{},
-		daemon:    daemonv1connect.UnimplementedDaemonServiceHandler{},
-		gate:      gate,
-		ui:        http.NotFoundHandler(),
-		readiness: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }),
-		siblings:  siblings,
+		survey:         surveyv1connect.UnimplementedSurveyServiceHandler{},
+		daemon:         daemonv1connect.UnimplementedDaemonServiceHandler{},
+		tlsFingerprint: func() string { return "" },
+		gate:           gate,
+		ui:             http.NotFoundHandler(),
+		readiness:      http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }),
+		siblings:       siblings,
 	}), gate
 }
 

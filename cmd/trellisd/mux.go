@@ -27,8 +27,9 @@ type muxDeps struct {
 	daemon daemonv1connect.DaemonServiceHandler
 	gate   *auth.Gate
 	ui     http.Handler
-	// tlsFingerprint is the served certificate's, for /__version.
-	tlsFingerprint string
+	// tlsFingerprint is the served certificate's, for /__version. A func, not
+	// a string: a renewed certificate is served without a restart.
+	tlsFingerprint func() string
 	// startedAt is when this run started, for /__version: the UI waits for it
 	// to change to know a restart has finished.
 	startedAt string
@@ -66,7 +67,7 @@ func newMux(deps muxDeps) *http.ServeMux {
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.Handle(buildinfo.Path, buildinfo.Handler(version.Build, func() map[string]string {
-		return map[string]string{"tlsFingerprint": deps.tlsFingerprint, buildinfo.StartedAtKey: deps.startedAt}
+		return map[string]string{"tlsFingerprint": deps.tlsFingerprint(), buildinfo.StartedAtKey: deps.startedAt}
 	}))
 	mux.Handle("GET "+fleet.SiblingsPath, deps.gate.RequireSession(deps.siblings.Handler()))
 	mux.Handle("GET "+api.ReadinessPath, deps.gate.RequireSession(deps.readiness))
