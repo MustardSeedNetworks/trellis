@@ -1,17 +1,22 @@
 # End-to-end check of the Windows installer and service, run by the
 # windows-service job in ci.yml on an elevated windows-latest runner.
 #
-#   scripts/test-windows-install.ps1 -ZipDir <dir laid out like the release zip>
+#   scripts/test-windows-install.ps1 -ZipDir <dir laid out like the release zip> [-Shell pwsh]
 #
 # Fails on the first broken assertion or non-zero exit.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$ZipDir
+    [Parameter(Mandatory)][string]$ZipDir,
+    # The shell install.ps1 runs under: Windows PowerShell 5.1, the one every
+    # operator has, or PowerShell 7, whose .NET lacks some 5.1 APIs.
+    [ValidateSet("powershell.exe", "pwsh")][string]$Shell = "powershell.exe"
 )
 
 $ErrorActionPreference = "Stop"
 
 $Installer = Join-Path $ZipDir "install.ps1"
+# Resolved up front, so a runner without the chosen shell fails before any step.
+$ShellPath = (Get-Command $Shell).Source
 $InstallDir = Join-Path $env:ProgramFiles "Trellis"
 $Daemon = Join-Path $InstallDir "trellisd.exe"
 $DataRoot = Join-Path $env:ProgramData "Trellis"
@@ -24,9 +29,8 @@ function Assert-That([bool]$Condition, [string]$Message) {
     Write-Host "ok: $Message"
 }
 
-# install.ps1 runs under Windows PowerShell 5.1, the shell an operator has.
 function Invoke-Installer([string[]]$Arguments) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Installer @Arguments | Out-Host
+    & $ShellPath -NoProfile -ExecutionPolicy Bypass -File $Installer @Arguments | Out-Host
     return $LASTEXITCODE
 }
 
@@ -58,6 +62,17 @@ function Assert-TwoAce([string]$Path) {
     Assert-That ($Identities.Count -eq 2) "$Path has exactly two ACEs (got $($Identities -join ', '))"
     $Extra = @($Identities | Where-Object { $Allowed -notcontains $_ })
     Assert-That ($Extra.Count -eq 0) "$Path grants only SYSTEM and Administrators (extra: $($Extra -join ', '))"
+}
+
+# An earlier run (CI runs this script under 5.1, then pwsh) leaves the data root
+# behind with files only SYSTEM can open, which icacls /setowner cannot touch.
+# takeown uses the take-ownership privilege, so take it over and start clean.
+# The grant carries no (OI)(CI): those flags only inherit, so on a file they add
+# no usable ACE and a key whose DACL keeps Administrators out would stay locked.
+if (Test-Path $DataRoot) {
+    & takeown.exe /F $DataRoot /R /A /D Y | Out-Null
+    & icacls.exe $DataRoot /grant "*S-1-5-32-544:F" /T /C | Out-Null
+    Remove-Item -LiteralPath $DataRoot -Recurse -Force
 }
 
 # --- 1. A user-owned data directory is refused, not repaired --------------------------

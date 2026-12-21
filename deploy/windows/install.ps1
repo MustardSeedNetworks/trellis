@@ -179,6 +179,19 @@ function Get-TrustedDescriptor {
     return $Security
 }
 
+# Creates the directory with its descriptor in one call, so it never exists
+# with the parent's inherited ACL (ProgramData lets Users create folders
+# beneath it). .NET Framework (Windows PowerShell 5.1) has the
+# CreateDirectory overload; .NET (PowerShell 7) moved it to
+# FileSystemAclExtensions. Both create missing parents.
+function Initialize-ProtectedDirectory([string]$Path, [Security.AccessControl.DirectorySecurity]$Security) {
+    if ($PSVersionTable.PSEdition -eq "Core") {
+        [IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]::new($Path), $Security)
+    } else {
+        [void][IO.Directory]::CreateDirectory($Path, $Security)
+    }
+}
+
 function Assert-TrustedDescriptor([string]$Path) {
     # Windows adds Synchronize to a Modify grant when it stores it.
     $Synchronize = [Security.AccessControl.FileSystemRights]::Synchronize
@@ -215,7 +228,7 @@ function Protect-Directory([string]$Path) {
         }
         Set-Acl -LiteralPath $Path -AclObject (Get-TrustedDescriptor)
     } else {
-        [void][IO.Directory]::CreateDirectory($Path, (Get-TrustedDescriptor))
+        Initialize-ProtectedDirectory $Path (Get-TrustedDescriptor)
     }
     Assert-TrustedDescriptor $Path
 }
@@ -249,7 +262,7 @@ foreach ($Grant in @(
 if (Test-Path -LiteralPath $RunDir) {
     Set-Acl -LiteralPath $RunDir -AclObject $RunSecurity
 } else {
-    [void][IO.Directory]::CreateDirectory($RunDir, $RunSecurity)
+    Initialize-ProtectedDirectory $RunDir $RunSecurity
 }
 
 Write-Host "  Starting Windows service..."
