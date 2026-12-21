@@ -172,12 +172,7 @@ func (g *Gate) handleTOTPBegin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	g.totpMu.Lock()
-	enrolment, err := g.totp.BeginEnrolment()
-	if err == nil {
-		g.totpSession = claims.SessionID
-	}
-	g.totpMu.Unlock()
+	enrolment, err := g.totp.BeginEnrolment(claims.SessionID)
 	switch {
 	case err == nil:
 		apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, totpEnrolment{Secret: enrolment.Secret, URI: enrolment.URI})
@@ -203,16 +198,7 @@ func (g *Gate) handleTOTPConfirm(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	g.totpMu.Lock()
-	err := totp.ErrNoEnrolment
-	if g.totpSession != "" && g.totpSession == claims.SessionID {
-		err = g.totp.ConfirmEnrolment(body.Code)
-	}
-	if err == nil || errors.Is(err, totp.ErrNoEnrolment) {
-		g.totpSession = ""
-	}
-	g.totpMu.Unlock()
-	switch {
+	switch err := g.totp.ConfirmEnrolment(claims.SessionID, body.Code); {
 	case err == nil:
 		g.limiter.Reset(client)
 		slog.Info("authenticator app enrolled", "username", claims.Username)

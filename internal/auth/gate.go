@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -85,10 +84,6 @@ type Gate struct {
 	recovery *recovery.Manager
 	stepups  *stepup.Store
 	totp     *totp.Authenticator
-	// totpMu guards totpSession, the session whose step-up-gated begin staged
-	// the authenticator secret; only that session may confirm it.
-	totpMu      sync.Mutex
-	totpSession string
 	// now is the clock the authenticator checks codes against; a test sets it.
 	now func() time.Time
 	// hash is password.Hash; a test swaps it to count and time what reaches

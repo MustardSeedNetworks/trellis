@@ -307,6 +307,10 @@ func TestTOTPEnrolmentIsBound(t *testing.T) {
 		if f.enabled(t) {
 			t.Fatal("another session's confirm saved the factor")
 		}
+		// The refusal leaves the enrolment with the session that began it.
+		if res := f.confirm(t, f.session, f.code(t, e.Secret)); res.Code != http.StatusNoContent {
+			t.Fatalf("confirm from the beginning session = %d, want 204", res.Code)
+		}
 	})
 
 	t.Run("wrong code keeps the enrolment", func(t *testing.T) {
