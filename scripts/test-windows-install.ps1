@@ -64,6 +64,15 @@ function Assert-TwoAce([string]$Path) {
     Assert-That ($Extra.Count -eq 0) "$Path grants only SYSTEM and Administrators (extra: $($Extra -join ', '))"
 }
 
+# An earlier run (CI runs this script under 5.1, then pwsh) leaves the data root
+# behind with files only SYSTEM can open, which icacls /setowner cannot touch.
+# takeown uses the take-ownership privilege, so take it over and start clean.
+if (Test-Path $DataRoot) {
+    & takeown.exe /F $DataRoot /R /A /D Y | Out-Null
+    & icacls.exe $DataRoot /grant "*S-1-5-32-544:(OI)(CI)(F)" /T /C | Out-Null
+    Remove-Item -LiteralPath $DataRoot -Recurse -Force
+}
+
 # --- 1. A user-owned data directory is refused, not repaired --------------------------
 # The runner's admin token owns what it creates as Administrators, so make the
 # directory look the way a standard user's would: owned by a user, writable by
