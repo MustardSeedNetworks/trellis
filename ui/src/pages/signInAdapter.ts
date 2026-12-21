@@ -108,7 +108,20 @@ export function createSignInAdapter(
   };
   return {
     password: ({ username, password }, signal) => reword(login(username, password, signal)),
-    totp: ({ challenge, code }, signal) => reword(loginTotp(challenge, code, signal)),
+    async totp({ challenge, code }, signal) {
+      try {
+        await loginTotp(challenge, code, signal);
+      } catch (error) {
+        // The daemon spends the challenge on any code, right or wrong: one
+        // password buys one guess. A refused code is therefore answered as a
+        // spent challenge (no field), which takes the form back to the
+        // password rather than inviting a retry that cannot succeed.
+        const { field: _field, ...refused } = toApiError(error);
+        throw refused.code === 'unauthenticated'
+          ? new AuthError(refused)
+          : signInFailure(t, tc, error);
+      }
+    },
     copy: {
       title: t('login.title'),
       username: t('login.username'),

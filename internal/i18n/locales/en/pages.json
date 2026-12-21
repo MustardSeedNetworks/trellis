@@ -203,7 +203,7 @@
     "totp": {
       "back": "Back",
       "code": "Authenticator code",
-      "expired": "This sign-in took too long. Sign in again with your password.",
+      "expired": "That code was not accepted, or the sign-in took too long. Sign in again with your password, then enter the code the app shows now.",
       "intro": "Open the authenticator app you set up for Trellis and enter the code it shows now.",
       "invalid": "That code is not correct. Enter the code the app shows now; each code works once.",
       "submit": "Verify",

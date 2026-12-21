@@ -70,3 +70,47 @@ describe('createSignInAdapter', () => {
     expect(createSignInAdapter(t, tc, undefined).passkey).toBeUndefined();
   });
 });
+
+describe('createSignInAdapter totp', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const signal = new AbortController().signal;
+
+  // The challenge is spent by a wrong code, so the form must go back to the
+  // password: the refusal reaches it without the code field.
+  it('answers a refused code as a spent challenge', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(401, {
+          code: 'unauthenticated',
+          message: 'That authenticator code is not correct.',
+          field: 'code',
+        }),
+      ),
+    );
+    const failure = await createSignInAdapter(t, tc, undefined)
+      .totp({ challenge: 'mfa-1', code: '000000' }, signal)
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(AuthError);
+    expect(failure).toMatchObject({ code: 'unauthenticated' });
+    expect((failure as AuthError).field).toBeUndefined();
+  });
+
+  it('keeps the wait of a locked code step', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ code: 'rate_limited', message: 'Too many.' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '900' },
+        }),
+      ),
+    );
+    await expect(
+      createSignInAdapter(t, tc, undefined).totp({ challenge: 'mfa-1', code: '1' }, signal),
+    ).rejects.toMatchObject({ code: 'rate_limited', retryAfter: 900 });
+  });
+});

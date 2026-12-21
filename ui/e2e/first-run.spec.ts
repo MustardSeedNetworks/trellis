@@ -27,6 +27,7 @@ import { nextCode } from './totp';
 const USERNAME = 'first-operator';
 // Passphrases that clear the fleet policy; the daemon is throwaway.
 const PASSWORD = `${crypto.randomUUID()}-Aa1`;
+const CHANGED = `${crypto.randomUUID()}-Cc3`;
 const RECOVERED = `${crypto.randomUUID()}-Bb2`;
 
 test('claims a fresh daemon with the setup code, enrols an authenticator app, signs in with a code, and recovers a lost password', async ({
@@ -109,21 +110,37 @@ test('claims a fresh daemon with the setup code, enrols an authenticator app, si
   await expect(page.getByTestId('login-error')).toBeVisible();
 
   // The right password is not enough with an authenticator app: the code
-  // step follows, and the app's next code completes the sign-in.
+  // step follows. A wrong code spends the challenge (one password buys one
+  // guess), so the form goes back to the password; the app's code then
+  // completes the sign-in.
   await page.getByTestId('login-password').fill(PASSWORD);
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('login-totp-code')).toBeVisible();
   await expect(page.getByTestId('page-header-title')).toHaveCount(0);
-  await page.getByTestId('login-totp-code').fill((await nextCode(secret, enrolled.step)).code);
+  const signInCode = (await nextCode(secret, enrolled.step)).code;
+  await page.getByTestId('login-totp-code').fill(signInCode === '000000' ? '111111' : '000000');
+  await page.getByTestId('login-totp-submit').click();
+  await expect(page.getByTestId('login-error')).toBeVisible();
+  await page.getByTestId('login-password').fill(PASSWORD);
+  await page.getByTestId('login-submit').click();
+  await page.getByTestId('login-totp-code').fill(signInCode);
   await page.getByTestId('login-totp-submit').click();
   await expect(page.getByTestId('page-header-title')).toBeVisible();
 
-  // Settings shows the authenticator app as on.
+  // Settings > Account shows the authenticator app as on, and changes the
+  // password. The change replaces this session, and the next RPC carries the
+  // new session's CSRF token: the daemon's settings still load.
   await page.getByTestId('sidebar').getByTestId('rail-settings').click();
-  const account = page.getByTestId('settings-drawer');
-  await account.getByRole('tab', { name: /account/i }).click();
-  await expect(account.getByTestId('account-totp-status')).toBeVisible();
-  await expect(account.getByTestId('account-totp-remove')).toBeVisible();
+  const settings = page.getByTestId('settings-drawer');
+  await settings.getByRole('tab', { name: /account/i }).click();
+  await expect(settings.getByTestId('account-totp-remove')).toBeVisible();
+  await settings.getByTestId('account-password-change').click();
+  await settings.getByTestId('account-current-password').fill(PASSWORD);
+  await settings.getByTestId('account-new-password').fill(CHANGED);
+  await settings.getByTestId('account-confirm').click();
+  await expect(settings.getByTestId('account-success')).toBeVisible();
+  await settings.getByRole('tab', { name: /daemon/i }).click();
+  await expect(settings.getByTestId('settings-daemon')).toContainText(`127.0.0.1:${port}`);
   await page.keyboard.press('Escape');
 
   // Recovery: ask for a token by creating the trigger file on the host, read
@@ -152,7 +169,7 @@ test('claims a fresh daemon with the setup code, enrols an authenticator app, si
   await expect(page.getByTestId('login-recovered')).toBeVisible();
 
   await page.getByTestId('login-username').fill(USERNAME);
-  await page.getByTestId('login-password').fill(PASSWORD);
+  await page.getByTestId('login-password').fill(CHANGED);
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('login-error')).toBeVisible();
 
@@ -165,7 +182,6 @@ test('claims a fresh daemon with the setup code, enrols an authenticator app, si
   // out. A wrong password is refused at the step-up and keeps the session; the
   // right one restarts trellisd in place and the page lands on sign-in.
   await page.getByTestId('sidebar').getByTestId('rail-settings').click();
-  const settings = page.getByTestId('settings-drawer');
   await settings.getByRole('tab', { name: /daemon/i }).click();
   await settings.getByTestId('restart-trellis-open').click();
   const dialog = page.getByTestId('restart-trellis-dialog');
