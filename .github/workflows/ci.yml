@@ -651,7 +651,7 @@ jobs:
       # fails the job, so a merge-queue run stays closed on CRITICAL/HIGH.
       # The pull_request run already published the SARIF for the same commits.
       - name: Upload Trivy results
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: always() && github.event_name != 'merge_group' && !startsWith(github.ref, 'refs/heads/gh-readonly-queue/') && hashFiles('trivy-results.sarif') != ''
         with:
           sarif_file: trivy-results.sarif
