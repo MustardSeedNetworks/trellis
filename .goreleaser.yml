@@ -210,6 +210,24 @@ nfpms:
         dst: /usr/share/trellis/start-service.sh
         file_info:
           mode: 0o755
+      # The app-menu entry runs `trellisd open` (LS-TRL). Package-owned, so
+      # removing the package removes it.
+      - src: ./deploy/linux/trellis.desktop
+        dst: /usr/share/applications/trellis.desktop
+        file_info:
+          mode: 0o644
+      - src: ./ui/public/favicon.svg
+        dst: /usr/share/icons/hicolor/scalable/apps/trellis.svg
+        file_info:
+          mode: 0o644
+      - src: ./ui/public/android-chrome-192x192.png
+        dst: /usr/share/icons/hicolor/192x192/apps/trellis.png
+        file_info:
+          mode: 0o644
+      - src: ./ui/public/android-chrome-512x512.png
+        dst: /usr/share/icons/hicolor/512x512/apps/trellis.png
+        file_info:
+          mode: 0o644
       - dst: /var/lib/trellis
         type: dir
         file_info:

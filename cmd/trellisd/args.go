@@ -21,6 +21,7 @@ const (
 const usageText = `Usage: trellisd [--version]
        trellisd setup [--username NAME] [--updates on|off] --generate-password|--password-stdin
        trellisd setup link [--wait DURATION] [--open] | trellisd setup reset
+       trellisd open
        trellisd install-ca [--cert FILE] [--uninstall|--print-fingerprint]
        trellisd service install|start|stop|status|uninstall   (Windows only)
        trellisd migrate-data [--from DIR]                      (Linux only)
@@ -38,7 +39,7 @@ Flags:
 
 // handleArgs settles the command line before the daemon starts. done reports
 // that the process must exit with code instead of serving: --version and
-// --help answer and leave, setup, service and migrate-data run their command and leave, and
+// --help answer and leave, setup, open, service and migrate-data run their command and leave, and
 // anything else is refused, because a mistyped flag that started a second
 // daemon would sit beside the running service.
 func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int, done bool) {
@@ -50,6 +51,8 @@ func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code 
 			return installCACommand(context.Background(), args[1:], stdout, stderr), true
 		case "setup":
 			return setupCommand(context.Background(), args[1:], stdin, stdout, stderr), true
+		case "open":
+			return openCommand(context.Background(), args[1:], stdout, stderr), true
 		case "migrate-data":
 			return migrateDataCommand(args[1:], stdout, stderr), true
 		}
