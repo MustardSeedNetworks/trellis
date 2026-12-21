@@ -5,6 +5,7 @@ package auth
 import (
 	"os"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 )
@@ -31,3 +32,6 @@ func BreakSetupCodes(t *testing.T, g *Gate) {
 	}
 	g.setup = codes
 }
+
+// SetClock sets the clock the gate checks authenticator codes against.
+func SetClock(g *Gate, now func() time.Time) { g.now = now }
