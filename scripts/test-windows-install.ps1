@@ -67,9 +67,11 @@ function Assert-TwoAce([string]$Path) {
 # An earlier run (CI runs this script under 5.1, then pwsh) leaves the data root
 # behind with files only SYSTEM can open, which icacls /setowner cannot touch.
 # takeown uses the take-ownership privilege, so take it over and start clean.
+# The grant carries no (OI)(CI): those flags only inherit, so on a file they add
+# no usable ACE and a key whose DACL keeps Administrators out would stay locked.
 if (Test-Path $DataRoot) {
     & takeown.exe /F $DataRoot /R /A /D Y | Out-Null
-    & icacls.exe $DataRoot /grant "*S-1-5-32-544:(OI)(CI)(F)" /T /C | Out-Null
+    & icacls.exe $DataRoot /grant "*S-1-5-32-544:F" /T /C | Out-Null
     Remove-Item -LiteralPath $DataRoot -Recurse -Force
 }
 
