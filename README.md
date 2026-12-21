@@ -107,6 +107,11 @@ trellisd service status        # also: start, stop, uninstall
 .\install.ps1 -Uninstall       # surveys under %ProgramData%\Trellis are kept
 ```
 
+The service deletes its scan helper socket, `%ProgramData%\Trellis\run\scan.sock`,
+when it stops. If it crashed instead, the socket can remain after uninstalling:
+Windows Installer cannot delete a socket. Delete `C:\ProgramData\Trellis\run`
+by hand.
+
 Windows gates WLAN scanning on the signed-in user's Location consent, which a
 service never holds (#152), so the scan helper does the scanning: it starts at
 every sign-in, runs as that user, and scans for the service over a local

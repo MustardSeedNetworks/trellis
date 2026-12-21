@@ -23,18 +23,20 @@ import (
 // scanning to the signed-in user's Location consent, so it starts the scan
 // helper's socket and scans through whichever helper the console user runs
 // (ADR-0015 #7). connected runs each time a helper connects, so the radio is
-// checked again once there is someone to scan with.
-func captureBackend(ctx context.Context, connected func()) (captureadapter.Host, func(context.Context) capture.Consent, error) {
+// checked again once there is someone to scan with. closeBackend closes the
+// socket before the service exits, which deletes scan.sock: Windows Installer
+// cannot delete a socket, so only a crash leaves one behind.
+func captureBackend(ctx context.Context, connected func()) (host captureadapter.Host, consent func(context.Context) capture.Consent, closeBackend func(), err error) {
 	if !apppaths.UnderService() {
-		return captureHost(), func(context.Context) capture.Consent { return capture.LocationConsent() }, nil
+		return captureHost(), func(context.Context) capture.Consent { return capture.LocationConsent() }, func() {}, nil
 	}
 	path, err := scanhelper.SocketPath()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	ln, err := scanhelper.Listen(ctx, path)
 	if err != nil {
-		return nil, nil, fmt.Errorf("listen for the scan helper on %s: %w", path, err)
+		return nil, nil, nil, fmt.Errorf("listen for the scan helper on %s: %w", path, err)
 	}
 	srv := scanhelper.NewServer(scanhelper.VerifyHelper, connected)
 	go func() {
@@ -42,7 +44,7 @@ func captureBackend(ctx context.Context, connected func()) (captureadapter.Host,
 			slog.Error("the scan helper socket failed; this service can no longer scan", "error", err)
 		}
 	}()
-	return helperRadios{srv}, srv.Consent, nil
+	return helperRadios{srv}, srv.Consent, func() { _ = ln.Close() }, nil
 }
 
 // helperRadios lists the host's adapters itself, which needs no consent, and

@@ -13,6 +13,6 @@ import (
 
 // captureBackend is this process's own radios and consent: the macOS app
 // holds the Location consent itself, and Linux has none (ADR-0015).
-func captureBackend(context.Context, func()) (captureadapter.Host, func(context.Context) capture.Consent, error) {
-	return captureHost(), func(context.Context) capture.Consent { return capture.LocationConsent() }, nil
+func captureBackend(context.Context, func()) (captureadapter.Host, func(context.Context) capture.Consent, func(), error) {
+	return captureHost(), func(context.Context) capture.Consent { return capture.LocationConsent() }, func() {}, nil
 }

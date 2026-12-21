@@ -129,7 +129,7 @@ jobs:
       - name: Set up Node.js
         # The Node/npm pin lives in the composite action, same as ci.yml, so
         # the release path cannot drift from what CI tested against.
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@74ed9efe2ae95214205e6c08a21f421e44620a24 # v1.24.0
         with:
           # No npm cache on the release path. This job's output is published
           # and attested, so a poisoned cache entry restored from a branch
@@ -231,7 +231,7 @@ jobs:
           install -m 0755 "$cosign_dir/cosign-linux-amd64" /usr/local/bin/cosign
 
       - name: Assert release toolchain matches go.mod
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@74ed9efe2ae95214205e6c08a21f421e44620a24 # v1.24.0
         with:
           checks: release-go
 
@@ -254,7 +254,7 @@ jobs:
         run: goreleaser release --clean --skip=validate
 
       - name: Assert release binaries were built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@74ed9efe2ae95214205e6c08a21f421e44620a24 # v1.24.0
         with:
           checks: release-go
           args: dist
