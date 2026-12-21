@@ -160,10 +160,7 @@ export function createSetupAdapter({
     },
     onAlreadySetUp,
     onComplete: (outcome) => (outcome === 'signed-in' ? onSignedIn() : onAlreadySetUp()),
-    totp: {
-      begin: (password, signal) => beginTotp(password, signal),
-      confirm: (code, signal) => confirmTotp(code, signal),
-    },
+    totp: { begin: beginTotp, confirm: confirmTotp },
     readiness: createReadiness(),
     copy: setupCopy(t),
     testIds: setupTestIds,

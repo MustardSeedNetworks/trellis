@@ -138,7 +138,9 @@ test('claims a fresh daemon with the setup code, enrols an authenticator app, si
   await settings.getByTestId('account-current-password').fill(PASSWORD);
   await settings.getByTestId('account-new-password').fill(CHANGED);
   await settings.getByTestId('account-confirm').click();
-  await expect(settings.getByTestId('account-success')).toBeVisible();
+  // Checking the current password and hashing the new one are two Argon2
+  // derivations of 64 MiB each, behind the same caps as sign-in.
+  await expect(settings.getByTestId('account-success')).toBeVisible({ timeout: 30_000 });
   await settings.getByRole('tab', { name: /daemon/i }).click();
   await expect(settings.getByTestId('settings-daemon')).toContainText(`127.0.0.1:${port}`);
   await page.keyboard.press('Escape');

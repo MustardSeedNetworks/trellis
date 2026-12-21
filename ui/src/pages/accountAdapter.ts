@@ -1,7 +1,7 @@
 import type { AccountAdapter, AccountTestIds } from '@mustardseednetworks/auth-ui/account';
 import { beginTotp, confirmTotp, removeTotp, totpEnabled } from '@/lib/account';
 import { AuthError, changePassword, LogoutError, logout } from '@/lib/auth';
-import type { PagesT } from './signInAdapter';
+import { type PagesT, rateLimitedCopy } from './signInAdapter';
 
 /**
  * Trellis's half of the shared account-security screen (auth-ui `account`):
@@ -34,6 +34,9 @@ export const accountTestIds: AccountTestIds = {
   signOut: id('sign-out'),
 };
 
+/** Copy for a section Trellis does not offer. */
+const none = (): string => '';
+
 export interface AccountAdapterOptions {
   t: PagesT;
   /**
@@ -62,20 +65,17 @@ export function createAccountAdapter({ t, onSessionEnded }: AccountAdapterOption
       }
     },
     totp: {
-      enabled: (signal) => totpEnabled(signal),
-      begin: (password, signal) => beginTotp(password, signal),
-      confirm: (code, signal) => confirmTotp(code, signal),
-      remove: (input, signal) => removeTotp(input, signal),
+      enabled: totpEnabled,
+      begin: beginTotp,
+      confirm: confirmTotp,
+      remove: removeTotp,
     },
     copy: {
       title: t('account.title'),
       currentPassword: t('account.currentPassword'),
       required: t('auth.errors.empty'),
       cancel: t('account.cancel'),
-      rateLimited: (seconds) =>
-        seconds === undefined
-          ? t('login.errors.rateLimited')
-          : t('login.errors.rateLimitedFor', { count: seconds }),
+      rateLimited: rateLimitedCopy(t),
       passwordWrong: t('account.passwordWrong'),
       password: {
         heading: t('account.password.heading'),
@@ -94,11 +94,11 @@ export function createAccountAdapter({ t, onSessionEnded }: AccountAdapterOption
         name: '',
         defaultName: '',
         save: '',
-        created: () => '',
-        lastUsed: () => '',
+        created: none,
+        lastUsed: none,
         rename: '',
         remove: '',
-        removeConfirm: () => '',
+        removeConfirm: none,
         added: '',
         renamed: '',
         removed: '',

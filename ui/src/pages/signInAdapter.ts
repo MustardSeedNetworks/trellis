@@ -88,10 +88,12 @@ export function signInFailure(t: PagesT, tc: CommonT, error: unknown): ApiError 
   }
 }
 
-function rateLimited(t: PagesT, seconds: number | undefined): string {
-  return seconds === undefined
-    ? t('login.errors.rateLimited')
-    : t('login.errors.rateLimitedFor', { count: seconds });
+/** rateLimitedCopy words a refused attempt, with the wait when the daemon gave one. */
+export function rateLimitedCopy(t: PagesT): (seconds: number | undefined) => string {
+  return (seconds) =>
+    seconds === undefined
+      ? t('login.errors.rateLimited')
+      : t('login.errors.rateLimitedFor', { count: seconds });
 }
 
 export function createSignInAdapter(
@@ -141,7 +143,7 @@ export function createSignInAdapter(
       totpBack: t('login.totp.back'),
       totpInvalid: t('login.totp.invalid'),
       totpExpired: t('login.totp.expired'),
-      rateLimited: (seconds) => rateLimited(t, seconds),
+      rateLimited: rateLimitedCopy(t),
     },
     testIds: notice ? { ...signInTestIds, notice: noticeTestIds[notice] } : signInTestIds,
   };
@@ -185,7 +187,7 @@ export function createRecoveryAdapter(t: PagesT, onRecovered: () => void): FileR
       // Trellis has no passkey recovery, so the form never shows this.
       usePasskey: '',
       statusFailed: t('recovery.statusFailed'),
-      rateLimited: (seconds) => rateLimited(t, seconds),
+      rateLimited: rateLimitedCopy(t),
     },
     testIds: recoveryTestIds,
   };

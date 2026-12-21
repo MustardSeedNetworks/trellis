@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthError } from '@/lib/auth';
-import { type CommonT, createSignInAdapter, type PagesT, signInFailure } from './signInAdapter';
+import {
+  type CommonT,
+  createRecoveryAdapter,
+  createSignInAdapter,
+  type PagesT,
+  rateLimitedCopy,
+  signInFailure,
+} from './signInAdapter';
 
 const t = ((key: string, options?: Record<string, unknown>) =>
   options ? `${key} ${JSON.stringify(options)}` : key) as unknown as PagesT;
@@ -112,5 +119,49 @@ describe('createSignInAdapter totp', () => {
     await expect(
       createSignInAdapter(t, tc, undefined).totp({ challenge: 'mfa-1', code: '1' }, signal),
     ).rejects.toMatchObject({ code: 'rate_limited', retryAfter: 900 });
+  });
+});
+
+describe('rateLimitedCopy', () => {
+  it('says how long to wait when the daemon gave a time', () => {
+    const copy = rateLimitedCopy(t);
+    expect(copy(30)).toBe('login.errors.rateLimitedFor {"count":30}');
+    expect(copy(undefined)).toBe('login.errors.rateLimited');
+  });
+});
+
+describe('createRecoveryAdapter', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('says so once the new password is saved, and not before', async () => {
+    const recovered = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse(400, { code: 'invalid_input', message: 'Too short.', field: 'password' }),
+        )
+        .mockResolvedValueOnce(new Response(null, { status: 204 })),
+    );
+    const adapter = createRecoveryAdapter(t, recovered);
+    const signal = new AbortController().signal;
+    await expect(adapter.complete({ token: 'T', password: 'short' }, signal)).rejects.toMatchObject(
+      {
+        field: 'password',
+      },
+    );
+    expect(recovered).not.toHaveBeenCalled();
+    await adapter.complete({ token: 'T', password: 'a long enough passphrase' }, signal);
+    expect(recovered).toHaveBeenCalledOnce();
+  });
+
+  it('names when the token stops working', () => {
+    const at = new Date('2026-12-21T12:15:00Z');
+    expect(createRecoveryAdapter(t, () => {}).copy.expires(at)).toBe(
+      `recovery.expires {"time":"${at.toLocaleTimeString()}"}`,
+    );
   });
 });
