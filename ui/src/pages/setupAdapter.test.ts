@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AuthError } from '@/lib/auth';
-import { type SetupT, setupCopy, setupReadiness } from './setupAdapter';
-
-describe('setupReadiness', () => {
-  // Trellis reports no approve item, so a target is one the daemon never sent.
-  it.each([
-    { route: '/api/v1/anything' },
-    { procedure: '/trellis.daemon.v1.DaemonService/ApproveCaptureAdapter' },
-  ])('refuses to approve %o', async (target) => {
-    await expect(
-      setupReadiness.approve(target, 'password', new AbortController().signal),
-    ).rejects.toBeInstanceOf(AuthError);
-  });
-});
+import { type SetupT, setupCopy } from './setupAdapter';
 
 describe('setupCopy', () => {
   const t = ((key: string, options?: Record<string, unknown>) =>

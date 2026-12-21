@@ -1,6 +1,17 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { create } from '@bufbuild/protobuf';
+import { isStepUpPasswordWrong } from '@mustardseednetworks/auth-ui/stepup';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ApproveCaptureAdapterResponseSchema,
+  ListCaptureAdaptersResponseSchema,
+} from '@/gen/trellis/daemon/v1/daemon_pb';
+import { daemonClient } from '@/lib/client';
+import { approveCaptureAdapter, stepUp } from '@/lib/hostAction';
 import { AuthError } from './auth';
-import { fetchReadiness } from './readiness';
+import { APPROVE_ADAPTER_PROCEDURE, createReadiness, fetchReadiness } from './readiness';
+
+vi.mock('@/lib/client', () => ({ daemonClient: { listCaptureAdapters: vi.fn() } }));
+vi.mock('@/lib/hostAction', () => ({ stepUp: vi.fn(), approveCaptureAdapter: vi.fn() }));
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -71,5 +82,97 @@ describe('fetchReadiness', () => {
       vi.fn(async () => jsonResponse(401, unauthenticated)),
     );
     await expect(fetchReadiness()).rejects.toMatchObject({ code: 'unauthenticated', status: 401 });
+  });
+});
+
+describe('createReadiness', () => {
+  const signal = new AbortController().signal;
+  const target = { procedure: APPROVE_ADAPTER_PROCEDURE };
+  const withAdapter = {
+    ready: false,
+    items: [
+      {
+        id: 'capture-adapter',
+        state: 'approve',
+        title: 'Wi-Fi adapter approval',
+        detail: 'Approve wlan1 in monitor mode.',
+        action: { procedure: APPROVE_ADAPTER_PROCEDURE },
+      },
+    ],
+  };
+  const list = vi.mocked(daemonClient.listCaptureAdapters);
+  const pendingIs = (name: string, mode: string) =>
+    list.mockResolvedValue(
+      create(ListCaptureAdaptersResponseSchema, { pendingApproval: { name, label: name, mode } }),
+    );
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, withAdapter)));
+    vi.mocked(stepUp).mockResolvedValue('grant');
+    vi.mocked(approveCaptureAdapter).mockResolvedValue(create(ApproveCaptureAdapterResponseSchema));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('names the procedure trellisd reports', () => {
+    expect(APPROVE_ADAPTER_PROCEDURE).toBe(
+      '/trellis.daemon.v1.DaemonService/ApproveCaptureAdapter',
+    );
+  });
+
+  // The wizard approves through the same step-up and RPC as Settings.
+  it('approves the adapter it showed with the password, as Settings does', async () => {
+    pendingIs('wlan1', 'monitor');
+    const readiness = createReadiness();
+    await readiness.load(signal);
+    await readiness.approve(target, 'the password', signal);
+    expect(stepUp).toHaveBeenCalledWith('the password');
+    expect(approveCaptureAdapter).toHaveBeenCalledWith('grant', 'wlan1', 'monitor');
+  });
+
+  it('refuses when the adapter waiting for approval changed, before asking for a grant', async () => {
+    pendingIs('wlan1', 'monitor');
+    const readiness = createReadiness();
+    await readiness.load(signal);
+    pendingIs('wlan2', 'scan');
+    await expect(readiness.approve(target, 'the password', signal)).rejects.toMatchObject({
+      code: 'precondition',
+    });
+    expect(stepUp).not.toHaveBeenCalled();
+    expect(approveCaptureAdapter).not.toHaveBeenCalled();
+  });
+
+  it('refuses a target trellisd never reports', async () => {
+    const readiness = createReadiness();
+    await expect(
+      readiness.approve({ route: '/api/v1/anything' }, 'the password', signal),
+    ).rejects.toBeInstanceOf(AuthError);
+    expect(stepUp).not.toHaveBeenCalled();
+  });
+
+  it('passes a wrong password through for the form to show on its field', async () => {
+    pendingIs('wlan1', 'monitor');
+    vi.mocked(stepUp).mockRejectedValue(
+      new AuthError({
+        code: 'permission_denied',
+        message: 'That password is not right.',
+        field: 'password',
+        status: 403,
+      }),
+    );
+    const readiness = createReadiness();
+    await readiness.load(signal);
+    const error: unknown = await readiness.approve(target, 'wrong', signal).catch((e) => e);
+    expect(error instanceof AuthError && isStepUpPasswordWrong(error)).toBe(true);
+    expect(approveCaptureAdapter).not.toHaveBeenCalled();
+  });
+
+  it('reads no adapter list when nothing waits on approval', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, report)));
+    await createReadiness().load(signal);
+    expect(list).not.toHaveBeenCalled();
   });
 });

@@ -34,7 +34,11 @@ func (h *DaemonServiceHandler) ListCaptureAdapters(
 	if err != nil {
 		return nil, h.adapterFailure(err)
 	}
-	return &daemonv1.ListCaptureAdaptersResponse{Adapters: adapterMessages(adapters)}, nil
+	resp := &daemonv1.ListCaptureAdaptersResponse{Adapters: adapterMessages(adapters)}
+	if p, ok := h.adapters.Pending(); ok {
+		resp.PendingApproval = &daemonv1.PendingAdapterApproval{Name: p.Name, Label: p.Label, Mode: string(p.Mode)}
+	}
+	return resp, nil
 }
 
 // SelectCaptureAdapter switches to an adapter and mode that need no approval

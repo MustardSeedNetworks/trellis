@@ -17,6 +17,7 @@ import (
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1/surveyv1connect"
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
+	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
 )
 
 // SurveyServiceHandler implements surveyv1connect.SurveyServiceHandler by
@@ -32,6 +33,8 @@ type SurveyServiceHandler struct {
 	// consent reads the OS location consent on every GetCaptureCapability,
 	// since the operator grants it in Settings while Trellis runs.
 	consent func(context.Context) capture.Consent
+	// pendingAdapter reports the stored adapter choice waiting on approval.
+	pendingAdapter func() (captureadapter.Pending, bool)
 }
 
 var _ surveyv1connect.SurveyServiceHandler = (*SurveyServiceHandler)(nil)
@@ -67,6 +70,14 @@ func (h *SurveyServiceHandler) SetLocationConsent(read func(context.Context) cap
 	h.captureMu.Lock()
 	defer h.captureMu.Unlock()
 	h.consent = read
+}
+
+// SetPendingAdapter installs what reports the stored adapter choice waiting
+// on the administrator's approval, for the readiness report.
+func (h *SurveyServiceHandler) SetPendingAdapter(read func() (captureadapter.Pending, bool)) {
+	h.captureMu.Lock()
+	defer h.captureMu.Unlock()
+	h.pendingAdapter = read
 }
 
 // ImportAirMapper imports an AirMapper (.amp) archive into a new stored

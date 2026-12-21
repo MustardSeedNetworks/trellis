@@ -1,14 +1,12 @@
-import type { ApproveTarget } from '@mustardseednetworks/auth-ui/readiness';
 import type {
-  ReadinessCapability,
   SetupAdapter,
   SetupClaimOutcome,
   SetupCopy,
   SetupTestIds,
 } from '@mustardseednetworks/auth-ui/setup';
 import type { TFunction } from 'i18next';
-import { AuthError, fetchSetupStatus, setup } from '@/lib/auth';
-import { fetchReadiness } from '@/lib/readiness';
+import { fetchSetupStatus, setup } from '@/lib/auth';
+import { createReadiness } from '@/lib/readiness';
 
 /**
  * Trellis's half of the shared first-run wizard (auth-ui `setup`): the setup
@@ -132,22 +130,6 @@ export function setupCopy(t: SetupT): SetupCopy {
   };
 }
 
-/**
- * The host readiness step. Trellis reports no item an administrator approves
- * from the page yet, so an approve target is one this daemon never sent.
- */
-export const setupReadiness: ReadinessCapability = {
-  load: (signal) => fetchReadiness(signal),
-  approve(target: ApproveTarget): Promise<void> {
-    return Promise.reject(
-      new AuthError({
-        code: 'internal',
-        message: `Trellis approves nothing through ${target.route ?? target.procedure}.`,
-      }),
-    );
-  },
-};
-
 export interface SetupAdapterOptions {
   t: SetupT;
   onAlreadySetUp: () => void;
@@ -174,7 +156,7 @@ export function createSetupAdapter({
     },
     onAlreadySetUp,
     onComplete: (outcome) => (outcome === 'signed-in' ? onSignedIn(claimedAs) : onAlreadySetUp()),
-    readiness: setupReadiness,
+    readiness: createReadiness(),
     copy: setupCopy(t),
     testIds: setupTestIds,
   };

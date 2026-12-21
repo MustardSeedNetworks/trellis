@@ -5,13 +5,16 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"runtime"
 
 	"github.com/MustardSeedNetworks/roots/pkg/readiness"
 
+	daemonv1connect "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
+	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
 	"github.com/MustardSeedNetworks/trellis/internal/throughput"
 )
 
@@ -24,6 +27,7 @@ const (
 	readinessCapture  = "capture"
 	readinessLocation = "location"
 	readinessIperf3   = "iperf3"
+	readinessAdapter  = "capture-adapter"
 )
 
 // ReadinessHandler serves this host's readiness report. Every item is built
@@ -49,6 +53,7 @@ func (h *SurveyServiceHandler) ReadinessHandler() http.Handler {
 func (h *SurveyServiceHandler) readinessItems(ctx context.Context, goos string, iperf3 bool) []readiness.Item {
 	h.captureMu.RLock()
 	read := h.consent
+	pending := h.pendingAdapter
 	h.captureMu.RUnlock()
 	consent := capture.ConsentNotApplicable
 	if read != nil {
@@ -56,6 +61,11 @@ func (h *SurveyServiceHandler) readinessItems(ctx context.Context, goos string, 
 	}
 
 	items := []readiness.Item{captureItem(h.captureCapability())}
+	if pending != nil {
+		if p, ok := pending(); ok {
+			items = append(items, adapterItem(p))
+		}
+	}
 	if item, ok := locationItem(consent, goos); ok {
 		items = append(items, item)
 	}
@@ -72,6 +82,16 @@ func captureItem(c CaptureCapability) readiness.Item {
 		remedy = "Run Trellis on a host with a supported Wi-Fi adapter, or reinstall it with the package for this platform."
 	}
 	return readiness.Missing(readinessCapture, title, c.Reason, remedy)
+}
+
+// adapterItem is an adapter chosen earlier whose approval is no longer
+// recorded. It names the adapter and mode, so the password prompt says what it
+// approves, and it calls the RPC Settings approves adapters with.
+func adapterItem(p captureadapter.Pending) readiness.Item {
+	return readiness.ApproveProcedure(readinessAdapter, "Wi-Fi adapter approval",
+		fmt.Sprintf("Approve %s in %s mode: it was chosen for surveys, but its approval is no longer recorded, "+
+			"so Trellis surveys with the adapter detected automatically.", p.Label, p.Mode),
+		daemonv1connect.DaemonServiceApproveCaptureAdapterProcedure)
 }
 
 // locationItem is the OS location consent that lets Trellis read network
