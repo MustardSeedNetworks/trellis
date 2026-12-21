@@ -152,6 +152,12 @@ which command-line clients such as curl read; `trellisd install-ca
 --print-fingerprint` and the `tlsFingerprint` in
 `https://127.0.0.1:8446/__version` must match.
 
+After the claim, setup offers an authenticator app as a second factor: type
+the key it shows into the app and enter the app's first code. Sign-in then asks
+for a code after the password. Settings > Account changes the password (every
+other session is signed out), adds or removes the authenticator app (both ask
+for the password again; removing also takes a current code), and signs out.
+
 To restart Trellis, for example after an upgrade, use Settings > Daemon >
 Restart Trellis. It asks for your password again, signs everyone out, and
 restarts the daemon in place, so the service manager records no failure.

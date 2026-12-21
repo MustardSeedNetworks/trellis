@@ -63,9 +63,11 @@ daemon could never keep that operator signed in.
    lockout; two concurrent hashes per client and four in all; seven-day
    sessions; no breach lookup (no outbound call).
 
-Trellis has no TOTP or passkey enrolment today. The store's fields for them
-exist and recovery clears them, so adding enrolment later needs no store
-change.
+Trellis enrols an authenticator app (TOTP) through roots `pkg/totp`, with
+enrolment bound to the browser session whose step-up began it, and changes a
+signed-in operator's password through roots `pkg/passwordchange`. It has no
+passkey enrolment yet. The store's fields for passkeys exist and recovery
+clears them, so adding enrolment later needs no store change.
 
 ## Consequences
 
