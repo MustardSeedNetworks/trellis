@@ -536,10 +536,9 @@ jobs:
   # trellis gated govulncheck but had no secret scanning, no
   # dependency audit and no filesystem scan -- thinner than seed, stem and niac,
   # which all run the full set. Same tools, same pins, same fail-closed posture.
-  # Deliberately NOT gated on `changes`, matching seed. gitleaks scans the whole
-  # tree for secrets and Trivy scans the filesystem: a secret pasted into a .md
-  # would otherwise reach main with only the filename check in `quality` between
-  # it and the branch.
+  # Deliberately NOT gated on `changes`, matching seed: Trivy scans the whole
+  # filesystem, and a change the path filter ignores (a .md) still reaches it.
+  # The secret scan is the separate gitleaks job below.
   security:
     name: Security Scanning
     runs-on: ubuntu-latest
@@ -552,8 +551,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # gitleaks scans history, not just the tip.
-          fetch-depth: 0
 
       - uses: MustardSeedNetworks/.github/.github/actions/setup-node@71dab7d5ffe7b0008ea5b944b7f54579bd146b1e # v1.19.11
 
@@ -607,25 +604,6 @@ jobs:
             jq -r '(.vulnerabilities // {}) | to_entries[] | select(.value.severity == "high" or .value.severity == "critical") | "  \(.value.severity): \(.key) (\(.value.range))"' <<<"$out"
             exit 1
           fi
-
-      # gitleaks-action needs a paid licence for organisation repos and fails
-      # red without ever scanning. The MIT-licensed CLI is the same engine.
-      # Verified against trellis history before this was made blocking:
-      # 167 commits scanned, no leaks -- so it starts clean rather than
-      # arriving with an allowlist written to hide day-one findings.
-      - name: Run gitleaks
-        env:
-          GITLEAKS_VERSION: "8.30.0"
-          # SHA-256 of gitleaks_8.30.0_linux_x64.tar.gz from the upstream
-          # checksums.txt. Rotate with GITLEAKS_VERSION on upgrade.
-          GITLEAKS_SHA256: "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e"
-        run: |
-          set -euo pipefail
-          curl -sSfL -o gitleaks.tar.gz \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf gitleaks.tar.gz gitleaks
-          ./gitleaks git . --redact --no-banner --exit-code 1
 
       - name: Run Trivy vulnerability scanner
         # exit-code 0 so the SARIF is always written; the explicit check below
@@ -964,6 +942,15 @@ jobs:
     permissions:
       security-events: read
 
+  # The fleet's secret scan (.github gitleaks.yml, G-66). It scans only the
+  # commits this run tests, so one unmerged branch with a finding cannot fail
+  # every other PR. Always runs: a secret can land in any file.
+  gitleaks:
+    name: Gitleaks
+    permissions:
+      contents: read
+    uses: MustardSeedNetworks/.github/.github/workflows/gitleaks.yml@7249cc2aa15449e03df9b5ec203d1d63d5afdc5c # v1.22.0
+
   ci-complete:
     name: CI Complete
     runs-on: ubuntu-latest
@@ -987,6 +974,7 @@ jobs:
       - workflow-lint
       - govulncheck
       - security
+      - gitleaks
       - frontend
       - storybook
       - e2e
