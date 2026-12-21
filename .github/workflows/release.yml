@@ -347,7 +347,7 @@ jobs:
             exit 1
           fi
           name="$(basename "${archives[0]}" .tar.gz)"
-          version="${name#trellis-}"
+          version="${name#trellisd-}"
           version="${version%-darwin-arm64}"
           mkdir "${RUNNER_TEMP}/darwin"
           tar -xzf "${archives[0]}" -C "${RUNNER_TEMP}/darwin" trellisd
