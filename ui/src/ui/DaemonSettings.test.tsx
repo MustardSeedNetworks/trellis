@@ -7,6 +7,13 @@ import { DaemonSettings } from './DaemonSettings';
 
 const getConfig = vi.fn();
 
+vi.mock('@/lib/readiness', () => ({
+  createReadiness: () => ({
+    load: () => Promise.resolve({ ready: true, items: [] }),
+    approve: () => Promise.resolve(),
+  }),
+}));
+
 vi.mock('@/lib/client', () => ({
   daemonClient: {
     getConfig: (req: unknown) => getConfig(req),

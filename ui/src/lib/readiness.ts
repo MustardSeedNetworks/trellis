@@ -3,7 +3,7 @@ import {
   isReadinessReport,
   type ReadinessReport,
 } from '@mustardseednetworks/auth-ui/readiness';
-import type { ReadinessCapability } from '@mustardseednetworks/auth-ui/setup';
+import type { ReadinessCapability } from '@mustardseednetworks/auth-ui/readiness-panel';
 import { DaemonService, type PendingAdapterApproval } from '@/gen/trellis/daemon/v1/daemon_pb';
 import { AuthError, getJSON, refreshSession } from '@/lib/auth';
 import { daemonClient } from '@/lib/client';

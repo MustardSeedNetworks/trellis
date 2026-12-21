@@ -153,6 +153,7 @@
     "listenAddr": "Escuchando en",
     "logFile": "Archivo de registro",
     "logStdout": "Salida estándar",
+    "readinessPending": "Algunos elementos aún necesitan atención.",
     "tabs": "Secciones de ajustes",
     "theme": "Tema",
     "themeDark": "Oscuro",
