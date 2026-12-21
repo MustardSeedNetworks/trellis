@@ -15,6 +15,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 $Installer = Join-Path $ZipDir "install.ps1"
+# Resolved up front, so a runner without the chosen shell fails before any step.
+$ShellPath = (Get-Command $Shell).Source
 $InstallDir = Join-Path $env:ProgramFiles "Trellis"
 $Daemon = Join-Path $InstallDir "trellisd.exe"
 $DataRoot = Join-Path $env:ProgramData "Trellis"
@@ -28,7 +30,7 @@ function Assert-That([bool]$Condition, [string]$Message) {
 }
 
 function Invoke-Installer([string[]]$Arguments) {
-    & $Shell -NoProfile -ExecutionPolicy Bypass -File $Installer @Arguments | Out-Host
+    & $ShellPath -NoProfile -ExecutionPolicy Bypass -File $Installer @Arguments | Out-Host
     return $LASTEXITCODE
 }
 
