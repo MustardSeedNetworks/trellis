@@ -12,7 +12,6 @@ const routes = [
   { path: '/coverage', key: 'coverage' },
   { path: '/live', key: 'live' },
   { path: '/reports', key: 'reports' },
-  { path: '/health', key: 'health' },
 ] as const;
 
 for (const language of ['en', 'es'] as const) {

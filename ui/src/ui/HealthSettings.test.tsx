@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HealthPage } from './HealthPage';
+import { HealthSettings } from './HealthSettings';
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -47,7 +47,7 @@ function renderPage() {
   function wrapper({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
-  return render(<HealthPage />, { wrapper });
+  return render(<HealthSettings />, { wrapper });
 }
 
 async function rollupState(): Promise<string | null> {
@@ -66,7 +66,7 @@ function check(name: string): HTMLElement {
   return row;
 }
 
-describe('HealthPage', () => {
+describe('HealthSettings', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });

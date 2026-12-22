@@ -27,14 +27,10 @@
  * the engine reads five options the API hardcoded, including the company name
  * printed on the cover. Those choices need somewhere to live, and one button
  * has no room for them.
- *
- * Health sits in a group of its own below the survey work: it is about the
- * daemon, not about a survey, and the support-bundle command it names is
- * where a support case starts.
  */
 
 import type { LucideIcon } from 'lucide-react';
-import { Activity, FileText, Radar, Signal, Waypoints } from 'lucide-react';
+import { FileText, Radar, Signal, Waypoints } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 export interface TrellisNavItem {
@@ -69,9 +65,6 @@ export function useNavGroups(): TrellisNavGroup[] {
         { label: t('nav.live'), path: '/live', icon: Radar },
         { label: t('nav.reports'), path: '/reports', icon: FileText },
       ],
-    },
-    {
-      items: [{ label: t('nav.health'), path: '/health', icon: Activity }],
     },
   ];
 }

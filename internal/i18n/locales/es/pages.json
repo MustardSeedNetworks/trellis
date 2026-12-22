@@ -134,41 +134,8 @@
     "zoomOut": "Alejar",
     "zoomReset": "Restablecer el zoom para ajustar"
   },
-  "health": {
-    "checkError": "Error: {{error}}",
-    "checkOk": "OK",
-    "checks": {
-      "operatorAccount": "Cuenta de operador",
-      "surveyStore": "Almacén de estudios"
-    },
-    "commit": "Commit",
-    "daemon": "Este daemon",
-    "description": "Si este daemon está listo y qué compilación ejecuta.",
-    "diagnostics": "Diagnóstico para soporte",
-    "goVersion": "Versión de Go",
-    "loading": "Leyendo el estado de este daemon…",
-    "noReport": "Sin informe: no se pudo leer el estado de este daemon.",
-    "notReady": "Falló una comprobación de disponibilidad.",
-    "notReadyBody": "La comprobación que falla, abajo, indica su error. Corríjalo y actualice.",
-    "platform": "Plataforma",
-    "readiness": "Disponibilidad",
-    "ready": "Trellis está listo.",
-    "refresh": "Actualizar",
-    "startedAt": "Iniciado el",
-    "supportBundleIntro": "Para recopilar diagnósticos para soporte, ejecute esto en el host de Trellis:",
-    "supportBundleRedacted": "El paquete está censurado, no anonimizado: revíselo antes de compartirlo.",
-    "title": "Salud",
-    "unreadable": "No se pudo leer el estado de este daemon.",
-    "uptime": "Tiempo activo",
-    "uptimeDays": "{{days}} d {{hours}} h",
-    "uptimeHours": "{{hours}} h {{minutes}} min",
-    "uptimeMinutes": "{{minutes}} min",
-    "uptimeSeconds": "{{seconds}} s",
-    "version": "Versión"
-  },
   "help": {
     "coverage": "RSSI mide la intensidad de la señal; SNR mide cuánto supera la señal al ruido. El umbral marca las regiones medidas que están por debajo del nivel de señal o margen sobre el ruido seleccionado.",
-    "health": "Salud lee las comprobaciones del propio daemon: el almacén de estudios y la cuenta de operador. Una comprobación fallida muestra su error, y la página indica listo solo cuando todas pasan. Para un caso de soporte, ejecute trellisd support-bundle en el host y adjunte el archivo que genera; está censurado, no anonimizado, así que léalo antes.",
     "live": "Escaneo en vivo muestra el enlace que tiene ahora la radio de este equipo: la red a la que está unida, su señal y su margen sobre el ruido, y lo ocupado que está el canal. Debajo, todas las redes oídas en el último barrido, con canal, seguridad y utilización cuando el punto de acceso la informa. No se guarda nada; para conservar mediciones, recorra una planta en Estudios.",
     "reports": "Elija un estudio y las secciones que incluir, y genere el PDF. Las zonas muertas se juzgan con la capa y el umbral elegidos aquí, como en Cobertura, de modo que el informe coincide con lo que comprobó en pantalla. El nombre de la empresa se imprime en la portada. El apéndice de datos sin procesar enumera cada muestra y está desactivado de forma predeterminada.",
     "surveys": "Un estudio contiene una o más plantas. Recorra una planta y marque su posición en el plano para capturar muestras de Wi-Fi. Cobertura e Informes usan esas muestras para mostrar lo que midió. Para partir de la captura de otra herramienta, use Importar estudio con un archivo .amp de AirMapper o una exportación .svd de AirMagnet."

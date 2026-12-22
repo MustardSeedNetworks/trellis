@@ -31,7 +31,7 @@ test.use({
 });
 
 /** Every page in the rail, by its `nav-*` id. A new page fails here until the sweep covers it. */
-const RAIL_PAGES = ['surveys', 'coverage', 'live', 'reports', 'health'] as const;
+const RAIL_PAGES = ['surveys', 'coverage', 'live', 'reports'] as const;
 type RailPage = (typeof RAIL_PAGES)[number];
 
 /**
@@ -298,14 +298,6 @@ function targetFor(railPage: RailPage, name: string, surveyId: string): Target {
         path: `/reports${own}`,
         arrange: async (page) => {
           await expect(page.getByTestId('report-survey')).toHaveValue(surveyId);
-        },
-      };
-    case 'health':
-      return {
-        path: '/health',
-        // The report has answered: its checks are listed.
-        arrange: async (page) => {
-          await expect(page.getByTestId('health-check').first()).toBeVisible();
         },
       };
   }

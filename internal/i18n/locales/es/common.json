@@ -81,6 +81,36 @@
     "retry": "Reintentar",
     "title": "Trellis encontró un error inesperado"
   },
+  "health": {
+    "checkError": "Error: {{error}}",
+    "checkOk": "OK",
+    "checks": {
+      "operatorAccount": "Cuenta de operador",
+      "surveyStore": "Almacén de estudios"
+    },
+    "commit": "Commit",
+    "daemon": "Este daemon",
+    "diagnostics": "Diagnóstico para soporte",
+    "goVersion": "Versión de Go",
+    "loading": "Leyendo el estado de este daemon…",
+    "noReport": "Sin informe: no se pudo leer el estado de este daemon.",
+    "notReady": "Falló una comprobación de disponibilidad.",
+    "notReadyBody": "La comprobación que falla, abajo, indica su error. Corríjalo y actualice.",
+    "platform": "Plataforma",
+    "readiness": "Disponibilidad",
+    "ready": "Trellis está listo.",
+    "refresh": "Actualizar",
+    "startedAt": "Iniciado el",
+    "supportBundleIntro": "Para recopilar diagnósticos para soporte, ejecute esto en el host de Trellis:",
+    "supportBundleRedacted": "El paquete está censurado, no anonimizado: revíselo antes de compartirlo.",
+    "unreadable": "No se pudo leer el estado de este daemon.",
+    "uptime": "Tiempo activo",
+    "uptimeDays": "{{days}} d {{hours}} h",
+    "uptimeHours": "{{hours}} h {{minutes}} min",
+    "uptimeMinutes": "{{minutes}} min",
+    "uptimeSeconds": "{{seconds}} s",
+    "version": "Versión"
+  },
   "labels": {
     "accessPoint": "Punto de acceso",
     "companyName": "Nombre de la empresa",
@@ -107,7 +137,6 @@
   },
   "nav": {
     "coverage": "Cobertura",
-    "health": "Salud",
     "live": "Escaneo en vivo",
     "reports": "Informes",
     "surveys": "Estudios"
@@ -156,6 +185,7 @@
     "daemonHint": "Cómo se inició este daemon. Solo lectura; no se muestran credenciales ni claves.",
     "daemonUnavailable": "No llegan los ajustes del daemon: {{error}}",
     "dataDir": "Directorio de datos",
+    "health": "Salud",
     "languageHint": "Se guarda en este navegador.",
     "listenAddr": "Escuchando en",
     "logFile": "Archivo de registro",
