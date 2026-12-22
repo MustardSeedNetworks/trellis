@@ -13,6 +13,7 @@ import {
   logout,
   onSessionLost,
   recover,
+  refreshSession,
   resetCsrfToken,
   setup,
 } from './auth';
@@ -48,7 +49,7 @@ describe('auth', () => {
       'fetch',
       vi.fn().mockResolvedValue(jsonResponse(200, { claimed: true, authenticated: false })),
     );
-    await expect(fetchSession()).resolves.toEqual({ state: 'anonymous' });
+    await expect(fetchSession()).resolves.toEqual({ state: 'anonymous', renewable: false });
   });
 
   it('reads the setup status: the setup-code step, its expiry and the suggested name', async () => {
@@ -378,6 +379,28 @@ describe('auth', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
     await logout();
     expect(currentCsrfToken()).toBe('');
+  });
+
+  it('keeps the session another tab renewed when its own renewal is refused', async () => {
+    const lost = vi.fn();
+    const stop = onSessionLost(lost);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/v1/auth/refresh'
+          ? jsonResponse(401, { code: 'unauthenticated' })
+          : jsonResponse(200, {
+              claimed: true,
+              authenticated: true,
+              username: 'surveyor',
+              csrfToken: 'tok-other-tab',
+            }),
+      ),
+    );
+    await expect(refreshSession()).resolves.toBe(true);
+    expect(currentCsrfToken()).toBe('tok-other-tab');
+    expect(lost).not.toHaveBeenCalled();
+    stop();
   });
 
   // A stale CSRF token makes the daemon refuse the logout; one refresh renews

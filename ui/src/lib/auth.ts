@@ -48,7 +48,8 @@ const RECOVER_URL = '/api/v1/recovery/complete';
 /** What the daemon says about the caller: which screen to show. */
 export type Session =
   | { state: 'unclaimed' }
-  | { state: 'anonymous' }
+  /** renewable: the access token lapsed, but there is a refresh token to try. */
+  | { state: 'anonymous'; renewable: boolean }
   | { state: 'authenticated'; username: string };
 
 let csrfToken = '';
@@ -66,6 +67,7 @@ export function resetCsrfToken(): void {
 interface SessionResponse {
   claimed?: boolean;
   authenticated?: boolean;
+  renewable?: boolean;
   username?: string;
   csrfToken?: string;
   passkeyOrigin?: string;
@@ -127,7 +129,7 @@ function toSession(body: SessionResponse): Session {
   if (body.authenticated && body.username) {
     return { state: 'authenticated', username: body.username };
   }
-  return { state: 'anonymous' };
+  return { state: 'anonymous', renewable: body.renewable === true };
 }
 
 /**
@@ -224,9 +226,13 @@ export function refreshSession(): Promise<boolean> {
 }
 
 async function renew(): Promise<boolean> {
-  const response = await fetch(REFRESH_URL, { method: 'POST', credentials: 'same-origin' }).catch(
-    (error: unknown) => toApiError(error),
-  );
+  const response = await fetch(REFRESH_URL, {
+    method: 'POST',
+    credentials: 'same-origin',
+    // A reload must not lose the answer: the daemon has already spent the old
+    // refresh token, and the new one comes in this response's cookies.
+    keepalive: true,
+  }).catch((error: unknown) => toApiError(error));
   if (!(response instanceof Response)) {
     // An unreachable daemon has not refused the session; as in AuthGate, the
     // RPC's own failure, which the page shows, says what is wrong, not a
@@ -236,6 +242,19 @@ async function renew(): Promise<boolean> {
   if (response.ok) {
     await readIssued(response);
     return true;
+  }
+  // Another tab may have spent the refresh token first; the cookies the tabs
+  // share then already hold the session it got. A read that fails finds none,
+  // and the refusal stands.
+  const session = await fetchSession().catch((error: unknown) => toApiError(error));
+  if ('state' in session && session.state === 'authenticated') {
+    return true;
+  }
+  if (response.status === 401) {
+    // The browser would keep the dead session's cookies for up to a week and
+    // try them on every load, and each refusal counts toward the daemon's
+    // limit on sign-in attempts. Signing out drops them.
+    await postLogout();
   }
   csrfToken = '';
   for (const listener of sessionLost) {
