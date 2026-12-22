@@ -1,20 +1,23 @@
 import { type ComponentType, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
+import { loadChunk } from '@/lib/departure';
 import { useNavGroups } from '@/navGroups';
 
 // Lazy-loaded so each page's code ships in its own chunk instead of one
 // entry bundle carrying all four — see App.tsx for the Suspense boundary
 // that shows while a chunk is fetched.
 const SurveysPage = lazy(() =>
-  import('@/pages/SurveysPage').then((m) => ({ default: m.SurveysPage })),
+  loadChunk(() => import('@/pages/SurveysPage')).then((m) => ({ default: m.SurveysPage })),
 );
 const CoveragePage = lazy(() =>
-  import('@/pages/CoveragePage').then((m) => ({ default: m.CoveragePage })),
+  loadChunk(() => import('@/pages/CoveragePage')).then((m) => ({ default: m.CoveragePage })),
 );
 const ReportsPage = lazy(() =>
-  import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+  loadChunk(() => import('@/pages/ReportsPage')).then((m) => ({ default: m.ReportsPage })),
 );
-const LivePage = lazy(() => import('@/pages/LivePage').then((m) => ({ default: m.LivePage })));
+const LivePage = lazy(() =>
+  loadChunk(() => import('@/pages/LivePage')).then((m) => ({ default: m.LivePage })),
+);
 
 /**
  * Page registry — declarative route table for Trellis.

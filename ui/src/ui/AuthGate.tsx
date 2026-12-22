@@ -11,10 +11,11 @@ import {
 } from '@mustardseednetworks/auth-ui/signin';
 import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import type { ReactNode } from 'react';
-import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, use, useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import { DaemonUnreachableError, fetchSession, logout, onSessionLost } from '@/lib/auth';
+import { isLeaving } from '@/lib/departure';
 import { passkeyAvailability } from '@/lib/passkeys';
 import { AuthFrame } from '@/pages/AuthFrame';
 import { FirstRunSetup } from '@/pages/FirstRunSetup';
@@ -107,12 +108,15 @@ export function AuthGate({
             if (signal.aborted) throw error;
             // No response is a daemon that is down or starting. A daemon that
             // answered with a fault is up and failing, and its message and
-            // log line say what to fix.
-            setFailure(
-              error instanceof DaemonUnreachableError
-                ? { kind: 'unreachable' }
-                : { kind: 'fault', error },
-            );
+            // log line say what to fix. A probe cancelled because the page is
+            // being replaced says nothing about the daemon.
+            if (!isLeaving()) {
+              setFailure(
+                error instanceof DaemonUnreachableError
+                  ? { kind: 'unreachable' }
+                  : { kind: 'fault', error },
+              );
+            }
             await wait(PROBE_RETRY_MS, signal);
           }
         }
@@ -294,7 +298,9 @@ function SignedIn({ onExpired, children }: { onExpired: () => void; children: Re
   }, [recheck]);
   const state = useMemo<AuthState>(() => ({ signOut, recheck }), [signOut, recheck]);
 
-  useEffect(
+  // Before the app is on screen, not after: a refusal between the two would
+  // reach no listener and leave the app up with no session.
+  useLayoutEffect(
     () =>
       onSessionLost(() => {
         onExpired();
