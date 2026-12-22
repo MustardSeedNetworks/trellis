@@ -8,18 +8,18 @@ import { expect, test } from './fixtures';
  * was updated and offers a reload.
  */
 
-const REPORTS_FILE = /\/assets\/ReportsPage-[^/]+\.js$/;
+const LIVE_FILE = /\/assets\/LivePage-[^/]+\.js$/;
 const GONE = { status: 404, contentType: 'text/plain', body: '404 page not found' };
 
-async function openReports(page: Page): Promise<void> {
+async function openLive(page: Page): Promise<void> {
   await page.goto('/');
-  await page.getByTestId('nav-reports').first().click();
-  await expect(page).toHaveURL(/\/reports$/);
+  await page.getByTestId('nav-live').first().click();
+  await expect(page).toHaveURL(/\/live$/);
 }
 
 test('a page file missing once reloads into the page', async ({ page }) => {
   let refused = 0;
-  await page.route(REPORTS_FILE, async (route) => {
+  await page.route(LIVE_FILE, async (route) => {
     if (refused === 0) {
       refused++;
       await route.fulfill(GONE);
@@ -28,20 +28,20 @@ test('a page file missing once reloads into the page', async ({ page }) => {
     await route.fallback();
   });
 
-  await openReports(page);
+  await openLive(page);
 
-  await expect(page.getByTestId('generate-report')).toBeVisible();
+  await expect(page.getByTestId('neighbour-row').first()).toBeVisible();
   await expect(page.getByTestId('page-load-error')).toHaveCount(0);
   expect(refused).toBe(1);
 });
 
 test('a page file that stays missing says Trellis was updated', async ({ page }) => {
-  await page.route(REPORTS_FILE, (route) => route.fulfill(GONE));
+  await page.route(LIVE_FILE, (route) => route.fulfill(GONE));
 
-  await openReports(page);
+  await openLive(page);
 
   await expect(page.getByTestId('page-load-error')).toContainText('Trellis was updated');
   await expect(page.getByTestId('page-load-reload')).toBeVisible();
   // The rest of the app stays up.
-  await expect(page.getByTestId('nav-reports').first()).toBeVisible();
+  await expect(page.getByTestId('nav-live').first()).toBeVisible();
 });

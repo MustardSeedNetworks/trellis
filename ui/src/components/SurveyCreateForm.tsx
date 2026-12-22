@@ -63,31 +63,33 @@ export function SurveyCreateForm({ onCreated, primary = true }: SurveyCreateForm
     [own, createMutation.isError ? errorId : undefined].filter(Boolean).join(' ') || undefined;
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-4">
-      <FormField label={t('pages:surveys.newSurveyName')}>
-        {(control) => (
-          <Input
-            {...control}
-            aria-describedby={describedBy(control['aria-describedby'])}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            data-testid="new-survey-name"
-          />
-        )}
-      </FormField>
+    <form onSubmit={handleSubmit} className="flex flex-col items-start gap-4">
+      <div className="flex w-full flex-wrap items-start gap-4">
+        <FormField label={t('pages:surveys.newSurveyName')}>
+          {(control) => (
+            <Input
+              {...control}
+              aria-describedby={describedBy(control['aria-describedby'])}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              data-testid="new-survey-name"
+            />
+          )}
+        </FormField>
 
-      <FormField label={t('pages:surveys.interface')} hint={t('pages:surveys.interfaceHint')}>
-        {(control) => (
-          <Input
-            {...control}
-            aria-describedby={describedBy(control['aria-describedby'])}
-            value={iface}
-            onChange={(event) => setIface(event.target.value)}
-            className="figure"
-            data-testid="new-survey-interface"
-          />
-        )}
-      </FormField>
+        <FormField label={t('pages:surveys.interface')} hint={t('pages:surveys.interfaceHint')}>
+          {(control) => (
+            <Input
+              {...control}
+              aria-describedby={describedBy(control['aria-describedby'])}
+              value={iface}
+              onChange={(event) => setIface(event.target.value)}
+              className="figure"
+              data-testid="new-survey-interface"
+            />
+          )}
+        </FormField>
+      </div>
 
       <Button
         type="submit"
