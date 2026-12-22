@@ -52,7 +52,7 @@ and the service ran as `NT SERVICE\Trellis`.
      credentials or approvals from one. The service starts unclaimed and the
      operator claims it with its setup code, or runs `sudo trellisd setup`,
      which writes as the `trellis` account.
-   - It migrates only when `/var/lib/trellis` has no survey database yet,
+   - The postinstall migrates only when `/var/lib/trellis` has no survey database yet,
      neither directory's instance lock is held (a live SQLite copy is not
      consistent), and exactly one account has a survey database under
      `~/.local/share/trellis`. Root cannot read another user's
@@ -60,9 +60,15 @@ and the service ran as `NT SERVICE\Trellis`.
      the command that moves it.
    - It refuses a link or anything but a regular file. It copies rather than
      moves and leaves the source untouched; the copy is owned by `trellis` with
-     mode 0600.
-   - It runs on every install and upgrade and does nothing once the target has
-     surveys.
+     mode 0600, and replaces nothing until SQLite has read it.
+   - When it cannot choose or the copy fails, the service still starts, with an
+     empty database. `trellisd migrate-data --from DIR` replaces a database
+     that holds no surveys, keeping it as `surveys-replaced-<time>.db`, and
+     refuses one that holds any. The service starts rather than refusing because an
+     operator who wants neither home's surveys has nothing to resolve.
+   - It runs on every install and upgrade. While the service has no surveys
+     and a home does, it prints the commands again and copies nothing: the
+     operator may have deleted the service's surveys on purpose.
 5. **Removal stops and disables the unit. Purge deletes the account and
    `/var/lib/trellis`**; a plain remove keeps the surveys.
 
