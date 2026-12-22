@@ -19,7 +19,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Clear: Story = {
-  args: { state: 'ok', headline: 'No dead zones below -75 dBm' },
+  args: {
+    state: 'ok',
+    headline: 'No dead zones below -75 dBm',
+    figures: [
+      { label: 'Coverage score', value: '96%' },
+      { label: 'Dead zones', value: '0' },
+      { label: 'Samples', value: '87' },
+    ],
+  },
 };
 
 export const DeadZones: Story = {

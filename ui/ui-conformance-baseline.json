@@ -1,0 +1,9 @@
+{
+  "src/components/CaptureSurface.tsx": { "raw-control": 1 },
+  "src/components/PlacementLayer.tsx": { "raw-control": 2 },
+  "src/components/PlanCalibrator.tsx": { "raw-control": 1 },
+  "src/pages/AuthFrame.tsx": { "heading-off-scale": 2 },
+  "src/pages/CoveragePage.tsx": { "raw-control": 1 },
+  "src/ui/AuthGate.tsx": { "heading-off-scale": 1 },
+  "src/ui/MobileNav.tsx": { "raw-control": 2 }
+}

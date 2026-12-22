@@ -1,3 +1,6 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
@@ -21,25 +24,14 @@ interface SharedControlsProps {
 function SharedControls({ defect, onSave }: SharedControlsProps) {
   return (
     <form className="flex flex-col gap-3" onSubmit={(event) => event.preventDefault()}>
-      <label className="flex flex-col gap-1 text-sm" htmlFor="gate-target">
-        <span className="text-text-secondary">Target address</span>
-        <input
-          id="gate-target"
-          type="text"
-          defaultValue="192.0.2.1"
-          className="rounded border border-hairline bg-surface-base px-3 py-2 text-sm text-text-primary"
-        />
-      </label>
+      <FormField label="Target address">
+        {(control) => <Input {...control} type="text" defaultValue="192.0.2.1" />}
+      </FormField>
       {/* Disabled swallows the click the play function asserts on. */}
-      <button
-        type="button"
-        disabled={defect === 'interaction'}
-        onClick={onSave}
-        className="w-fit rounded bg-brand-primary px-3 py-2 text-sm font-medium text-on-brand"
-      >
+      <Button className="w-fit" disabled={defect === 'interaction'} onClick={onSave}>
         {/* aria-hidden on the only label leaves the button with no discernible text. */}
         <span aria-hidden={defect === 'accessibility'}>Save target</span>
-      </button>
+      </Button>
     </form>
   );
 }

@@ -180,7 +180,7 @@
     "healthyUnmeasuredBody_other": "This adapter reports no noise floor, so the margin is not known. {{count}} BSSs observed in this sweep.",
     "neighbourCaption": "Networks heard in the last sweep",
     "neighbours_one": "{{count}} BSS heard",
-    "neighbours_other": "{{count}} BSSs heard",
+    "neighbours_other": "{{count}} BSS heard",
     "notAssociated": "Not joined to a network",
     "notAssociatedBody_one": "The radio is scanning but is not associated, so there is no link to report on. {{count}} BSS is in range.",
     "notAssociatedBody_other": "The radio is scanning but is not associated, so there is no link to report on. {{count}} BSSs are in range.",
