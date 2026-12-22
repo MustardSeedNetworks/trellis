@@ -206,6 +206,20 @@ nfpms:
         dst: /usr/lib/systemd/system/trellisd.service
         file_info:
           mode: 0o644
+      # The in-place update (`trellisd update --scheduled`, as root): daily,
+      # and whenever the daemon writes an install or rollback request.
+      - src: ./deploy/linux/trellisd-update.service
+        dst: /usr/lib/systemd/system/trellisd-update.service
+        file_info:
+          mode: 0o644
+      - src: ./deploy/linux/trellisd-update.timer
+        dst: /usr/lib/systemd/system/trellisd-update.timer
+        file_info:
+          mode: 0o644
+      - src: ./deploy/linux/trellisd-update.path
+        dst: /usr/lib/systemd/system/trellisd-update.path
+        file_info:
+          mode: 0o644
       - src: ./deploy/linux/start-service.sh
         dst: /usr/share/trellis/start-service.sh
         file_info:

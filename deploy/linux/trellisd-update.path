@@ -1,0 +1,14 @@
+# trellisd writes update-request.json in its data directory when an
+# administrator presses Install or Roll back in Settings > Updates, and
+# rewrites it when the last survey walk ends. PathChanged fires once per write;
+# the verb removes the file while it runs, which does not start it again.
+[Unit]
+Description=Trellis - install when an administrator presses Install
+Documentation=https://github.com/MustardSeedNetworks/trellis#updating
+
+[Path]
+PathChanged=/var/lib/trellis/update-request.json
+Unit=trellisd-update.service
+
+[Install]
+WantedBy=paths.target
