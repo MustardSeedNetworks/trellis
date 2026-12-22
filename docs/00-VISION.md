@@ -2,19 +2,18 @@
 
 ## Problem
 
-- **AirMagnet Survey/Planner is EOL** — abandoned, Windows-only, brittle (we reverse-
-  engineered its licensing and internals; it's a dead-end stack: native C++ + .NET
-  WPF + Crystal Reports + NDIS capture drivers + MD5/rotor licensing).
+- **AirMagnet Survey/Planner is EOL** — Windows-only and no longer developed. The
+  surveys people made with it are still theirs, and Trellis reads the survey files
+  they already have.
 - The live alternatives — **Ekahau, Hamina, iBwave** — are powerful but **expensive,
   closed, and (mostly) tied to vendor hardware or cloud**. The category has no modern,
   open, cross-platform, scriptable option.
 
 ## Opportunity
 
-We proved this session that the hard part — a faithful RF + license + capture
-understanding — is tractable. A clean rebuild can be **cross-platform, GPU-accelerated,
-scriptable (headless engine + open project format), and modern** in a way the
-incumbents aren't.
+The hard part — a faithful RF and capture model — is tractable. A clean rebuild can be
+**cross-platform, GPU-accelerated, scriptable (headless engine + open project format),
+and modern** in a way the incumbents aren't.
 
 ## What Trellis is — MSN's Wi-Fi survey/planning product, with analysis too (two modes)
 
@@ -49,8 +48,8 @@ anomaly catalog), defaulting to Seed's `internal/wifi` as the source after Seed 
 | --- | --- | --- | --- |
 | Platform | Windows-only, EOL | Win/Mac (mostly), cloud | **Win/Mac/Linux + web** |
 | Openness | closed | closed | **documented project format, source-available (BUSL-1.1)** |
-| Engine | CPU, native+WPF | proprietary | **C++/GPU, headless, testable (planned — not built)** |
-| Capture | NDIS drivers | vendor HW | **external HW first + host-NIC** |
+| Engine | CPU | proprietary | **C++/GPU, headless, testable (planned — not built)** |
+| Capture | Windows adapters | vendor HW | **external HW first + host-NIC** |
 | Cost model | dead | premium | TBD — pre-alpha, no license tier yet |
 
 ## Strategy alignment (updated 2026-09-03)

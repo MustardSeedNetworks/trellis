@@ -45,7 +45,7 @@ describe('formatCoverageScore', () => {
 
 describe('reportFilename', () => {
   it('slugifies a survey name into a pdf filename', () => {
-    expect(reportFilename('Everett HQ')).toBe('everett-hq-survey-report.pdf');
+    expect(reportFilename('Head office')).toBe('head-office-survey-report.pdf');
   });
 
   it('collapses punctuation and trims dashes', () => {

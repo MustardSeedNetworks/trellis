@@ -9,7 +9,7 @@ package survey_test
 // the ground truth Gate G1 went looking for and reported as absent.
 //
 // The oracle is NetAlly's own decode of the same archives, served by Link-Live
-// (docs/12-CROSS-PRODUCT-ORACLE.md) — for the DIA Main Hall survey it lists 39
+// (docs/12-CROSS-PRODUCT-ORACLE.md) — for the Site G survey it lists 39
 // grouped AP placements where Trellis imported none.
 
 import (
@@ -27,7 +27,7 @@ import (
 // buildPlacementAMP writes an archive whose `.serial` carries placements in
 // AirMapper's real shape: floats for the position, and a label that is either
 // the vendor-prefixed address AirMapper writes for a single BSS
-// ("BelkinIn:58ef68-09f907") or a bare AP name when placements are grouped.
+// ("BelkinIn:58ef68-000007") or a bare AP name when placements are grouped.
 func buildPlacementAMP(t *testing.T, serial map[string]any) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 40, 30))
@@ -53,7 +53,7 @@ func buildPlacementAMP(t *testing.T, serial map[string]any) []byte {
 		}
 	}
 	write("1920020.serial", body)
-	write("DIAMainHall.jpg", plan.Bytes())
+	write("main-floor.jpg", plan.Bytes())
 	if closeErr := zw.Close(); closeErr != nil {
 		t.Fatalf("zip close: %v", closeErr)
 	}
@@ -62,13 +62,13 @@ func buildPlacementAMP(t *testing.T, serial map[string]any) []byte {
 
 func TestParseAirMapperReadsTopLevelAPPlacements(t *testing.T) {
 	amp := buildPlacementAMP(t, map[string]any{
-		"fileName":          "DIA Main Hall",
-		"floorPlanFilename": "DIAMainHall.jpg",
+		"fileName":          "Main floor",
+		"floorPlanFilename": "main-floor.jpg",
 		"floorPlanScalePpf": 6.673,
 		"surveyPointCount":  36,
 		"apLocations": []map[string]any{
-			{"x": 918.0, "y": 3227.4047781973954, "label": "BelkinIn:58ef68-09f907"},
-			{"x": 1328.9358342094545, "y": 3844.3482054031406, "label": "HT_LV5_W_Plaza_"},
+			{"x": 918.0, "y": 3227.4047781973954, "label": "BelkinIn:58ef68-000007"},
+			{"x": 1328.9358342094545, "y": 3844.3482054031406, "label": "BLDG_LV5_W_Hall_"},
 		},
 	})
 
@@ -86,8 +86,8 @@ func TestParseAirMapperReadsTopLevelAPPlacements(t *testing.T) {
 	}
 
 	addressed := result.APLocations[0]
-	if addressed.BSSID != "58:ef:68:09:f9:07" {
-		t.Errorf("BSSID = %q, want 58:ef:68:09:f9:07 read out of the label", addressed.BSSID)
+	if addressed.BSSID != "58:ef:68:00:00:07" {
+		t.Errorf("BSSID = %q, want 58:ef:68:00:00:07 read out of the label", addressed.BSSID)
 	}
 	if addressed.Vendor != "BelkinIn" {
 		t.Errorf("vendor = %q, want BelkinIn", addressed.Vendor)
@@ -102,7 +102,7 @@ func TestParseAirMapperReadsTopLevelAPPlacements(t *testing.T) {
 	if named.BSSID != "" {
 		t.Errorf("BSSID = %q for a placement labelled with an AP name, want none", named.BSSID)
 	}
-	if named.Label != "HT_LV5_W_Plaza_" {
+	if named.Label != "BLDG_LV5_W_Hall_" {
 		t.Errorf("label = %q, want the name kept verbatim", named.Label)
 	}
 }
@@ -111,15 +111,15 @@ func TestImportAirMapperLandsPlacementsOnTheFloor(t *testing.T) {
 	mgr := mustManager(t, t.TempDir(), nil, nil, nil, nil)
 
 	amp := buildPlacementAMP(t, map[string]any{
-		"fileName":          "DIA Main Hall",
-		"floorPlanFilename": "DIAMainHall.jpg",
+		"fileName":          "Main floor",
+		"floorPlanFilename": "main-floor.jpg",
 		"floorPlanScalePpf": 6.673,
 		"apLocations": []map[string]any{
-			{"x": 918.0, "y": 3227.4, "label": "RuckusWi:58b633-c652d9"},
+			{"x": 918.0, "y": 3227.4, "label": "RuckusWi:58b633-0000d9"},
 		},
 	})
 
-	svy, err := mgr.ImportAirMapper("DIA Main Hall", amp)
+	svy, err := mgr.ImportAirMapper("Main floor", amp)
 	if err != nil {
 		t.Fatalf("import: %v", err)
 	}
@@ -127,8 +127,8 @@ func TestImportAirMapperLandsPlacementsOnTheFloor(t *testing.T) {
 	if len(aps) != 1 {
 		t.Fatalf("stored AP placements = %d, want 1", len(aps))
 	}
-	if got := aps[0].BSSID; got != "58:b6:33:c6:52:d9" {
-		t.Errorf("stored BSSID = %q, want 58:b6:33:c6:52:d9", got)
+	if got := aps[0].BSSID; got != "58:b6:33:00:00:d9" {
+		t.Errorf("stored BSSID = %q, want 58:b6:33:00:00:d9", got)
 	}
 	if !aps[0].Imported {
 		t.Error("placement is not marked imported")

@@ -25,7 +25,7 @@ vi.mock('@/lib/client', () => ({
 
 const survey = {
   id: 'svy-1',
-  name: 'Everett HQ',
+  name: 'Head office',
   status: 'completed',
   floorCount: 1,
   sampleCount: 42,

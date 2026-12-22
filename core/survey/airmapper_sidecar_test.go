@@ -2,11 +2,10 @@
 
 package survey_test
 
-// One archive in the reference corpus — Link-Live_TouchTelSurvey2020_2021-01-15
-// — carries someone else's `.serial`: the sidecar of the Large Retail Example
-// survey, declaring 64 points, a Walmart floor plan and that plan's
-// pixels-per-foot, packed alongside a 39-point TouchTel walk and its own plan
-// image. Trusting it applies another building's scale, propagation radius and
+// One archive in the reference corpus carries someone else's `.serial`: the
+// sidecar of a retail survey, declaring 64 points, a store's floor plan and that
+// plan's pixels-per-foot, packed alongside a 39-point office walk and its own
+// plan image. Trusting it applies another building's scale, propagation radius and
 // AP placements to this floor.
 //
 // The sidecar states the plan it belongs to: floorPlanWidthPx and
@@ -33,7 +32,7 @@ func TestSerialForADifferentPlanIsRefused(t *testing.T) {
 		"propagation":       30.0,
 		"propagationUnit":   "ft",
 		"apLocations": []map[string]any{
-			{"x": 10.0, "y": 10.0, "label": "BelkinIn:58ef68-09f907"},
+			{"x": 10.0, "y": 10.0, "label": "BelkinIn:58ef68-000007"},
 		},
 	})
 
@@ -65,13 +64,13 @@ func TestSerialForADifferentPlanIsRefused(t *testing.T) {
 
 func TestSerialForTheArchivesOwnPlanIsUsed(t *testing.T) {
 	data := buildPlacementAMP(t, map[string]any{
-		"fileName":          "DIA Main Hall",
+		"fileName":          "Main floor",
 		"floorPlanWidthPx":  40,
 		"floorPlanHeightPx": 30,
 		"floorPlanScalePpf": 2.0,
 		"surveyPointCount":  36,
 		"apLocations": []map[string]any{
-			{"x": 10.0, "y": 10.0, "label": "BelkinIn:58ef68-09f907"},
+			{"x": 10.0, "y": 10.0, "label": "BelkinIn:58ef68-000007"},
 		},
 	})
 

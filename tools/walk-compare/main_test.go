@@ -136,7 +136,7 @@ func TestRunScoresAStoredWalkAgainstAnArchive(t *testing.T) {
 	if err := mgr.StartSurvey(walk.ID); err != nil {
 		t.Fatalf("StartSurvey: %v", err)
 	}
-	sample := &survey.PassiveSample{Networks: []*wifi.ScannedNetwork{bss("58:B6:33:C6:52:D9", 2437, -55)}}
+	sample := &survey.PassiveSample{Networks: []*wifi.ScannedNetwork{bss("58:B6:33:00:00:D9", 2437, -55)}}
 	if err := mgr.AddSample(walk.ID, 42, 50, sample); err != nil {
 		t.Fatalf("AddSample: %v", err)
 	}
@@ -169,7 +169,7 @@ func TestRunScoresAStoredWalkAgainstAnArchive(t *testing.T) {
 func buildAMP(t *testing.T, x, y, channel, minusDBm uint64) []byte {
 	t.Helper()
 	observation := field(40, 2, bytes.Join([][]byte{
-		bytesField(1, "58:b6:33:c6:52:d9"),
+		bytesField(1, "58:b6:33:00:00:d9"),
 		bytesField(3, "corp"),
 		varintField(6, channel),
 		varintField(21, ^minusDBm+1),

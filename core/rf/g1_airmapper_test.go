@@ -106,7 +106,7 @@ func TestG1PathLossAgainstAirMapperFloors(t *testing.T) {
 		}
 		// A walk short enough that no AP reaches minPairs contributes nothing,
 		// and saying so here is the difference between "not measured" and
-		// "measured well". The DIA Main Hall walk is 36 positions: its 98
+		// "measured well". The Site G walk is 36 positions: its 98
 		// placements join, and not one of them reaches 30 pairs.
 		t.Logf("%s: %d placements, %d addressed, %d joined a measurement, %d with >=%d pairs",
 			name, len(imported.APLocations), len(locations), len(samples), scored, minPairs)

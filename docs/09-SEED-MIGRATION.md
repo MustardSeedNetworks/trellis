@@ -63,4 +63,4 @@ The risky, research-grade part of Trellis is now isolated to **one component** (
 predictive engine). Everything else — import, interpolation, heatmaps, analysis,
 reports, multi-floor, UI — is proven Seed code that migrates. And Seed's measured
 pipeline already produces the **G1 ground-truth heatmap** from the real 73-point
-Everett survey, so the engine has something real to be validated against on day one.
+Site A survey, so the engine has something real to be validated against on day one.

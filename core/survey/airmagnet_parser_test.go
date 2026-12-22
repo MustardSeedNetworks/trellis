@@ -73,7 +73,7 @@ func TestParseAirMagnetReadsAPassiveSurvey(t *testing.T) {
 		t.Fatalf("first point heard %d networks, want 2", len(first.Networks))
 	}
 	if got := first.Networks[0]; got.SSID != "cisco-3500" ||
-		got.BSSID != "00:14:F1:AF:1B:96" || got.Signal != -48 ||
+		got.BSSID != "00:14:F1:00:00:96" || got.Signal != -48 ||
 		got.NoiseFloor != -90 || got.Channel != 1 {
 		t.Errorf("first network = %+v", got)
 	}
@@ -176,14 +176,14 @@ func TestParseAirMagnetReadsSectionsByRowPrefix(t *testing.T) {
 	if first.X != 151 || first.Y != 103 {
 		t.Errorf("first AP at (%d,%d), want (151,103) — the row prefix took a column", first.X, first.Y)
 	}
-	if second := file.APs[1]; second.Name != "ap-two" || second.BSSID != "00:0F:34:A7:78:1F" {
+	if second := file.APs[1]; second.Name != "ap-two" || second.BSSID != "00:0F:34:00:00:1F" {
 		t.Errorf("second AP = %+v", second)
 	}
 }
 
 // TestParseAirMagnetSplitsTheAPColumn pins the shape of the AP-placement
 // "AP" column: AirMagnet writes the BSSID and the media type into it with no
-// separator, so reading the column whole stored "00:13:80:43:15:2F802.11a" as
+// separator, so reading the column whole stored "00:13:80:00:00:2F802.11a" as
 // a BSSID. Nothing then joined a placement to the measurements that name the
 // same radio — every placement in the reference corpus was unjoinable, and the
 // UI showed the run-together string as the AP's address.
@@ -195,14 +195,14 @@ func TestParseAirMagnetSplitsTheAPColumn(t *testing.T) {
 	if len(file.APs) != 2 {
 		t.Fatalf("AP placements = %d, want 2", len(file.APs))
 	}
-	if got := file.APs[0].BSSID; got != "00:13:80:43:15:2F" {
+	if got := file.APs[0].BSSID; got != "00:13:80:00:00:2F" {
 		t.Errorf("BSSID = %q, want the address alone", got)
 	}
 	if got := file.APs[0].Media; got != "802.11a" {
 		t.Errorf("media = %q, want 802.11a", got)
 	}
 	// A build that writes the address alone keeps working.
-	if got := file.APs[1].BSSID; got != "00:0F:34:A7:78:1F" {
+	if got := file.APs[1].BSSID; got != "00:0F:34:00:00:1F" {
 		t.Errorf("plain BSSID = %q", got)
 	}
 	if got := file.APs[1].Media; got != "" {

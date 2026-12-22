@@ -70,7 +70,7 @@ function renderSurface(walking = true, capture?: CaptureStatus, throughputTarget
   return render(
     <CaptureSurface
       surveyId="svy-9"
-      surveyName="Everett HQ"
+      surveyName="Head office"
       walking={walking}
       capture={capture}
       throughputTarget={throughputTarget}

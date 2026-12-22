@@ -65,7 +65,7 @@ func TestMeasuredSurveyPipelineEndToEnd(t *testing.T) {
 	}
 
 	svy := &survey.Survey{
-		ID:         "e2e-everett-like",
+		ID:         "e2e-office-like",
 		Name:       "E2E measured survey",
 		SurveyType: survey.TypePassive,
 		Status:     survey.StatusCompleted,

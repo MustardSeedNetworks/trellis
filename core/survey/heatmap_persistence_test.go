@@ -23,7 +23,7 @@ func TestHeatmapSurvivesReload(t *testing.T) {
 	dir := t.TempDir()
 	mgr := mustManager(t, dir, nil, nil, nil, nil)
 
-	svy, err := mgr.CreateSurvey("Everett HQ", "", "wlan0", survey.TypePassive)
+	svy, err := mgr.CreateSurvey("Head office", "", "wlan0", survey.TypePassive)
 	if err != nil {
 		t.Fatalf("CreateSurvey: %v", err)
 	}

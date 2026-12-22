@@ -11,9 +11,9 @@ Link-Live an oracle in the strict sense — one input, two independent analyzers
 opinion.
 
 This matters more here than a comparison usually would. The `.SurveyResult`
-member of an AirMapper archive is protobuf with no schema shipped alongside it;
-its field numbers were recovered by inspection and checked for plausibility.
-Plausibility is a weak check, and one of the fields it cleared was wrong.
+member of an AirMapper archive is protobuf with no schema shipped alongside it,
+so this reader first checked each field for plausibility. Plausibility is a weak
+check, and one of the fields it cleared was wrong.
 
 ## What was compared
 
@@ -21,10 +21,10 @@ Eleven surveys — 776 walk positions and 85,690 readings — paired by floor-pl
 name and point count between the Link-Live records and the AirMapper reference
 corpus. The corpus is the
 vendor's own material and is not committed to this repository; the comparison
-is reproducible from the analysis ids below.
+runs on a local copy of the decoded surveys, `/tmp/ll-oracle` below. Sites are labelled, not named; the
+letters are the ones `docs/11-GATE-G1-RESULT.md` uses.
 
 ```bash
-scripts/linklive-fetch-oracle.sh /tmp/ll-oracle
 go run ./tools/linklive-oracle \
     -index /tmp/ll-oracle/index.json \
     -processed /tmp/ll-oracle \
@@ -60,7 +60,7 @@ equal. Link-Live groups an access point's radios into one placement where the
 archive lists one per BSS, and an operator can add placements in Link-Live's
 own web UI after the upload, so its count is legitimately not the archive's.
 Where the paired archive is the one carrying placements the two agree exactly
-(40/40, 53/53, 65/65). The DIA row reads 39/0 because two archives of that
+(40/40, 53/53, 65/65). The Site G row (`615ddd08`) reads 39/0 because two archives of that
 floor share a plan name and point count and the pairing takes the first: the
 one it took carries no placements, while its sibling carries 98 against
 Link-Live's 39 grouped ones.
@@ -106,8 +106,8 @@ data with an unrecorded coordinate unit. The tripwire that gate left behind is
 what caught it, and it is inverted rather than deleted. Re-measuring the gate
 on this ground truth is #362.
 
-A placement's address is folded into its label: `BelkinIn:58ef68-09f907` is one
-BSS, while `HT_LV5_W_Plaza_` names an AP whose radios were grouped and gets no
+A placement's address is folded into its label: `BelkinIn:58ef68-000007` is one
+BSS, while `BLDG_LV5_W_Hall_` names an AP whose radios were grouped and gets no
 address, since choosing one of its BSSIDs would join measurements to the wrong
 radio.
 
@@ -194,15 +194,15 @@ Windows backends. The first needs the MT7925U named in `T-HW`.
 - **The active-walk fields.** `frAssocRSSI`, `frAssocChan` and the rest were
   chosen the same way the channel was, and the one active survey here yields no
   rows to compare. They remain unchecked.
-- **Six Link-Live records** have no counterpart in the corpus: two Everett
-  walks and the four Time Square walks. They are listed by the tool rather than
+- **Six Link-Live records** have no counterpart in the corpus: two Site A
+  walks and the four Site B walks. They are listed by the tool rather than
   quietly skipped.
 
 ## Re-run on the owner's corpus, 2026-10-14
 
 The Gate G1 run (`docs/11-GATE-G1-RESULT.md`) re-ran this comparison on a
-different export of the archives. It paired 12 surveys, including two Time
-Square walks, and agreed on every position, signal and noise reading. It
+different export of the archives. It paired 12 surveys, including two Site B
+walks, and agreed on every position, signal and noise reading. It
 disagreed on 400 of 113,263 channels, and those are exactly the 6 GHz readings.
 The archive reader returns a 6 GHz channel offset by 190 (`"97E"` in Link-Live
 reads as 287) with no frequency: #812, fixed by #814. Before this run, the tool stopped at the

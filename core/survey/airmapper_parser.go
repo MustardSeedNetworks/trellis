@@ -171,8 +171,8 @@ func ParseAirMapperFile(data []byte) (*AirMapperFile, error) {
 	}
 
 	// A `.serial` states the plan it was written for. One archive in the
-	// reference corpus carries another survey's sidecar — a 64-point Walmart
-	// walk packed beside a 39-point TouchTel one — and its scale, propagation
+	// reference corpus carries another survey's sidecar — a 64-point retail
+	// walk packed beside a 39-point office one — and its scale, propagation
 	// radius and AP placements all belong to that other building. A sidecar
 	// that does not describe this archive's plan is dropped rather than
 	// applied.
@@ -336,7 +336,7 @@ func (a *AirMapperFile) ToImportResult() (*AirMapperImportResult, error) {
 
 // placementsWithAddresses fills in the address AirMapper folds into a
 // placement's label. A placement of a single BSS is labelled
-// "BelkinIn:58ef68-09f907"; one that groups a whole AP's radios is labelled
+// "BelkinIn:58ef68-000007"; one that groups a whole AP's radios is labelled
 // with the AP's name and gets no address, since choosing one of its BSSIDs
 // would join measurements to the wrong radio.
 func placementsWithAddresses(in []APLocationData) []APLocationData {

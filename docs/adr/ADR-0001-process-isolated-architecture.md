@@ -5,8 +5,8 @@ Status: Accepted · Date: 2026-06-20
 ## Context
 
 Trellis spans heavy native math (RF/GPU), a lot of orchestration/data plumbing, a rich
-UI, and privileged capture. The dead predecessor (AirMagnet) welded all of it into one
-Windows-only C++/.NET monolith — fragile, unportable, untestable.
+UI, and privileged capture. Building all of that as one platform-specific program makes it
+fragile, hard to port and hard to test.
 
 ## Decision
 
@@ -32,4 +32,4 @@ embedded in the desktop app or as a cloud server.
 ## Alternatives rejected
 
 - **Monolith** (one process, FFI everywhere): fastest to start, but no fault isolation,
-  cgo everywhere, and no desktop/cloud reuse — the AirMagnet trap.
+  cgo everywhere, and no desktop/cloud reuse.

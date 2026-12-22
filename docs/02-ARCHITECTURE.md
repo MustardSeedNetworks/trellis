@@ -129,7 +129,7 @@ Templates versioned; heatmap images rendered offscreen by the engine.
 ### 2.6 Licensing — Go, Ed25519, offline
 
 Signed tokens, optional node-lock, feature flags, offline-verifiable with an embedded
-public key. (Spec reuse from MSN Ed25519 license work. No MD5/rotor/pinned-key.)
+public key. (The spec is shared with the other MSN products.)
 
 ## 3. The seams (schema-first; this is the real engineering)
 

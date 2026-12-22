@@ -37,7 +37,7 @@ func buildAMP(t *testing.T, w, h int, scalePpf float64, limits []survey.InsitesL
 		// Zero on purpose: this fixture carries no .SurveyResult member, so it
 		// exercises the plan-only import path. Measurement import is covered
 		// against the real corpus in import_corpus_test.go — a synthetic
-		// fixture cannot validate a reverse-engineered wire format, because it
+		// fixture cannot validate a format read without its schema, because it
 		// would only ever encode what the parser already believes.
 		SurveyPointCount: 0,
 		InsitesLimits:    limits,
@@ -86,14 +86,14 @@ func TestImportAirMapperRoundTrip(t *testing.T) {
 		{Option: "rssi", Name: "Signal", Limit: -70, Suffix: "dBm", Enabled: true, Mode: "passive"},
 	})
 
-	svy, err := mgr.ImportAirMapper("Everett HQ", amp)
+	svy, err := mgr.ImportAirMapper("Head office", amp)
 	if err != nil {
 		t.Fatalf("ImportAirMapper: %v", err)
 	}
 
 	// --- Survey shape from the import --------------------------------------
-	if svy.Name != "Everett HQ" {
-		t.Errorf("Name = %q, want Everett HQ", svy.Name)
+	if svy.Name != "Head office" {
+		t.Errorf("Name = %q, want Head office", svy.Name)
 	}
 	floor := svy.GetActiveFloor()
 	if floor == nil || floor.FloorPlan == nil {
@@ -126,8 +126,8 @@ func TestImportAirMapperRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reopened GetSurvey(%s): %v", svy.ID, err)
 	}
-	if got.Name != "Everett HQ" {
-		t.Errorf("reopened Name = %q, want Everett HQ", got.Name)
+	if got.Name != "Head office" {
+		t.Errorf("reopened Name = %q, want Head office", got.Name)
 	}
 	rf := got.GetActiveFloor()
 	if rf == nil || rf.FloorPlan == nil || rf.FloorPlan.Width != w || rf.FloorPlan.Height != h {

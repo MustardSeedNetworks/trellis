@@ -1,6 +1,6 @@
 # Trellis — Data Model & Project Format
 
-## Project bundle (open, documented — unlike AirMagnet's opaque `.svp`)
+## Project bundle (open, documented)
 
 A directory (zipped for transport) — `*.trellis`:
 

@@ -5,10 +5,9 @@ package survey
 // surveyresult.go reads the `.SurveyResult` member of an AirMapper archive —
 // the file that holds the measurements.
 //
-// It is protobuf wire format with no schema shipped alongside it, so the field
-// numbers below were recovered by decoding the twelve reference captures and
-// checking each candidate against something the file already asserts about
-// itself. Field 21 is RSSI because its values span -84..-25 dBm across 5,297
+// It is protobuf wire format with no schema shipped alongside it, so each field
+// number below was checked on twelve reference surveys against something the file
+// already asserts about itself. Field 21 is RSSI because its values span -84..-25 dBm across 5,297
 // observations in one survey and never leave a radio's range in any of the
 // twelve; point x/y fall inside the floor plan's own pixel dimensions.
 //
@@ -33,7 +32,7 @@ import (
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
 
-// Field numbers in the .SurveyResult message, recovered as described above.
+// Field numbers in the .SurveyResult message, checked as described above.
 const (
 	frTopSurvey = 10 // survey + floor-plan metadata
 	frTopPoint  = 40 // one walk position and everything seen from it
@@ -89,7 +88,7 @@ var ErrTruncated = errors.New("surveyresult: truncated message")
 // active walk records the association the radio actually held, so Active is
 // populated instead. AirMapper writes them as different fields on the point,
 // which is why one archive can look empty to a reader that only knows the
-// other — the 245-point "Time Square 9th Floor" capture is an active survey
+// other — one 245-point reference survey is an active survey
 // and yielded zero passive observations for exactly that reason.
 type SurveyPointRecord struct {
 	X, Y     int

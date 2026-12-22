@@ -330,7 +330,7 @@ func (f *AirMagnetFile) appendAP(fields []string, columns map[string]int) {
 }
 
 // splitAPColumn separates the BSSID from the media type an AP-placement row
-// runs together in one column: "00:13:80:43:15:2F802.11a". Builds that write
+// runs together in one column: "00:13:80:00:00:2F802.11a". Builds that write
 // the address alone return it unchanged with no media.
 func splitAPColumn(value string) (bssid, media string) {
 	const macLen = len("00:11:22:33:44:55")

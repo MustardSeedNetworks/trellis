@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	scalePoints = 142   // Time Square 10th Floor
+	scalePoints = 142   // the largest reference survey
 	scaleObs    = 29278 // its observation count
 )
 
@@ -44,7 +44,7 @@ func TestStoreRoundTripsASurveySizedSurvey(t *testing.T) {
 		nets := make([]*wifi.ScannedNetwork, 0, perPoint)
 		for j := range perPoint {
 			nets = append(nets, &wifi.ScannedNetwork{
-				SSID:     fmt.Sprintf("net-%d", j%48), // 48 distinct SSIDs, as Everett has
+				SSID:     fmt.Sprintf("net-%d", j%48), // 48 distinct SSIDs, as a reference survey has
 				BSSID:    fmt.Sprintf("00:11:22:%02x:%02x:%02x", i%256, j%256, (i+j)%256),
 				Signal:   -30 - (j % 55), // -30..-84, the corpus range
 				Channel:  []int{12, 18, 24, 28, 50, 156, 178}[j%7],

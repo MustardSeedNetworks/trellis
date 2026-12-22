@@ -29,9 +29,9 @@ func TestNormalizeBSSID(t *testing.T) {
 		given string
 		want  string
 	}{
-		{"Link-Live form", "RuckusWi:58b633-c652d9", "58b633c652d9"},
-		{"archive form", "58:B6:33:C6:52:D9", "58b633c652d9"},
-		{"vendor name holding a hyphen", "Link-Sys:58b633-c652d9", "58b633c652d9"},
+		{"Link-Live form", "RuckusWi:58b633-0000d9", "58b6330000d9"},
+		{"archive form", "58:B6:33:00:00:D9", "58b6330000d9"},
+		{"vendor name holding a hyphen", "Link-Sys:58b633-0000d9", "58b6330000d9"},
 		{"neither form", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -46,11 +46,11 @@ func TestNormalizeBSSID(t *testing.T) {
 // perturbs exactly one member of an otherwise identical pair, so a comparison
 // that silently stopped looking at that member would report agreement.
 func TestDiffCountsEveryDisagreement(t *testing.T) {
-	const bssid = "58:b6:33:c6:52:d9"
+	const bssid = "58:b6:33:00:00:d9"
 	base := func() *processed {
 		return &processed{Points: []llPoint{{
 			X: 1532, Y: 3980,
-			APs: []llAP{{BSSID: "RuckusWi:58b633-c652d9", Signal: -76, Noise: -90, ChannelPrimary: 8}},
+			APs: []llAP{{BSSID: "RuckusWi:58b633-0000d9", Signal: -76, Noise: -90, ChannelPrimary: 8}},
 		}}}
 	}
 	trellis := func() []survey.SurveyPointRecord {
@@ -220,7 +220,7 @@ func TestReadCorpusSkipsWhatItCannotPair(t *testing.T) {
 
 func TestReadIndex(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "index.json")
-	body := `{"615ddd08":{"plan":"DIA Main Hall.jpg","pts":36,"unit":"EtherScopeXG","mode":"passive"}}`
+	body := `{"615ddd08":{"plan":"Main floor.jpg","pts":36,"unit":"EtherScopeXG","mode":"passive"}}`
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestReadIndex(t *testing.T) {
 	if err != nil {
 		t.Fatalf("readIndex: %v", err)
 	}
-	if got := records["615ddd08"]; got.FloorPlanFilename != "DIA Main Hall.jpg" || got.SurveyPointCount != 36 {
+	if got := records["615ddd08"]; got.FloorPlanFilename != "Main floor.jpg" || got.SurveyPointCount != 36 {
 		t.Errorf("record = %+v, want the plan and point count that pair it", got)
 	}
 	if keys := sortedKeys(records); len(keys) != 1 || keys[0] != "615ddd08" {
@@ -268,7 +268,7 @@ func bytesField(number uint64, s string) []byte {
 func buildAMP(t *testing.T, plan string, x, y, channel uint64) []byte {
 	t.Helper()
 	observation := field(40, 2, bytes.Join([][]byte{
-		bytesField(1, "58:b6:33:c6:52:d9"),
+		bytesField(1, "58:b6:33:00:00:d9"),
 		bytesField(3, "corp"),
 		varintField(6, channel),
 		varintField(21, ^uint64(76)+1),
@@ -294,7 +294,7 @@ func buildAMP(t *testing.T, plan string, x, y, channel uint64) []byte {
 		}
 	}
 	serial := fmt.Sprintf(`{"fileName":"walk","floorPlanFilename":%q,"floorPlanScalePpf":6.673,`+
-		`"surveyPointCount":1,"apLocations":[{"x":10,"y":20,"label":"RuckusWi:58b633-c652d9"}]}`, plan)
+		`"surveyPointCount":1,"apLocations":[{"x":10,"y":20,"label":"RuckusWi:58b633-0000d9"}]}`, plan)
 	write("1920020.serial", []byte(serial))
 	write("walk.SurveyResult", point)
 	// The parser refuses an archive with no plan image, and reads the plan's
@@ -332,7 +332,7 @@ func TestRunPairsAndCompares(t *testing.T) {
 		}
 	}
 	llBody := `{"points":[{"x":100,"y":200,"aps":[` +
-		`{"bssid":"RuckusWi:58b633-c652d9","signal":-76,"noise":-90,"channelPrimary":8}]}],` +
+		`{"bssid":"RuckusWi:58b633-0000d9","signal":-76,"noise":-90,"channelPrimary":8}]}],` +
 		`"apLocations":[{"label":"grouped"}]}`
 
 	writeFile(filepath.Join(corpus, "agree.amp"), buildAMP(t, "agree.jpg", 100, 200, 8))

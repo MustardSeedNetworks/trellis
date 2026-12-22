@@ -4,9 +4,9 @@ package survey_test
 
 // The .SurveyResult decoder had no default test at all: the package reported
 // 86.7% coverage while every function in surveyresult.go sat at 0.0%, because
-// its only test required a private corpus and skipped without it. A
-// reverse-engineered binary decoder for customer archives could be changed
-// arbitrarily without a single default test failing.
+// its only test required a private corpus and skipped without it. The reader of
+// the archives people already have could be changed arbitrarily without a single
+// default test failing.
 //
 // The fixtures here are built from the wire format rather than committed as
 // opaque blobs. Bytes a reviewer cannot read are bytes a reviewer cannot check,
@@ -196,8 +196,8 @@ func TestParseSurveyResultDecodesAPassiveWalk(t *testing.T) {
 
 // AirMapper writes a 6 GHz channel as the channel plus 190, so 6 GHz 97 is
 // stored as 287. Read as it stands, that is a channel no band has and no
-// frequency (trellis#812); the raw values here are the ones the Time Square
-// 10th-floor walk carries, checked against Link-Live's 37E, 97E and 213E.
+// frequency (trellis#812); the raw values here are ones a reference
+// walk carries, checked against Link-Live's 37E, 97E and 213E.
 func TestParseSurveyResultDecodesChannelPerBand(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -545,8 +545,8 @@ func TestParseSurveyResultOmitsSNRWithoutAUsableNoiseFloor(t *testing.T) {
 // docs/12-CROSS-PRODUCT-ORACLE.md.
 func TestSurveyResultChannelIsFieldSix(t *testing.T) {
 	obs := bytesField(tagPointObs, concat(
-		strField(tagObsBSSID, "58:ef:68:09:f9:07"),
-		strField(tagObsSSID, "Subway_2.4_Secured"),
+		strField(tagObsBSSID, "58:ef:68:00:00:07"),
+		strField(tagObsSSID, "Shop_2.4_Secured"),
 		varintField(tagObsChannel, 8),
 		varintField(tagObsNotChannel, 28),
 		varintField(tagObsRSSI, negDBm(76)),

@@ -30,7 +30,7 @@ export function formatCoverageScore(score: number): string {
 
 /**
  * Builds a safe download filename for a survey's PDF report from its name,
- * e.g. "Everett HQ" → "everett-hq-survey-report.pdf". Falls back to a generic
+ * e.g. "Head office" → "head-office-survey-report.pdf". Falls back to a generic
  * name when the survey name has no usable characters.
  */
 export function reportFilename(surveyName: string): string {
