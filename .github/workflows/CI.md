@@ -33,29 +33,23 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `race` | Go race detector | Shared `ci-race.yml`: `go test -race ./...` |
 | `frontend` | React/TS checks | Shared `ci-frontend.yml`: Biome, Vitest coverage, `tsc --build` (no bundle; `build-ui` owns it) |
 | `e2e` | Browser tests | Shared `ci-e2e.yml`: Playwright chromium + webkit, sharded, against `trellisd-e2e` |
-| `i18n` | Internationalization | Fleet-shared i18n validator, local job |
-| `quality` | Code quality gates | The shared repo checks listed on the job (vocabulary, file size, token discipline, JSON casing, untracked TODOs and others), Go layering |
-| `release-notes` | Release PR gate | a release PR's changelog lists every commit it would tag (merge queue only) |
-| `workflow-lint` | Workflow lint | Shared `ci-workflow-lint.yml`: actionlint and zizmor |
+| `short-checks` | Short Linux gates | Local. One job for the gates that each take seconds: secret scan, actionable errors, actionlint, zizmor, CI conformance, the shared repo checks, Go layering, release notes (merge queue only), `markdownlint-cli2` over the **whole** tree, i18n. Every step runs even if an earlier one failed |
 | `storybook` | Component interactions and a11y | Shared `ci-storybook.yml` |
-| `docs-quality` | Markdown gate | `markdownlint-cli2` over the **whole** tree |
 | `phone-width` | Phone width | Reusable 390x844 gate |
 | `security` | Security scans | Shared `ci-security.yml`: govulncheck, npm audit and Trivy all gate |
 | `dependency-review` | New dependency advisories | Reusable; pull requests only |
-| `ci-conformance` | Fleet CI conformance | Reusable, from `MustardSeedNetworks/.github` |
 | `codeql-alert-gate` | CodeQL alert gate | Fails on open High/Critical alerts |
 | `ci-complete` | Aggregate gate | The required status check, local so the name stays `CI Complete` |
 
-`changes`, `backend`, `race`, `frontend`, `storybook`, `e2e`, `security` and
-`workflow-lint` call
+`changes`, `backend`, `race`, `frontend`, `storybook`, `e2e` and `security` call
 `MustardSeedNetworks/.github` at one release commit.
 apt-install and flake-budget are pinned inside those workflows. This repo does
 not vendor them.
 
 Jobs that stay in this file, because those workflows do not implement
-them: `build-ui` (the bundle the E2E daemon embeds), `quality`, `i18n`, `docs-quality`, `build` (the `make
+them: `build-ui` (the bundle the E2E daemon embeds), `short-checks`, `build` (the `make
 build` contract), `phone-width`, and the existing reusable callers
-`dependency-review`, `ci-conformance`, and `codeql-alert-gate`. `ci-complete`
+`dependency-review` and `codeql-alert-gate`. `ci-complete`
 stays here too. macOS cgo confinement and the `CGO_ENABLED=0` build run inside
 the shared backend's macOS test command. The shared Windows golangci-lint job
 is off (`lint-windows: false`): this repo has not gated that pass in CI.
@@ -65,9 +59,9 @@ Trellis has no C dataplane, so it carries no `c-lint` job. It has everything
 else the fleet runs: E2E, Storybook, i18n, the markdown gate, build
 verification and a `ci-complete` aggregate.
 
-Every job except `quality`, `security`, `dependency-review`,
-`ci-conformance` and `codeql-alert-gate` is gated on `changes`. `quality` stays
-ungated because it is the job that reads `.md` content (the banned-vocabulary
+Every job except `short-checks`, `security`, `dependency-review` and
+`codeql-alert-gate` is gated on `changes`. `short-checks` always runs, and only
+its workflow, Markdown and i18n steps are gated, because it is the job that reads `.md` content (the banned-vocabulary
 policy), and `security` because gitleaks and Trivy scan the whole tree — a
 secret pasted into a `.md` must not skip them. seed gates neither. On a `merge_group` event every filter
 reports true and the full suite runs — the queue exists to test the merged
@@ -107,7 +101,7 @@ zizmor --min-severity high .github/workflows/
 - **actionlint** — syntax, expression and shell errors inside `run:` blocks.
   `SC2129` is ignored as a pure style preference; every correctness rule
   stays on.
-- **zizmor** (pinned 1.30.1) — Actions security scanner. **Blocks on High
+- **zizmor** (pinned in the shared `short-checks` action) — Actions security scanner. **Blocks on High
   findings.** `release-please.yml` carries one `# zizmor: ignore[...]`
   comment (workflow_run trigger, justified inline) mirroring seed/stem/niac.
 
