@@ -34,7 +34,7 @@
 
 version: 2
 
-project_name: trellis
+project_name: trellisd
 
 before:
   hooks:
@@ -138,7 +138,7 @@ builds:
 archives:
   - id: linux-archive
     ids: [trellis-linux-amd64, trellis-linux-arm64]
-    name_template: "trellis-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    name_template: "trellisd-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
     formats: [tar.gz]
 
   - id: darwin-archive
@@ -148,12 +148,12 @@ archives:
     # builds that from this archive's binary; goreleaser cannot, because it
     # needs signing identities that exist only on a macOS runner.
     ids: [trellis-darwin]
-    name_template: "trellis-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    name_template: "trellisd-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
     formats: [tar.gz]
 
   - id: windows-archive
     ids: [trellis-windows, trellis-windows-scanhelper]
-    name_template: "trellis-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    name_template: "trellisd-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
     formats: [zip]
     # install.ps1 registers the Trellis Windows service and the scan helper
     # (deploy/windows).

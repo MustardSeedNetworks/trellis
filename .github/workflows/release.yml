@@ -264,7 +264,7 @@ jobs:
         with:
           name: macos-pkg-inputs
           path: |
-            dist/trellis-*-darwin-arm64.tar.gz
+            dist/trellisd-*-darwin-arm64.tar.gz
             dist/checksums.txt
           if-no-files-found: error
           retention-days: 1
@@ -341,19 +341,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          archives=("${RUNNER_TEMP}"/macos-pkg-inputs/trellis-*-darwin-arm64.tar.gz)
+          archives=("${RUNNER_TEMP}"/macos-pkg-inputs/trellisd-*-darwin-arm64.tar.gz)
           if [ "${#archives[@]}" -ne 1 ]; then
             echo "::error::expected one darwin archive, found ${#archives[@]}"
             exit 1
           fi
           name="$(basename "${archives[0]}" .tar.gz)"
-          version="${name#trellis-}"
+          version="${name#trellisd-}"
           version="${version%-darwin-arm64}"
           mkdir "${RUNNER_TEMP}/darwin"
           tar -xzf "${archives[0]}" -C "${RUNNER_TEMP}/darwin" trellisd
           {
             echo "VERSION=${version}"
-            echo "PKG=trellis-${version}-darwin-arm64.pkg"
+            echo "PKG=trellisd-${version}-darwin-arm64.pkg"
           } >> "$GITHUB_ENV"
 
       # The app is notarized and stapled on its own, before the package is
@@ -622,9 +622,9 @@ jobs:
         run: |
           set -euo pipefail
           cp "${{ steps.attest.outputs.bundle-path }}" \
-             trellis-slsa-provenance.intoto.jsonl
+             trellisd-slsa-provenance.intoto.jsonl
           gh release upload "$TARGET_TAG" \
-             trellis-slsa-provenance.intoto.jsonl --clobber --repo "${GITHUB_REPOSITORY}"
+             trellisd-slsa-provenance.intoto.jsonl --clobber --repo "${GITHUB_REPOSITORY}"
 
       # Last step on purpose: publishing makes the release immutable, so every
       # asset, the attestation included, must already be on the draft. A

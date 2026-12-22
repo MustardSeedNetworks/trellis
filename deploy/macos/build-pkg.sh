@@ -47,7 +47,7 @@ OUTPUT_DIR="${3:-$REPO_ROOT/dist}"
 
 PKG_ID="net.mustardseed.trellis.pkg"
 TRUST_PKG_ID="net.mustardseed.trellis.trust.pkg"
-PKG="$OUTPUT_DIR/trellis-${VERSION}-darwin-arm64.pkg"
+PKG="$OUTPUT_DIR/trellisd-${VERSION}-darwin-arm64.pkg"
 
 if [ "$(lipo -archs "$BINARY")" != "arm64" ]; then
     echo "$BINARY is not an arm64 binary; Trellis ships for Apple silicon only." >&2

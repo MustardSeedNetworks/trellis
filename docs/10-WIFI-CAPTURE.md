@@ -118,7 +118,7 @@ shell (`TRELLIS_ADDR=… open -a Trellis.app` works), but not when it is started
 from the Finder or the Dock, which inherit launchd's environment instead.
 
 **Building and running it:** releases ship this bundle in the notarized
-`trellis-<version>-darwin-arm64.pkg` (`deploy/macos/build-pkg.sh`, run by
+`trellisd-<version>-darwin-arm64.pkg` (`deploy/macos/build-pkg.sh`, run by
 `release.yml`); to build one yourself:
 
 ```bash
