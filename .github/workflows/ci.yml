@@ -112,6 +112,8 @@ jobs:
         windows_service:
           - 'deploy/windows/**'
           - 'cmd/trellisd/service*'
+          - 'cmd/trellisd/backup*'
+          - 'cmd/trellisd/keytrust*'
           - 'cmd/trellisd/datadir*'
           - 'cmd/trellisd/capture_backend*'
           - 'cmd/trellis-scanhelper/**'

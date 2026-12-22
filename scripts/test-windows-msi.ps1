@@ -213,6 +213,35 @@ $Login = Invoke-WebRequest -Uri "$Url/api/v1/auth/login" -Method Post -ContentTy
     -Body (@{ username = "ci-operator"; password = $Password } | ConvertTo-Json)
 Assert-That ($Login.StatusCode -eq 200) "the operator signs in after a restart (got $($Login.StatusCode))"
 
+# --- 4b2. Backup and restore from an administrator's console -------------------------
+# The TLS key is the service's alone: an administrator may not read it. A backup
+# has to hold it all the same, and a restore has to leave it that way, or the
+# service generates a certificate no browser trusts yet.
+function Get-KeyAccess {
+    [IO.FileSystemAclExtensions]::GetAccessControl([IO.FileInfo]::new($KeyFile), "Access").GetSecurityDescriptorSddlForm("Access")
+}
+$KeyFile = Join-Path $DataDir "certs\server.key"
+$KeyAccess = Get-KeyAccess
+$Archive = Join-Path $env:RUNNER_TEMP "trellis-backup.tar.gz"
+Assert-That (-not [Security.Principal.WindowsIdentity]::GetCurrent().IsSystem) "precondition: this console is an administrator's, not the service's"
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
+& $Daemon backup -o $Archive | Out-Host
+Assert-That ($LASTEXITCODE -eq 0) "an administrator can back up the installed service (exit $LASTEXITCODE)"
+& $Daemon restore $Archive | Out-Host
+Assert-That ($LASTEXITCODE -eq 0) "an administrator can restore the backup (exit $LASTEXITCODE)"
+$Restored = Get-KeyAccess
+Remove-Item -LiteralPath $Archive
+& $Daemon service start
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start exited $LASTEXITCODE after a restore" }
+Assert-That (Wait-Session "after a restore").claimed "the account survives the restore"
+$Version = Invoke-RestMethod -Uri "$Url/__version" -TimeoutSec 5 -SkipCertificateCheck
+Assert-That ($Version.tlsFingerprint -eq $TrustedSha256) "the service still serves the trusted certificate ($($Version.tlsFingerprint) vs $TrustedSha256)"
+Assert-That ($Restored -eq $KeyAccess) "the restored key is the service's alone ($Restored, was $KeyAccess)"
+$Login = Invoke-WebRequest -Uri "$Url/api/v1/auth/login" -Method Post -ContentType "application/json" -SkipCertificateCheck -SkipHttpErrorCheck `
+    -Body (@{ username = "ci-operator"; password = $Password } | ConvertTo-Json)
+Assert-That ($Login.StatusCode -eq 200) "the operator signs in after a restore (got $($Login.StatusCode))"
+
 # --- 4c. Repair after an in-place update -----------------------------------------------
 # Up to 0.29.0 `trellisd update` replaced trellisd.exe behind Windows Installer's
 # back, and the updater still moves it aside before it installs the MSI: it
