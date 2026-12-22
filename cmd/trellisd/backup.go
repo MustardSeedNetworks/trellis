@@ -207,6 +207,11 @@ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbu
 	}
 	defer func() { _ = lock.Release() }()
 
+	// Even its size is out of an administrator's reach when the Windows
+	// service keeps the TLS key to itself.
+	if err = securedir.EnableBackupPrivileges(); err != nil {
+		return err
+	}
 	names, err := liveState(root)
 	if err != nil {
 		return err
