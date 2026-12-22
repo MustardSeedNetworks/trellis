@@ -42,9 +42,10 @@ lock the daemon holds and refuses while the daemon runs. On Linux, run it as
 root for the service (sudo systemctl stop trellisd first).
 
 The archive holds credentials and a private key, so it is written owner-only
-and never overwrites a file. The setup and recovery tokens and the Wi-Fi
-adapter approvals are not in it. Two backups of unchanged state are
-byte-identical.
+and never overwrites a file. On Windows it takes the permissions of the folder
+it is written to: choose one only administrators can read. The setup and
+recovery tokens and the Wi-Fi adapter approvals are not in it. Two backups of
+unchanged state are byte-identical.
 
 Flags:
 `
