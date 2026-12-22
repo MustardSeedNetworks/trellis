@@ -3,7 +3,7 @@
 -- 00001 modelled the passive walk only: `samples` holds every BSS seen from a
 -- point. An active walk records something different — the association the radio
 -- actually held — and it had nowhere to go, so it was parsed and then dropped
--- on the way to disk. The 245-point "Time Square 9th Floor" capture recovered
+-- on the way to disk. One 245-point reference survey yielded
 -- 245 associations and persisted none of them, and the import test still passed
 -- because it only counted points.
 --

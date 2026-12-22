@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-// Package linkliveoracle reads the Link-Live oracle directory
-// scripts/linklive-fetch-oracle.sh writes: heatmap.json states each survey's
+// Package linkliveoracle reads a local directory of the owner's own surveys as
+// Link-Live decoded them: heatmap.json states each survey's
 // scale and plan size, and each processed record carries the walk, what was
 // heard at every position and where the operator placed the APs, all in the
 // floor plan's own pixel space. The data is the vendor's and is never
@@ -58,11 +58,11 @@ type Placement struct {
 }
 
 // SurveyorNamed reports whether the surveyor placed this AP. Link-Live labels
-// a placement it estimated with the BSS address ("RuckusWi:58b633-c652d9") and
+// a placement it estimated with the BSS address ("RuckusWi:58b633-0000d9") and
 // does so for every BSS it heard, neighbours' routers included, so an address
 // label is not ground truth. A placement the surveyor made carries the AP's
-// name ("WA-EVERETT-AP7_", or the address the AP reports as its name,
-// "10.24.23.87"), and every radio of that AP reports the same value as apName.
+// name ("SITE-A-AP7_", or the address the AP reports as its name,
+// "192.0.2.87"), and every radio of that AP reports the same value as apName.
 func (p Placement) SurveyorNamed() bool {
 	if p.Label == "" {
 		return false

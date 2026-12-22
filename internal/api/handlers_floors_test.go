@@ -27,7 +27,7 @@ func twoFloorSurvey(t *testing.T) (*api.SurveyServiceHandler, *survey.Manager, s
 	t.Helper()
 
 	mgr := mustManager(t, t.TempDir(), nil, nil, nil, nil)
-	svy, err := mgr.CreateSurvey("Everett HQ", "", "en0", survey.TypePassive)
+	svy, err := mgr.CreateSurvey("Head office", "", "en0", survey.TypePassive)
 	if err != nil {
 		t.Fatalf("CreateSurvey: %v", err)
 	}

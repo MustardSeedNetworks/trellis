@@ -28,7 +28,7 @@ vi.mock('@/lib/client', () => ({
 }));
 
 function survey(status: string) {
-  return create(SurveySummarySchema, { id: 'svy-1', name: 'Everett HQ', status, floorCount: 1 });
+  return create(SurveySummarySchema, { id: 'svy-1', name: 'Head office', status, floorCount: 1 });
 }
 
 function renderLifecycle(status: string, onDeleted = vi.fn()) {

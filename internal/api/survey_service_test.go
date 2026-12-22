@@ -106,7 +106,7 @@ func TestSurveyServiceEndToEnd(t *testing.T) {
 	amp := buildAMP(t, w, h, scalePpf)
 
 	importResp, err := client.ImportAirMapper(ctx, &surveyv1.ImportAirMapperRequest{
-		Name:    "Everett HQ",
+		Name:    "Head office",
 		AmpData: amp,
 	})
 	if err != nil {
@@ -116,8 +116,8 @@ func TestSurveyServiceEndToEnd(t *testing.T) {
 	if summary.GetId() == "" {
 		t.Fatal("ImportAirMapper: empty survey id")
 	}
-	if summary.GetName() != "Everett HQ" {
-		t.Errorf("Name = %q, want Everett HQ", summary.GetName())
+	if summary.GetName() != "Head office" {
+		t.Errorf("Name = %q, want Head office", summary.GetName())
 	}
 	if !summary.GetHasFloorPlan() {
 		t.Error("HasFloorPlan = false, want true after AirMapper import")

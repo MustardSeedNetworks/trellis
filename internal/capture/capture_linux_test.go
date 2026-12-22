@@ -21,7 +21,7 @@ import (
 func TestNetworkFromBSS(t *testing.T) {
 	t.Parallel()
 
-	bssid := net.HardwareAddr{0x24, 0x5a, 0x4c, 0x6b, 0xb5, 0xc8}
+	bssid := net.HardwareAddr{0x24, 0x5a, 0x4c, 0x00, 0x00, 0xc8}
 	seen := time.Date(2026, 9, 4, 12, 0, 0, 0, time.UTC)
 
 	t.Run("reads a BSS the kernel reported", func(t *testing.T) {

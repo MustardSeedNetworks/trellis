@@ -54,7 +54,7 @@ function renderPage(initialPath = '/coverage') {
 
 const survey = {
   id: 'svy-1',
-  name: 'Everett HQ',
+  name: 'Head office',
   status: 'complete',
   floorCount: 1,
   sampleCount: 42,

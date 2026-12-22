@@ -46,8 +46,8 @@ mature Go, not greenfield.
   (keep tests). Reshape the data model to the Trellis project bundle + protobuf API.
 - Port the AirMapper import + survey UI into the Trellis UI (Project mode).
 - **Outcome:** a working **measured-survey tool** _early_ AND the **G1 ground-truth
-  pipeline** (it already heatmaps the real 73-pt Everett survey).
-- **Exit:** decode + interpolate + heatmap the real Everett `.amp` end-to-end in
+  pipeline** (it already heatmaps the real 73-pt Site A survey).
+- **Exit:** decode + interpolate + heatmap the real Site A `.amp` end-to-end in
   Trellis; migrated tests green.
 
 ## Phase 2 — Predictive model MVP — **the bet**
@@ -76,10 +76,10 @@ passed the re-scoped run (2026-10-14, corrected 2026-10-15) — see
 as it was originally specified; the result doc records what was actually
 available to measure, what it measured, and the re-scoped bar that now applies.
 
-We now have **real ground truth in hand** (Everett: 73 measured points + AP layout +
+We now have **real ground truth in hand** (Site A: 73 measured points + AP layout +
 floorplan, decoded by the migrated pipeline).
 
-- Feed the engine the Everett floorplan + AP layout + a wall model; predict RX power at
+- Feed the engine the Site A floorplan + AP layout + a wall model; predict RX power at
   each of the 73 survey points; **diff predicted vs. the measured values** (mean/95th-
   pct dB error; coverage-boundary agreement). Exercise **calibration**.
 - _(Optional G1a)_ also diff against an AirMagnet/Ekahau predicted export of the same

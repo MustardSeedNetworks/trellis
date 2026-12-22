@@ -33,14 +33,14 @@ func TestImportedPlacementsSurviveARestart(t *testing.T) {
 	mgr := mustManager(t, dir, nil, nil, nil, nil)
 
 	amp := buildPlacementAMP(t, map[string]any{
-		"fileName":          "DIA Main Hall",
-		"floorPlanFilename": "DIAMainHall.jpg",
+		"fileName":          "Main floor",
+		"floorPlanFilename": "main-floor.jpg",
 		"floorPlanScalePpf": 6.673,
 		"apLocations": []map[string]any{
-			{"x": 918.0, "y": 3227.4, "label": "RuckusWi:58b633-c652d9"},
+			{"x": 918.0, "y": 3227.4, "label": "RuckusWi:58b633-0000d9"},
 		},
 	})
-	imported, err := mgr.ImportAirMapper("DIA Main Hall", amp)
+	imported, err := mgr.ImportAirMapper("Main floor", amp)
 	if err != nil {
 		t.Fatalf("import: %v", err)
 	}

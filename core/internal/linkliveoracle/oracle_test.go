@@ -16,9 +16,9 @@ import (
 
 func TestSurveyorNamed(t *testing.T) {
 	for label, want := range map[string]bool{
-		"WA-EVERETT-AP7_":        true,
-		"10.24.23.87":            true,
-		"RuckusWi:58b633-c652d9": false,
+		"SITE-A-AP7_":            true,
+		"192.0.2.87":             true,
+		"RuckusWi:58b633-0000d9": false,
 		"":                       false,
 	} {
 		if got := (linkliveoracle.Placement{Label: label}).SurveyorNamed(); got != want {
@@ -29,9 +29,9 @@ func TestSurveyorNamed(t *testing.T) {
 
 func TestNormalizeBSSID(t *testing.T) {
 	for in, want := range map[string]string{
-		"RuckusWi:58b633-c652d9": "58b633c652d9",
+		"RuckusWi:58b633-0000d9": "58b6330000d9",
 		"AA:BB:CC:00:00:01":      "aabbcc000001",
-		"7649820fe0d0":           "7649820fe0d0",
+		"7649820000d0":           "7649820000d0",
 	} {
 		if got := linkliveoracle.NormalizeBSSID(in); got != want {
 			t.Errorf("NormalizeBSSID(%q) = %q, want %q", in, got, want)

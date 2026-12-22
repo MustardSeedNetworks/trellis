@@ -85,7 +85,7 @@ func oracleFloor(s linkliveoracle.Survey) *survey.Floor {
 func TestG1LinkLiveProductPath(t *testing.T) {
 	dir, ok := linkliveoracle.Dir()
 	if !ok {
-		t.Skipf("set %s to the directory scripts/linklive-fetch-oracle.sh wrote", linkliveoracle.Env)
+		t.Skipf("set %s to the directory holding the decoded surveys", linkliveoracle.Env)
 	}
 	surveys, err := linkliveoracle.Load(dir)
 	if err != nil {

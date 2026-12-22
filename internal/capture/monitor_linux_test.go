@@ -19,18 +19,19 @@ import (
 // realBeaconFrame is one beacon captured off the Edimax EW-7611ULB
 // (rtl8xxxu) in monitor mode on 2437 MHz on dev-srv-ubuntu, 2026-09-09.
 // A real frame rather than a hand-built one means the monitor path is tested
-// against the byte layout a driver actually emits, vendor elements and all.
+// against the byte layout a driver actually emits, vendor elements and all. Its
+// network name, address and device ID are replaced, each at its own length.
 const realBeaconFrame = "00001a002f4800007c678e510000000000028509a000f200000080000000ffffffffff" +
-	"ff245a4c6bb5c8245a4c6bb5c8001398810f656a00000064003114000f4e6575726f70" +
-	"6c6173746963697479010882848b961224486c0301060504000100000706555320010b" +
+	"ff245a4c0000c8245a4c0000c8001398810f656a00000064003114000f5472656c6c69" +
+	"73426561636f6e3031010882848b961224486c0301060504000100000706555320010b" +
 	"2420010023021a0046057200010000330c0c0102030405060708090a0b2a010032040c" +
 	"18306030180100000fac040100000fac040200000fac02000fac0880000b0500002f12" +
 	"7a2d1aad0117ffffffff000000000000000000000000000018048719003d1606000000" +
 	"0000000000000000000000000000000000007f080000088000000000dd180050f20201" +
 	"01000003a4000027a4000042435e0062322f00dd07000c4300000000dd21000ce70000" +
 	"0000bf0cb101c0332aff92042aff9204c0050000002affc303010202dd3900156d0001" +
-	"0100010220a68106245a4c6bb5c7892437343165646535612d316561392d343238382d" +
-	"613434612d646462366235316630303161"
+	"0100010220a68106245a4c0000c7892430303030303030302d303030302d343030302d" +
+	"383030302d303030303030303030303030"
 
 func mustHex(t *testing.T, s string) []byte {
 	t.Helper()
@@ -61,10 +62,10 @@ func TestNetworkFromFrame(t *testing.T) {
 		t.Fatal("networkFromFrame returned false for a real beacon")
 	}
 
-	if got, want := network.BSSID, "24:5a:4c:6b:b5:c8"; got != want {
+	if got, want := network.BSSID, "24:5a:4c:00:00:c8"; got != want {
 		t.Errorf("BSSID = %q, want %q", got, want)
 	}
-	if got, want := network.SSID, "Neuroplasticity"; got != want {
+	if got, want := network.SSID, "TrellisBeacon01"; got != want {
 		t.Errorf("SSID = %q, want %q", got, want)
 	}
 	if got, want := network.Channel, 6; got != want {
@@ -131,7 +132,7 @@ func TestCollectKeepsStrongestReading(t *testing.T) {
 	if len(strongest) != 1 {
 		t.Fatalf("collected %d BSSs, want 1", len(strongest))
 	}
-	got := strongest["24:5a:4c:6b:b5:c8"]
+	got := strongest["24:5a:4c:00:00:c8"]
 	if got.Signal != -30 {
 		t.Errorf("Signal = %d, want -30 (the strongest of the three)", got.Signal)
 	}

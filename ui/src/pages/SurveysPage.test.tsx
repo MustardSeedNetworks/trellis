@@ -34,9 +34,9 @@ vi.mock('@/lib/client', () => ({
   },
 }));
 
-const everett = {
+const office = {
   id: 'svy-1',
-  name: 'Everett HQ',
+  name: 'Head office',
   status: 'completed',
   floorCount: 2,
   sampleCount: 87,
@@ -44,9 +44,9 @@ const everett = {
   iperfServer: '',
 };
 
-const vegas = {
+const temporary = {
   id: 'svy-2',
-  name: 'MGM Temp Location',
+  name: 'Temporary site',
   status: 'importing',
   floorCount: 1,
   sampleCount: 5,
@@ -83,22 +83,22 @@ beforeEach(() => {
 
 describe('SurveysPage', () => {
   it('names each survey and summarises it with real counts', async () => {
-    listSurveys.mockResolvedValue({ surveys: [everett, vegas] });
+    listSurveys.mockResolvedValue({ surveys: [office, temporary] });
     renderPage();
 
-    expect(await screen.findByText('Everett HQ')).toBeInTheDocument();
-    expect(screen.getByText('MGM Temp Location')).toBeInTheDocument();
+    expect(await screen.findByText('Head office')).toBeInTheDocument();
+    expect(screen.getByText('Temporary site')).toBeInTheDocument();
 
     // One row per survey, each carrying its own counts. A lifecycle state is
     // named in the operator's language; a state the service invents is shown
     // as sent.
-    const everettRow = screen.getByRole('row', { name: /Everett HQ/ });
-    expect(within(everettRow).getByText('Completed')).toBeInTheDocument();
-    expect(within(everettRow).getByText('2')).toBeInTheDocument();
-    expect(within(everettRow).getByText('87')).toBeInTheDocument();
-    const vegasRow = screen.getByRole('row', { name: /MGM Temp Location/ });
-    expect(within(vegasRow).getByText('importing')).toBeInTheDocument();
-    expect(within(vegasRow).getByText('5')).toBeInTheDocument();
+    const officeRow = screen.getByRole('row', { name: /Head office/ });
+    expect(within(officeRow).getByText('Completed')).toBeInTheDocument();
+    expect(within(officeRow).getByText('2')).toBeInTheDocument();
+    expect(within(officeRow).getByText('87')).toBeInTheDocument();
+    const temporaryRow = screen.getByRole('row', { name: /Temporary site/ });
+    expect(within(temporaryRow).getByText('importing')).toBeInTheDocument();
+    expect(within(temporaryRow).getByText('5')).toBeInTheDocument();
   });
 
   it('distinguishes an empty list from a failed load', async () => {
@@ -140,13 +140,13 @@ describe('SurveysPage', () => {
   });
 
   it('opens no detail until a survey is chosen, then shows its facts', async () => {
-    listSurveys.mockResolvedValue({ surveys: [everett] });
+    listSurveys.mockResolvedValue({ surveys: [office] });
     renderPage();
 
-    await screen.findByText('Everett HQ');
+    await screen.findByText('Head office');
     expect(screen.queryByTestId('survey-detail')).not.toBeInTheDocument();
 
-    openSurvey(/Everett HQ/);
+    openSurvey(/Head office/);
 
     // The detail's facts come from the selected survey, so they are asserted
     // by value -- a card that rendered the wrong survey's numbers would still
@@ -158,11 +158,11 @@ describe('SurveysPage', () => {
   });
 
   it('renders the facts of the survey that was clicked, not the first one', async () => {
-    listSurveys.mockResolvedValue({ surveys: [everett, vegas] });
+    listSurveys.mockResolvedValue({ surveys: [office, temporary] });
     renderPage();
 
-    await screen.findByText('MGM Temp Location');
-    openSurvey(/MGM Temp Location/);
+    await screen.findByText('Temporary site');
+    openSurvey(/Temporary site/);
 
     const detail = screen.getByTestId('survey-detail');
     expect(within(detail).getByText('5')).toBeInTheDocument();
@@ -172,11 +172,11 @@ describe('SurveysPage', () => {
   });
 
   it('offers a coverage link for the selected survey', async () => {
-    listSurveys.mockResolvedValue({ surveys: [everett] });
+    listSurveys.mockResolvedValue({ surveys: [office] });
     renderPage();
 
-    await screen.findByText('Everett HQ');
-    openSurvey(/Everett HQ/);
+    await screen.findByText('Head office');
+    openSurvey(/Head office/);
 
     // The link names the survey. A bare /coverage falls back to whichever
     // survey the list happens to put first, which is not the one just chosen.
@@ -189,7 +189,7 @@ describe('SurveysPage', () => {
 
 describe('SurveysPage report download', () => {
   it('requests the report for the selected survey and hands the browser the PDF', async () => {
-    listSurveys.mockResolvedValue({ surveys: [everett, vegas] });
+    listSurveys.mockResolvedValue({ surveys: [office, temporary] });
     generateReport.mockResolvedValue({ pdf: new Uint8Array([0x25, 0x50, 0x44, 0x46]) });
 
     // The download is a transient anchor, so the effect is only observable by
@@ -204,22 +204,22 @@ describe('SurveysPage report download', () => {
 
     try {
       renderPage();
-      await screen.findByText('MGM Temp Location');
-      openSurvey(/MGM Temp Location/);
+      await screen.findByText('Temporary site');
+      openSurvey(/Temporary site/);
       fireEvent.click(screen.getByRole('button', { name: 'Download PDF report' }));
 
       await waitFor(() => expect(clicks).toHaveLength(1));
       expect(generateReport).toHaveBeenCalledTimes(1);
       expect(generateReport).toHaveBeenCalledWith({ surveyId: 'svy-2' });
       expect(clicks[0]?.href).toMatch(/^data:application\/pdf/);
-      expect(clicks[0]?.download).toMatch(/mgm-temp-location/i);
+      expect(clicks[0]?.download).toMatch(/temporary-site/i);
     } finally {
       clickSpy.mockRestore();
     }
   });
 
   it('reports a failed report and downloads nothing', async () => {
-    listSurveys.mockResolvedValue({ surveys: [everett] });
+    listSurveys.mockResolvedValue({ surveys: [office] });
     generateReport.mockRejectedValue(
       connectFailure('renderer out of memory', Code.Internal, {
         code: 'internal',
@@ -232,8 +232,8 @@ describe('SurveysPage report download', () => {
 
     try {
       renderPage();
-      await screen.findByText('Everett HQ');
-      openSurvey(/Everett HQ/);
+      await screen.findByText('Head office');
+      openSurvey(/Head office/);
       fireEvent.click(screen.getByRole('button', { name: 'Download PDF report' }));
 
       expect(await screen.findByTestId('report-error')).toHaveTextContent(
@@ -269,11 +269,11 @@ describe('SurveysPage walk', () => {
   };
 
   it('creates a survey and selects it, so the walk can start from where it was made', async () => {
-    listSurveys.mockResolvedValueOnce({ surveys: [everett] });
-    listSurveys.mockResolvedValue({ surveys: [everett, fresh] });
+    listSurveys.mockResolvedValueOnce({ surveys: [office] });
+    listSurveys.mockResolvedValue({ surveys: [office, fresh] });
     createSurvey.mockResolvedValue({ survey: fresh });
     renderPage();
-    await screen.findByText('Everett HQ');
+    await screen.findByText('Head office');
 
     fireEvent.change(screen.getByTestId('new-survey-name'), { target: { value: '  Lab walk ' } });
     fireEvent.change(screen.getByTestId('new-survey-interface'), { target: { value: 'wlan0' } });
@@ -291,31 +291,31 @@ describe('SurveysPage walk', () => {
   // That list predates the survey, so the page has to ask again rather than
   // settle for it.
   it('selects a survey created before the first list arrives', async () => {
-    let releaseFirstList: (reply: { surveys: (typeof everett)[] }) => void = () => {};
+    let releaseFirstList: (reply: { surveys: (typeof office)[] }) => void = () => {};
     listSurveys.mockReturnValueOnce(
       new Promise((resolve) => {
         releaseFirstList = resolve;
       }),
     );
-    listSurveys.mockResolvedValue({ surveys: [everett, fresh] });
+    listSurveys.mockResolvedValue({ surveys: [office, fresh] });
     createSurvey.mockResolvedValue({ survey: fresh });
     renderPage();
 
     fireEvent.change(screen.getByTestId('new-survey-name'), { target: { value: 'Lab walk' } });
     fireEvent.click(screen.getByTestId('create-survey'));
     await waitFor(() => expect(createSurvey).toHaveBeenCalled());
-    releaseFirstList({ surveys: [everett] });
+    releaseFirstList({ surveys: [office] });
 
     expect(await screen.findByTestId('survey-start')).toBeInTheDocument();
     expect(listSurveys).toHaveBeenCalledTimes(2);
   });
 
   it('accepts points only while the survey is walking', async () => {
-    listSurveys.mockResolvedValue({ surveys: [everett, { ...fresh, status: 'in_progress' }] });
+    listSurveys.mockResolvedValue({ surveys: [office, { ...fresh, status: 'in_progress' }] });
     renderPage();
 
-    await screen.findByText('Everett HQ');
-    openSurvey(/Everett HQ/);
+    await screen.findByText('Head office');
+    openSurvey(/Head office/);
     // A completed survey still shows its stored points, as a picture.
     expect(screen.getByTestId('capture-surface')).toBeDisabled();
 

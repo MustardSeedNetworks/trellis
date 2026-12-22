@@ -49,7 +49,7 @@ func buildLinkLiveAMP(t *testing.T, w, h int) []byte {
 func TestImportAirMapperWithoutSerialMetadata(t *testing.T) {
 	mgr := mustManager(t, t.TempDir(), nil, nil, nil, nil)
 
-	svy, err := mgr.ImportAirMapper("EVT office", buildLinkLiveAMP(t, 800, 600))
+	svy, err := mgr.ImportAirMapper("Head office", buildLinkLiveAMP(t, 800, 600))
 	if err != nil {
 		t.Fatalf("import: %v", err)
 	}

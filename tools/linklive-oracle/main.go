@@ -7,12 +7,11 @@
 // its own pipeline produced. That makes it an oracle for this repo's AirMapper
 // importer in the strict sense: same input, two independent analyzers, so a
 // disagreement is a defect in one of them rather than a difference of opinion.
-// The `.SurveyResult` member is protobuf with no schema shipped alongside it
-// and its field numbers were recovered by inspection, which is exactly the
-// kind of reading an oracle can check and a unit test cannot.
+// The `.SurveyResult` member is protobuf with no schema shipped alongside it,
+// so how this repo reads it is exactly the kind of thing an oracle can check
+// and a unit test cannot.
 //
-// It reads files, never the API: the fetch is scripts/linklive-fetch-oracle.sh,
-// which holds the credentials. Usage:
+// It reads local files only. Usage:
 //
 //	linklive-oracle -index /tmp/ll-oracle/index.json \
 //	    -processed /tmp/ll-oracle -corpus ~/AirMapper-Surveys
@@ -365,7 +364,7 @@ func diff(into *comparison, ll *processed, points []survey.SurveyPointRecord, im
 }
 
 // normalizeBSSID reduces both sides to bare lowercase hex. Link-Live writes
-// "RuckusWi:58b633-c652d9"; the archive writes "58:b6:33:c6:52:d9".
+// "RuckusWi:58b633-0000d9"; the archive writes "58:b6:33:00:00:d9".
 func normalizeBSSID(s string) string {
 	if _, address, found := strings.Cut(s, ":"); found && strings.Contains(address, "-") {
 		s = address

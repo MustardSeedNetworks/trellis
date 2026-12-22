@@ -7,7 +7,7 @@ import { SurveyList } from './SurveyList';
 const surveys = [
   create(SurveySummarySchema, {
     id: 'svy-1',
-    name: 'Everett HQ',
+    name: 'Head office',
     status: 'completed',
     floorCount: 2,
     sampleCount: 87,

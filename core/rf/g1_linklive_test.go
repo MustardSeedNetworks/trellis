@@ -7,8 +7,8 @@ package rf_test
 // placements in Link-Live's own decode of each survey, so the gate no longer
 // rests on this repo's reader of the AirMapper archive.
 //
-// Everything comes from the oracle directory scripts/linklive-fetch-oracle.sh
-// writes: heatmap.json states each survey's scale, and each processed record
+// Everything comes from a local directory of the owner's own surveys:
+// heatmap.json states each survey's scale, and each processed record
 // carries the walk, what was heard at every position and where the operator
 // placed the APs, all in the floor plan's own pixel space. The data is the
 // vendor's and is not committed.
@@ -34,7 +34,7 @@ var assumedTxPowersDBm = []float64{10, 15, 20, 23}
 func TestG1LinkLivePathLoss(t *testing.T) {
 	dir, ok := linkliveoracle.Dir()
 	if !ok {
-		t.Skipf("set %s to the directory scripts/linklive-fetch-oracle.sh wrote", linkliveoracle.Env)
+		t.Skipf("set %s to the directory holding the decoded surveys", linkliveoracle.Env)
 	}
 	surveys, err := linkliveoracle.Load(dir)
 	if err != nil {

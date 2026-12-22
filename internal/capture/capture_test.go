@@ -198,9 +198,9 @@ func TestDedupeBSSes(t *testing.T) {
 		t.Parallel()
 
 		got := dedupeBSSes([]wifi.ScannedNetwork{
-			{BSSID: "26:5a:4c:2b:71:7d", Signal: -83, Channel: 153},
-			{BSSID: "26:5a:4c:2b:71:7d", Signal: -83, Channel: 153},
-			{BSSID: "24:5a:4c:6b:b5:c8", SSID: "lab", Signal: -50},
+			{BSSID: "26:5a:4c:00:00:7d", Signal: -83, Channel: 153},
+			{BSSID: "26:5a:4c:00:00:7d", Signal: -83, Channel: 153},
+			{BSSID: "24:5a:4c:00:00:c8", SSID: "lab", Signal: -50},
 		})
 		if len(got) != 2 {
 			t.Fatalf("networks = %d, want 2", len(got))
