@@ -771,7 +771,7 @@ jobs:
       # nobody else can put a socket where helpers look. The socket inherits
       # read and write for interactive users, which connecting takes.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@65d00c7ccf770f84897e9d39364b96f9454b251a # .github#518
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@7e2ef350db0173389bec50dbc94cb8d09a4fee7c # .github#518
         with:
           product-name: Trellis
           version: 0.0.0-ci
@@ -795,7 +795,7 @@ jobs:
           output: dist/trellisd-ci.msi
 
       - name: Install, check and uninstall the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@65d00c7ccf770f84897e9d39364b96f9454b251a # .github#518
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@7e2ef350db0173389bec50dbc94cb8d09a4fee7c # .github#518
         with:
           msi: dist/trellisd-ci.msi
           product-name: Trellis
@@ -832,7 +832,7 @@ jobs:
             -o dist/newer/trellisd.exe ./cmd/trellisd
 
       - name: Build the MSI to update to
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@65d00c7ccf770f84897e9d39364b96f9454b251a # .github#518
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@7e2ef350db0173389bec50dbc94cb8d09a4fee7c # .github#518
         with:
           product-name: Trellis
           version: 99.0.0
