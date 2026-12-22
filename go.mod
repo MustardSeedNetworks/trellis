@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	connectrpc.com/connect/v2 v2.2.0
-	github.com/MustardSeedNetworks/roots v0.71.2-0.20261222102417-ad77c62ee4a7
+	github.com/MustardSeedNetworks/roots v0.71.2-0.20261222103724-54c1d2f34e9a
 	github.com/go-pdf/fpdf v0.9.0
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/google/uuid v1.6.0
