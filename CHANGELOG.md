@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.29.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.29.0...v0.29.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **auth:** renew a lapsed session when the page loads ([#1443](https://github.com/MustardSeedNetworks/trellis/issues/1443)) ([127a0f5](https://github.com/MustardSeedNetworks/trellis/commit/127a0f58ee8f5f3163f68ba04fb3a259351ecfb6))
+* **backup:** back up and restore the Windows service's TLS key ([#1439](https://github.com/MustardSeedNetworks/trellis/issues/1439)) ([c0ec322](https://github.com/MustardSeedNetworks/trellis/commit/c0ec3228864768bd229efb0d0d1ff20d541f0058))
+* **migrate:** let migrate-data replace a database that holds no surveys ([#1430](https://github.com/MustardSeedNetworks/trellis/issues/1430)) ([08f5eac](https://github.com/MustardSeedNetworks/trellis/commit/08f5eaca5fafe4de04c41c7ffb04c47190d487f1))
+* **survey:** refuse a save over another window's change ([#1444](https://github.com/MustardSeedNetworks/trellis/issues/1444)) ([731ef16](https://github.com/MustardSeedNetworks/trellis/commit/731ef161a4bfe7decc28b12ab97a568cdf58888c))
+* **ui:** keep a page's loading state while the browser leaves it ([#1433](https://github.com/MustardSeedNetworks/trellis/issues/1433)) ([ef56fbc](https://github.com/MustardSeedNetworks/trellis/commit/ef56fbcc753be2ccc63602514d700b436b17ad66))
+* **update:** install the release's MSI on Windows and keep the service's settings ([#1431](https://github.com/MustardSeedNetworks/trellis/issues/1431)) ([c2bb90c](https://github.com/MustardSeedNetworks/trellis/commit/c2bb90cbaa9492a8c7a5f2195702fd3a798cf2f3))
+
+
+### Continuous Integration
+
+* retry release signing when Sigstore answers slowly ([#1437](https://github.com/MustardSeedNetworks/trellis/issues/1437)) ([6f0e7bd](https://github.com/MustardSeedNetworks/trellis/commit/6f0e7bd5c552b2f954119c84852162567eb71af1))
+* **ui:** gate trellis's UI on the shared controls and scale (UI-C-GATE-FLEET) ([#1423](https://github.com/MustardSeedNetworks/trellis/issues/1423)) ([06a7fd5](https://github.com/MustardSeedNetworks/trellis/commit/06a7fd56579cf1f3c043940661a70705a717a1a7))
+* write the release page from the changelog and upgrade notes ([#1426](https://github.com/MustardSeedNetworks/trellis/issues/1426)) ([a58be3b](https://github.com/MustardSeedNetworks/trellis/commit/a58be3b58f0e04a5c38b32059c21de1b744e6b9b))
+
+
+### Miscellaneous
+
+* **deps:** write archives with the shared private-file call ([#1436](https://github.com/MustardSeedNetworks/trellis/issues/1436)) ([79963d6](https://github.com/MustardSeedNetworks/trellis/commit/79963d649c382641334e0b8717da6a59d279ba0b)), closes [#1434](https://github.com/MustardSeedNetworks/trellis/issues/1434)
+
 ## [0.29.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.28.0...v0.29.0) (2026-12-22)
 
 
