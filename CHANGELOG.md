@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.28.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.27.0...v0.28.0) (2026-12-22)
+
+
+### Features
+
+* **auth:** audit factor and password changes with the fleet events (F-100) ([#1414](https://github.com/MustardSeedNetworks/trellis/issues/1414)) ([e22a117](https://github.com/MustardSeedNetworks/trellis/commit/e22a11718046699562eb533f50736ac99a1161db))
+* **backup:** trellisd backup and restore through roots supportbundle ([#1404](https://github.com/MustardSeedNetworks/trellis/issues/1404)) ([cdf6c4e](https://github.com/MustardSeedNetworks/trellis/commit/cdf6c4e0c169526cc1797b95f51e5d773cc377cb))
+* **health:** readiness probes, Settings &gt; Health and trellisd support-bundle ([#1398](https://github.com/MustardSeedNetworks/trellis/issues/1398)) ([bb5c71d](https://github.com/MustardSeedNetworks/trellis/commit/bb5c71d25182b47adb43eedc298616f208644d39))
+* **update:** trellisd update, update RPCs, triggers and Settings &gt; Updates ([#1399](https://github.com/MustardSeedNetworks/trellis/issues/1399)) ([7fb2fe3](https://github.com/MustardSeedNetworks/trellis/commit/7fb2fe35df4ce2261812fb6e4ad7b9894df24d6e))
+
+
+### Bug Fixes
+
+* **packaging:** let trellisd replace the trellis package ([#1406](https://github.com/MustardSeedNetworks/trellis/issues/1406)) ([29022e2](https://github.com/MustardSeedNetworks/trellis/commit/29022e24986838f0a3eea45d408d9cffb2a518b7))
+
+
+### Tests
+
+* **e2e:** cover session expiry, lockout and stored settings ([#1402](https://github.com/MustardSeedNetworks/trellis/issues/1402)) ([4bccfe0](https://github.com/MustardSeedNetworks/trellis/commit/4bccfe081bda8afeb3cfa498cce059d4729392e4))
+* **ui:** check page help and the theme choice in Vitest ([#1410](https://github.com/MustardSeedNetworks/trellis/issues/1410)) ([ee4197a](https://github.com/MustardSeedNetworks/trellis/commit/ee4197a0e94ae6776574714816ac20575afe4734))
+
 ## [0.27.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.26.0...v0.27.0) (2026-12-22)
 
 
