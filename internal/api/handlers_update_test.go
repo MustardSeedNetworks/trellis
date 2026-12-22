@@ -113,21 +113,23 @@ func TestGetUpdateStatusDefaults(t *testing.T) {
 func TestSetUpdateMode(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		existing string
-		mode     string
-		wantCode apierr.Code
+		name        string
+		existing    string
+		mode        string
+		unsupported bool
+		wantCode    apierr.Code
 	}{
 		{name: "off", mode: "off"},
 		{name: "automatic", mode: "automatic"},
 		{name: "unknown mode", mode: "sometimes", wantCode: apierr.InvalidInput},
 		{name: "empty mode", mode: "", wantCode: apierr.InvalidInput},
 		{name: "replaces a file it cannot read", existing: `{"mode":"never"}`, mode: "check"},
+		{name: "macOS cannot install automatically", mode: "automatic", unsupported: true, wantCode: apierr.Precondition},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := newUpdateFixture(t, true)
+			f := newUpdateFixture(t, !tc.unsupported)
 			if tc.existing != "" {
 				if err := os.WriteFile(filepath.Join(f.dir, update.SettingsName), []byte(tc.existing), 0o600); err != nil {
 					t.Fatal(err)
@@ -215,6 +217,20 @@ func TestCheckForUpdates(t *testing.T) {
 		}
 		if got := resp.GetStatus().GetAvailability().GetChangelogError(); got != "rate limited" {
 			t.Errorf("changelog error = %q", got)
+		}
+		// A status poll keeps the failure rather than waiting on the source
+		// again; Check now tries again.
+		if _, err = f.handler.GetUpdateStatus(t.Context(), &daemonv1.GetUpdateStatusRequest{}); err != nil {
+			t.Fatal(err)
+		}
+		if f.checker.changelogs != 1 {
+			t.Errorf("a failed fetch was retried by a status poll (%d fetches)", f.checker.changelogs)
+		}
+		if _, err = f.handler.CheckForUpdates(t.Context(), &daemonv1.CheckForUpdatesRequest{}); err != nil {
+			t.Fatal(err)
+		}
+		if f.checker.changelogs != 2 {
+			t.Errorf("Check now did not fetch the notes again (%d fetches)", f.checker.changelogs)
 		}
 	})
 }

@@ -172,6 +172,9 @@ func (h *DaemonServiceHandler) SetUpdateMode(
 		return nil, apierr.Invalid("mode", "The update mode must be off, check or automatic.",
 			"Choose a mode from the list.")
 	}
+	if mode == update.ModeAutomatic && !u.cfg.InstallSupported {
+		return nil, errDownloadInstead
+	}
 	u.mu.Lock()
 	settings, err := update.LoadSettings(u.cfg.DataDir)
 	if err != nil {
@@ -209,6 +212,7 @@ func (h *DaemonServiceHandler) CheckForUpdates(
 	if _, err := u.cfg.Checker.Check(ctx); errors.Is(err, update.ErrCheckOff) {
 		return nil, errUpdatesOff
 	}
+	u.forgetChangelog()
 	status, err := u.status(ctx)
 	if err != nil {
 		return nil, err
@@ -389,13 +393,13 @@ func (u *Updates) availability(ctx context.Context, avail update.Availability) *
 	return out
 }
 
-// changelogFor fetches target's notes once. A source with no notes (a mirror
-// or a directory) has none to show; a fetch that failed for another reason is
-// tried again on the next status.
+// changelogFor fetches target's notes once, and keeps a failure too, so a
+// status poll never waits on the source again: Check now tries again. A
+// source with no notes (a mirror or a directory) has none to show.
 func (u *Updates) changelogFor(ctx context.Context, target string) cachedChangelog {
 	u.changelogMu.Lock()
 	defer u.changelogMu.Unlock()
-	if u.changelog.target == target && u.changelog.err == "" {
+	if u.changelog.target == target {
 		return u.changelog
 	}
 	notes, err := u.cfg.Checker.Changelog(ctx, target)
@@ -406,6 +410,12 @@ func (u *Updates) changelogFor(ctx context.Context, target string) cachedChangel
 	}
 	u.changelog = fetched
 	return fetched
+}
+
+func (u *Updates) forgetChangelog() {
+	u.changelogMu.Lock()
+	defer u.changelogMu.Unlock()
+	u.changelog = cachedChangelog{}
 }
 
 func rfc3339(t time.Time) string {

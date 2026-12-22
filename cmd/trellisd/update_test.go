@@ -83,8 +83,12 @@ func TestVersionJSON(t *testing.T) {
 		Version     string `json:"version"`
 		UIBuildHash string `json:"uiBuildHash"`
 	}
-	if err := json.Unmarshal(stdout.Bytes(), &build); err != nil || build.Version == "" || build.UIBuildHash == "" {
-		t.Fatalf("version --json = %q (%v), want version and uiBuildHash", stdout.String(), err)
+	if err := json.Unmarshal(stdout.Bytes(), &build); err != nil || build.Version == "" {
+		t.Fatalf("version --json = %q (%v), want a version", stdout.String(), err)
+	}
+	// A test build embeds no UI, which roots must see as an empty hash.
+	if build.UIBuildHash != "" {
+		t.Errorf("uiBuildHash = %q for a build with no UI, want empty", build.UIBuildHash)
 	}
 	if code := versionCommand([]string{"extra"}, &stdout, &stderr); code != exitUsage {
 		t.Errorf("version extra = %d, want %d", code, exitUsage)

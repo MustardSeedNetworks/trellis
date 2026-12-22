@@ -11,6 +11,7 @@ import (
 	"io"
 	"runtime"
 
+	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/trellis/internal/version"
 )
 
@@ -119,6 +120,11 @@ func versionCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	info := version.Build()
 	if *asJSON {
+		// roots judges a build with no UI by an empty uiBuildHash; Resolve
+		// fills a missing one with "unknown", which would pass.
+		if info.UIBuildHash == buildinfo.Unknown {
+			info.UIBuildHash = ""
+		}
 		if err := json.NewEncoder(stdout).Encode(info); err != nil {
 			return exitFailure
 		}

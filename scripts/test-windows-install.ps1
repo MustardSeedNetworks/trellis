@@ -135,6 +135,13 @@ Assert-That (Test-Path -LiteralPath $Socket) "the service listens for the scan h
 $OnSocket = @((Get-Acl -LiteralPath $Socket).Access | Where-Object { $_.IdentityReference.Value -eq "NT AUTHORITY\INTERACTIVE" })
 Assert-That ($OnSocket.Count -eq 1 -and ($OnSocket[0].FileSystemRights -band [Security.AccessControl.FileSystemRights]::WriteData) -ne 0) "interactive users may connect to the socket"
 
+# The update task runs `trellisd update --scheduled` as SYSTEM; the service
+# starts it by this name when an administrator presses Install.
+$Task = Get-ScheduledTask -TaskName "Trellis Update" -ErrorAction SilentlyContinue
+Assert-That ($null -ne $Task) "the update task is registered"
+Assert-That ($Task.Principal.UserId -in @("SYSTEM", "S-1-5-18")) "the update task runs as SYSTEM"
+Assert-That ($Task.Actions[0].Execute -eq (Join-Path $InstallDir "trellisd.exe") -and $Task.Actions[0].Arguments -eq "update --scheduled") "the update task runs trellisd update --scheduled"
+
 # --- 4. A junction makes the installer refuse -----------------------------------------
 $Target = Join-Path $env:RUNNER_TEMP "junction-target"
 $Junction = Join-Path $DataDir "junction"
@@ -276,5 +283,6 @@ Assert-That ((Invoke-Installer @("-Uninstall")) -eq 0) "install.ps1 -Uninstall s
 Assert-That ($null -eq (Get-Service Trellis -ErrorAction SilentlyContinue)) "service removed"
 $RunEntry = (Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).TrellisScanHelper
 Assert-That ($null -eq $RunEntry) "the scan helper no longer starts at sign-in"
+Assert-That ($null -eq (Get-ScheduledTask -TaskName "Trellis Update" -ErrorAction SilentlyContinue)) "the update task removed"
 Assert-That (-not (Test-Path $InstallDir)) "program files removed"
 Assert-That (Test-Path $DataRoot) "the data root was kept"

@@ -20,3 +20,7 @@ func serviceCommand(args []string, _, stderr io.Writer) int {
 	_, _ = fmt.Fprintln(stderr, "trellisd service: only available on Windows; on Linux the package runs trellisd.service, on macOS open the app")
 	return exitUsage
 }
+
+// serviceDataDir is "" off Windows: trellisd.service sets no
+// TRELLIS_DATA_DIR, and macOS has no in-place update.
+func serviceDataDir() (string, error) { return "", nil }

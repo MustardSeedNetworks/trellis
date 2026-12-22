@@ -149,11 +149,17 @@ func newUpdateCLI(stdout io.Writer) (update.CLI, error) {
 	}, nil
 }
 
-// updateDataDir is the data directory the daemon resolves, without creating
+// updateDataDir is the data directory the service resolves, without creating
 // or verifying it: the Windows preparation needs an elevated token, and the
-// verb must reach roots' own privilege check to say so with its exit code.
+// verb must reach roots' own privilege check to say so with its exit code. A
+// Windows service registered with its own TRELLIS_DATA_DIR keeps it in the
+// registry, which the update task, run without that environment, reads.
 func updateDataDir() (string, error) {
 	dir := os.Getenv(envDataDir)
+	if dir == "" {
+		// Unreadable without elevation; the privilege check then says so.
+		dir, _ = serviceDataDir()
+	}
 	if dir == "" {
 		var err error
 		if dir, err = apppaths.DataDir(); err != nil {
