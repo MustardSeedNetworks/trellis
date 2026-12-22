@@ -129,7 +129,7 @@ jobs:
       - name: Set up Node.js
         # The Node/npm pin lives in the composite action, same as ci.yml, so
         # the release path cannot drift from what CI tested against.
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           # No npm cache on the release path. This job's output is published
           # and attested, so a poisoned cache entry restored from a branch
@@ -231,10 +231,10 @@ jobs:
           install -m 0755 "$cosign_dir/cosign-linux-amd64" /usr/local/bin/cosign
 
       - name: Retry signing when Sigstore answers slowly
-        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
 
       - name: Assert release toolchain matches go.mod
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           checks: release-go
 
@@ -257,7 +257,7 @@ jobs:
         run: goreleaser release --clean --skip=validate
 
       - name: Assert release binaries were built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           checks: release-go
           args: dist
@@ -329,7 +329,7 @@ jobs:
 
       # The inputs match ci.yml's windows-service job, which proves them.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           product-name: Trellis
           version: ${{ steps.exe.outputs.version }}
@@ -572,7 +572,7 @@ jobs:
 
       - name: Retry signing when Sigstore answers slowly
         if: ${{ !inputs.dry_run }}
-        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
 
       - name: Download the MSI
         if: ${{ !inputs.dry_run }}
@@ -733,7 +733,7 @@ jobs:
       # release a draft.
       - name: Write the release page
         if: ${{ !inputs.provenance_only }}
-        uses: MustardSeedNetworks/.github/.github/actions/release-page@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+        uses: MustardSeedNetworks/.github/.github/actions/release-page@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           tag: ${{ github.ref_name }}
 
