@@ -59,6 +59,10 @@ type Manager struct {
 	// captures holds the running continuous-capture loop for each survey that
 	// has one, guarded by mu like the survey map itself.
 	captures map[string]*continuousCapture
+	// runHold, when set, is taken for each walk's whole life: an in-place
+	// update waits while any is held, and a walk cannot start while an update
+	// holds it. Guarded by mu.
+	runHold func() (release func(), err error)
 	// testCaptureGap shortens the loop's cadence for the package's own tests.
 	testCaptureGap time.Duration
 }
@@ -88,6 +92,15 @@ func NewManager(
 		throughputMeter: throughputMeter,
 		anomalyDetector: anomalyDetector,
 	}, nil
+}
+
+// SetRunHold makes every walk hold hold for as long as its capture loop runs.
+// The daemon passes the update run lock, so an update never replaces the
+// binary mid-walk.
+func (m *Manager) SetRunHold(hold func() (release func(), err error)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.runHold = hold
 }
 
 // Close releases the survey database.

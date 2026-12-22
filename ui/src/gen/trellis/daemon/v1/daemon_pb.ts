@@ -17,7 +17,431 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file trellis/daemon/v1/daemon.proto.
  */
 export const file_trellis_daemon_v1_daemon: GenFile = /*@__PURE__*/
-  fileDesc("Ch50cmVsbGlzL2RhZW1vbi92MS9kYWVtb24ucHJvdG8SEXRyZWxsaXMuZGFlbW9uLnYxIhwKGkxpc3RDYXB0dXJlQWRhcHRlcnNSZXF1ZXN0IpcBChtMaXN0Q2FwdHVyZUFkYXB0ZXJzUmVzcG9uc2USMwoIYWRhcHRlcnMYASADKAsyIS50cmVsbGlzLmRhZW1vbi52MS5DYXB0dXJlQWRhcHRlchJDChBwZW5kaW5nX2FwcHJvdmFsGAIgASgLMikudHJlbGxpcy5kYWVtb24udjEuUGVuZGluZ0FkYXB0ZXJBcHByb3ZhbCJDChZQZW5kaW5nQWRhcHRlckFwcHJvdmFsEgwKBG5hbWUYASABKAkSDQoFbGFiZWwYAiABKAkSDAoEbW9kZRgDIAEoCSKWAQoOQ2FwdHVyZUFkYXB0ZXISDAoEbmFtZRgBIAEoCRINCgVsYWJlbBgCIAEoCRIVCg1hdXRvX2RldGVjdGVkGAMgASgIEjQKBW1vZGVzGAQgAygLMiUudHJlbGxpcy5kYWVtb24udjEuQ2FwdHVyZUFkYXB0ZXJNb2RlEhoKEnVuc3VwcG9ydGVkX3JlYXNvbhgFIAEoCSJeChJDYXB0dXJlQWRhcHRlck1vZGUSDAoEbW9kZRgBIAEoCRIQCghhcHByb3ZlZBgCIAEoCBIWCg5uZWVkc19hcHByb3ZhbBgDIAEoCBIQCghzZWxlY3RlZBgEIAEoCCI5ChtTZWxlY3RDYXB0dXJlQWRhcHRlclJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRtb2RlGAIgASgJIjoKHEFwcHJvdmVDYXB0dXJlQWRhcHRlclJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRtb2RlGAIgASgJImoKHUFwcHJvdmVDYXB0dXJlQWRhcHRlclJlc3BvbnNlEjMKCGFkYXB0ZXJzGAEgAygLMiEudHJlbGxpcy5kYWVtb24udjEuQ2FwdHVyZUFkYXB0ZXISFAoMY2FwdHVyZV9tb2RlGAIgASgJIjUKJVdpdGhkcmF3Q2FwdHVyZUFkYXB0ZXJBcHByb3ZhbFJlcXVlc3QSDAoEbmFtZRgBIAEoCSJzCiZXaXRoZHJhd0NhcHR1cmVBZGFwdGVyQXBwcm92YWxSZXNwb25zZRIzCghhZGFwdGVycxgBIAMoCzIhLnRyZWxsaXMuZGFlbW9uLnYxLkNhcHR1cmVBZGFwdGVyEhQKDGNhcHR1cmVfbW9kZRgCIAEoCSJpChxTZWxlY3RDYXB0dXJlQWRhcHRlclJlc3BvbnNlEjMKCGFkYXB0ZXJzGAEgAygLMiEudHJlbGxpcy5kYWVtb24udjEuQ2FwdHVyZUFkYXB0ZXISFAoMY2FwdHVyZV9tb2RlGAIgASgJIhYKFFJlc3RhcnREYWVtb25SZXF1ZXN0IisKFVJlc3RhcnREYWVtb25SZXNwb25zZRISCgpzdGFydGVkX2F0GAEgASgJIhIKEEdldENvbmZpZ1JlcXVlc3QiigEKEUdldENvbmZpZ1Jlc3BvbnNlEhMKC2xpc3Rlbl9hZGRyGAEgASgJEhAKCGRhdGFfZGlyGAIgASgJEhQKDGNhcHR1cmVfbW9kZRgDIAEoCRIQCghsb2dfZmlsZRgGIAEoCUoECAQQBUoECAUQBlILdGxzX2VuYWJsZWRSDWF1dGhfcmVxdWlyZWQyzgUKDURhZW1vblNlcnZpY2USVgoJR2V0Q29uZmlnEiMudHJlbGxpcy5kYWVtb24udjEuR2V0Q29uZmlnUmVxdWVzdBokLnRyZWxsaXMuZGFlbW9uLnYxLkdldENvbmZpZ1Jlc3BvbnNlEmIKDVJlc3RhcnREYWVtb24SJy50cmVsbGlzLmRhZW1vbi52MS5SZXN0YXJ0RGFlbW9uUmVxdWVzdBooLnRyZWxsaXMuZGFlbW9uLnYxLlJlc3RhcnREYWVtb25SZXNwb25zZRJ0ChNMaXN0Q2FwdHVyZUFkYXB0ZXJzEi0udHJlbGxpcy5kYWVtb24udjEuTGlzdENhcHR1cmVBZGFwdGVyc1JlcXVlc3QaLi50cmVsbGlzLmRhZW1vbi52MS5MaXN0Q2FwdHVyZUFkYXB0ZXJzUmVzcG9uc2USdwoUU2VsZWN0Q2FwdHVyZUFkYXB0ZXISLi50cmVsbGlzLmRhZW1vbi52MS5TZWxlY3RDYXB0dXJlQWRhcHRlclJlcXVlc3QaLy50cmVsbGlzLmRhZW1vbi52MS5TZWxlY3RDYXB0dXJlQWRhcHRlclJlc3BvbnNlEnoKFUFwcHJvdmVDYXB0dXJlQWRhcHRlchIvLnRyZWxsaXMuZGFlbW9uLnYxLkFwcHJvdmVDYXB0dXJlQWRhcHRlclJlcXVlc3QaMC50cmVsbGlzLmRhZW1vbi52MS5BcHByb3ZlQ2FwdHVyZUFkYXB0ZXJSZXNwb25zZRKVAQoeV2l0aGRyYXdDYXB0dXJlQWRhcHRlckFwcHJvdmFsEjgudHJlbGxpcy5kYWVtb24udjEuV2l0aGRyYXdDYXB0dXJlQWRhcHRlckFwcHJvdmFsUmVxdWVzdBo5LnRyZWxsaXMuZGFlbW9uLnYxLldpdGhkcmF3Q2FwdHVyZUFkYXB0ZXJBcHByb3ZhbFJlc3BvbnNlQkdaRWdpdGh1Yi5jb20vTXVzdGFyZFNlZWROZXR3b3Jrcy90cmVsbGlzL2dlbi90cmVsbGlzL2RhZW1vbi92MTtkYWVtb252MWIGcHJvdG8z");
+  fileDesc("Ch50cmVsbGlzL2RhZW1vbi92MS9kYWVtb24ucHJvdG8SEXRyZWxsaXMuZGFlbW9uLnYxIhgKFkdldFVwZGF0ZVN0YXR1c1JlcXVlc3QiSgoXR2V0VXBkYXRlU3RhdHVzUmVzcG9uc2USLwoGc3RhdHVzGAEgASgLMh8udHJlbGxpcy5kYWVtb24udjEuVXBkYXRlU3RhdHVzIiQKFFNldFVwZGF0ZU1vZGVSZXF1ZXN0EgwKBG1vZGUYASABKAkiSAoVU2V0VXBkYXRlTW9kZVJlc3BvbnNlEi8KBnN0YXR1cxgBIAEoCzIfLnRyZWxsaXMuZGFlbW9uLnYxLlVwZGF0ZVN0YXR1cyIYChZDaGVja0ZvclVwZGF0ZXNSZXF1ZXN0IkoKF0NoZWNrRm9yVXBkYXRlc1Jlc3BvbnNlEi8KBnN0YXR1cxgBIAEoCzIfLnRyZWxsaXMuZGFlbW9uLnYxLlVwZGF0ZVN0YXR1cyIdChtSZXF1ZXN0VXBkYXRlSW5zdGFsbFJlcXVlc3QiTwocUmVxdWVzdFVwZGF0ZUluc3RhbGxSZXNwb25zZRIvCgZzdGF0dXMYASABKAsyHy50cmVsbGlzLmRhZW1vbi52MS5VcGRhdGVTdGF0dXMiHgocUmVxdWVzdFVwZGF0ZVJvbGxiYWNrUmVxdWVzdCJQCh1SZXF1ZXN0VXBkYXRlUm9sbGJhY2tSZXNwb25zZRIvCgZzdGF0dXMYASABKAsyHy50cmVsbGlzLmRhZW1vbi52MS5VcGRhdGVTdGF0dXMiuwIKDFVwZGF0ZVN0YXR1cxIMCgRtb2RlGAEgASgJEg4KBnNvdXJjZRgCIAEoCRIXCg9ydW5uaW5nX3ZlcnNpb24YAyABKAkSOwoMYXZhaWxhYmlsaXR5GAQgASgLMiUudHJlbGxpcy5kYWVtb24udjEuVXBkYXRlQXZhaWxhYmlsaXR5EjYKDGxhc3RfYXR0ZW1wdBgFIAEoCzIgLnRyZWxsaXMuZGFlbW9uLnYxLlVwZGF0ZUF0dGVtcHQSFgoOcGVuZGluZ19hY3Rpb24YBiABKAkSOAoIcm9sbGJhY2sYByABKAsyJi50cmVsbGlzLmRhZW1vbi52MS5VcGRhdGVSb2xsYmFja1BvaW50EhkKEWluc3RhbGxfc3VwcG9ydGVkGAggASgIEhIKCnJ1bl9hY3RpdmUYCSABKAgiwgEKElVwZGF0ZUF2YWlsYWJpbGl0eRISCgpjaGVja2VkX2F0GAEgASgJEhYKDmxhdGVzdF92ZXJzaW9uGAIgASgJEhEKCWF2YWlsYWJsZRgDIAEoCBIRCglub3Rlc191cmwYBCABKAkSDQoFZXJyb3IYBSABKAkSMgoJY2hhbmdlbG9nGAYgAygLMh8udHJlbGxpcy5kYWVtb24udjEuUmVsZWFzZU5vdGVzEhcKD2NoYW5nZWxvZ19lcnJvchgHIAEoCSJWCgxSZWxlYXNlTm90ZXMSDwoHdmVyc2lvbhgBIAEoCRIMCgRib2R5GAIgASgJEhQKDHB1Ymxpc2hlZF9hdBgDIAEoCRIRCgl0cnVuY2F0ZWQYBCABKAgiZQoNVXBkYXRlQXR0ZW1wdBIKCgJhdBgBIAEoCRIPCgdvdXRjb21lGAIgASgJEhQKDGZyb21fdmVyc2lvbhgDIAEoCRISCgp0b192ZXJzaW9uGAQgASgJEg0KBWVycm9yGAUgASgJIkcKE1VwZGF0ZVJvbGxiYWNrUG9pbnQSDwoHdmVyc2lvbhgBIAEoCRITCgtyZXBsYWNlZF9ieRgCIAEoCRIKCgJhdBgDIAEoCSIcChpMaXN0Q2FwdHVyZUFkYXB0ZXJzUmVxdWVzdCKXAQobTGlzdENhcHR1cmVBZGFwdGVyc1Jlc3BvbnNlEjMKCGFkYXB0ZXJzGAEgAygLMiEudHJlbGxpcy5kYWVtb24udjEuQ2FwdHVyZUFkYXB0ZXISQwoQcGVuZGluZ19hcHByb3ZhbBgCIAEoCzIpLnRyZWxsaXMuZGFlbW9uLnYxLlBlbmRpbmdBZGFwdGVyQXBwcm92YWwiQwoWUGVuZGluZ0FkYXB0ZXJBcHByb3ZhbBIMCgRuYW1lGAEgASgJEg0KBWxhYmVsGAIgASgJEgwKBG1vZGUYAyABKAkilgEKDkNhcHR1cmVBZGFwdGVyEgwKBG5hbWUYASABKAkSDQoFbGFiZWwYAiABKAkSFQoNYXV0b19kZXRlY3RlZBgDIAEoCBI0CgVtb2RlcxgEIAMoCzIlLnRyZWxsaXMuZGFlbW9uLnYxLkNhcHR1cmVBZGFwdGVyTW9kZRIaChJ1bnN1cHBvcnRlZF9yZWFzb24YBSABKAkiXgoSQ2FwdHVyZUFkYXB0ZXJNb2RlEgwKBG1vZGUYASABKAkSEAoIYXBwcm92ZWQYAiABKAgSFgoObmVlZHNfYXBwcm92YWwYAyABKAgSEAoIc2VsZWN0ZWQYBCABKAgiOQobU2VsZWN0Q2FwdHVyZUFkYXB0ZXJSZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEbW9kZRgCIAEoCSI6ChxBcHByb3ZlQ2FwdHVyZUFkYXB0ZXJSZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEbW9kZRgCIAEoCSJqCh1BcHByb3ZlQ2FwdHVyZUFkYXB0ZXJSZXNwb25zZRIzCghhZGFwdGVycxgBIAMoCzIhLnRyZWxsaXMuZGFlbW9uLnYxLkNhcHR1cmVBZGFwdGVyEhQKDGNhcHR1cmVfbW9kZRgCIAEoCSJpChxTZWxlY3RDYXB0dXJlQWRhcHRlclJlc3BvbnNlEjMKCGFkYXB0ZXJzGAEgAygLMiEudHJlbGxpcy5kYWVtb24udjEuQ2FwdHVyZUFkYXB0ZXISFAoMY2FwdHVyZV9tb2RlGAIgASgJIhYKFFJlc3RhcnREYWVtb25SZXF1ZXN0IisKFVJlc3RhcnREYWVtb25SZXNwb25zZRISCgpzdGFydGVkX2F0GAEgASgJIhIKEEdldENvbmZpZ1JlcXVlc3QiigEKEUdldENvbmZpZ1Jlc3BvbnNlEhMKC2xpc3Rlbl9hZGRyGAEgASgJEhAKCGRhdGFfZGlyGAIgASgJEhQKDGNhcHR1cmVfbW9kZRgDIAEoCRIQCghsb2dfZmlsZRgGIAEoCUoECAQQBUoECAUQBlILdGxzX2VuYWJsZWRSDWF1dGhfcmVxdWlyZWQy4wgKDURhZW1vblNlcnZpY2USVgoJR2V0Q29uZmlnEiMudHJlbGxpcy5kYWVtb24udjEuR2V0Q29uZmlnUmVxdWVzdBokLnRyZWxsaXMuZGFlbW9uLnYxLkdldENvbmZpZ1Jlc3BvbnNlEmIKDVJlc3RhcnREYWVtb24SJy50cmVsbGlzLmRhZW1vbi52MS5SZXN0YXJ0RGFlbW9uUmVxdWVzdBooLnRyZWxsaXMuZGFlbW9uLnYxLlJlc3RhcnREYWVtb25SZXNwb25zZRJ0ChNMaXN0Q2FwdHVyZUFkYXB0ZXJzEi0udHJlbGxpcy5kYWVtb24udjEuTGlzdENhcHR1cmVBZGFwdGVyc1JlcXVlc3QaLi50cmVsbGlzLmRhZW1vbi52MS5MaXN0Q2FwdHVyZUFkYXB0ZXJzUmVzcG9uc2USdwoUU2VsZWN0Q2FwdHVyZUFkYXB0ZXISLi50cmVsbGlzLmRhZW1vbi52MS5TZWxlY3RDYXB0dXJlQWRhcHRlclJlcXVlc3QaLy50cmVsbGlzLmRhZW1vbi52MS5TZWxlY3RDYXB0dXJlQWRhcHRlclJlc3BvbnNlEnoKFUFwcHJvdmVDYXB0dXJlQWRhcHRlchIvLnRyZWxsaXMuZGFlbW9uLnYxLkFwcHJvdmVDYXB0dXJlQWRhcHRlclJlcXVlc3QaMC50cmVsbGlzLmRhZW1vbi52MS5BcHByb3ZlQ2FwdHVyZUFkYXB0ZXJSZXNwb25zZRJoCg9HZXRVcGRhdGVTdGF0dXMSKS50cmVsbGlzLmRhZW1vbi52MS5HZXRVcGRhdGVTdGF0dXNSZXF1ZXN0GioudHJlbGxpcy5kYWVtb24udjEuR2V0VXBkYXRlU3RhdHVzUmVzcG9uc2USYgoNU2V0VXBkYXRlTW9kZRInLnRyZWxsaXMuZGFlbW9uLnYxLlNldFVwZGF0ZU1vZGVSZXF1ZXN0GigudHJlbGxpcy5kYWVtb24udjEuU2V0VXBkYXRlTW9kZVJlc3BvbnNlEmgKD0NoZWNrRm9yVXBkYXRlcxIpLnRyZWxsaXMuZGFlbW9uLnYxLkNoZWNrRm9yVXBkYXRlc1JlcXVlc3QaKi50cmVsbGlzLmRhZW1vbi52MS5DaGVja0ZvclVwZGF0ZXNSZXNwb25zZRJ3ChRSZXF1ZXN0VXBkYXRlSW5zdGFsbBIuLnRyZWxsaXMuZGFlbW9uLnYxLlJlcXVlc3RVcGRhdGVJbnN0YWxsUmVxdWVzdBovLnRyZWxsaXMuZGFlbW9uLnYxLlJlcXVlc3RVcGRhdGVJbnN0YWxsUmVzcG9uc2USegoVUmVxdWVzdFVwZGF0ZVJvbGxiYWNrEi8udHJlbGxpcy5kYWVtb24udjEuUmVxdWVzdFVwZGF0ZVJvbGxiYWNrUmVxdWVzdBowLnRyZWxsaXMuZGFlbW9uLnYxLlJlcXVlc3RVcGRhdGVSb2xsYmFja1Jlc3BvbnNlQkdaRWdpdGh1Yi5jb20vTXVzdGFyZFNlZWROZXR3b3Jrcy90cmVsbGlzL2dlbi90cmVsbGlzL2RhZW1vbi92MTtkYWVtb252MWIGcHJvdG8z");
+
+/**
+ * @generated from message trellis.daemon.v1.GetUpdateStatusRequest
+ */
+export type GetUpdateStatusRequest = Message<"trellis.daemon.v1.GetUpdateStatusRequest"> & {
+};
+
+/**
+ * Describes the message trellis.daemon.v1.GetUpdateStatusRequest.
+ * Use `create(GetUpdateStatusRequestSchema)` to create a new message.
+ */
+export const GetUpdateStatusRequestSchema: GenMessage<GetUpdateStatusRequest> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 0);
+
+/**
+ * @generated from message trellis.daemon.v1.GetUpdateStatusResponse
+ */
+export type GetUpdateStatusResponse = Message<"trellis.daemon.v1.GetUpdateStatusResponse"> & {
+  /**
+   * @generated from field: trellis.daemon.v1.UpdateStatus status = 1;
+   */
+  status?: UpdateStatus | undefined;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.GetUpdateStatusResponse.
+ * Use `create(GetUpdateStatusResponseSchema)` to create a new message.
+ */
+export const GetUpdateStatusResponseSchema: GenMessage<GetUpdateStatusResponse> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 1);
+
+/**
+ * @generated from message trellis.daemon.v1.SetUpdateModeRequest
+ */
+export type SetUpdateModeRequest = Message<"trellis.daemon.v1.SetUpdateModeRequest"> & {
+  /**
+   * mode is "off", "check" or "automatic".
+   *
+   * @generated from field: string mode = 1;
+   */
+  mode: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.SetUpdateModeRequest.
+ * Use `create(SetUpdateModeRequestSchema)` to create a new message.
+ */
+export const SetUpdateModeRequestSchema: GenMessage<SetUpdateModeRequest> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 2);
+
+/**
+ * @generated from message trellis.daemon.v1.SetUpdateModeResponse
+ */
+export type SetUpdateModeResponse = Message<"trellis.daemon.v1.SetUpdateModeResponse"> & {
+  /**
+   * @generated from field: trellis.daemon.v1.UpdateStatus status = 1;
+   */
+  status?: UpdateStatus | undefined;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.SetUpdateModeResponse.
+ * Use `create(SetUpdateModeResponseSchema)` to create a new message.
+ */
+export const SetUpdateModeResponseSchema: GenMessage<SetUpdateModeResponse> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 3);
+
+/**
+ * @generated from message trellis.daemon.v1.CheckForUpdatesRequest
+ */
+export type CheckForUpdatesRequest = Message<"trellis.daemon.v1.CheckForUpdatesRequest"> & {
+};
+
+/**
+ * Describes the message trellis.daemon.v1.CheckForUpdatesRequest.
+ * Use `create(CheckForUpdatesRequestSchema)` to create a new message.
+ */
+export const CheckForUpdatesRequestSchema: GenMessage<CheckForUpdatesRequest> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 4);
+
+/**
+ * @generated from message trellis.daemon.v1.CheckForUpdatesResponse
+ */
+export type CheckForUpdatesResponse = Message<"trellis.daemon.v1.CheckForUpdatesResponse"> & {
+  /**
+   * @generated from field: trellis.daemon.v1.UpdateStatus status = 1;
+   */
+  status?: UpdateStatus | undefined;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.CheckForUpdatesResponse.
+ * Use `create(CheckForUpdatesResponseSchema)` to create a new message.
+ */
+export const CheckForUpdatesResponseSchema: GenMessage<CheckForUpdatesResponse> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 5);
+
+/**
+ * @generated from message trellis.daemon.v1.RequestUpdateInstallRequest
+ */
+export type RequestUpdateInstallRequest = Message<"trellis.daemon.v1.RequestUpdateInstallRequest"> & {
+};
+
+/**
+ * Describes the message trellis.daemon.v1.RequestUpdateInstallRequest.
+ * Use `create(RequestUpdateInstallRequestSchema)` to create a new message.
+ */
+export const RequestUpdateInstallRequestSchema: GenMessage<RequestUpdateInstallRequest> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 6);
+
+/**
+ * @generated from message trellis.daemon.v1.RequestUpdateInstallResponse
+ */
+export type RequestUpdateInstallResponse = Message<"trellis.daemon.v1.RequestUpdateInstallResponse"> & {
+  /**
+   * @generated from field: trellis.daemon.v1.UpdateStatus status = 1;
+   */
+  status?: UpdateStatus | undefined;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.RequestUpdateInstallResponse.
+ * Use `create(RequestUpdateInstallResponseSchema)` to create a new message.
+ */
+export const RequestUpdateInstallResponseSchema: GenMessage<RequestUpdateInstallResponse> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 7);
+
+/**
+ * @generated from message trellis.daemon.v1.RequestUpdateRollbackRequest
+ */
+export type RequestUpdateRollbackRequest = Message<"trellis.daemon.v1.RequestUpdateRollbackRequest"> & {
+};
+
+/**
+ * Describes the message trellis.daemon.v1.RequestUpdateRollbackRequest.
+ * Use `create(RequestUpdateRollbackRequestSchema)` to create a new message.
+ */
+export const RequestUpdateRollbackRequestSchema: GenMessage<RequestUpdateRollbackRequest> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 8);
+
+/**
+ * @generated from message trellis.daemon.v1.RequestUpdateRollbackResponse
+ */
+export type RequestUpdateRollbackResponse = Message<"trellis.daemon.v1.RequestUpdateRollbackResponse"> & {
+  /**
+   * @generated from field: trellis.daemon.v1.UpdateStatus status = 1;
+   */
+  status?: UpdateStatus | undefined;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.RequestUpdateRollbackResponse.
+ * Use `create(RequestUpdateRollbackResponseSchema)` to create a new message.
+ */
+export const RequestUpdateRollbackResponseSchema: GenMessage<RequestUpdateRollbackResponse> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 9);
+
+/**
+ * UpdateStatus is everything Settings > Updates shows.
+ *
+ * @generated from message trellis.daemon.v1.UpdateStatus
+ */
+export type UpdateStatus = Message<"trellis.daemon.v1.UpdateStatus"> & {
+  /**
+   * mode is "off", "check" or "automatic", or empty when the saved settings
+   * were refused and a mode must be chosen again.
+   *
+   * @generated from field: string mode = 1;
+   */
+  mode: string;
+
+  /**
+   * source is where releases come from: "github", a mirror URL or a
+   * directory.
+   *
+   * @generated from field: string source = 2;
+   */
+  source: string;
+
+  /**
+   * running_version is this daemon's version, without the leading v.
+   *
+   * @generated from field: string running_version = 3;
+   */
+  runningVersion: string;
+
+  /**
+   * availability is the last check, unset before the first one and while
+   * the mode is off.
+   *
+   * @generated from field: trellis.daemon.v1.UpdateAvailability availability = 4;
+   */
+  availability?: UpdateAvailability | undefined;
+
+  /**
+   * last_attempt is the outcome of the last install or rollback, unset when
+   * none was made.
+   *
+   * @generated from field: trellis.daemon.v1.UpdateAttempt last_attempt = 5;
+   */
+  lastAttempt?: UpdateAttempt | undefined;
+
+  /**
+   * pending_action is "install" or "rollback" while a request waits for the
+   * update trigger, empty otherwise.
+   *
+   * @generated from field: string pending_action = 6;
+   */
+  pendingAction: string;
+
+  /**
+   * rollback is the update that can be rolled back, unset when there is none.
+   *
+   * @generated from field: trellis.daemon.v1.UpdateRollbackPoint rollback = 7;
+   */
+  rollback?: UpdateRollbackPoint | undefined;
+
+  /**
+   * install_supported is false where this install cannot update in place
+   * (macOS): a newer release is downloaded from its notes page instead.
+   *
+   * @generated from field: bool install_supported = 8;
+   */
+  installSupported: boolean;
+
+  /**
+   * run_active reports a walk in progress, which an install waits for.
+   *
+   * @generated from field: bool run_active = 9;
+   */
+  runActive: boolean;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.UpdateStatus.
+ * Use `create(UpdateStatusSchema)` to create a new message.
+ */
+export const UpdateStatusSchema: GenMessage<UpdateStatus> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 10);
+
+/**
+ * UpdateAvailability is what the last check for a newer release found.
+ *
+ * @generated from message trellis.daemon.v1.UpdateAvailability
+ */
+export type UpdateAvailability = Message<"trellis.daemon.v1.UpdateAvailability"> & {
+  /**
+   * checked_at is RFC 3339.
+   *
+   * @generated from field: string checked_at = 1;
+   */
+  checkedAt: string;
+
+  /**
+   * latest_version is the newest release, without the leading v.
+   *
+   * @generated from field: string latest_version = 2;
+   */
+  latestVersion: string;
+
+  /**
+   * available reports latest_version newer than the running version.
+   *
+   * @generated from field: bool available = 3;
+   */
+  available: boolean;
+
+  /**
+   * notes_url is the newer release's page; empty for a mirror or directory.
+   *
+   * @generated from field: string notes_url = 4;
+   */
+  notesUrl: string;
+
+  /**
+   * error is why the check failed, when it did.
+   *
+   * @generated from field: string error = 5;
+   */
+  error: string;
+
+  /**
+   * changelog is the notes of every release newer than the running one, up
+   * to latest_version, newest first. Unsigned text: render it as text.
+   *
+   * @generated from field: repeated trellis.daemon.v1.ReleaseNotes changelog = 6;
+   */
+  changelog: ReleaseNotes[];
+
+  /**
+   * changelog_error is why the notes could not be fetched, when they could
+   * not.
+   *
+   * @generated from field: string changelog_error = 7;
+   */
+  changelogError: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.UpdateAvailability.
+ * Use `create(UpdateAvailabilitySchema)` to create a new message.
+ */
+export const UpdateAvailabilitySchema: GenMessage<UpdateAvailability> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 11);
+
+/**
+ * ReleaseNotes is one release's notes.
+ *
+ * @generated from message trellis.daemon.v1.ReleaseNotes
+ */
+export type ReleaseNotes = Message<"trellis.daemon.v1.ReleaseNotes"> & {
+  /**
+   * version is the release, without the leading v.
+   *
+   * @generated from field: string version = 1;
+   */
+  version: string;
+
+  /**
+   * @generated from field: string body = 2;
+   */
+  body: string;
+
+  /**
+   * published_at is RFC 3339, empty when the source does not say.
+   *
+   * @generated from field: string published_at = 3;
+   */
+  publishedAt: string;
+
+  /**
+   * truncated reports a body cut short.
+   *
+   * @generated from field: bool truncated = 4;
+   */
+  truncated: boolean;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.ReleaseNotes.
+ * Use `create(ReleaseNotesSchema)` to create a new message.
+ */
+export const ReleaseNotesSchema: GenMessage<ReleaseNotes> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 12);
+
+/**
+ * UpdateAttempt is how the last install or rollback ended.
+ *
+ * @generated from message trellis.daemon.v1.UpdateAttempt
+ */
+export type UpdateAttempt = Message<"trellis.daemon.v1.UpdateAttempt"> & {
+  /**
+   * at is RFC 3339.
+   *
+   * @generated from field: string at = 1;
+   */
+  at: string;
+
+  /**
+   * outcome is "installed", "up_to_date", "rolled_back", "failed",
+   * "run_active", "reverted" or "held".
+   *
+   * @generated from field: string outcome = 2;
+   */
+  outcome: string;
+
+  /**
+   * @generated from field: string from_version = 3;
+   */
+  fromVersion: string;
+
+  /**
+   * @generated from field: string to_version = 4;
+   */
+  toVersion: string;
+
+  /**
+   * @generated from field: string error = 5;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.UpdateAttempt.
+ * Use `create(UpdateAttemptSchema)` to create a new message.
+ */
+export const UpdateAttemptSchema: GenMessage<UpdateAttempt> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 13);
+
+/**
+ * UpdateRollbackPoint is the update a rollback undoes.
+ *
+ * @generated from message trellis.daemon.v1.UpdateRollbackPoint
+ */
+export type UpdateRollbackPoint = Message<"trellis.daemon.v1.UpdateRollbackPoint"> & {
+  /**
+   * version is the release a rollback restores.
+   *
+   * @generated from field: string version = 1;
+   */
+  version: string;
+
+  /**
+   * replaced_by is the release the update installed.
+   *
+   * @generated from field: string replaced_by = 2;
+   */
+  replacedBy: string;
+
+  /**
+   * at is when the update ran (RFC 3339); everything saved since is
+   * discarded by a rollback.
+   *
+   * @generated from field: string at = 3;
+   */
+  at: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.UpdateRollbackPoint.
+ * Use `create(UpdateRollbackPointSchema)` to create a new message.
+ */
+export const UpdateRollbackPointSchema: GenMessage<UpdateRollbackPoint> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 14);
 
 /**
  * @generated from message trellis.daemon.v1.ListCaptureAdaptersRequest
@@ -30,7 +454,7 @@ export type ListCaptureAdaptersRequest = Message<"trellis.daemon.v1.ListCaptureA
  * Use `create(ListCaptureAdaptersRequestSchema)` to create a new message.
  */
 export const ListCaptureAdaptersRequestSchema: GenMessage<ListCaptureAdaptersRequest> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 0);
+  messageDesc(file_trellis_daemon_v1_daemon, 15);
 
 /**
  * @generated from message trellis.daemon.v1.ListCaptureAdaptersResponse
@@ -57,7 +481,7 @@ export type ListCaptureAdaptersResponse = Message<"trellis.daemon.v1.ListCapture
  * Use `create(ListCaptureAdaptersResponseSchema)` to create a new message.
  */
 export const ListCaptureAdaptersResponseSchema: GenMessage<ListCaptureAdaptersResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 1);
+  messageDesc(file_trellis_daemon_v1_daemon, 16);
 
 /**
  * PendingAdapterApproval is a stored adapter choice waiting on the
@@ -93,7 +517,7 @@ export type PendingAdapterApproval = Message<"trellis.daemon.v1.PendingAdapterAp
  * Use `create(PendingAdapterApprovalSchema)` to create a new message.
  */
 export const PendingAdapterApprovalSchema: GenMessage<PendingAdapterApproval> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 2);
+  messageDesc(file_trellis_daemon_v1_daemon, 17);
 
 /**
  * CaptureAdapter is one Wi-Fi adapter on the host.
@@ -147,7 +571,7 @@ export type CaptureAdapter = Message<"trellis.daemon.v1.CaptureAdapter"> & {
  * Use `create(CaptureAdapterSchema)` to create a new message.
  */
 export const CaptureAdapterSchema: GenMessage<CaptureAdapter> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 3);
+  messageDesc(file_trellis_daemon_v1_daemon, 18);
 
 /**
  * CaptureAdapterMode is one way an adapter can be read.
@@ -190,7 +614,7 @@ export type CaptureAdapterMode = Message<"trellis.daemon.v1.CaptureAdapterMode">
  * Use `create(CaptureAdapterModeSchema)` to create a new message.
  */
 export const CaptureAdapterModeSchema: GenMessage<CaptureAdapterMode> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 4);
+  messageDesc(file_trellis_daemon_v1_daemon, 19);
 
 /**
  * @generated from message trellis.daemon.v1.SelectCaptureAdapterRequest
@@ -216,7 +640,7 @@ export type SelectCaptureAdapterRequest = Message<"trellis.daemon.v1.SelectCaptu
  * Use `create(SelectCaptureAdapterRequestSchema)` to create a new message.
  */
 export const SelectCaptureAdapterRequestSchema: GenMessage<SelectCaptureAdapterRequest> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 5);
+  messageDesc(file_trellis_daemon_v1_daemon, 20);
 
 /**
  * @generated from message trellis.daemon.v1.ApproveCaptureAdapterRequest
@@ -242,7 +666,7 @@ export type ApproveCaptureAdapterRequest = Message<"trellis.daemon.v1.ApproveCap
  * Use `create(ApproveCaptureAdapterRequestSchema)` to create a new message.
  */
 export const ApproveCaptureAdapterRequestSchema: GenMessage<ApproveCaptureAdapterRequest> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 6);
+  messageDesc(file_trellis_daemon_v1_daemon, 21);
 
 /**
  * @generated from message trellis.daemon.v1.ApproveCaptureAdapterResponse
@@ -268,52 +692,7 @@ export type ApproveCaptureAdapterResponse = Message<"trellis.daemon.v1.ApproveCa
  * Use `create(ApproveCaptureAdapterResponseSchema)` to create a new message.
  */
 export const ApproveCaptureAdapterResponseSchema: GenMessage<ApproveCaptureAdapterResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 7);
-
-/**
- * @generated from message trellis.daemon.v1.WithdrawCaptureAdapterApprovalRequest
- */
-export type WithdrawCaptureAdapterApprovalRequest = Message<"trellis.daemon.v1.WithdrawCaptureAdapterApprovalRequest"> & {
-  /**
-   * name is a CaptureAdapter.name.
-   *
-   * @generated from field: string name = 1;
-   */
-  name: string;
-};
-
-/**
- * Describes the message trellis.daemon.v1.WithdrawCaptureAdapterApprovalRequest.
- * Use `create(WithdrawCaptureAdapterApprovalRequestSchema)` to create a new message.
- */
-export const WithdrawCaptureAdapterApprovalRequestSchema: GenMessage<WithdrawCaptureAdapterApprovalRequest> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 8);
-
-/**
- * @generated from message trellis.daemon.v1.WithdrawCaptureAdapterApprovalResponse
- */
-export type WithdrawCaptureAdapterApprovalResponse = Message<"trellis.daemon.v1.WithdrawCaptureAdapterApprovalResponse"> & {
-  /**
-   * adapters is the list after the change, as ListCaptureAdapters reports it.
-   *
-   * @generated from field: repeated trellis.daemon.v1.CaptureAdapter adapters = 1;
-   */
-  adapters: CaptureAdapter[];
-
-  /**
-   * capture_mode is the mode now running, as GetConfig reports it.
-   *
-   * @generated from field: string capture_mode = 2;
-   */
-  captureMode: string;
-};
-
-/**
- * Describes the message trellis.daemon.v1.WithdrawCaptureAdapterApprovalResponse.
- * Use `create(WithdrawCaptureAdapterApprovalResponseSchema)` to create a new message.
- */
-export const WithdrawCaptureAdapterApprovalResponseSchema: GenMessage<WithdrawCaptureAdapterApprovalResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 9);
+  messageDesc(file_trellis_daemon_v1_daemon, 22);
 
 /**
  * @generated from message trellis.daemon.v1.SelectCaptureAdapterResponse
@@ -339,7 +718,7 @@ export type SelectCaptureAdapterResponse = Message<"trellis.daemon.v1.SelectCapt
  * Use `create(SelectCaptureAdapterResponseSchema)` to create a new message.
  */
 export const SelectCaptureAdapterResponseSchema: GenMessage<SelectCaptureAdapterResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 10);
+  messageDesc(file_trellis_daemon_v1_daemon, 23);
 
 /**
  * @generated from message trellis.daemon.v1.RestartDaemonRequest
@@ -352,7 +731,7 @@ export type RestartDaemonRequest = Message<"trellis.daemon.v1.RestartDaemonReque
  * Use `create(RestartDaemonRequestSchema)` to create a new message.
  */
 export const RestartDaemonRequestSchema: GenMessage<RestartDaemonRequest> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 11);
+  messageDesc(file_trellis_daemon_v1_daemon, 24);
 
 /**
  * @generated from message trellis.daemon.v1.RestartDaemonResponse
@@ -372,7 +751,7 @@ export type RestartDaemonResponse = Message<"trellis.daemon.v1.RestartDaemonResp
  * Use `create(RestartDaemonResponseSchema)` to create a new message.
  */
 export const RestartDaemonResponseSchema: GenMessage<RestartDaemonResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 12);
+  messageDesc(file_trellis_daemon_v1_daemon, 25);
 
 /**
  * @generated from message trellis.daemon.v1.GetConfigRequest
@@ -385,7 +764,7 @@ export type GetConfigRequest = Message<"trellis.daemon.v1.GetConfigRequest"> & {
  * Use `create(GetConfigRequestSchema)` to create a new message.
  */
 export const GetConfigRequestSchema: GenMessage<GetConfigRequest> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 13);
+  messageDesc(file_trellis_daemon_v1_daemon, 26);
 
 /**
  * @generated from message trellis.daemon.v1.GetConfigResponse
@@ -428,7 +807,7 @@ export type GetConfigResponse = Message<"trellis.daemon.v1.GetConfigResponse"> &
  * Use `create(GetConfigResponseSchema)` to create a new message.
  */
 export const GetConfigResponseSchema: GenMessage<GetConfigResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 14);
+  messageDesc(file_trellis_daemon_v1_daemon, 27);
 
 /**
  * DaemonService describes the running daemon to its own UI.
@@ -501,19 +880,64 @@ export const DaemonService: GenService<{
     output: typeof ApproveCaptureAdapterResponseSchema;
   },
   /**
-   * WithdrawCaptureAdapterApproval removes the administrator's approval of an
-   * adapter, whichever mode it covers; the adapter need not be plugged in.
-   * When it is in use, Trellis surveys with the auto-detected adapter from
-   * the next scan on, and nothing is left pending approval. It changes what
-   * the host's radio may do, so it needs a password step-up
-   * (X-Trellis-Step-Up) as well as a session.
+   * GetUpdateStatus reports the update mode, the running and newest
+   * releases, the newer release's notes, the last update attempt, and what
+   * an administrator may do next. The daemon looks for releases only once
+   * setup is complete and while the mode is not off.
    *
-   * @generated from rpc trellis.daemon.v1.DaemonService.WithdrawCaptureAdapterApproval
+   * @generated from rpc trellis.daemon.v1.DaemonService.GetUpdateStatus
    */
-  withdrawCaptureAdapterApproval: {
+  getUpdateStatus: {
     methodKind: "unary";
-    input: typeof WithdrawCaptureAdapterApprovalRequestSchema;
-    output: typeof WithdrawCaptureAdapterApprovalResponseSchema;
+    input: typeof GetUpdateStatusRequestSchema;
+    output: typeof GetUpdateStatusResponseSchema;
+  },
+  /**
+   * SetUpdateMode saves the update mode. The release source is set only by
+   * `trellisd update --source`. It changes what the host may install, so it
+   * needs a password step-up (X-Trellis-Step-Up) as well as a session.
+   *
+   * @generated from rpc trellis.daemon.v1.DaemonService.SetUpdateMode
+   */
+  setUpdateMode: {
+    methodKind: "unary";
+    input: typeof SetUpdateModeRequestSchema;
+    output: typeof SetUpdateModeResponseSchema;
+  },
+  /**
+   * CheckForUpdates looks for a newer release now. It refuses while the mode
+   * is off.
+   *
+   * @generated from rpc trellis.daemon.v1.DaemonService.CheckForUpdates
+   */
+  checkForUpdates: {
+    methodKind: "unary";
+    input: typeof CheckForUpdatesRequestSchema;
+    output: typeof CheckForUpdatesResponseSchema;
+  },
+  /**
+   * RequestUpdateInstall asks the root-owned update trigger to install the
+   * newest release, which it resolves and verifies itself: the request names
+   * no version. It waits for a walk in progress to end. macOS has no
+   * in-place update and refuses it. Needs a password step-up.
+   *
+   * @generated from rpc trellis.daemon.v1.DaemonService.RequestUpdateInstall
+   */
+  requestUpdateInstall: {
+    methodKind: "unary";
+    input: typeof RequestUpdateInstallRequestSchema;
+    output: typeof RequestUpdateInstallResponseSchema;
+  },
+  /**
+   * RequestUpdateRollback asks the update trigger to restore the release,
+   * and the state, from before the last update. Needs a password step-up.
+   *
+   * @generated from rpc trellis.daemon.v1.DaemonService.RequestUpdateRollback
+   */
+  requestUpdateRollback: {
+    methodKind: "unary";
+    input: typeof RequestUpdateRollbackRequestSchema;
+    output: typeof RequestUpdateRollbackResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_trellis_daemon_v1_daemon, 0);

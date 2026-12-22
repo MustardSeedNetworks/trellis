@@ -61,7 +61,7 @@ func TestDaemonGetConfigReportsEffectiveConfig(t *testing.T) {
 					t.Fatalf("Approve: %v", err)
 				}
 			}
-			got, err := api.NewDaemonServiceHandler(tt.cfg, adapters).GetConfig(t.Context(), &daemonv1.GetConfigRequest{})
+			got, err := api.NewDaemonServiceHandler(tt.cfg, adapters, nil).GetConfig(t.Context(), &daemonv1.GetConfigRequest{})
 			if err != nil {
 				t.Fatalf("GetConfig: %v", err)
 			}
@@ -93,7 +93,7 @@ func TestDaemonGetConfigNeverEchoesSecretsFromTheEnvironment(t *testing.T) {
 
 	resp, err := api.NewDaemonServiceHandler(api.DaemonConfig{
 		ListenAddr: "0.0.0.0:8446", DataDir: "/srv/trellis",
-	}, startedController(t, linuxHost())).GetConfig(t.Context(), &daemonv1.GetConfigRequest{})
+	}, startedController(t, linuxHost()), nil).GetConfig(t.Context(), &daemonv1.GetConfigRequest{})
 	if err != nil {
 		t.Fatalf("GetConfig: %v", err)
 	}
@@ -116,7 +116,7 @@ func TestDaemonRestartAsksForTheRestart(t *testing.T) {
 	h := api.NewDaemonServiceHandler(api.DaemonConfig{
 		StartedAt: "2026-12-14T20:00:00.123456789Z",
 		Restart:   func() { asked++ },
-	}, nil)
+	}, nil, nil)
 	resp, err := h.RestartDaemon(t.Context(), &daemonv1.RestartDaemonRequest{})
 	if err != nil {
 		t.Fatalf("RestartDaemon: %v", err)
@@ -131,7 +131,7 @@ func TestDaemonRestartAsksForTheRestart(t *testing.T) {
 
 // A daemon composed without a restart hook says so rather than pretending.
 func TestDaemonRestartWithoutAHookIsUnavailable(t *testing.T) {
-	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, nil)
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, nil, nil)
 	_, err := h.RestartDaemon(t.Context(), &daemonv1.RestartDaemonRequest{})
 	var e *apierr.Error
 	if !errors.As(err, &e) || e.Code != apierr.Unavailable {

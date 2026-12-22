@@ -27,7 +27,7 @@ if [ ! -f "$run_dir/password" ]; then
   password=$(head -c 18 /dev/urandom | base64 | tr '+/' '-_')
   printf '%s\n' "$password" >"$run_dir/password"
   printf '%s\n' "$password" |
-    TRELLIS_DATA_DIR="$run_dir/data" "$daemon" setup --username phone-width --password-stdin
+    TRELLIS_DATA_DIR="$run_dir/data" "$daemon" setup --username phone-width --updates off --password-stdin
 fi
 
 TRELLIS_ADDR="127.0.0.1:$port" TRELLIS_DATA_DIR="$run_dir/data" exec "$daemon"

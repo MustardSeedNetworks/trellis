@@ -34,7 +34,7 @@ const build = process.env.E2E_SKIP_BUILD === '1' ? '' : 'make build-e2e && ';
 function claimedDaemon(port: number, buildFirst: string) {
   return (
     `cd .. && ${buildFirst}D="$(mktemp -d)" && ` +
-    `printf '%s\n' "$E2E_PASSWORD" | TRELLIS_DATA_DIR="$D" ${binary} setup --username ${E2E_USERNAME} --password-stdin && ` +
+    `printf '%s\n' "$E2E_PASSWORD" | TRELLIS_DATA_DIR="$D" ${binary} setup --username ${E2E_USERNAME} --updates off --password-stdin && ` +
     `TRELLIS_ADDR=127.0.0.1:${port} TRELLIS_DATA_DIR="$D" exec ${binary}`
   );
 }

@@ -116,6 +116,9 @@ var hostActions = []string{
 	daemonv1connect.DaemonServiceRestartDaemonProcedure,
 	daemonv1connect.DaemonServiceApproveCaptureAdapterProcedure,
 	daemonv1connect.DaemonServiceWithdrawCaptureAdapterApprovalProcedure,
+	daemonv1connect.DaemonServiceSetUpdateModeProcedure,
+	daemonv1connect.DaemonServiceRequestUpdateInstallProcedure,
+	daemonv1connect.DaemonServiceRequestUpdateRollbackProcedure,
 }
 
 func mountRPC(mux *http.ServeMux, server *connect.Server) {

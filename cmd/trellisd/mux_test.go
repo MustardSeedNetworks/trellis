@@ -609,3 +609,21 @@ func TestGatedMuxShapesTheGatesRefusal(t *testing.T) {
 		t.Errorf("request ID %q, X-Request-ID %q: want one ID in both", meta.RequestID, rec.Header().Get("X-Request-ID"))
 	}
 }
+
+// Changing the update mode, installing and rolling back change what runs on
+// the host, so each needs a step-up; reading the status and checking now do
+// not.
+func TestUpdateHostActions(t *testing.T) {
+	t.Parallel()
+	for procedure, want := range map[string]bool{
+		daemonv1connect.DaemonServiceGetUpdateStatusProcedure:       false,
+		daemonv1connect.DaemonServiceCheckForUpdatesProcedure:       false,
+		daemonv1connect.DaemonServiceSetUpdateModeProcedure:         true,
+		daemonv1connect.DaemonServiceRequestUpdateInstallProcedure:  true,
+		daemonv1connect.DaemonServiceRequestUpdateRollbackProcedure: true,
+	} {
+		if got := slices.Contains(hostActions, procedure); got != want {
+			t.Errorf("%s is a host action: %v, want %v", procedure, got, want)
+		}
+	}
+}

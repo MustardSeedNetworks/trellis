@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package updatepolicy is Trellis's half of the in-place update: the names
+// its packages, service and release assets use, and where an install can
+// update itself. The mechanism lives in roots pkg/update; the daemon's checker
+// and the `trellisd update` verb both read this one Product so they cannot
+// disagree about what they update.
+package updatepolicy
+
+import "github.com/MustardSeedNetworks/roots/pkg/update"
+
+// WindowsUpdateTask is the scheduled task install.ps1 registers to run
+// `trellisd update --scheduled` as SYSTEM.
+const WindowsUpdateTask = "Trellis Update"
+
+// Product is Trellis's update policy. Release assets, the systemd unit and
+// the deb/rpm package are all named trellisd.
+//
+// The macOS fields satisfy Validate and name the app bundle honestly, but
+// Trellis.app runs no launchd job, so roots' darwin method could never stop
+// or restart it: [InstallSupported] keeps darwin out of the install path.
+func Product() update.Product {
+	return update.Product{
+		Name:           "trellisd",
+		Repository:     "MustardSeedNetworks/trellis",
+		LaunchdLabel:   "net.mustardseed.trellis",
+		DarwinBinary:   "/Applications/Trellis.app/Contents/MacOS/trellisd",
+		WindowsService: "Trellis",
+	}
+}
+
+// InstallSupported reports whether an install on goos can update itself in
+// place. macOS cannot yet: the newer release is downloaded instead.
+func InstallSupported(goos string) bool { return goos != "darwin" }
+
+// ReleasesURL is the page a macOS operator downloads a newer release from.
+const ReleasesURL = "https://github.com/MustardSeedNetworks/trellis/releases/latest"
+
+// DownloadInstead is what an install request on macOS is told.
+const DownloadInstead = "Trellis on macOS does not update itself: download the new release from " +
+	ReleasesURL + " and install it over this one."

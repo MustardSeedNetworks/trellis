@@ -40,7 +40,7 @@ func TestRestartDaemonReexecutesInPlace(t *testing.T) {
 	dataDir := t.TempDir()
 	const password = "restart-test-passphrase-7Qx"
 
-	setup := exec.CommandContext(t.Context(), bin, "setup", "--username", "surveyor", "--password-stdin")
+	setup := exec.CommandContext(t.Context(), bin, "setup", "--username", "surveyor", "--updates", "off", "--password-stdin")
 	setup.Env = daemonEnv(dataDir)
 	setup.Stdin = strings.NewReader(password + "\n")
 	if out, err := setup.CombinedOutput(); err != nil {

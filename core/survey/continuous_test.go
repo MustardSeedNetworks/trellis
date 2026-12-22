@@ -620,3 +620,53 @@ func placedPositions(points []*survey.SamplePoint) []survey.Position {
 	}
 	return placed
 }
+
+// A walk holds the run hold for exactly its loop's life, once however often
+// the operator moves, so an update never starts mid-walk and waits only as
+// long as one runs.
+func TestContinuousCaptureHoldsTheRunHoldForTheWalk(t *testing.T) {
+	t.Parallel()
+
+	mgr, id := walkingSurvey(t, &countingScanner{})
+	var held, released atomic.Int32
+	mgr.SetRunHold(func() (func(), error) {
+		held.Add(1)
+		return func() { released.Add(1) }, nil
+	})
+
+	if err := mgr.StartContinuousCapture(id, 10, 10); err != nil {
+		t.Fatalf("StartContinuousCapture: %v", err)
+	}
+	waitForSamples(t, mgr, id, 1)
+	if err := mgr.StartContinuousCapture(id, 20, 20); err != nil {
+		t.Fatalf("moving the walk: %v", err)
+	}
+	if held.Load() != 1 || released.Load() != 0 {
+		t.Fatalf("while walking: held %d, released %d; want 1, 0", held.Load(), released.Load())
+	}
+
+	mgr.StopContinuousCapture(id)
+	deadline := time.Now().Add(5 * time.Second)
+	for released.Load() != 1 {
+		if time.Now().After(deadline) {
+			t.Fatal("the run hold was not released after the walk stopped")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// While an update holds the run lock a walk does not start, and says why.
+func TestContinuousCaptureRefusedWhileTheRunHoldIsTaken(t *testing.T) {
+	t.Parallel()
+
+	mgr, id := walkingSurvey(t, &countingScanner{})
+	updating := errors.New("an update is installing")
+	mgr.SetRunHold(func() (func(), error) { return nil, updating })
+
+	if err := mgr.StartContinuousCapture(id, 10, 10); !errors.Is(err, updating) {
+		t.Fatalf("StartContinuousCapture = %v, want the hold's error", err)
+	}
+	if mgr.CapturingAt(id) != nil {
+		t.Error("a refused walk was recorded as a capture")
+	}
+}
