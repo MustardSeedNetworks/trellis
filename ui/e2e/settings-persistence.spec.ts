@@ -1,0 +1,23 @@
+import { expect, test } from './fixtures';
+
+/**
+ * The language chosen in Settings outlives the page. It is kept in the
+ * browser, so the proof is a reload that comes back in it, on the page and in
+ * the control. theme.spec.ts covers the theme, capture-adapter.spec.ts the
+ * adapter.
+ */
+test('the language chosen in Settings survives a reload', async ({ page }) => {
+  await page.goto('/');
+  const title = page.getByTestId('page-header-title');
+  await expect(title).toHaveText('Surveys');
+
+  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('language-switcher').selectOption('es');
+  await expect(title).not.toHaveText('Surveys');
+  const spanish = (await title.textContent()) ?? '';
+
+  await page.reload();
+  await expect(title).toHaveText(spanish);
+  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await expect(page.getByTestId('language-switcher')).toHaveValue('es');
+});

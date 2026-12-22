@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { E2E_USERNAME, FIRST_RUN_PORTS, PASSKEY_PORT } from './e2e/daemons';
+import { E2E_USERNAME, FIRST_RUN_PORTS, LOCKOUT_PORT, PASSKEY_PORT } from './e2e/daemons';
 
 /**
  * Trellis E2E.
@@ -21,8 +21,9 @@ import { E2E_USERNAME, FIRST_RUN_PORTS, PASSKEY_PORT } from './e2e/daemons';
  * `trellisd setup --password-stdin` and the run's generated password, and
  * e2e/fixtures.ts signs each worker in. Two more daemons start unclaimed, one
  * per browser, for the first-run spec: claiming is one-shot, so the two
- * browsers cannot share one. A last claimed daemon is the passkey spec's,
- * whose password reset would sign every other test out.
+ * browsers cannot share one. Two more claimed daemons belong to one spec each:
+ * the passkey spec's password reset would sign every other test out, and the
+ * lockout spec's wrong passwords would stop every other worker signing in.
  */
 const PORT = 18446;
 const baseURL = `https://127.0.0.1:${PORT}`;
@@ -43,6 +44,19 @@ function claimedDaemon(port: number, buildFirst: string) {
 function unclaimedDaemon(port: number) {
   return {
     command: `cd .. && TRELLIS_ADDR=127.0.0.1:${port} TRELLIS_DATA_DIR="$(mktemp -d)" exec ${binary}`,
+    url: `https://127.0.0.1:${port}/__version`,
+    ignoreHTTPSErrors: true,
+    reuseExistingServer: false,
+    timeout: 180_000,
+    stdout: 'pipe' as const,
+    stderr: 'pipe' as const,
+  };
+}
+
+/** A claimed daemon that belongs to one spec, reusing the binary already built. */
+function ownedDaemon(port: number) {
+  return {
+    command: claimedDaemon(port, ''),
     url: `https://127.0.0.1:${port}/__version`,
     ignoreHTTPSErrors: true,
     reuseExistingServer: false,
@@ -119,14 +133,8 @@ export default defineConfig({
     unclaimedDaemon(FIRST_RUN_PORTS.chromium),
     unclaimedDaemon(FIRST_RUN_PORTS.webkit),
     // passkeys.spec.ts resets this one's password, so it is the spec's own.
-    {
-      command: claimedDaemon(PASSKEY_PORT, ''),
-      url: `https://127.0.0.1:${PASSKEY_PORT}/__version`,
-      ignoreHTTPSErrors: true,
-      reuseExistingServer: false,
-      timeout: 180_000,
-      stdout: 'pipe',
-      stderr: 'pipe',
-    },
+    ownedDaemon(PASSKEY_PORT),
+    // lockout.spec.ts locks password sign-in on this one for a quarter hour.
+    ownedDaemon(LOCKOUT_PORT),
   ],
 });
