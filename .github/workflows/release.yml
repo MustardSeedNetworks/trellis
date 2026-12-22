@@ -326,7 +326,7 @@ jobs:
 
       # The inputs match ci.yml's windows-service job, which proves them.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@3e52904889323c3d800b0ca9eb28379ce6319593 # v1.31.1
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@02ffb88e974207032d010edad6fc6c50b33e1b97 # v1.31.3
         with:
           product-name: Trellis
           version: ${{ steps.exe.outputs.version }}

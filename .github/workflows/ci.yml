@@ -752,7 +752,7 @@ jobs:
       # nobody else can put a socket where helpers look. The socket inherits
       # read and write for interactive users, which connecting takes.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@3e52904889323c3d800b0ca9eb28379ce6319593 # v1.31.1
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@02ffb88e974207032d010edad6fc6c50b33e1b97 # v1.31.3
         with:
           product-name: Trellis
           version: 0.0.0-ci
@@ -776,7 +776,7 @@ jobs:
           output: dist/trellisd-ci.msi
 
       - name: Install, check and uninstall the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@3e52904889323c3d800b0ca9eb28379ce6319593 # v1.31.1
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@02ffb88e974207032d010edad6fc6c50b33e1b97 # v1.31.3
         with:
           msi: dist/trellisd-ci.msi
           product-name: Trellis
