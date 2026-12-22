@@ -12,6 +12,7 @@ import {
   type SetupCompleteRequest,
   type SetupStatus,
 } from '@mustardseednetworks/auth-ui/firstrun';
+import { createSessionRefresh } from '@mustardseednetworks/auth-ui/refresh';
 import type { PasswordSignIn } from '@mustardseednetworks/auth-ui/signin';
 
 /**
@@ -29,10 +30,9 @@ import type { PasswordSignIn } from '@mustardseednetworks/auth-ui/signin';
  * the session probe on every load, so keeping a copy on disk would add a way
  * for it to be stale or stolen without adding a way for it to be useful.
  *
- * The access token lasts fifteen minutes. The transport renews it through
- * refreshSession when an RPC is refused as unauthenticated, and a renewal the
- * daemon refuses is reported to onSessionLost, which puts the operator back
- * on the sign-in form.
+ * The access token lasts fifteen minutes. withSession renews it when a request
+ * is refused as unauthenticated, and a renewal the daemon refuses is reported
+ * to onSessionLost, which puts the operator back on the sign-in form.
  */
 const SESSION_URL = '/api/v1/auth/session';
 const LOGIN_URL = '/api/v1/auth/login';
@@ -208,59 +208,47 @@ export function onSessionLost(listener: () => void): () => void {
   };
 }
 
-let refreshing: Promise<boolean> | null = null;
-
 /**
- * refreshSession exchanges the refresh cookie for a new session and resolves
- * true once the new CSRF token is in hand.
+ * withSession sends a request, and when it was refused for want of a session
+ * renews the session once and sends it again. Everything that needs a session
+ * goes through this one function: a refresh token works once, so requests
+ * refused together must share the renewal.
  *
- * Callers share one attempt. The daemon rotates on every refresh and treats a
- * spent refresh token as stolen, so a second refresh racing the first would
- * end the session the first caller is about to retry with.
+ * A renewal the daemon was too busy for, or never answered, decides nothing
+ * about the session: the request rejects with SessionUndecidedError and the
+ * operator stays where they are.
  */
-export function refreshSession(): Promise<boolean> {
-  refreshing ??= renew().finally(() => {
-    refreshing = null;
-  });
-  return refreshing;
-}
+export const withSession = createSessionRefresh({
+  url: REFRESH_URL,
+  async onSessionChanged(result) {
+    if (result.outcome === 'refreshed') {
+      await readIssued(result.answer);
+      return;
+    }
+    // Another tab may have renewed the session both share. Its cookies are
+    // here already; the CSRF token that goes with them is not.
+    const session = await fetchSession().catch((error: unknown) => toApiError(error));
+    if (result.outcome === 'refused' && 'state' in session && session.state !== 'authenticated') {
+      for (const listener of sessionLost) {
+        listener();
+      }
+    }
+  },
+});
 
-async function renew(): Promise<boolean> {
-  const response = await fetch(REFRESH_URL, {
-    method: 'POST',
-    credentials: 'same-origin',
-    // A reload must not lose the answer: the daemon has already spent the old
-    // refresh token, and the new one comes in this response's cookies.
-    keepalive: true,
-  }).catch((error: unknown) => toApiError(error));
-  if (!(response instanceof Response)) {
-    // An unreachable daemon has not refused the session; as in AuthGate, the
-    // RPC's own failure, which the page shows, says what is wrong, not a
-    // sign-in form.
-    return false;
-  }
-  if (response.ok) {
-    await readIssued(response);
-    return true;
-  }
-  // Another tab may have spent the refresh token first; the cookies the tabs
-  // share then already hold the session it got. A read that fails finds none,
-  // and the refusal stands.
-  const session = await fetchSession().catch((error: unknown) => toApiError(error));
-  if ('state' in session && session.state === 'authenticated') {
-    return true;
-  }
-  if (response.status === 401) {
-    // The browser would keep the dead session's cookies for up to a week and
-    // try them on every load, and each refusal counts toward the daemon's
-    // limit on sign-in attempts. Signing out drops them.
-    await postLogout();
-  }
-  csrfToken = '';
-  for (const listener of sessionLost) {
-    listener();
-  }
-  return false;
+/** getSigned is getJSON for a route that takes the session cookie. */
+export function getSigned<T>(
+  url: string,
+  valid: (value: unknown) => value is T,
+  signal?: AbortSignal,
+): Promise<T> {
+  return withSession(
+    () => getJSON(url, valid, signal),
+    (outcome) =>
+      outcome.status === 'rejected' &&
+      outcome.reason instanceof AuthError &&
+      outcome.reason.status === 401,
+  );
 }
 
 /**
@@ -417,27 +405,19 @@ async function postLogout(): Promise<boolean> {
 }
 
 /**
- * logout ends the session on the daemon, not only in this tab. A refusal
- * usually means the CSRF token went stale with an access token that lapsed;
- * one refresh renews both and the logout is sent again. It rejects with
+ * logout ends the session on the daemon, not only in this tab. A refusal means
+ * the CSRF token went stale because another tab renewed the session; reading
+ * the session gives the new one, and the logout is sent again. It rejects with
  * LogoutError when the daemon still has not confirmed, so the shell never
- * shows "signed out" over a session that is still live. A refresh the daemon
- * refuses means the session is already over, which is what was wanted.
+ * shows "signed out" over a session that is still live.
  */
 export async function logout(): Promise<void> {
-  if (await postLogout()) {
-    csrfToken = '';
-    return;
+  if (!(await postLogout())) {
+    const session = await fetchSession().catch((error: unknown) => toApiError(error));
+    const over = 'state' in session && session.state === 'anonymous' && !session.renewable;
+    if (!over && !(await postLogout())) {
+      throw new LogoutError();
+    }
   }
-  const renewed = await refreshSession();
-  if (renewed && (await postLogout())) {
-    csrfToken = '';
-    return;
-  }
-  if (!renewed && currentCsrfToken() === '') {
-    // refreshSession cleared the token because the daemon refused the
-    // refresh: there is no session left to end.
-    return;
-  }
-  throw new LogoutError();
+  csrfToken = '';
 }

@@ -32,7 +32,9 @@ test('five wrong passwords refuse the right one and leave open sessions alone', 
   await form.goto(ORIGIN);
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     expect(await submit(form, `wrong-password-${attempt}`)).toBe(401);
-    await expect(form.getByTestId('login-error')).toBeVisible();
+    await expect(form.getByTestId('login-error')).toContainText(
+      'Repeated failures lock sign-in for a while.',
+    );
   }
 
   expect(await submit(form, E2E_PASSWORD)).toBe(429);

@@ -5,7 +5,7 @@ import {
 } from '@mustardseednetworks/auth-ui/readiness';
 import type { ReadinessCapability } from '@mustardseednetworks/auth-ui/readiness-panel';
 import { DaemonService, type PendingAdapterApproval } from '@/gen/trellis/daemon/v1/daemon_pb';
-import { AuthError, getJSON, refreshSession } from '@/lib/auth';
+import { AuthError, getSigned } from '@/lib/auth';
 import { daemonClient } from '@/lib/client';
 import { approveCaptureAdapter, stepUp } from '@/lib/hostAction';
 
@@ -19,15 +19,8 @@ export const APPROVE_ADAPTER_PROCEDURE = `/${DaemonService.typeName}/${DaemonSer
  * route takes the session cookie, so a read that outlived the fifteen-minute
  * access token renews the session once and reads again, as RPCs do.
  */
-export async function fetchReadiness(signal?: AbortSignal): Promise<ReadinessReport> {
-  try {
-    return await getJSON(READINESS_URL, isReadinessReport, signal);
-  } catch (error) {
-    if (!(error instanceof AuthError && error.status === 401) || !(await refreshSession())) {
-      throw error;
-    }
-    return getJSON(READINESS_URL, isReadinessReport, signal);
-  }
+export function fetchReadiness(signal?: AbortSignal): Promise<ReadinessReport> {
+  return getSigned(READINESS_URL, isReadinessReport, signal);
 }
 
 function refused(message: string, hint?: string): AuthError {

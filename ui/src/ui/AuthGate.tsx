@@ -1,3 +1,4 @@
+import { toApiError } from '@mustardseednetworks/auth-ui/errors';
 import { PasskeyRecovery } from '@mustardseednetworks/auth-ui/recovery';
 import {
   type AuthGateAdapter,
@@ -14,13 +15,7 @@ import type { ReactNode } from 'react';
 import { createContext, use, useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
-import {
-  DaemonUnreachableError,
-  fetchSession,
-  logout,
-  onSessionLost,
-  refreshSession,
-} from '@/lib/auth';
+import { fetchSession, logout, onSessionLost, withSession } from '@/lib/auth';
 import { isLeaving } from '@/lib/departure';
 import { passkeyAvailability } from '@/lib/passkeys';
 import { AuthFrame } from '@/pages/AuthFrame';
@@ -100,14 +95,21 @@ export function AuthGate({
         setPhase('checking');
         for (;;) {
           try {
-            let session = await fetchSession(signal);
-            if (session.state === 'anonymous' && session.renewable) {
-              // The access token lapsed while the page was closed or reloading.
-              // One renewal settles it; asking again says how it went.
-              await refreshSession();
-              session = await fetchSession(signal);
-              if (session.state === 'anonymous') setNotice('expired');
-            }
+            // The access token may have lapsed while the page was closed or
+            // reloading. One renewal settles it; asking again says how it went.
+            let lapsed = false;
+            const session = await withSession(
+              () => fetchSession(signal),
+              (outcome) => {
+                const renewable =
+                  outcome.status === 'fulfilled' &&
+                  outcome.value.state === 'anonymous' &&
+                  outcome.value.renewable;
+                lapsed ||= renewable;
+                return renewable;
+              },
+            );
+            if (lapsed && session.state === 'anonymous') setNotice('expired');
             const state: GateState =
               session.state === 'unclaimed'
                 ? 'setup'
@@ -125,12 +127,15 @@ export function AuthGate({
             // being replaced says nothing about the daemon.
             if (!isLeaving()) {
               setFailure(
-                error instanceof DaemonUnreachableError
+                toApiError(error).code === 'network'
                   ? { kind: 'unreachable' }
                   : { kind: 'fault', error },
               );
             }
-            await wait(PROBE_RETRY_MS, signal);
+            // A renewal shares the daemon's sign-in limit, so a refused one
+            // waits as long as the daemon asked.
+            const { retryAfter = 0 } = toApiError(error);
+            await wait(Math.max(PROBE_RETRY_MS, retryAfter * 1_000), signal);
           }
         }
       },

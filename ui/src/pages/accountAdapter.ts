@@ -128,6 +128,7 @@ export function createAccountAdapter({
         removed: t('account.passkeys.removed'),
         cancelled: t('account.passkeys.cancelled'),
         unsupported: t('account.passkeys.unsupported'),
+        needsHostName: t('auth.errors.passkeyNeedsHostName'),
       },
       totp: {
         heading: t('account.totp.heading'),

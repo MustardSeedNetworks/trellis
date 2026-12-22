@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AuthGate } from './AuthGate';
+import { AuthGate, PROBE_RETRY_MS } from './AuthGate';
 
 function session(body: object): Response {
   return new Response(JSON.stringify(body), {
@@ -14,6 +14,7 @@ const ANONYMOUS = { claimed: true, authenticated: false };
 
 describe('AuthGate on a load with a lapsed access token', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -50,11 +51,9 @@ describe('AuthGate on a load with a lapsed access token', () => {
       vi.fn(async (url: string) => {
         calls.push(url);
         if (url === '/api/v1/auth/refresh') {
-          return new Response(JSON.stringify({ code: 'unauthenticated' }), { status: 401 });
-        }
-        if (url === '/api/v1/auth/logout') {
+          // The daemon clears a dead session's cookies with the refusal.
           cookies = false;
-          return new Response(null, { status: 204 });
+          return new Response(JSON.stringify({ code: 'unauthenticated' }), { status: 401 });
         }
         return session({ ...ANONYMOUS, renewable: cookies });
       }),
@@ -67,8 +66,39 @@ describe('AuthGate on a load with a lapsed access token', () => {
     expect(await screen.findByTestId('login-session-expired')).toBeInTheDocument();
     expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
     expect(calls.filter((url) => url === '/api/v1/auth/refresh')).toHaveLength(1);
-    // The dead cookies are dropped, so the next load does not try them again.
-    expect(cookies).toBe(false);
+    // Signing out could end the session another tab was just given.
+    expect(calls).not.toContain('/api/v1/auth/logout');
+  });
+
+  it('says why when the daemon is too busy to renew, then carries on by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let busy = true;
+    let renewed = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/v1/auth/refresh') {
+          if (busy) {
+            return new Response(JSON.stringify({ code: 'rate_limited', message: 'Slow down.' }), {
+              status: 429,
+            });
+          }
+          renewed = true;
+        }
+        return session(renewed ? SIGNED_IN : { ...ANONYMOUS, renewable: true });
+      }),
+    );
+    render(
+      <AuthGate>
+        <div data-testid="shell" />
+      </AuthGate>,
+    );
+    expect(await screen.findByTestId('daemon-fault')).toHaveTextContent('Slow down.');
+    expect(screen.queryByTestId('login-form')).not.toBeInTheDocument();
+
+    busy = false;
+    await act(() => vi.advanceTimersByTimeAsync(PROBE_RETRY_MS));
+    expect(await screen.findByTestId('shell')).toBeInTheDocument();
   });
 
   it('does not try a renewal for a visitor who has no session', async () => {

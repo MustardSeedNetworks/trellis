@@ -13,9 +13,9 @@ import {
   logout,
   onSessionLost,
   recover,
-  refreshSession,
   resetCsrfToken,
   setup,
+  withSession,
 } from './auth';
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -388,7 +388,7 @@ describe('auth', () => {
       'fetch',
       vi.fn(async (url: string) =>
         url === '/api/v1/auth/refresh'
-          ? jsonResponse(401, { code: 'unauthenticated' })
+          ? jsonResponse(409, { code: 'conflict' })
           : jsonResponse(200, {
               claimed: true,
               authenticated: true,
@@ -397,30 +397,39 @@ describe('auth', () => {
             }),
       ),
     );
-    await expect(refreshSession()).resolves.toBe(true);
+    // The first request finds the old session gone; the second has the new one.
+    let sent = 0;
+    await withSession(
+      async () => ++sent,
+      () => sent === 1,
+    );
+    expect(sent).toBe(2);
     expect(currentCsrfToken()).toBe('tok-other-tab');
     expect(lost).not.toHaveBeenCalled();
     stop();
   });
 
-  // A stale CSRF token makes the daemon refuse the logout; one refresh renews
-  // it and the logout goes again, so the session really ends.
-  it('refreshes once and retries a refused logout', async () => {
-    const calls: string[] = [];
-    let refreshed = false;
+  // Another tab's renewal replaced the CSRF token this tab holds.
+  it('reads the session again and retries a refused logout', async () => {
+    const tokens: (string | null)[] = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) => {
-        calls.push(url);
-        if (url === '/api/v1/auth/refresh') {
-          refreshed = true;
-          return jsonResponse(200, { username: 's', csrfToken: 'fresh' });
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/v1/auth/session') {
+          return jsonResponse(200, {
+            claimed: true,
+            authenticated: true,
+            username: 's',
+            csrfToken: 'fresh',
+          });
         }
-        return new Response(null, { status: refreshed ? 204 : 403 });
+        const token = new Headers(init?.headers).get('X-CSRF-Token');
+        tokens.push(token);
+        return new Response(null, { status: token === 'fresh' ? 204 : 403 });
       }),
     );
     await logout();
-    expect(calls).toEqual(['/api/v1/auth/logout', '/api/v1/auth/refresh', '/api/v1/auth/logout']);
+    expect(tokens).toEqual([null, 'fresh']);
     expect(currentCsrfToken()).toBe('');
   });
 
@@ -429,8 +438,13 @@ describe('auth', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) =>
-        url === '/api/v1/auth/refresh'
-          ? jsonResponse(200, { username: 's', csrfToken: 'fresh' })
+        url === '/api/v1/auth/session'
+          ? jsonResponse(200, {
+              claimed: true,
+              authenticated: true,
+              username: 's',
+              csrfToken: 'fresh',
+            })
           : new Response(null, { status: 403 }),
       ),
     );

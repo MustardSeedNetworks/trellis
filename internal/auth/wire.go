@@ -53,6 +53,8 @@ var (
 			"If the password is lost, use Forgot password.", maxFailures, int(lockDuration.Minutes())))
 	errSessionEnded = apierr.New(apierr.Unauthenticated,
 		"Your session has ended.", "Sign in again.")
+	errSessionRenewed = apierr.New(apierr.Conflict,
+		"Another tab has just renewed this session.", "Try again.")
 	errClaimed = apierr.New(apierr.Conflict,
 		"Trellis is already set up.", "Sign in with the operator account instead.")
 	errUnclaimed = apierr.New(apierr.Precondition,

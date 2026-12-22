@@ -198,8 +198,19 @@ func TestLogoutEndsTheSession(t *testing.T) {
 	if recovered := probeSession(t, mux, cookieByName(s, cookieAccess)); recovered.csrf != "" {
 		t.Fatal("the session probe minted a CSRF token for a logged-out access cookie")
 	}
-	if rec := refresh(t, mux, cookieByName(s, cookieRefresh)); rec.Code != http.StatusUnauthorized {
+	rec := refresh(t, mux, cookieByName(s, cookieRefresh))
+	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("the refresh cookie still renews after logout: %d", rec.Code)
+	}
+	// The browser would otherwise present the dead cookies on every load.
+	cleared := 0
+	for _, c := range rec.Result().Cookies() {
+		if c.MaxAge < 0 {
+			cleared++
+		}
+	}
+	if cleared != 2 {
+		t.Errorf("the refusal cleared %d cookies, want both", cleared)
 	}
 }
 
@@ -262,8 +273,14 @@ func TestRefreshRotatesTheRefreshToken(t *testing.T) {
 	if _, err := g.Authenticate(renewed.header()); err != nil {
 		t.Fatalf("the renewed session does not authenticate: %v", err)
 	}
-	if replay := refresh(t, mux, cookieByName(s, cookieRefresh)); replay.Code != http.StatusUnauthorized {
-		t.Fatalf("the spent refresh token returned %d, want 401", replay.Code)
+	// Another tab holding the same cookie gets no session, and must not delete
+	// the one the first tab was given.
+	replay := refresh(t, mux, cookieByName(s, cookieRefresh))
+	if replay.Code != http.StatusConflict {
+		t.Fatalf("the refresh token just spent returned %d, want 409", replay.Code)
+	}
+	if set := replay.Result().Cookies(); len(set) != 0 {
+		t.Errorf("the refresh token just spent set cookies: %v", set)
 	}
 }
 

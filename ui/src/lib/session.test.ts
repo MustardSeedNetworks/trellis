@@ -1,5 +1,6 @@
 import { Code, ConnectError, createClient } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
+import { toApiError } from '@mustardseednetworks/auth-ui/errors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SurveyService } from '@/gen/trellis/survey/v1/survey_pb';
 import { currentCsrfToken, fetchSession, logout, onSessionLost, resetCsrfToken } from './auth';
@@ -19,6 +20,8 @@ function json(status: number, body: unknown): Response {
   });
 }
 
+const LAPSED = 'lapsed';
+
 /**
  * FakeDaemon honours exactly one CSRF token at a time, as trellisd does: a
  * refresh revokes the session it spends and the token minted for it.
@@ -29,7 +32,8 @@ class FakeDaemon {
   /** The X-CSRF-Token each ListSurveys call carried, in order. */
   rpcTokens: (string | null)[] = [];
   refreshes = 0;
-  refuseRefresh = false;
+  /** The status each refresh is refused with; 0 renews. */
+  refuseRefresh = 0;
   denyEveryRpc = false;
   /** When set, each refresh waits for release() so callers are truly concurrent. */
   hold = false;
@@ -48,7 +52,14 @@ class FakeDaemon {
     const url = input instanceof Request ? input.url : String(input);
     const token = new Headers(init?.headers).get('X-CSRF-Token');
     if (url.endsWith('/api/v1/auth/session')) {
-      return json(200, { authenticated: true, username: 'surveyor', csrfToken: this.live });
+      return this.live === LAPSED
+        ? json(200, { claimed: true, authenticated: false })
+        : json(200, {
+            claimed: true,
+            authenticated: true,
+            username: 'surveyor',
+            csrfToken: this.live,
+          });
     }
     if (url.endsWith('/api/v1/auth/refresh')) {
       this.refreshes++;
@@ -56,7 +67,7 @@ class FakeDaemon {
         await this.gate;
       }
       if (this.refuseRefresh) {
-        return json(401, { error: 'invalid refresh token' });
+        return json(this.refuseRefresh, { code: 'rate_limited', message: 'Slow down.' });
       }
       this.issued++;
       this.live = `tok-${this.issued}`;
@@ -92,7 +103,7 @@ class FakeDaemon {
 
   /** The access token lapses: the browser still holds a token nothing honours. */
   expire() {
-    this.live = 'lapsed';
+    this.live = LAPSED;
   }
 
   client() {
@@ -171,11 +182,11 @@ describe('sessionInterceptor', () => {
     expect(daemon.rpcTokens).toEqual(['tok-1', 'tok-1', 'tok-2', 'tok-2']);
   });
 
-  it('returns to sign-in when the refresh is refused, without retrying', async () => {
+  it('returns to sign-in when the refresh is refused', async () => {
     const daemon = new FakeDaemon();
     const client = await signIn(daemon);
     daemon.expire();
-    daemon.refuseRefresh = true;
+    daemon.refuseRefresh = 401;
     const lost = vi.fn();
     const stop = onSessionLost(lost);
 
@@ -184,10 +195,27 @@ describe('sessionInterceptor', () => {
 
     expect(ConnectError.from(err).code).toBe(Code.Unauthenticated);
     expect(daemon.refreshes).toBe(1);
-    expect(daemon.rpcTokens).toHaveLength(1);
     expect(lost).toHaveBeenCalledOnce();
     expect(currentCsrfToken()).toBe('');
   });
+
+  it.each([409, 429, 503])(
+    'keeps the operator signed in when the refresh is answered %i, and says why',
+    async (status) => {
+      const daemon = new FakeDaemon();
+      const client = await signIn(daemon);
+      daemon.expire();
+      daemon.refuseRefresh = status;
+      const lost = vi.fn();
+      const stop = onSessionLost(lost);
+
+      const err = await client.listSurveys({}).catch((e: unknown) => e);
+      stop();
+
+      expect(toApiError(err)).toMatchObject({ code: 'rate_limited', message: 'Slow down.' });
+      expect(lost).not.toHaveBeenCalled();
+    },
+  );
 
   // permission_denied is a present session without a proven CSRF token. A new
   // session does not fix that, which is why the daemon's refusal() splits it
