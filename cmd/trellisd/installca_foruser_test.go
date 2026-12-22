@@ -7,7 +7,6 @@ package main
 import (
 	"bytes"
 	"crypto/x509"
-	"encoding/pem"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -136,12 +135,7 @@ func TestReceivePairCommandDropsToTheOperator(t *testing.T) {
 // the daemon's common name and name-constrained. Anything else in the record
 // is refused, so a planted record cannot aim root's removal elsewhere.
 func TestAcceptTrellis(t *testing.T) {
-	own, err := readFileIn(generatedPair(t), httpserver.DefaultCertFileName)
-	if err != nil {
-		t.Fatal(err)
-	}
-	block, _ := pem.Decode(own)
-	cert, err := x509.ParseCertificate(block.Bytes)
+	cert, err := truststore.ValidateCertFile(filepath.Join(generatedPair(t), httpserver.DefaultCertFileName))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,11 +156,7 @@ func TestAcceptTrellis(t *testing.T) {
 	// its trust is still removed.
 	renamed := certOptions()
 	renamed.DNSNames = []string{"localhost", "old-name.local"}
-	pair, err := httpserver.SelfSignedCertificate(renamed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	old, err := x509.ParseCertificate(pair.Certificate[0])
+	old, err := truststore.ValidateCertFile(writeCert(t, renamed))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +177,7 @@ func TestTrustRecordedFailsClosedOnAForeignRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	foreignPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: foreign.Certificate[0]})
+	foreignPEM := chainPEM(foreign)
 	if err := record.Write(foreignPEM); err != nil {
 		t.Fatal(err)
 	}

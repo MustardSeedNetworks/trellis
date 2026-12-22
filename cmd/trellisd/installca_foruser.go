@@ -108,7 +108,7 @@ func uninstallForUser(ctx context.Context, stdout io.Writer, name string) error 
 	return uninstallRecorded(ctx, stdout, userRecord(name))
 }
 
-// readPair is the certificate and key, PEM, one after the other: what the
+// readPair is the certificates and the key, PEM, one after the other: what the
 // operator-side process reads on its stdin.
 func readPair(scratch string) ([]byte, error) {
 	cert, err := readFileIn(scratch, httpserver.DefaultCertFileName)
@@ -147,10 +147,13 @@ func receivePair(r io.Reader, dataDir string) error {
 	if err != nil {
 		return err
 	}
-	certBlock, rest := pem.Decode(raw)
-	keyBlock, _ := pem.Decode(rest)
-	if certBlock == nil || keyBlock == nil || certBlock.Type != "CERTIFICATE" {
-		return errors.New("--receive-pair expects a PEM certificate followed by its key on stdin")
+	var chain []byte
+	block, rest := pem.Decode(raw)
+	for ; block != nil && block.Type == "CERTIFICATE"; block, rest = pem.Decode(rest) {
+		chain = append(chain, pem.EncodeToMemory(block)...)
+	}
+	if chain == nil || block == nil {
+		return errors.New("--receive-pair expects a PEM certificate, the authority that signed it and its key on stdin")
 	}
 	dir := filepath.Join(dataDir, certDirName)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -162,8 +165,8 @@ func receivePair(r io.Reader, dataDir string) error {
 		}
 	}
 	files := map[string][]byte{
-		httpserver.DefaultCertFileName: pem.EncodeToMemory(certBlock),
-		httpserver.DefaultKeyFileName:  pem.EncodeToMemory(keyBlock),
+		httpserver.DefaultCertFileName: chain,
+		httpserver.DefaultKeyFileName:  pem.EncodeToMemory(block),
 	}
 	for name, data := range files {
 		tmp, err := os.CreateTemp(dir, name+".*")
@@ -213,4 +216,14 @@ func userRecord(name string) truststore.Record {
 		return record
 	}
 	return truststore.Record{Dir: filepath.Join(record.Dir, name)}
+}
+
+// readFileIn reads name from dir without following a path out of it.
+func readFileIn(dir, name string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	return root.ReadFile(name)
 }

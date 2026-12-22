@@ -5,14 +5,12 @@ package main
 import (
 	"context"
 	"crypto/x509"
-	"encoding/pem"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strconv"
 
@@ -23,6 +21,7 @@ import (
 const installCAUsage = `Usage: trellisd install-ca [--cert FILE]
        trellisd install-ca --uninstall [--cert FILE]
        trellisd install-ca --print-fingerprint [--cert FILE]
+       trellisd install-ca --new-certificate
 
 Trusts the HTTPS certificate trellisd generated in this computer's system
 trust store, which command-line clients such as curl read. Trusting needs an
@@ -36,6 +35,12 @@ Run it first as yourself: it finds the certificate in your Trellis data
 directory and prints the exact administrator command, with the certificate's
 path, because sudo does not see your data directory. Start Trellis once before
 this so the certificate exists.
+
+Trellis generates two certificates: the one it serves, and the authority that
+signed it. install-ca trusts the authority, which can only vouch for this
+host's own names, and its private key was discarded once it had signed. To
+replace both, use --new-certificate and restart Trellis; every computer that
+trusted the old one then has to trust the new one.
 
 Flags:
 `
@@ -79,7 +84,7 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		return exitOK
 	}
 	if *forUser != "" {
-		if f.PrintFingerprint || f.Cert != "" {
+		if f.PrintFingerprint || f.NewCertificate || f.Cert != "" {
 			_, _ = fmt.Fprintln(stderr, "trellisd install-ca: --for-user takes no flag but --uninstall")
 			return exitUsage
 		}
@@ -170,35 +175,19 @@ func caOptions(certFile string) (truststore.CAOptions, error) {
 	}, nil
 }
 
-// checkTrustable refuses, before anything is recorded or trusted, every
-// certificate but exactly the CA listen generates for this host
-// (roots' CheckTrustAnchor; InstallCA applies the same test).
-func checkTrustable(certPath string) error {
-	raw, err := readFileIn(filepath.Dir(certPath), filepath.Base(certPath))
-	if err != nil {
-		return fmt.Errorf("read %s: %w", certPath, err)
-	}
-	block, _ := pem.Decode(raw)
-	if block == nil || block.Type != "CERTIFICATE" {
-		return fmt.Errorf("%s holds no PEM certificate", certPath)
-	}
-	cert, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		return fmt.Errorf("parse %s: %w", certPath, err)
-	}
-	if err := httpserver.CheckTrustAnchor(cert, certOptions()); err != nil {
-		return fmt.Errorf("refusing to trust %s: %w.\nNext step: restart Trellis so it replaces the "+
-			"certificate with one limited to this host's names, then run install-ca again", certPath, err)
-	}
-	return nil
-}
-
-// readFileIn reads name from dir without following a path out of it.
-func readFileIn(dir, name string) ([]byte, error) {
-	root, err := os.OpenRoot(dir)
+// checkTrustable returns the certificate in certPath that installing trusts:
+// the authority that signed the one Trellis serves. It refuses, before
+// anything is recorded or trusted, every authority but exactly the one listen
+// generates for this host (roots' CheckTrustAnchor; InstallCA applies the same
+// test).
+func checkTrustable(certPath string) (*x509.Certificate, error) {
+	cert, err := truststore.ValidateCertFile(certPath)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = root.Close() }()
-	return root.ReadFile(name)
+	if err := httpserver.CheckTrustAnchor(cert, certOptions()); err != nil {
+		return nil, fmt.Errorf("refusing to trust %s: %w.\nNext step: restart Trellis so it replaces the "+
+			"certificate with one limited to this host's names, then run install-ca again", certPath, err)
+	}
+	return cert, nil
 }

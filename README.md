@@ -166,6 +166,12 @@ which command-line clients such as curl read; `trellisd install-ca
 --print-fingerprint` and the `tlsFingerprint` in
 `https://127.0.0.1:8446/__version` must match.
 
+Trellis generates two certificates: the one it serves, and the authority that
+signed it. The authority is what you trust. It can only vouch for this host's own
+names, and its private key was discarded once it had signed. To replace both, run
+`trellisd install-ca --new-certificate` and restart Trellis; every computer that
+trusted the old one then has to trust the new one.
+
 A renewed certificate is served without a restart: trellisd notices the files
 changing within a few seconds, and on Linux and macOS a SIGHUP (`sudo systemctl
 reload trellisd`) reads them at once. A pair that does not load is logged and
@@ -256,6 +262,7 @@ password again. These steps still use a terminal:
 | Starting Trellis on macOS (`open -a Trellis`) | The app holds the Location consent, so it runs in your session; Login Items is an optional, one-time choice. The Linux and Windows installers start the service themselves. |
 | Reading the setup code, and creating the recovery file | These are the security boundary: they prove you control the computer Trellis runs on. The setup and recovery pages show the exact command for each operating system. |
 | `trellisd install-ca` | Only for command-line clients such as curl on the Trellis computer, which read the system store. Browsers use the Trust this certificate download. |
+| `trellisd install-ca --new-certificate` | It cuts off every computer that trusted the old certificate, so it runs on the Trellis computer, on purpose. |
 | `trellisd setup ...` | Only for headless or scripted installs. The setup page is the normal path. |
 | `trellisd support-bundle [-o FILE]` | Writes a support bundle (platform, build, settings, the running daemon's status and the end of its log, credentials removed) to send with a support request. Nothing is uploaded; review the file first. On Linux, attach `journalctl -u trellisd` output as well. |
 | `trellisd update --source ...` | Only to update from a mirror or an air-gapped directory. The release source is not a browser setting. |
