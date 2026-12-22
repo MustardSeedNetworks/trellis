@@ -13,8 +13,9 @@ interface HostCommands {
 }
 
 /**
- * The macOS app is a program the operator runs, not a service, and its
- * `trellisd` is not on the PATH; SIGTERM is how it is asked to finish.
+ * The macOS app is a program the operator runs, not a service; SIGTERM is how
+ * it is asked to finish. The path is spelled out because the installer leaves
+ * another `trellisd` already on the PATH in place.
  */
 const MACOS: HostCommands = {
   stop: 'pkill -x trellisd',

@@ -74,8 +74,10 @@ sudo installer -pkg trellisd-<version>-darwin-arm64.pkg -target /     # or doubl
 open -a Trellis
 ```
 
-The package installs `/Applications/Trellis.app`: no launchd job and no open
-port, mirroring the Linux contract above. One optional choice under Customize,
+The package installs `/Applications/Trellis.app` and links
+`/usr/local/bin/trellisd` to the command inside it (a file you put there
+yourself stays): no launchd job and no open port, mirroring the Linux contract
+above. One optional choice under Customize,
 selected by default, is "Trust Trellis's certificate", which lets your browser
 open Trellis without a security warning: the installer generates the
 certificate, trusts it in the System keychain and hands it to your data

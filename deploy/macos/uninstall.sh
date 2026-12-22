@@ -42,6 +42,10 @@ fi
 rm -rf "/Library/Application Support/Trellis"
 
 rm -rf "$APP"
+# The link the installer made, and not a file someone else put there.
+if [ "$(readlink /usr/local/bin/trellisd)" = "$APP/Contents/MacOS/trellisd" ]; then
+    rm -f /usr/local/bin/trellisd
+fi
 pkgutil --forget "$PKG_ID" >/dev/null 2>&1 || true
 pkgutil --forget "$TRUST_PKG_ID" >/dev/null 2>&1 || true
 
