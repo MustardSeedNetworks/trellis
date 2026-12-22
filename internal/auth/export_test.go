@@ -4,6 +4,7 @@ package auth
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -14,7 +15,7 @@ import (
 // time the calls that reach Argon2.
 func SetHasher(g *Gate, hash func(string) (string, error)) { g.hash = hash }
 
-// BreakSetupCodes gives g a setup-code manager whose directory is gone, so
+// BreakSetupCodes gives g a setup-code manager whose directory is a file, so
 // the next code it issues cannot be written.
 func BreakSetupCodes(t *testing.T, g *Gate) {
 	t.Helper()
@@ -22,12 +23,12 @@ func BreakSetupCodes(t *testing.T, g *Gate) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "setup")
 	codes, err := setupcode.New(dir, setupcode.DefaultTTL, setupcode.Options{Trust: trust})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.RemoveAll(dir); err != nil {
+	if err = os.WriteFile(dir, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	g.setup = codes
