@@ -244,9 +244,10 @@ async function renew(): Promise<boolean> {
     return true;
   }
   // Another tab may have spent the refresh token first; the cookies the tabs
-  // share then already hold the session it got.
-  const session = await fetchSession().catch(() => null);
-  if (session?.state === 'authenticated') {
+  // share then already hold the session it got. A read that fails finds none,
+  // and the refusal stands.
+  const session = await fetchSession().catch((error: unknown) => toApiError(error));
+  if ('state' in session && session.state === 'authenticated') {
     return true;
   }
   if (response.status === 401) {
