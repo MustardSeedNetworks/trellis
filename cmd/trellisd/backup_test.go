@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
@@ -53,8 +54,8 @@ func seedState(t *testing.T, dataDir string) {
 	if err = update.SaveSetupChoice(dataDir, setupcode.UpdatesOn); err != nil {
 		t.Fatalf("SaveSetupChoice: %v", err)
 	}
-	writeFile(t, dataDir, certDirName+"/cert.pem", "certificate")
-	writeFile(t, dataDir, certDirName+"/key.pem", "private key")
+	writeFile(t, dataDir, certDirName+"/"+httpserver.DefaultCertFileName, "certificate")
+	writeFile(t, dataDir, certDirName+"/"+httpserver.DefaultKeyFileName, "private key")
 
 	manager, err := survey.NewManager(dataDir, nil, nil, nil, nil)
 	if err != nil {
@@ -142,7 +143,7 @@ func TestBackupCarriesExactlyTheManagedState(t *testing.T) {
 	slices.Sort(names)
 	want := []string{
 		"auth/credential.key", "auth/credentials.sealed",
-		"certs/cert.pem", "certs/key.pem",
+		"certs/server.crt", "certs/server.key",
 		"surveys.db", "update.json",
 	}
 	if !slices.Equal(names, want) {
@@ -157,22 +158,20 @@ func TestRestoreBringsBackABackupAfterTheStateIsLost(t *testing.T) {
 	dataDir := t.TempDir()
 	seedState(t, dataDir)
 	archive := backupOf(t, dataDir)
-	sealed, err := os.ReadFile(filepath.Join(dataDir, "auth", "credentials.sealed"))
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	for _, name := range []string{"auth", certDirName, "surveys.db", update.SettingsName} {
-		if err = os.RemoveAll(filepath.Join(dataDir, name)); err != nil {
+		if err := os.RemoveAll(filepath.Join(dataDir, name)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err = restoreState(bytes.NewReader(archive), dataDir, archiveLimits()); err != nil {
+	if _, err := restoreState(bytes.NewReader(archive), dataDir, archiveLimits()); err != nil {
 		t.Fatalf("restore: %v", err)
 	}
 
-	if got, _ := os.ReadFile(filepath.Join(dataDir, "auth", "credentials.sealed")); !bytes.Equal(got, sealed) {
-		t.Error("the restored credential store differs from the one backed up")
+	for name, want := range members(t, archive) {
+		if got, _ := os.ReadFile(filepath.Join(dataDir, filepath.FromSlash(name))); !bytes.Equal(got, want) {
+			t.Errorf("restored %s differs from the archived one", name)
+		}
 	}
 	store, err := auth.OpenStore(dataDir, testTrust(t))
 	if err != nil {
@@ -192,7 +191,7 @@ func TestRestoreBringsBackABackupAfterTheStateIsLost(t *testing.T) {
 		for name, want := range map[string]os.FileMode{
 			"auth":                    0o700,
 			"auth/credentials.sealed": 0o600,
-			"certs/key.pem":           0o600,
+			"certs/server.key":        0o600,
 			"surveys.db":              0o600,
 			update.SettingsName:       0o640,
 		} {
@@ -330,7 +329,7 @@ func TestBackupAndRestoreRefuseWhileTheDaemonRuns(t *testing.T) {
 func TestBackupRefusesStateARestoreWouldRefuse(t *testing.T) {
 	dataDir := t.TempDir()
 	writeFile(t, dataDir, update.SettingsName, `{"mode":"off","source":"github"}`)
-	writeFile(t, dataDir, certDirName+"/key.pem", "private key")
+	writeFile(t, dataDir, certDirName+"/"+httpserver.DefaultKeyFileName, "private key")
 
 	tests := []struct {
 		name string
@@ -374,9 +373,10 @@ func TestBackupFoldsInTheWriteAheadLog(t *testing.T) {
 			t.Fatalf("%s: %v", stmt, err)
 		}
 	}
-	// Copied while the writer is still open, as a crash would leave them.
+	// Copied while the writer is still open, as a crash would leave them. The
+	// shared-memory index is left behind: SQLite rebuilds it from the log.
 	dataDir, mainOnly := t.TempDir(), t.TempDir()
-	for _, name := range []string{"surveys.db", "surveys.db-wal", "surveys.db-shm"} {
+	for _, name := range []string{"surveys.db", "surveys.db-wal"} {
 		body, readErr := os.ReadFile(filepath.Join(scratch, name))
 		if readErr != nil {
 			t.Fatal(readErr)

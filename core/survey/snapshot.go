@@ -15,7 +15,8 @@ import (
 // rather than lost, and the copy stands alone with no journal of its own.
 //
 // It neither migrates nor creates src: a backup must record the database as
-// it is, and a missing one is an error rather than an empty store.
+// it is, and a missing one is an error rather than an empty store. A failed
+// copy is removed.
 func Snapshot(ctx context.Context, src, dst string) error {
 	// VACUUM INTO accepts an empty file, so the copy is created here, with
 	// O_EXCL and owner-only, rather than by SQLite with its default mode.
@@ -27,6 +28,14 @@ func Snapshot(ctx context.Context, src, dst string) error {
 		return fmt.Errorf("create survey snapshot: %w", err)
 	}
 
+	if err := vacuumInto(ctx, src, dst); err != nil {
+		_ = os.Remove(dst)
+		return err
+	}
+	return nil
+}
+
+func vacuumInto(ctx context.Context, src, dst string) error {
 	dsn := fmt.Sprintf("file:%s?mode=rw&_pragma=busy_timeout(5000)", src)
 	conn, err := sql.Open("sqlite", dsn)
 	if err != nil {
