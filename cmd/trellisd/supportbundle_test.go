@@ -145,8 +145,21 @@ func TestWriteSupportBundle(t *testing.T) {
 	if config.Effective.Addr != "127.0.0.1:9446" || config.Effective.DataDir != src.dataDir || config.Effective.TLSCert == "" {
 		t.Errorf("effective = %+v", config.Effective)
 	}
-	if config.Update == nil || config.Update.Mode == "" || len(config.Errors) != 0 {
-		t.Errorf("config settings = update %+v, errors %v; want the default update choice and no errors", config.Update, config.Errors)
+	if config.Update == nil || config.Update.Mode == "" {
+		t.Errorf("config update = %+v, want the default update choice", config.Update)
+	}
+	// On Windows the approvals are trusted only under a directory no user may
+	// write, which a test's temp dir is not: the bundle records the refusal
+	// rather than leaving the field quietly empty.
+	wantErrors := 0
+	if runtime.GOOS == "windows" {
+		wantErrors = 1
+		if !strings.Contains(config.Errors["approvedAdapters"], "not trusted") {
+			t.Errorf("errors[approvedAdapters] = %q, want the untrusted-directory refusal", config.Errors["approvedAdapters"])
+		}
+	}
+	if len(config.Errors) != wantErrors {
+		t.Errorf("config errors = %v, want %d", config.Errors, wantErrors)
 	}
 }
 
