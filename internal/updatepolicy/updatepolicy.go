@@ -7,7 +7,11 @@
 // disagree about what they update.
 package updatepolicy
 
-import "github.com/MustardSeedNetworks/roots/pkg/update"
+import (
+	"context"
+
+	"github.com/MustardSeedNetworks/roots/pkg/update"
+)
 
 // WindowsUpdateTask is the scheduled task the MSI registers to run
 // `trellisd update --scheduled` as SYSTEM.
@@ -26,8 +30,18 @@ func Product() update.Product {
 		LaunchdLabel:   "net.mustardseed.trellis",
 		DarwinBinary:   "/Applications/Trellis.app/Contents/MacOS/trellisd",
 		WindowsService: "Trellis",
+		// upgrade-code and install-dir-name in release.yml.
+		WindowsPackage: update.WindowsPackage{
+			UpgradeCode: "6B0C1C5E-3D0F-4B7A-9E52-7C1F0A84D2B6",
+			InstallDir:  "Trellis",
+		},
 	}
 }
+
+// StartTrigger starts the update a request asks for. Only Windows needs it:
+// trellisd-update.path starts it on Linux when the request file changes, and
+// macOS has no in-place update.
+func StartTrigger(ctx context.Context) error { return update.StartWindowsTask(ctx, WindowsUpdateTask) }
 
 // InstallSupported reports whether an install on goos can update itself in
 // place. macOS cannot yet: the newer release is downloaded instead.

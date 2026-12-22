@@ -214,7 +214,8 @@ $Login = Invoke-WebRequest -Uri "$Url/api/v1/auth/login" -Method Post -ContentTy
 Assert-That ($Login.StatusCode -eq 200) "the operator signs in after a restart (got $($Login.StatusCode))"
 
 # --- 4c. Repair after an in-place update -----------------------------------------------
-# `trellisd update` replaces trellisd.exe behind Windows Installer's back: it
+# Up to 0.29.0 `trellisd update` replaced trellisd.exe behind Windows Installer's
+# back, and the updater still moves it aside before it installs the MSI: it
 # renames the running one to trellisd.exe.old and puts the new one in its
 # place. The MSI must still manage the install afterwards, with the service's
 # own settings kept.
