@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
@@ -78,6 +79,10 @@ func restoredMode(name string) fs.FileMode {
 // stateDirs are carried recursively: the credential store and the TLS pair.
 // Their file names belong to roots.
 var stateDirs = []string{"auth", certDirName}
+
+// keyName is the TLS private key, which the Windows service keeps from
+// administrators too.
+const keyName = certDirName + "/" + httpserver.DefaultKeyFileName
 
 // surveyJournals are SQLite's files beside the survey database. They are never
 // archived, and a restore removes them: replayed into a restored database, a
@@ -398,6 +403,10 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 	}
 	defer func() { _ = lock.Release() }()
 
+	trust, err := keyTrust(dataDir)
+	if err != nil {
+		return nil, err
+	}
 	var swap supportbundle.Swap
 	defer swap.Abort()
 	var restored []string
@@ -411,8 +420,11 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 			return fmt.Errorf("%w: %s is not part of a Trellis backup", supportbundle.ErrArchive, entry.Name)
 		}
 		restored = append(restored, entry.Name)
-		if entry.Name == datamigrate.SurveyDB {
+		switch entry.Name {
+		case datamigrate.SurveyDB:
 			return stageSurveys(ctx, root, &swap, entry)
+		case keyName:
+			return swap.WriteKey(root, entry.Name, entry.Body, trust)
 		}
 		return swap.Write(root, entry.Name, entry.Body, restoredMode(entry.Name))
 	})
