@@ -45,16 +45,24 @@ func openDB(path string) (*sql.DB, error) {
 
 // migrate applies the embedded migrations.
 func migrate(conn *sql.DB) error {
-	sub, err := fs.Sub(migrationsFS, "migrations")
+	provider, err := migrations(conn)
 	if err != nil {
-		return fmt.Errorf("migrations fs: %w", err)
-	}
-	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, sub)
-	if err != nil {
-		return fmt.Errorf("goose provider: %w", err)
+		return err
 	}
 	if _, err := provider.Up(context.Background()); err != nil {
 		return fmt.Errorf("apply survey migrations: %w", err)
 	}
 	return nil
+}
+
+func migrations(conn *sql.DB) (*goose.Provider, error) {
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		return nil, fmt.Errorf("migrations fs: %w", err)
+	}
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, sub)
+	if err != nil {
+		return nil, fmt.Errorf("goose provider: %w", err)
+	}
+	return provider, nil
 }
