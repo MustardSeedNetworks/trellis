@@ -107,6 +107,7 @@
   },
   "nav": {
     "coverage": "Cobertura",
+    "health": "Salud",
     "live": "Escaneo en vivo",
     "reports": "Informes",
     "surveys": "Estudios"
@@ -170,6 +171,7 @@
   },
   "status": {
     "crit": "Crítico",
+    "idle": "Inactivo",
     "ok": "Todo correcto",
     "unknown": "Sin datos",
     "warn": "Degradado"

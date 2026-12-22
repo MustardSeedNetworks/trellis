@@ -34,6 +34,7 @@ const ROUTES: readonly { path: string; ready?: string }[] = [
   { path: '/coverage' },
   { path: '/live', ready: 'neighbour-row' },
   { path: '/reports' },
+  { path: '/health', ready: 'health-check' },
 ];
 
 /**

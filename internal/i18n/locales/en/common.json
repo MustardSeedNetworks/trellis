@@ -107,6 +107,7 @@
   },
   "nav": {
     "coverage": "Coverage",
+    "health": "Health",
     "live": "Live scan",
     "reports": "Reports",
     "surveys": "Surveys"
@@ -170,6 +171,7 @@
   },
   "status": {
     "crit": "Critical",
+    "idle": "Idle",
     "ok": "All clear",
     "unknown": "No data",
     "warn": "Degraded"

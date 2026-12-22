@@ -806,7 +806,7 @@ jobs:
       start-command: ./scripts/e2e-daemon.sh "$RUNNER_TEMP/trellis-phone-width" 18446
       setup-command: node ui/e2e/phone-width-sign-in.ts "$RUNNER_TEMP/trellis-phone-width/password"
       storage-state: phone-width-state.json
-      routes: '["/", "/coverage", "/live", "/reports"]'
+      routes: '["/", "/coverage", "/live", "/reports", "/health"]'
       rail-testid: sidebar
 
   # `id-token: write` is how the reusable workflow learns which commit of

@@ -1,6 +1,7 @@
 /**
  * The rail's shape, as the owner approved it on 2026-11-30: Surveys, Coverage,
  * Live scan, Reports, with a group header only over a group of two or more.
+ * Health follows in a group of its own: it is about the daemon, not a survey.
  * Import is an action on Surveys, so it has no entry; the Capture, Analysis and
  * Deliver headers each sat over one or two links and named nothing.
  */
@@ -20,6 +21,7 @@ describe('useNavGroups', () => {
       ['Coverage', '/coverage'],
       ['Live scan', '/live'],
       ['Reports', '/reports'],
+      ['Health', '/health'],
     ]);
   });
 

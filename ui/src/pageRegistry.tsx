@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavGroups } from '@/navGroups';
 
 // Lazy-loaded so each page's code ships in its own chunk instead of one
-// entry bundle carrying all four — see App.tsx for the Suspense boundary
+// entry bundle carrying them all — see App.tsx for the Suspense boundary
 // that shows while a chunk is fetched.
 const SurveysPage = lazy(() =>
   import('@/pages/SurveysPage').then((m) => ({ default: m.SurveysPage })),
@@ -15,6 +15,9 @@ const ReportsPage = lazy(() =>
   import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 );
 const LivePage = lazy(() => import('@/pages/LivePage').then((m) => ({ default: m.LivePage })));
+const HealthPage = lazy(() =>
+  import('@/pages/HealthPage').then((m) => ({ default: m.HealthPage })),
+);
 
 /**
  * Page registry — declarative route table for Trellis.
@@ -82,6 +85,14 @@ export function usePages(): PageConfig[] {
       description: t('reports.description'),
       help: t('help.reports'),
       component: ReportsPage,
+    },
+    {
+      path: '/health',
+      kicker: kickerFor('/health'),
+      title: t('health.title'),
+      description: t('health.description'),
+      help: t('help.health'),
+      component: HealthPage,
     },
   ];
 }
