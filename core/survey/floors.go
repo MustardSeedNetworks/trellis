@@ -92,8 +92,9 @@ func (m *Manager) AddFloor(surveyID, name string, level int) (*Floor, error) {
 //
 // Both fields are written on every call: proto3 cannot tell a level of 0 from
 // an absent one, and a ground floor is level 0, so a caller sends the pair it
-// wants the floor to end up with rather than a patch.
-func (m *Manager) UpdateFloor(surveyID, floorID, name string, level int) error {
+// wants the floor to end up with rather than a patch. revision is the floor's
+// [Floor.Revision] as the caller read it; ErrStaleEdit means it has changed.
+func (m *Manager) UpdateFloor(surveyID, floorID, revision, name string, level int) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -110,6 +111,10 @@ func (m *Manager) UpdateFloor(surveyID, floorID, name string, level int) error {
 	floor := survey.GetFloorByID(floorID)
 	if floor == nil {
 		return fmt.Errorf("%w: %s", ErrFloorNotFound, floorID)
+	}
+
+	if floor.Revision() != revision {
+		return fmt.Errorf("floor %s: %w", floorID, ErrStaleEdit)
 	}
 
 	floor.Name = name

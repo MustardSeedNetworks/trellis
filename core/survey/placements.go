@@ -97,9 +97,11 @@ func (m *Manager) AddAPPlacement(surveyID, floorID string, edit APPlacementEdit)
 // UpdateAPPlacement moves a placed AP or changes its label, power or band.
 // What the operator does not edit — the BSSID, vendor and notes an importer
 // recorded, and whether it was imported — is kept: an imported AP dragged to
-// where it really hangs is still that AP.
+// where it really hangs is still that AP. revision is the placement's
+// [APLocation.Revision] as the caller read it; ErrStaleEdit means it has
+// changed.
 func (m *Manager) UpdateAPPlacement(
-	surveyID, floorID, placementID string,
+	surveyID, floorID, placementID, revision string,
 	edit APPlacementEdit,
 ) (APLocation, error) {
 	m.mu.Lock()
@@ -115,6 +117,10 @@ func (m *Manager) UpdateAPPlacement(
 	}
 	if err := edit.validate(floor.FloorPlan); err != nil {
 		return APLocation{}, err
+	}
+
+	if floor.APLocations[i].Revision() != revision {
+		return APLocation{}, fmt.Errorf("AP placement %s: %w", placementID, ErrStaleEdit)
 	}
 
 	edit.applyTo(&floor.APLocations[i])

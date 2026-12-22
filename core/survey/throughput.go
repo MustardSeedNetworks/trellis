@@ -35,11 +35,13 @@ var (
 // A duration outside the range is refused rather than clamped: it is how long
 // this host runs iperf3 for, twice, and silently measuring for something other
 // than the time asked for would make two points incomparable without saying so.
-// Zero is not a duration but the absence of one — it means the default.
-func (m *Manager) SetThroughputTarget(surveyID, server string, durationSec int) error {
-	if durationSec < 0 || durationSec > maxTestDurationSec {
+// Zero is not a duration but the absence of one — it means the default. Nil
+// keeps the duration the survey has: naming another server says nothing about
+// how long to measure.
+func (m *Manager) SetThroughputTarget(surveyID, server string, durationSec *int) error {
+	if d := durationSec; d != nil && (*d < 0 || *d > maxTestDurationSec) {
 		return fmt.Errorf("%w: %d s (0 for the %d s default, at most %d s)",
-			ErrInvalidTestDuration, durationSec, defaultTestDurationSec, maxTestDurationSec)
+			ErrInvalidTestDuration, *d, defaultTestDurationSec, maxTestDurationSec)
 	}
 
 	m.mu.Lock()
@@ -51,7 +53,9 @@ func (m *Manager) SetThroughputTarget(surveyID, server string, durationSec int) 
 	}
 
 	survey.IperfServer = server
-	survey.TestDuration = durationSec
+	if durationSec != nil {
+		survey.TestDuration = *durationSec
+	}
 	survey.UpdatedAt = time.Now()
 	return m.persistSurvey(survey)
 }

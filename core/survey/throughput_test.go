@@ -42,7 +42,7 @@ func throughputSurvey(t *testing.T, meter survey.ThroughputMeter) (*survey.Manag
 	if err != nil {
 		t.Fatalf("CreateSurvey: %v", err)
 	}
-	if err := mgr.SetThroughputTarget(s.ID, "10.44.10.9", 5); err != nil {
+	if err := mgr.SetThroughputTarget(s.ID, "10.44.10.9", new(5)); err != nil {
 		t.Fatalf("SetThroughputTarget: %v", err)
 	}
 	if err := mgr.StartSurvey(s.ID); err != nil {
@@ -116,7 +116,7 @@ func TestMeasureThroughputWithoutAMeter(t *testing.T) {
 
 	mgr := mustManager(t, t.TempDir(), &countingScanner{}, nil, nil, nil)
 	s, _ := mgr.CreateSurvey("no meter", "", "en0", survey.TypePassive)
-	_ = mgr.SetThroughputTarget(s.ID, "10.44.10.9", 5)
+	_ = mgr.SetThroughputTarget(s.ID, "10.44.10.9", new(5))
 	_ = mgr.StartSurvey(s.ID)
 
 	if _, err := mgr.MeasureThroughput(context.Background(), s.ID, 1, 1); !errors.Is(err, survey.ErrNoThroughputMeter) {
@@ -195,7 +195,7 @@ func TestAnAttemptedPointSurvivesAReload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateSurvey: %v", err)
 	}
-	if err := mgr.SetThroughputTarget(s.ID, "10.44.10.9", 5); err != nil {
+	if err := mgr.SetThroughputTarget(s.ID, "10.44.10.9", new(5)); err != nil {
 		t.Fatalf("SetThroughputTarget: %v", err)
 	}
 	if err := mgr.StartSurvey(s.ID); err != nil {
@@ -240,7 +240,7 @@ func TestThroughputTargetSurvivesAReload(t *testing.T) {
 	dir := t.TempDir()
 	mgr := mustManager(t, dir, &countingScanner{}, nil, nil, nil)
 	s, _ := mgr.CreateSurvey("target", "", "en0", survey.TypePassive)
-	if err := mgr.SetThroughputTarget(s.ID, "10.44.10.9", 12); err != nil {
+	if err := mgr.SetThroughputTarget(s.ID, "10.44.10.9", new(12)); err != nil {
 		t.Fatalf("SetThroughputTarget: %v", err)
 	}
 	if err := mgr.Close(); err != nil {
@@ -278,7 +278,7 @@ func TestThroughputReadingsSurviveAReload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateSurvey: %v", err)
 	}
-	if err := mgr.SetThroughputTarget(s.ID, "10.44.30.30", 4); err != nil {
+	if err := mgr.SetThroughputTarget(s.ID, "10.44.30.30", new(4)); err != nil {
 		t.Fatalf("SetThroughputTarget: %v", err)
 	}
 	if err := mgr.StartSurvey(s.ID); err != nil {
@@ -346,7 +346,7 @@ func TestAMeasurementIsKeptEvenWhenItsAPCannotBeNamed(t *testing.T) {
 			if err != nil {
 				t.Fatalf("CreateSurvey: %v", err)
 			}
-			if err := mgr.SetThroughputTarget(s.ID, "10.44.30.30", 4); err != nil {
+			if err := mgr.SetThroughputTarget(s.ID, "10.44.30.30", new(4)); err != nil {
 				t.Fatalf("SetThroughputTarget: %v", err)
 			}
 			if err := mgr.StartSurvey(s.ID); err != nil {
@@ -390,7 +390,7 @@ func TestSetThroughputTargetRejectsAnOutOfRangeDuration(t *testing.T) {
 	}
 
 	for _, durationSec := range []int{999999, 61, -1} {
-		if err := mgr.SetThroughputTarget(s.ID, "host", durationSec); !errors.Is(
+		if err := mgr.SetThroughputTarget(s.ID, "host", new(durationSec)); !errors.Is(
 			err, survey.ErrInvalidTestDuration,
 		) {
 			t.Errorf("SetThroughputTarget(%d s) = %v, want ErrInvalidTestDuration", durationSec, err)
@@ -420,7 +420,7 @@ func TestMeasureThroughputRunsTheDefaultDurationWhenNoneIsSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateSurvey: %v", err)
 	}
-	if err := mgr.SetThroughputTarget(s.ID, "10.44.10.9", 0); err != nil {
+	if err := mgr.SetThroughputTarget(s.ID, "10.44.10.9", new(0)); err != nil {
 		t.Fatalf("SetThroughputTarget: %v", err)
 	}
 	if err := mgr.StartSurvey(s.ID); err != nil {
@@ -433,5 +433,23 @@ func TestMeasureThroughputRunsTheDefaultDurationWhenNoneIsSet(t *testing.T) {
 	// The single default, defined once in survey.go.
 	if meter.duration != 5 {
 		t.Errorf("ran iperf3 for %d s, want the 5 s default", meter.duration)
+	}
+}
+
+// Naming another server says nothing about how long to measure.
+func TestSetThroughputTargetKeepsTheDurationItIsNotGiven(t *testing.T) {
+	mgr, id := throughputSurvey(t, &scriptedMeter{})
+	if err := mgr.SetThroughputTarget(id, "10.44.10.9", new(12)); err != nil {
+		t.Fatal(err)
+	}
+	if err := mgr.SetThroughputTarget(id, "10.44.30.30", nil); err != nil {
+		t.Fatal(err)
+	}
+	got, err := mgr.GetSurvey(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.IperfServer != "10.44.30.30" || got.TestDuration != 12 {
+		t.Errorf("target = %q for %d s, want the new server and the 12 s it had", got.IperfServer, got.TestDuration)
 	}
 }

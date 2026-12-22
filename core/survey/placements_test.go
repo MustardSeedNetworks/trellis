@@ -216,7 +216,7 @@ func TestUpdateAPPlacementKeepsWhatTheImporterRecorded(t *testing.T) {
 	}
 
 	power := 12.0
-	got, err := mgr.UpdateAPPlacement(s.ID, floorID, "ap-1", survey.APPlacementEdit{
+	got, err := mgr.UpdateAPPlacement(s.ID, floorID, "ap-1", imported.Revision(), survey.APPlacementEdit{
 		X: 150, Y: 80, Label: "AP-1 lobby", TxPowerDBm: &power, Band: "5 GHz",
 	})
 	if err != nil {
@@ -229,7 +229,7 @@ func TestUpdateAPPlacementKeepsWhatTheImporterRecorded(t *testing.T) {
 		got.Notes != imported.Notes || !got.Imported {
 		t.Errorf("importer fields = %+v, want BSSID, vendor, notes and imported kept", got)
 	}
-	if _, err := mgr.UpdateAPPlacement(s.ID, floorID, "ap-2", survey.APPlacementEdit{}); !errors.Is(err, survey.ErrPlacementNotFound) {
+	if _, err := mgr.UpdateAPPlacement(s.ID, floorID, "ap-2", "any", survey.APPlacementEdit{}); !errors.Is(err, survey.ErrPlacementNotFound) {
 		t.Errorf("updating an unknown placement = %v, want ErrPlacementNotFound", err)
 	}
 }

@@ -110,7 +110,7 @@ func TestRenamingAFloorToNothingIsRefused(t *testing.T) {
 		t.Fatalf("CreateSurvey: %v", err)
 	}
 
-	if err := m.UpdateFloor(s.ID, s.Floors[0].ID, "  ", 0); !errors.Is(err, survey.ErrFloorNameEmpty) {
+	if err := m.UpdateFloor(s.ID, s.Floors[0].ID, s.Floors[0].Revision(), "  ", 0); !errors.Is(err, survey.ErrFloorNameEmpty) {
 		t.Errorf("UpdateFloor with a blank name = %v, want ErrFloorNameEmpty", err)
 	}
 	floor, err := m.GetFloor(s.ID, s.Floors[0].ID)

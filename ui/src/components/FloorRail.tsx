@@ -38,6 +38,8 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editLevel, setEditLevel] = useState('');
+  // As the floor was when the rename began, not as the list has it by now.
+  const [editRevision, setEditRevision] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
 
   // The floor list, the survey summary whose floor count is drawn from it, and
@@ -69,7 +71,7 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
   });
 
   const renameMutation = useMutation({
-    mutationFn: (floor: { floorId: string; name: string; level: number }) =>
+    mutationFn: (floor: { floorId: string; revision: string; name: string; level: number }) =>
       surveyClient.updateFloor({ surveyId, ...floor }),
     // onSettled, not onSuccess: a refused rename still leaves the rail showing
     // whatever the server holds, which is the thing worth drawing.
@@ -183,6 +185,7 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
                   editName.trim() !== '' &&
                   renameMutation.mutate({
                     floorId: floor.id,
+                    revision: editRevision,
                     name: editName.trim(),
                     level: Number.parseInt(editLevel, 10) || 0,
                   })
@@ -201,6 +204,7 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
                   setEditing(floor.id);
                   setEditName(floor.name);
                   setEditLevel(String(floor.level));
+                  setEditRevision(floor.revision);
                 }}
                 data-testid={`rename-floor-${floor.id}`}
               >

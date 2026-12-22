@@ -559,7 +559,7 @@ func TestListSamplesCarriesAFailedAttemptWithNoNumbers(t *testing.T) {
 	id := created.GetSurvey().GetId()
 	if _, err := handler.SetThroughputTarget(context.Background(),
 		&surveyv1.SetThroughputTargetRequest{
-			SurveyId: id, Server: "10.44.10.9", DurationSec: 5,
+			SurveyId: id, Server: "10.44.10.9", DurationSec: new(int32(5)),
 		}); err != nil {
 		t.Fatalf("SetThroughputTarget: %v", err)
 	}
@@ -618,7 +618,7 @@ func TestCountsExcludeAFailedAttempt(t *testing.T) {
 	id := created.GetSurvey().GetId()
 	if _, err := handler.SetThroughputTarget(context.Background(),
 		&surveyv1.SetThroughputTargetRequest{
-			SurveyId: id, Server: "10.44.10.9", DurationSec: 5,
+			SurveyId: id, Server: "10.44.10.9", DurationSec: new(int32(5)),
 		}); err != nil {
 		t.Fatalf("SetThroughputTarget: %v", err)
 	}
@@ -682,7 +682,7 @@ func TestSetThroughputTargetRejectsAnOutOfRangeDuration(t *testing.T) {
 
 	_, err = handler.SetThroughputTarget(context.Background(),
 		&surveyv1.SetThroughputTargetRequest{
-			SurveyId: created.GetSurvey().GetId(), Server: "10.44.10.9", DurationSec: 999999,
+			SurveyId: created.GetSurvey().GetId(), Server: "10.44.10.9", DurationSec: new(int32(999999)),
 		})
 	if wireCode(err) != connect.CodeInvalidArgument {
 		t.Fatalf("SetThroughputTarget(999999 s) = %v (code %v), want InvalidArgument",
