@@ -29,6 +29,7 @@ import (
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
+	"github.com/MustardSeedNetworks/trellis/internal/macapp"
 	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/trellis/internal/version"
 )
@@ -94,10 +95,22 @@ func main() {
 	}
 	defer func() { _ = closeLog() }()
 
-	if err := runRestartable(context.Background()); err != nil {
+	if err := serveMain(context.Background()); err != nil {
 		reportExit(err, os.Stderr)
 		os.Exit(1)
 	}
+}
+
+// serveMain runs the daemon the way it was started: as Trellis.app from the
+// Finder, where opening the app again opens the page again, or as a plain
+// process.
+func serveMain(ctx context.Context) error {
+	serve := func() error { return runRestartable(ctx) }
+	exe, err := os.Executable()
+	if err != nil || !inAppBundle(exe) {
+		return serve()
+	}
+	return macapp.Run(serve, func() { openLaunchURL(ctx) })
 }
 
 // runRestartable runs the daemon until it stops for good. A restart the operator asks
@@ -312,10 +325,11 @@ func run(parent context.Context) error {
 
 	// After Serve has the listener, so the page the browser asks for is served.
 	// Not after a restart: the operator's page is open and waiting for it.
-	if exe, err := os.Executable(); err == nil && os.Getenv(envRestarted) == "" {
+	if exe, err := os.Executable(); err == nil {
 		if target, ok := bundleLaunchURL(exe, ln.Addr()); ok {
-			if err := openBrowser(ctx, target); err != nil {
-				slog.Warn("could not open the browser; open the address by hand", "url", target, "error", err)
+			launchURL.Store(&target)
+			if os.Getenv(envRestarted) == "" {
+				openLaunchURL(ctx)
 			}
 		}
 	}

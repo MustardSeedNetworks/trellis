@@ -102,9 +102,9 @@ the fleet convention — so with 8446 held the browser opens at 8447 rather than
 whatever holds the habitual address (#157). The `trellisd listening` line in the
 log, and the port in the instance lock, name the same address. Only a binary
 running from inside an `.app` bundle does this; a CLI or systemd start never
-opens a browser. A second double-click of an app that is already running opens
-nothing: LaunchServices does not start the binary again, so reopen the address
-from the log.
+opens a browser. Opening the app again while it runs opens the page again:
+LaunchServices does not start a second copy, it asks the running one to reopen
+(`internal/macapp`).
 
 A `TRELLIS_ADDR` given by an operator is taken literally and fails rather than
 moving. It must be a loopback address until the operator account is set up

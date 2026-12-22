@@ -3,11 +3,14 @@
 package main
 
 import (
+	"context"
+	"log/slog"
 	"net"
 	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 // bundleLaunchURL returns the address to open in the operator's browser when
@@ -39,6 +42,21 @@ func bundleLaunchURL(exe string, addr net.Addr) (string, bool) {
 	}
 	u := url.URL{Scheme: "https", Host: net.JoinHostPort(host, strconv.Itoa(tcp.Port)), Path: "/"}
 	return u.String(), true
+}
+
+// launchURL is the address the bundled daemon serves, once it does.
+var launchURL atomic.Pointer[string]
+
+// openLaunchURL opens the page of the bundled daemon in the operator's
+// browser. Before the daemon listens there is none, and it opens it itself.
+func openLaunchURL(ctx context.Context) {
+	target := launchURL.Load()
+	if target == nil {
+		return
+	}
+	if err := openBrowser(ctx, *target); err != nil {
+		slog.Warn("could not open the browser; open the address by hand", "url", *target, "error", err)
+	}
 }
 
 // inAppBundle reports whether exe is the daemon inside a macOS application

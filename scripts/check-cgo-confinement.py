@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BUSL-1.1
-"""Assert that cgo stays confined to the Wi-Fi capture backend.
+"""Assert that cgo stays confined to the packages an ADR allows it in.
 
 docs/07-RISKS R5 says cgo must not spread through the Go core, and promises a
 build/CI check rather than a convention. This is that check.
 
 A package "uses cgo" here if it compiles cgo files itself or imports a package
-that does. Only internal/capture is allowed to: it binds CoreWLAN, and its
-importers reach the radio through the Scanner interface, not through C.
+that does. Only two are allowed to: internal/capture binds CoreWLAN (ADR-0006),
+and internal/macapp answers macOS for the app bundle (ADR-0016). Their
+importers see a Go interface, not C.
 
 Run on macOS with CGO_ENABLED=1 — that is the only configuration in which the
 cgo files are part of the build at all, so it is the only one where this can
@@ -22,9 +23,9 @@ import sys
 
 MODULE = "github.com/MustardSeedNetworks/trellis"
 
-# internal/capture is the sanctioned boundary; cmd/trellisd imports it and so
-# links C transitively, which is the point of ADR-0006 and not a violation.
-ALLOWED = {f"{MODULE}/internal/capture"}
+# The sanctioned boundaries; cmd/trellisd imports them and so links C
+# transitively, which is the point of ADR-0006 and not a violation.
+ALLOWED = {f"{MODULE}/internal/capture", f"{MODULE}/internal/macapp"}
 
 
 def go_list(*args: str) -> list[dict]:
@@ -74,13 +75,13 @@ def main() -> int:
         reasons += [
             f"imports {imp} (cgo)"
             for imp in pkg.get("Imports", [])
-            if imp in cgo_packages
+            if imp in cgo_packages and imp not in ALLOWED
         ]
         if reasons:
             violations.append((path, reasons))
 
     if violations:
-        print("cgo has escaped the capture backend (docs/07-RISKS R5):\n")
+        print("cgo has escaped the packages it is confined to (docs/07-RISKS R5):\n")
         for path, reasons in sorted(violations):
             print(f"  {path}")
             for reason in reasons:

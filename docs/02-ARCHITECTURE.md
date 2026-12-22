@@ -118,7 +118,8 @@ Turns radios into `wifi.ScannedNetwork` values behind one `Scanner` interface.
   it covers more than one band.
 - **External hardware is first-class** (supported USB radio / NetAlly appliance over
   USB-IP) — a separate process behind the same `Scanner`, unaffected by ADR-0006.
-- **The one place cgo is allowed**, enforced by `scripts/check-cgo-confinement.py`.
+- **One of two places cgo is allowed**, with `internal/macapp` (ADR-0016), enforced by
+  `scripts/check-cgo-confinement.py`.
 
 ### 2.5 Reporter — Go + headless renderer
 

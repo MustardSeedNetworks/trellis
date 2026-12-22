@@ -44,6 +44,8 @@ LAYERS: dict[str, tuple[str, ...]] = {
     "internal/scanhelper": ("core/wifi", "internal/capture"),
     "internal/datamigrate": ("core",),
     "internal/apppaths": (),
+    # macapp answers macOS for the app bundle and knows nothing of the daemon.
+    "internal/macapp": (),
     # rpcerr shapes failed RPCs and imports nothing in the module. The API
     # and the auth gate return errors it shapes, and their tests serve through it.
     "internal/rpcerr": (),
