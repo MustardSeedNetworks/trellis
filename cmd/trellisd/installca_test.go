@@ -62,6 +62,22 @@ func TestInstallCAHelpSaysWhy(t *testing.T) {
 	}
 }
 
+// The Linux package's removal script has only the record to go by once the
+// service has replaced its certificate.
+func TestInstallCARecordsWhatLinuxTrusted(t *testing.T) {
+	opts, err := cliOptions(filepath.Join(t.TempDir(), httpserver.DefaultCertFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ""
+	if runtime.GOOS == "linux" {
+		want = "/var/lib/trellis-trust"
+	}
+	if opts.Record.Dir != want {
+		t.Errorf("record directory = %q, want %q", opts.Record.Dir, want)
+	}
+}
+
 // Run as the operator, install-ca names the exact file for the sudo run,
 // because sudo would resolve the data directory against root's home.
 func TestInstallCAPrintsTheAdminCommandWithThePath(t *testing.T) {

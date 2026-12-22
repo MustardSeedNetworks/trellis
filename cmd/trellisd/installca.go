@@ -13,6 +13,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
@@ -109,7 +110,28 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 // command, install, uninstall). The certificate lives in the operator's data
 // directory, which a sudo run would resolve against root's home, so an
 // unprivileged run prints the administrator command with its path.
-var installCACLI = truststore.CLI{Program: "trellisd", Options: caOptions, AdminCommand: true}
+var installCACLI = truststore.CLI{Program: "trellisd", Options: cliOptions, AdminCommand: true}
+
+// serviceRecord is root's record of the certificate an installer trusted for
+// the service, in roots' root-only record directory. Per-account records
+// on macOS are subdirectories of it.
+func serviceRecord() truststore.Record {
+	return truststore.Record{Dir: truststore.RecordDir(httpserver.ServiceDirNames{
+		Darwin: "Trellis", Linux: "trellis", Windows: `Mustard Seed Networks\Trellis`,
+	})}
+}
+
+// cliOptions is caOptions with root's record on Linux, where one service runs
+// per computer: a removed package then takes out every certificate Trellis had
+// trusted, even one the service has since replaced. macOS records per account
+// (userRecord) and Windows leaves removal to the MSI.
+func cliOptions(certFile string) (truststore.CAOptions, error) {
+	opts, err := caOptions(certFile)
+	if err == nil && runtime.GOOS == "linux" {
+		opts.Record = serviceRecord()
+	}
+	return opts, err
+}
 
 // caOptions is install-ca's policy: trellis's name and port, and the same
 // Locator the daemon picks its certificate directory with, so the two cannot
