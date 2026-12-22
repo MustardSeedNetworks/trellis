@@ -159,11 +159,10 @@ fmt-check:
 		exit 1; \
 	fi
 
-# Same invocation as the govulncheck job in .github/workflows/ci.yml, pin
-# included; keep the two in lockstep. A hard gate: a reachable CVE fails it.
+# The two shared checks the `security` job in .github/workflows/ci.yml runs. A
+# hard gate: a reachable CVE fails it.
 security:
-	go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
-	"$$(go env GOPATH)/bin/govulncheck" ./...
+	./scripts/shared-check.sh govulncheck npm-audit
 
 # Vite writes straight into internal/api/ui/, which Go embeds — no copy step
 # (Universal Build Contract). `packages` needs it because goreleaser's before

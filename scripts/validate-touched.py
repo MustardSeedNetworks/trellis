@@ -143,19 +143,22 @@ GATES = (
     # Only a darwin cgo build contains the CoreWLAN files; elsewhere the
     # stdlib's own cgo (net's resolver) is all it finds. CI runs it on macOS.
     Gate("scripts/check-cgo-confinement.py", ("*.go", "go.mod"), only_on="darwin"),
-    Gate("scripts/check-file-size.sh", ("*.go", "ui/src/*")),
     Gate("scripts/check-layering.py", ("*.go",)),
-    Gate("scripts/check-token-discipline.sh", ("ui/src/*",)),
 )
 
 # stale-tests is not here: it is a precondition the make target runs first.
 SHARED_GATES = (
     SharedGate("banned-vocabulary", ("*",)),
     SharedGate("component-variants", ("ui/src/*",)),
+    SharedGate("file-size", ("*.go", "ui/src/*")),
+    SharedGate("filename-policy", ("*.go",)),
+    SharedGate("json-casing", ("internal/api/*",)),
     SharedGate("output-escaping", ("*.go", "ui/src/*")),
     SharedGate("package-reachability", ("*.go", "go.mod")),
     SharedGate("playwright-pin", ("ui/package.json", "ui/package-lock.json")),
+    SharedGate("token-discipline", ("ui/src/*",)),
     SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
+    SharedGate("untracked-todo", ("*",)),
 )
 
 

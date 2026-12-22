@@ -31,30 +31,29 @@ sooner and the full suite still runs once, on the exact commit that lands.
 | `build-ui` | Build verification + UI artifact | The run's one UI build: `make build` from a clean checkout, asserts `uiBuildHash` is embedded, uploads the bundle for the E2E daemon and Windows service test |
 | `backend` | Go checks | Shared `ci-backend.yml`: build, vet, gofmt, golangci-lint, buf lint, `make check-generated`, coverage floor; macOS and Windows included |
 | `race` | Go race detector | Shared `ci-race.yml`: `go test -race ./...` |
-| `govulncheck` | Go vulnerability scan | `govulncheck` (hard gate), local |
-| `frontend` | React/TS checks | Shared `ci-frontend.yml`: Biome, Vitest coverage, `tsc --build`, token discipline (no bundle; `build-ui` owns it) |
+| `frontend` | React/TS checks | Shared `ci-frontend.yml`: Biome, Vitest coverage, `tsc --build` (no bundle; `build-ui` owns it) |
 | `e2e` | Browser tests | Shared `ci-e2e.yml`: Playwright chromium + webkit, sharded, against `trellisd-e2e` |
 | `i18n` | Internationalization | Fleet-shared i18n validator, local job |
-| `quality` | Code quality gates | banned vocabulary, file-size ratchet, output escaping, theme contract |
+| `quality` | Code quality gates | The shared repo checks listed on the job (vocabulary, file size, token discipline, JSON casing, untracked TODOs and others), Go layering |
 | `release-notes` | Release PR gate | a release PR's changelog lists every commit it would tag (merge queue only) |
-| `workflow-lint` | Workflow lint | actionlint and zizmor, local |
+| `workflow-lint` | Workflow lint | Shared `ci-workflow-lint.yml`: actionlint and zizmor |
 | `storybook` | Component interactions and a11y | Shared `ci-storybook.yml` |
 | `docs-quality` | Markdown gate | `markdownlint-cli2` over the **whole** tree |
 | `phone-width` | Phone width | Reusable 390x844 gate |
-| `security` | Security scans | npm audit, gitleaks, Trivy |
+| `security` | Security scans | Shared `ci-security.yml`: govulncheck, npm audit and Trivy all gate |
 | `dependency-review` | New dependency advisories | Reusable; pull requests only |
 | `ci-conformance` | Fleet CI conformance | Reusable, from `MustardSeedNetworks/.github` |
 | `codeql-alert-gate` | CodeQL alert gate | Fails on open High/Critical alerts |
 | `ci-complete` | Aggregate gate | The required status check, local so the name stays `CI Complete` |
 
-`changes`, `backend`, `race`, `frontend`, `storybook`, and `e2e` call
+`changes`, `backend`, `race`, `frontend`, `storybook`, `e2e`, `security` and
+`workflow-lint` call
 `MustardSeedNetworks/.github` at one release commit.
 apt-install and flake-budget are pinned inside those workflows. This repo does
 not vendor them.
 
-Jobs that stay in this file, because those six workflows do not implement
-them: `build-ui` (the bundle the E2E daemon embeds), `quality`, `security`,
-`govulncheck`, `workflow-lint`, `i18n`, `docs-quality`, `build` (the `make
+Jobs that stay in this file, because those workflows do not implement
+them: `build-ui` (the bundle the E2E daemon embeds), `quality`, `i18n`, `docs-quality`, `build` (the `make
 build` contract), `phone-width`, and the existing reusable callers
 `dependency-review`, `ci-conformance`, and `codeql-alert-gate`. `ci-complete`
 stays here too. macOS cgo confinement and the `CGO_ENABLED=0` build run inside

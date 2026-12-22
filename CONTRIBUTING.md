@@ -49,7 +49,7 @@ built outside make reports `uiBuildHash` as `unknown`.
 | `make lint` | golangci-lint on Linux, Windows and e2e build tags, plus `buf lint` |
 | `make lint-md` | markdownlint over every `.md` file |
 | `make fmt` / `make fmt-check` | Apply / verify `gofmt` |
-| `make security` | `govulncheck`, the same invocation CI runs |
+| `make security` | `govulncheck` and `npm audit`, as CI runs them |
 | `make generate generate-ts` | Regenerate `gen/` and `ui/src/gen/` from `proto/` |
 | `make check-generated` | Fail if generated code differs from the proto |
 | `make validate-touched` | Lint and test only what your branch changed, plus its reverse dependencies |

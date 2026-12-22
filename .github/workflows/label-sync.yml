@@ -14,13 +14,7 @@ permissions:
 
 jobs:
   sync:
-    name: Sync Labels
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: crazy-max/ghaction-github-labeler@092cfbf23c7572d3b5d55be3d667ede3df412e52 # v7.0.0
-        with:
-          yaml-file: .github/labels.yml
-          skip-delete: false
+    permissions:
+      contents: read
+      issues: write
+    uses: MustardSeedNetworks/.github/.github/workflows/label-sync.yml@3ffb05d0a714807bbd3bfa36b9c3affb47d1893e # branch pilot

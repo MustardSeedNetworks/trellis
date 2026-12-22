@@ -12,41 +12,13 @@ on:
 
 jobs:
   analyze:
-    # release-please's own PR changes only CHANGELOG.md, the manifest and
-    # version strings, so a fresh analysis there repeats main's; it ran on
-    # every regeneration of that branch. Analyze is not a required check. A
-    # fork can name a branch the same, so the skip also requires the head to
-    # be this repository.
     if: >-
       !(github.head_ref == 'release-please--branches--main' &&
         github.event.pull_request.head.repo.full_name == github.repository)
-    name: Analyze
-    runs-on: ubuntu-latest
     permissions:
-      security-events: write
       actions: read
       contents: read
-
-    strategy:
-      fail-fast: false
-      matrix:
-        language: ['go', 'javascript-typescript']
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-        with:
-          languages: ${{ matrix.language }}
-
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-        with:
-          category: "/language:${{ matrix.language }}"
+      security-events: write
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql.yml@3ffb05d0a714807bbd3bfa36b9c3affb47d1893e # branch pilot
+    with:
+      languages: '["go", "javascript-typescript"]'

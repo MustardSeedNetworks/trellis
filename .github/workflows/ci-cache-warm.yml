@@ -26,4 +26,4 @@ jobs:
   warm:
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-cache-warm.yml@74ed9efe2ae95214205e6c08a21f421e44620a24 # v1.24.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-cache-warm.yml@3ffb05d0a714807bbd3bfa36b9c3affb47d1893e # branch pilot
