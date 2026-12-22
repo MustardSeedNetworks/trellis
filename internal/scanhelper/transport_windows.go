@@ -28,7 +28,7 @@ const HelperExe = "trellis-scanhelper.exe"
 // sioAFUnixGetPeerPID is SIO_AF_UNIX_GETPEERPID: _WSAIOR(IOC_VENDOR, 256).
 const sioAFUnixGetPeerPID = 0x58000100
 
-// SocketPath is the service's socket, in the run directory install.ps1
+// SocketPath is the service's socket, in the run directory the MSI
 // creates under %ProgramData%\Trellis.
 func SocketPath() (string, error) {
 	programData, err := windows.KnownFolderPath(windows.FOLDERID_ProgramData, 0)
@@ -48,7 +48,7 @@ func InstalledHelper() (string, error) {
 }
 
 // Listen opens the service's socket, replacing one a stopped service left.
-// The socket inherits its DACL from the run directory install.ps1 secures:
+// The socket inherits its DACL from the run directory the MSI secures:
 // SYSTEM and Administrators, and read and write for interactive users, which
 // connecting takes on Windows.
 func Listen(ctx context.Context, path string) (net.Listener, error) {

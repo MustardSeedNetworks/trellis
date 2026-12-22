@@ -50,7 +50,6 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	f.Register(fs)
 	forUser := fs.String("for-user", "", "for an installer running as root: generate the certificate, trust it, and install it for this user")
 	receive := fs.Bool("receive-pair", false, "internal to --for-user: store the pair read on stdin in your data directory")
-	service := fs.Bool("service", false, "for an installer: trust the service's certificate and keep root's record of it (with --uninstall: remove the recorded trust)")
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(fs.Output(), installCAUsage)
 		fs.PrintDefaults()
@@ -73,17 +72,6 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 			err = receivePair(os.Stdin, dataDir)
 		}
 		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
-			return exitFailure
-		}
-		return exitOK
-	}
-	if *service {
-		if *forUser != "" || f.PrintFingerprint {
-			_, _ = fmt.Fprintln(stderr, "trellisd install-ca: --service takes only --cert and --uninstall")
-			return exitUsage
-		}
-		if err := trustForService(ctx, stdout, f.Cert, f.Uninstall); err != nil {
 			_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
 			return exitFailure
 		}
@@ -182,27 +170,4 @@ func readFileIn(dir, name string) ([]byte, error) {
 	}
 	defer func() { _ = root.Close() }()
 	return root.ReadFile(name)
-}
-
-// trustForService is the installer's recorded trust for the service: the
-// certificate's bytes are read once, checked, trusted and recorded, and
-// uninstall removes what the record holds, not whatever the service's
-// directory holds by then.
-func trustForService(ctx context.Context, stdout io.Writer, certFile string, uninstall bool) error {
-	if uninstall {
-		return uninstallRecorded(ctx, stdout, serviceRecord())
-	}
-	opts, err := caOptions(certFile)
-	if err != nil {
-		return err
-	}
-	loc, err := opts.Locator.Find()
-	if err != nil {
-		return truststore.PrintFingerprint(io.Discard, opts)
-	}
-	certPEM, err := readFileIn(filepath.Dir(loc.CertPath), filepath.Base(loc.CertPath))
-	if err != nil {
-		return err
-	}
-	return trustRecorded(ctx, stdout, serviceRecord(), certPEM)
 }

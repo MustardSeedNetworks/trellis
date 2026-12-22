@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
+//go:build !windows
+
 package main
 
 import (
@@ -18,11 +20,6 @@ import (
 // serviceRecord is root's record of the certificate an installer trusted for
 // the service, in roots' root-only record directory. Per-account records
 // on macOS are subdirectories of it.
-//
-// On Windows it is %ProgramData%\Mustard Seed Networks\Trellis\trust, not
-// under %ProgramData%\Trellis: that directory grants the service account
-// Modify, and securedir rightly refuses a record whose parent the service
-// could rename.
 func serviceRecord() truststore.Record {
 	return truststore.Record{Dir: truststore.RecordDir(httpserver.ServiceDirNames{
 		Darwin: "Trellis", Linux: "trellis", Windows: `Mustard Seed Networks\Trellis`,

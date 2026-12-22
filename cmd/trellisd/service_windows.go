@@ -33,7 +33,7 @@ const (
 )
 
 // installDirName is the folder under %ProgramFiles% the service's binary must
-// live in. install.ps1 copies trellisd.exe there, and roots refuses to
+// live in. The MSI installs trellisd.exe there, and roots refuses to
 // register any other: a binary an unprivileged user can replace would run as
 // the service's account.
 const installDirName = "Trellis"
@@ -137,10 +137,9 @@ func checkDataDir() error {
 }
 
 // installService registers the service, or repoints an existing registration
-// at this binary with every setting reapplied, so install.ps1 runs it on every
-// upgrade. A registration an earlier release made for a binary elsewhere moves
-// to the install directory this way. Its environment carries over: a setting
-// the installing shell does not name keeps the value the service had.
+// at this binary with every setting reapplied. It is how an operator gives the
+// service the MSI registered its settings: a setting the shell does not name
+// keeps the value the service had.
 func installService(out io.Writer) error {
 	existing, err := registeredEnvironment()
 	if err != nil {
@@ -163,7 +162,7 @@ func installService(out io.Writer) error {
 	}
 	created, err := service.Install()
 	if errors.Is(err, winservice.ErrOutsideInstallDir) {
-		return fmt.Errorf("%w: the service runs only %s; install with install.ps1, which copies trellisd.exe there",
+		return fmt.Errorf("%w: the service runs only %s; install the MSI, which puts trellisd.exe there",
 			err, filepath.Join(service.InstallDir, "trellisd.exe"))
 	}
 	if err != nil {

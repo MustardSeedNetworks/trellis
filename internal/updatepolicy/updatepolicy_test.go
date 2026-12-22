@@ -17,16 +17,18 @@ func TestProductIsValid(t *testing.T) {
 	}
 }
 
-// StartTrigger runs the task by name, so the installer must register that
-// same name.
+// StartTrigger runs the task by name, so the MSI must register that same name,
+// in the release and in the CI job that proves the MSI.
 func TestInstallerRegistersTheUpdateTask(t *testing.T) {
 	t.Parallel()
-	raw, err := os.ReadFile("../../deploy/windows/install.ps1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := `$UpdateTask = "` + updatepolicy.WindowsUpdateTask + `"`; !strings.Contains(string(raw), want) {
-		t.Fatalf("install.ps1 does not register %q", want)
+	for _, workflow := range []string{"release.yml", "ci.yml"} {
+		raw, err := os.ReadFile("../../.github/workflows/" + workflow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "update-task-name: " + updatepolicy.WindowsUpdateTask + "\n"; !strings.Contains(string(raw), want) {
+			t.Errorf("%s does not register %q", workflow, updatepolicy.WindowsUpdateTask)
+		}
 	}
 }
 

@@ -38,7 +38,6 @@ func TestInstallCAArgs(t *testing.T) {
 		{"stray argument", []string{"now"}, exitUsage},
 		{"unknown flag", []string{"--force"}, exitUsage},
 		{"two actions", []string{"--uninstall", "--print-fingerprint"}, exitUsage},
-		{"service with for-user", []string{"--service", "--for-user", "op"}, exitUsage},
 		{"for-user with cert", []string{"--for-user", "op", "--cert", "x.crt"}, exitUsage},
 	}
 	for _, tt := range tests {

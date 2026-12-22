@@ -9,7 +9,7 @@ package updatepolicy
 
 import "github.com/MustardSeedNetworks/roots/pkg/update"
 
-// WindowsUpdateTask is the scheduled task install.ps1 registers to run
+// WindowsUpdateTask is the scheduled task the MSI registers to run
 // `trellisd update --scheduled` as SYSTEM.
 const WindowsUpdateTask = "Trellis Update"
 
