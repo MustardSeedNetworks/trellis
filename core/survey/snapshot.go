@@ -15,8 +15,9 @@ import (
 // rather than lost, and the copy stands alone with no journal of its own.
 //
 // It neither migrates nor creates src: a backup must record the database as
-// it is, and a missing one is an error rather than an empty store. A failed
-// copy is removed.
+// it is, and a missing one is an error rather than an empty store. The copy is
+// checked with [Verify], so a damaged store is reported when it is backed up
+// rather than when the backup is needed. A failed copy is removed.
 func Snapshot(ctx context.Context, src, dst string) error {
 	// VACUUM INTO accepts an empty file, so the copy is created here, with
 	// O_EXCL and owner-only, rather than by SQLite with its default mode.
@@ -28,9 +29,45 @@ func Snapshot(ctx context.Context, src, dst string) error {
 		return fmt.Errorf("create survey snapshot: %w", err)
 	}
 
-	if err := vacuumInto(ctx, src, dst); err != nil {
+	err = vacuumInto(ctx, src, dst)
+	if err == nil {
+		err = Verify(ctx, dst)
+	}
+	if err != nil {
 		_ = os.Remove(dst)
 		return err
+	}
+	return nil
+}
+
+// Verify reports whether the file at path is an undamaged survey database that
+// this build can open: SQLite finds no fault in it, and no later Trellis has
+// moved its schema past the migrations this build knows. It reads the file as
+// immutable, so it writes nothing, not even SQLite's side files.
+func Verify(ctx context.Context, path string) error {
+	conn, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=ro&immutable=1", path))
+	if err != nil {
+		return fmt.Errorf("open survey db: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	var verdict string
+	if err = conn.QueryRowContext(ctx, "PRAGMA quick_check(1)").Scan(&verdict); err != nil {
+		return fmt.Errorf("check survey db: %w", err)
+	}
+	if verdict != "ok" {
+		return fmt.Errorf("the survey database is damaged: %s", verdict)
+	}
+	provider, err := migrations(conn)
+	if err != nil {
+		return err
+	}
+	current, known, err := provider.GetVersions(ctx)
+	if err != nil {
+		return fmt.Errorf("read the survey database version: %w", err)
+	}
+	if current > known {
+		return fmt.Errorf("the survey database is from a later Trellis (schema %d, this version knows %d)", current, known)
 	}
 	return nil
 }

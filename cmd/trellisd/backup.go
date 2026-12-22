@@ -13,6 +13,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -55,9 +56,11 @@ lists each file it restored or removed. Run it with the same TRELLIS_DATA_DIR
 the daemon uses, while the daemon is stopped; on Linux, as root for the service
 (sudo systemctl stop trellisd first). It writes as the trellis account.
 
-The archive is read and checked in full before any file changes, so a refused
-archive changes nothing. A file that is not part of a Trellis backup refuses
-the archive. Setup and recovery tokens are left as they are, and Wi-Fi adapter
+The archive is read and checked in full before any file changes: its format,
+every name in it, its checksum and the survey database. A refused archive
+changes nothing, and neither does a full disk; if a file cannot be replaced,
+those already replaced are put back. Every browser is signed out: sign in again
+with the account the archive holds. Setup and recovery tokens are left as they are, and Wi-Fi adapter
 approvals are kept: Settings asks for any adapter this host has not approved.
 `
 
@@ -86,6 +89,22 @@ var surveyJournals = []string{
 	datamigrate.SurveyDB + "-wal",
 	datamigrate.SurveyDB + "-shm",
 	datamigrate.SurveyDB + "-journal",
+}
+
+// manifestName is the archive's first member. It names the format, so an
+// archive a later Trellis writes differently is refused by name rather than
+// half understood.
+const manifestName = "backup.json"
+
+// backupFormat changes when an archive an older restore would misread is
+// first written.
+const backupFormat = 1
+
+// maxManifestBytes bounds the manifest read; a real one is one line.
+const maxManifestBytes = 4 << 10
+
+type backupManifest struct {
+	Format int `json:"format"`
 }
 
 // What a restore expands, and so what a backup may hold. A large site survey
@@ -219,7 +238,14 @@ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbu
 		return err
 	}
 
+	manifest, err := json.Marshal(backupManifest{Format: backupFormat})
+	if err != nil {
+		return fmt.Errorf("render %s: %w", manifestName, err)
+	}
 	backup := supportbundle.NewBackup(w)
+	if err = backup.Add(manifestName, append(manifest, '\n')); err != nil {
+		return err
+	}
 	for _, name := range names {
 		if err = backup.AddFile(name, root, sources[name]); err != nil {
 			return err
@@ -231,8 +257,9 @@ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbu
 // checkLimits refuses, before anything is written, state that a restore would
 // refuse: a backup that cannot be restored is worse than none.
 func checkLimits(root *os.Root, names []string, sources map[string]string, lim supportbundle.Limits) error {
-	if len(names) > lim.Entries {
-		return fmt.Errorf("the state is %d files, more than the %d a restore accepts", len(names), lim.Entries)
+	// The manifest is a member too.
+	if len(names) >= lim.Entries {
+		return fmt.Errorf("the state is %d files, more than the %d a restore accepts", len(names), lim.Entries-1)
 	}
 	var total int64
 	for _, name := range names {
@@ -304,7 +331,7 @@ func liveState(root *os.Root) ([]string, error) {
 }
 
 // restoreCommand runs `trellisd restore` and returns the exit code.
-func restoreCommand(args []string, stdout, stderr io.Writer) int {
+func restoreCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("trellisd restore", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() { _, _ = fmt.Fprint(flags.Output(), restoreUsage) }
@@ -321,7 +348,7 @@ func restoreCommand(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 
-	dataDir, changes, err := readBackup(flags.Arg(0))
+	dataDir, changes, err := readBackup(ctx, flags.Arg(0))
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "trellisd restore: %v\n", err)
 		return exitFailure
@@ -330,13 +357,14 @@ func restoreCommand(args []string, stdout, stderr io.Writer) int {
 	for _, change := range changes {
 		_, _ = fmt.Fprintf(stdout, "  %s\n", change)
 	}
+	_, _ = fmt.Fprintln(stdout, "Start trellisd, then sign in again: every earlier session has ended.")
 	return exitOK
 }
 
 // readBackup opens the archive as the operator who ran the command, whose
 // file it is, then restores as the service account, so every file it writes
 // is one the service can open.
-func readBackup(archive string) (dataDir string, changes []string, err error) {
+func readBackup(ctx context.Context, archive string) (dataDir string, changes []string, err error) {
 	dataDir, err = resolveDataDir()
 	if err != nil {
 		return "", nil, err
@@ -349,14 +377,14 @@ func readBackup(archive string) (dataDir string, changes []string, err error) {
 	if err = becomeServiceAccount(dataDir); err != nil {
 		return "", nil, err
 	}
-	changes, err = restoreState(file, dataDir, archiveLimits())
+	changes, err = restoreState(ctx, file, dataDir, archiveLimits())
 	return dataDir, changes, err
 }
 
 // restoreState replaces the managed state under dataDir with the archive in
 // r and describes each file it restored or removed. Every member is staged
 // before any live file changes, and the change is undone if a step fails.
-func restoreState(r io.Reader, dataDir string, lim supportbundle.Limits) ([]string, error) {
+func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportbundle.Limits) ([]string, error) {
 	root, err := openDataDir(dataDir)
 	if err != nil {
 		return nil, err
@@ -371,11 +399,19 @@ func restoreState(r io.Reader, dataDir string, lim supportbundle.Limits) ([]stri
 	var swap supportbundle.Swap
 	defer swap.Abort()
 	var restored []string
+	sawManifest := false
 	err = supportbundle.Read(r, lim, func(entry supportbundle.Entry) error {
+		if !sawManifest {
+			sawManifest = true
+			return checkManifest(entry)
+		}
 		if !managed(entry.Name) {
 			return fmt.Errorf("%w: %s is not part of a Trellis backup", supportbundle.ErrArchive, entry.Name)
 		}
 		restored = append(restored, entry.Name)
+		if entry.Name == datamigrate.SurveyDB {
+			return stageSurveys(ctx, root, &swap, entry)
+		}
 		return swap.Write(root, entry.Name, entry.Body, restoredMode(entry.Name))
 	})
 	if err != nil {
@@ -409,6 +445,47 @@ func restoreState(r io.Reader, dataDir string, lim supportbundle.Limits) ([]stri
 		return nil, err
 	}
 	return changes, nil
+}
+
+// checkManifest reads the archive's first member and refuses a format this
+// build does not write.
+func checkManifest(entry supportbundle.Entry) error {
+	if entry.Name != manifestName {
+		return fmt.Errorf("%w: it does not start with %s, so it is not a Trellis backup",
+			supportbundle.ErrArchive, manifestName)
+	}
+	var manifest backupManifest
+	if err := json.NewDecoder(io.LimitReader(entry.Body, maxManifestBytes)).Decode(&manifest); err != nil {
+		return fmt.Errorf("%w: unreadable %s: %w", supportbundle.ErrArchive, manifestName, err)
+	}
+	if manifest.Format != backupFormat {
+		return fmt.Errorf("%w: backup format %d, and this Trellis reads format %d; use the version that wrote it",
+			supportbundle.ErrArchive, manifest.Format, backupFormat)
+	}
+	return nil
+}
+
+// stageSurveys stages the archived survey database once SQLite has read it as
+// one this build can open. It is written to a hidden file first because the
+// swap does not say where it stages.
+func stageSurveys(ctx context.Context, root *os.Root, swap *supportbundle.Swap, entry supportbundle.Entry) error {
+	scratch := ".surveys-restore-" + rand.Text()
+	defer func() { _ = root.Remove(scratch) }()
+	file, err := root.OpenFile(scratch, os.O_RDWR|os.O_CREATE|os.O_EXCL, archiveMode)
+	if err != nil {
+		return fmt.Errorf("stage %s: %w", entry.Name, err)
+	}
+	defer func() { _ = file.Close() }()
+	if _, err = io.Copy(file, entry.Body); err != nil {
+		return fmt.Errorf("stage %s: %w", entry.Name, err)
+	}
+	if err = survey.Verify(ctx, filepath.Join(root.Name(), scratch)); err != nil {
+		return fmt.Errorf("%w: %s: %w", supportbundle.ErrArchive, entry.Name, err)
+	}
+	if _, err = file.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("stage %s: %w", entry.Name, err)
+	}
+	return swap.Write(root, entry.Name, file, restoredMode(entry.Name))
 }
 
 // openDataDir opens the data directory as an [os.Root] without following a

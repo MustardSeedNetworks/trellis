@@ -7,9 +7,13 @@ import (
 	"bytes"
 	"compress/gzip"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -100,7 +104,8 @@ func backupOf(t *testing.T, dataDir string) []byte {
 	return archive.Bytes()
 }
 
-// members reads an archive back into its member names and contents.
+// members reads an archive back into the names and contents of its state,
+// leaving out the manifest that must lead it.
 func members(t *testing.T, archive []byte) map[string][]byte {
 	t.Helper()
 	got := map[string][]byte{}
@@ -112,6 +117,10 @@ func members(t *testing.T, archive []byte) map[string][]byte {
 	if err != nil {
 		t.Fatalf("read the archive: %v", err)
 	}
+	if got[manifestName] == nil {
+		t.Fatalf("the archive has no %s", manifestName)
+	}
+	delete(got, manifestName)
 	return got
 }
 
@@ -165,7 +174,7 @@ func TestRestoreBringsBackABackupAfterTheStateIsLost(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := restoreState(bytes.NewReader(archive), dataDir, archiveLimits()); err != nil {
+	if _, err := restoreState(t.Context(), bytes.NewReader(archive), dataDir, archiveLimits()); err != nil {
 		t.Fatalf("restore: %v", err)
 	}
 
@@ -213,7 +222,7 @@ func TestRestoreReplacesOnlyTheManagedState(t *testing.T) {
 	writeFile(t, dataDir, "surveys.db-wal", "a log from another database")
 	writeFile(t, dataDir, "surveys.db-journal", "a journal from another database")
 
-	changes, err := restoreState(bytes.NewReader(archive), dataDir, archiveLimits())
+	changes, err := restoreState(t.Context(), bytes.NewReader(archive), dataDir, archiveLimits())
 	if err != nil {
 		t.Fatalf("restore: %v", err)
 	}
@@ -273,38 +282,159 @@ func tarArchive(t *testing.T, entries ...tarEntry) []byte {
 }
 
 func TestRestoreRefusesAnArchiveItDidNotWrite(t *testing.T) {
+	manifest := tarEntry{manifestName, tar.TypeReg, `{"format":1}`}
 	good := tarEntry{update.SettingsName, tar.TypeReg, `{"mode":"off","source":"github"}`}
 	tests := []struct {
 		name    string
 		entries []tarEntry
 		want    error
 	}{
-		{"empty", nil, errEmptyArchive},
-		{"approvals", []tarEntry{good, {captureadapter.ApprovalsFile, tar.TypeReg, "wlan0 monitor\n"}}, supportbundle.ErrArchive},
-		{"setup token", []tarEntry{good, {"setup/code", tar.TypeReg, "code"}}, supportbundle.ErrArchive},
-		{"update request", []tarEntry{good, {update.RequestName, tar.TypeReg, "{}"}}, supportbundle.ErrArchive},
-		{"journal", []tarEntry{good, {"surveys.db-wal", tar.TypeReg, "log"}}, supportbundle.ErrArchive},
-		{"hidden", []tarEntry{good, {"auth/.credential.key", tar.TypeReg, "key"}}, supportbundle.ErrArchive},
-		{"bare state directory", []tarEntry{good, {"certs", tar.TypeReg, "x"}}, supportbundle.ErrArchive},
-		{"parent", []tarEntry{good, {"certs/../../escape", tar.TypeReg, "x"}}, supportbundle.ErrArchive},
-		{"absolute", []tarEntry{good, {"/certs/key.pem", tar.TypeReg, "x"}}, supportbundle.ErrArchive},
-		{"symlink", []tarEntry{good, {"certs/key.pem", tar.TypeSymlink, ""}}, supportbundle.ErrArchive},
-		{"directory", []tarEntry{good, {"certs/", tar.TypeDir, ""}}, supportbundle.ErrArchive},
+		{"empty", []tarEntry{manifest}, errEmptyArchive},
+		{"no manifest", []tarEntry{good}, supportbundle.ErrArchive},
+		{"a later format", []tarEntry{{manifestName, tar.TypeReg, `{"format":2}`}, good}, supportbundle.ErrArchive},
+		{"an unreadable manifest", []tarEntry{{manifestName, tar.TypeReg, "format 1"}, good}, supportbundle.ErrArchive},
+		{"a second manifest", []tarEntry{manifest, good, manifest}, supportbundle.ErrArchive},
+		{"a damaged survey database", []tarEntry{manifest, good, {"surveys.db", tar.TypeReg, "not a database"}}, supportbundle.ErrArchive},
+		{"approvals", []tarEntry{manifest, good, {captureadapter.ApprovalsFile, tar.TypeReg, "wlan0 monitor\n"}}, supportbundle.ErrArchive},
+		{"setup token", []tarEntry{manifest, good, {"setup/code", tar.TypeReg, "code"}}, supportbundle.ErrArchive},
+		{"update request", []tarEntry{manifest, good, {update.RequestName, tar.TypeReg, "{}"}}, supportbundle.ErrArchive},
+		{"journal", []tarEntry{manifest, good, {"surveys.db-wal", tar.TypeReg, "log"}}, supportbundle.ErrArchive},
+		{"hidden", []tarEntry{manifest, good, {"auth/.credential.key", tar.TypeReg, "key"}}, supportbundle.ErrArchive},
+		{"bare state directory", []tarEntry{manifest, good, {"certs", tar.TypeReg, "x"}}, supportbundle.ErrArchive},
+		{"parent", []tarEntry{manifest, good, {"certs/../../escape", tar.TypeReg, "x"}}, supportbundle.ErrArchive},
+		{"absolute", []tarEntry{manifest, good, {"/certs/key.pem", tar.TypeReg, "x"}}, supportbundle.ErrArchive},
+		{"symlink", []tarEntry{manifest, good, {"certs/key.pem", tar.TypeSymlink, ""}}, supportbundle.ErrArchive},
+		{"directory", []tarEntry{manifest, good, {"certs/", tar.TypeDir, ""}}, supportbundle.ErrArchive},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			dataDir := t.TempDir()
 			writeFile(t, dataDir, update.SettingsName, "live")
 
-			_, err := restoreState(bytes.NewReader(tarArchive(t, tc.entries...)), dataDir, archiveLimits())
+			_, err := restoreState(t.Context(), bytes.NewReader(tarArchive(t, tc.entries...)), dataDir, archiveLimits())
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("restore = %v, want %v", err, tc.want)
 			}
-			if got, _ := os.ReadFile(filepath.Join(dataDir, update.SettingsName)); string(got) != "live" {
-				t.Errorf("a refused archive changed update.json to %q", got)
+			if got := tree(t, dataDir); len(got) != 1 || got[update.SettingsName] != "live" {
+				t.Errorf("after a refused archive the data directory holds %q", got)
 			}
 		})
 	}
+}
+
+// tree is every file under dir but the instance lock, by slash-separated name.
+func tree(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	got := map[string]string{}
+	err := fs.WalkDir(os.DirFS(dir), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || name == instance.LockFileName {
+			return err
+		}
+		body, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+		got[name] = string(body)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// newerState is a live install that differs from the one seedState leaves, so
+// that a restore which stopped halfway would show.
+func newerState(t *testing.T) (dataDir string, before map[string]string) {
+	t.Helper()
+	dataDir = t.TempDir()
+	seedState(t, dataDir)
+	writeFile(t, dataDir, certDirName+"/"+httpserver.DefaultCertFileName, "a newer certificate")
+	writeFile(t, dataDir, certDirName+"/stale.pem", "a file the backup never had")
+	return dataDir, tree(t, dataDir)
+}
+
+func TestADamagedArchiveChangesNothing(t *testing.T) {
+	source := t.TempDir()
+	seedState(t, source)
+	archive := backupOf(t, source)
+	flipped := bytes.Clone(archive)
+	flipped[len(flipped)/2] ^= 0xff
+
+	for name, body := range map[string][]byte{
+		"cut short":     archive[:len(archive)-1],
+		"a flipped bit": flipped,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dataDir, before := newerState(t)
+			if _, err := restoreState(t.Context(), bytes.NewReader(body), dataDir, archiveLimits()); err == nil {
+				t.Fatal("a damaged archive was restored")
+			}
+			if after := tree(t, dataDir); !maps.Equal(after, before) {
+				t.Errorf("a damaged archive changed the data directory: %q, was %q", names(after), names(before))
+			}
+		})
+	}
+}
+
+func names(files map[string]string) []string { return slices.Sorted(maps.Keys(files)) }
+
+// A session lives in the daemon's memory under a key it draws at each start,
+// and a restore runs only while the daemon is stopped, so none outlives one:
+// not even when the archive holds the very account that signed in.
+func TestARestoreEndsEverySession(t *testing.T) {
+	dataDir := t.TempDir()
+	seedState(t, dataDir)
+
+	before := daemonMux(t, dataDir)
+	body, err := json.Marshal(map[string]string{"username": testUsername, "password": testPassword})
+	if err != nil {
+		t.Fatal(err)
+	}
+	login := httptest.NewRecorder()
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/login", bytes.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	before.ServeHTTP(login, request)
+	cookies := login.Result().Cookies()
+	if login.Code != http.StatusOK || len(cookies) == 0 {
+		t.Fatalf("login = %d with %d cookies: %s", login.Code, len(cookies), login.Body)
+	}
+	if code := refresh(t, before, cookies); code != http.StatusOK {
+		t.Fatalf("refresh before the restore = %d, want %d; the test proves nothing", code, http.StatusOK)
+	}
+
+	archive := backupOf(t, dataDir)
+	if _, err = restoreState(t.Context(), bytes.NewReader(archive), dataDir, archiveLimits()); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if code := refresh(t, daemonMux(t, dataDir), cookies); code != http.StatusUnauthorized {
+		t.Errorf("refresh after the restore = %d, want %d", code, http.StatusUnauthorized)
+	}
+}
+
+// daemonMux is the auth surface of a daemon started on dataDir.
+func daemonMux(t *testing.T, dataDir string) *http.ServeMux {
+	t.Helper()
+	store, err := auth.OpenStore(dataDir, testTrust(t))
+	if err != nil {
+		t.Fatalf("OpenStore: %v", err)
+	}
+	gate, err := auth.NewGate(dataDir, store, testTrust(t), "")
+	if err != nil {
+		t.Fatalf("NewGate: %v", err)
+	}
+	t.Cleanup(gate.Close)
+	mux := http.NewServeMux()
+	gate.RegisterRoutes(mux)
+	return mux
+}
+
+func refresh(t *testing.T, mux http.Handler, cookies []*http.Cookie) int {
+	t.Helper()
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/refresh", nil)
+	for _, cookie := range cookies {
+		request.AddCookie(cookie)
+	}
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+	return response.Code
 }
 
 func TestBackupAndRestoreRefuseWhileTheDaemonRuns(t *testing.T) {
@@ -319,7 +449,7 @@ func TestBackupAndRestoreRefuseWhileTheDaemonRuns(t *testing.T) {
 	t.Cleanup(func() { _ = lock.Release() })
 
 	backupErr := backupState(t.Context(), dataDir, io.Discard, archiveLimits())
-	_, restoreErr := restoreState(bytes.NewReader(archive), dataDir, archiveLimits())
+	_, restoreErr := restoreState(t.Context(), bytes.NewReader(archive), dataDir, archiveLimits())
 	for verb, err := range map[string]error{"backup": backupErr, "restore": restoreErr} {
 		if _, held := errors.AsType[*instance.HeldError](err); !held || !strings.Contains(err.Error(), "stop the trellisd service first") {
 			t.Errorf("%s under a running daemon = %v; want it refused, naming the service to stop", verb, err)
@@ -382,6 +512,13 @@ func TestBackupRefusesStateARestoreWouldRefuse(t *testing.T) {
 // in surveys.db-wal, which the database file alone does not hold.
 func TestBackupFoldsInTheWriteAheadLog(t *testing.T) {
 	scratch := t.TempDir()
+	manager, err := survey.NewManager(scratch, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	if err = manager.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
 	conn, err := sql.Open("sqlite", "file:"+filepath.Join(scratch, "surveys.db"))
 	if err != nil {
 		t.Fatal(err)

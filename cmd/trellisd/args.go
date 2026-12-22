@@ -64,7 +64,7 @@ func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code 
 		case "backup":
 			return backupCommand(context.Background(), args[1:], stdout, stderr), true
 		case "restore":
-			return restoreCommand(args[1:], stdout, stderr), true
+			return restoreCommand(context.Background(), args[1:], stdout, stderr), true
 		case "migrate-data":
 			return migrateDataCommand(args[1:], stdout, stderr), true
 		case "support-bundle":
