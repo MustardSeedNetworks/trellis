@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
@@ -373,6 +374,48 @@ func TestADamagedArchiveChangesNothing(t *testing.T) {
 		})
 	}
 }
+
+// TestARestoreThatFailsHalfwayPutsEverythingBack fails the swap itself: the
+// credential store is already replaced when a certificate cannot be.
+func TestARestoreThatFailsHalfwayPutsEverythingBack(t *testing.T) {
+	source := t.TempDir()
+	seedState(t, source)
+	archive := backupOf(t, source)
+	dataDir, before := newerState(t)
+
+	// Everything is staged once the archive has been read to its end, and
+	// nothing is swapped until then. One byte at a time, or the end would be
+	// buffered before the certificates are staged.
+	lost := 0
+	reader := io.MultiReader(iotest.OneByteReader(bytes.NewReader(archive)), readerFunc(func([]byte) (int, error) {
+		staged, err := filepath.Glob(filepath.Join(dataDir, certDirName, ".*"))
+		if err != nil {
+			return 0, err
+		}
+		for _, name := range staged {
+			if err = os.Remove(name); err != nil {
+				return 0, err
+			}
+			lost++
+		}
+		return 0, io.EOF
+	}))
+
+	_, err := restoreState(t.Context(), reader, dataDir, archiveLimits())
+	if lost == 0 {
+		t.Fatal("no staged certificate was found; the test proves nothing")
+	}
+	if err == nil || !strings.Contains(err.Error(), "install "+certDirName) {
+		t.Fatalf("restore = %v, want installing a certificate to fail", err)
+	}
+	if after := tree(t, dataDir); !maps.Equal(after, before) {
+		t.Errorf("a failed restore left the data directory as %q, was %q", names(after), names(before))
+	}
+}
+
+type readerFunc func([]byte) (int, error)
+
+func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
 
 func names(files map[string]string) []string { return slices.Sorted(maps.Keys(files)) }
 
