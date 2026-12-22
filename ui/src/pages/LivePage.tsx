@@ -1,4 +1,5 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
@@ -46,6 +47,7 @@ const busyChannelPercent = 60;
 
 export function LivePage() {
   const { t } = useTranslation(['common', 'pages']);
+  const locale = useLocale();
   const [polling, setPolling] = useState(true);
   // A second hand, running only while the page is paused. Paused, nothing else
   // re-renders — which is exactly when the reading on screen is ageing and the
@@ -70,7 +72,7 @@ export function LivePage() {
     retry: false,
   });
 
-  const age = polling ? undefined : scanAge(scanQuery.data?.scannedAt, now, pollMs);
+  const age = polling ? undefined : scanAge(scanQuery.data?.scannedAt, now, pollMs, locale);
   const networks = scanQuery.data?.networks ?? [];
   const connected = networks.find((network) => network.associated);
   const rollup = describeAirspace(

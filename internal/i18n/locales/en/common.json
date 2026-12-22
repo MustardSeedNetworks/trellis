@@ -90,7 +90,9 @@
     "pageTitle": "This page failed to load",
     "reload": "Reload",
     "retry": "Try again",
-    "title": "Trellis hit an unexpected error"
+    "title": "Trellis hit an unexpected error",
+    "updatedDescription": "This tab is still running the version from before the update, and that version's files are gone. Reload to open the page in the current version.",
+    "updatedTitle": "Trellis was updated"
   },
   "health": {
     "checkError": "Error: {{error}}",

@@ -1,6 +1,7 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card, CardRow } from '@mustardseednetworks/ui-shared/Card';
 import { type RollupState, StatusRollup } from '@mustardseednetworks/ui-shared/StatusRollup';
+import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -104,6 +105,7 @@ interface RowProps {
 }
 
 function DaemonRows({ report, t }: RowProps & { report: HealthReport }) {
+  const locale = useLocale();
   const startedAt = new Date(report.startedAt);
 
   return (
@@ -113,7 +115,7 @@ function DaemonRows({ report, t }: RowProps & { report: HealthReport }) {
       <CardRow label={t('health.uptime')} value={formatUptime(report.uptime, t)} />
       <CardRow
         label={t('health.startedAt')}
-        value={Number.isNaN(startedAt.getTime()) ? '—' : startedAt.toLocaleString()}
+        value={Number.isNaN(startedAt.getTime()) ? '—' : startedAt.toLocaleString(locale)}
       />
       <CardRow
         label={t('health.platform')}

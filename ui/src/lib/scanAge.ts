@@ -16,7 +16,7 @@ import type { Timestamp } from '@bufbuild/protobuf/wkt';
 export interface ScanAge {
   /** Whole seconds since the sweep. Never negative — a clock skew reads as 0. */
   seconds: number;
-  /** The wall-clock time of the sweep, in the viewer's own locale. */
+  /** The wall-clock time of the sweep, in `locale`. */
   takenAt: string;
   /** Older than two poll intervals. */
   stale: boolean;
@@ -28,6 +28,7 @@ export function scanAge(
   scannedAt: Timestamp | undefined,
   now: number,
   pollMs: number,
+  locale: string,
 ): ScanAge | undefined {
   if (!scannedAt) {
     // A daemon that did not say when it swept cannot be quoted on it. Showing
@@ -38,7 +39,7 @@ export function scanAge(
   const elapsed = Math.max(0, now - takenMs);
   return {
     seconds: Math.floor(elapsed / 1000),
-    takenAt: new Date(takenMs).toLocaleTimeString(),
+    takenAt: new Date(takenMs).toLocaleTimeString(locale),
     stale: elapsed > pollMs * STALE_INTERVALS,
   };
 }

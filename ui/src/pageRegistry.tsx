@@ -1,22 +1,24 @@
-import { type ComponentType, lazy } from 'react';
+import { lazyPage } from '@mustardseednetworks/ui-shared/lazyPage';
+import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { loadChunk } from '@/lib/departure';
 import { useNavGroups } from '@/navGroups';
 
 // Lazy-loaded so each page's code ships in its own chunk instead of one
 // entry bundle carrying all four — see App.tsx for the Suspense boundary
-// that shows while a chunk is fetched.
-const SurveysPage = lazy(() =>
-  loadChunk(() => import('@/pages/SurveysPage')).then((m) => ({ default: m.SurveysPage })),
+// that shows while a chunk is fetched. A chunk an update removed reloads the
+// tab once (lazyPage); one a departure cancelled is asked for again (loadChunk).
+const SurveysPage = lazyPage(() =>
+  loadChunk(() => import('@/pages/SurveysPage')).then((m) => m.SurveysPage),
 );
-const CoveragePage = lazy(() =>
-  loadChunk(() => import('@/pages/CoveragePage')).then((m) => ({ default: m.CoveragePage })),
+const CoveragePage = lazyPage(() =>
+  loadChunk(() => import('@/pages/CoveragePage')).then((m) => m.CoveragePage),
 );
-const ReportsPage = lazy(() =>
-  loadChunk(() => import('@/pages/ReportsPage')).then((m) => ({ default: m.ReportsPage })),
+const ReportsPage = lazyPage(() =>
+  loadChunk(() => import('@/pages/ReportsPage')).then((m) => m.ReportsPage),
 );
-const LivePage = lazy(() =>
-  loadChunk(() => import('@/pages/LivePage')).then((m) => ({ default: m.LivePage })),
+const LivePage = lazyPage(() =>
+  loadChunk(() => import('@/pages/LivePage')).then((m) => m.LivePage),
 );
 
 /**

@@ -1,3 +1,4 @@
+import { PageLoadError } from '@mustardseednetworks/ui-shared/lazyPage';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorBoundary, PageErrorBoundary } from './ErrorBoundary';
@@ -21,6 +22,10 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());
+
+function Gone(): never {
+  throw new PageLoadError(new TypeError('Failed to fetch dynamically imported module'));
+}
 
 describe('ErrorBoundary', () => {
   it('shows a fallback that names the product instead of a white screen', () => {
@@ -113,5 +118,15 @@ describe('PageErrorBoundary', () => {
     );
     expect(screen.getByText('live page')).toBeInTheDocument();
     expect(screen.queryByTestId('page-error-boundary-fallback')).not.toBeInTheDocument();
+  });
+
+  it('says Trellis was updated when the page file is gone', () => {
+    render(
+      <PageErrorBoundary>
+        <Gone />
+      </PageErrorBoundary>,
+    );
+    expect(screen.getByTestId('page-load-error')).toHaveTextContent('Trellis was updated');
+    expect(screen.getByTestId('page-load-reload')).toHaveTextContent('Reload');
   });
 });

@@ -10,7 +10,9 @@ import type {
   SignInAdapter,
   SignInTestIds,
 } from '@mustardseednetworks/auth-ui/signin';
+import { localeFor } from '@mustardseednetworks/ui-shared/useLocale';
 import type { TFunction } from 'i18next';
+import i18n from '@/i18n';
 import { AuthError, fetchRecoveryStatus, login, loginTotp, recover } from '@/lib/auth';
 import {
   beginPasskeyRecovery,
@@ -194,7 +196,8 @@ export function createRecoveryAdapter(t: PagesT, onRecovered: () => void): FileR
       tokenStep: hostSteps(t),
       copy: t('auth.hostCommand.copy'),
       copied: t('auth.hostCommand.copied'),
-      expires: (at) => t('recovery.expires', { time: at.toLocaleTimeString() }),
+      expires: (at) =>
+        t('recovery.expires', { time: at.toLocaleTimeString(localeFor(i18n.language)) }),
       token: t('recovery.token'),
       password: t('auth.newPassword'),
       passwordHint: t('auth.passwordHint'),

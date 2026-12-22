@@ -90,7 +90,9 @@
     "pageTitle": "Esta página no se pudo cargar",
     "reload": "Recargar",
     "retry": "Reintentar",
-    "title": "Trellis encontró un error inesperado"
+    "title": "Trellis encontró un error inesperado",
+    "updatedDescription": "Esta pestaña sigue ejecutando la versión anterior a la actualización, y los archivos de esa versión ya no existen. Recarga para abrir la página en la versión actual.",
+    "updatedTitle": "Trellis se actualizó"
   },
   "health": {
     "checkError": "Error: {{error}}",

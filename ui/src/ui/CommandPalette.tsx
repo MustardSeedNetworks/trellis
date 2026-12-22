@@ -26,6 +26,7 @@ export function CommandPalette() {
       // The rail's groups carry no header, so the palette shows them as one.
       groups={[
         {
+          id: 'navigate',
           label: t('commandPalette.navigate'),
           items: navGroups.flatMap((group) => group.items),
         },

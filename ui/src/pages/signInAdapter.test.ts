@@ -183,7 +183,7 @@ describe('createRecoveryAdapter', () => {
   it('names when the token stops working', () => {
     const at = new Date('2026-12-21T12:15:00Z');
     expect(createRecoveryAdapter(t, () => {}).copy.expires(at)).toBe(
-      `recovery.expires {"time":"${at.toLocaleTimeString()}"}`,
+      `recovery.expires {"time":"${at.toLocaleTimeString('en-US')}"}`,
     );
   });
 });

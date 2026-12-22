@@ -1,4 +1,6 @@
 import type { AccountAdapter, AccountTestIds } from '@mustardseednetworks/auth-ui/account';
+import { localeFor } from '@mustardseednetworks/ui-shared/useLocale';
+import i18n from '@/i18n';
 import { beginTotp, confirmTotp, removeTotp, totpEnabled } from '@/lib/account';
 import { AuthError, changePassword, LogoutError, logout } from '@/lib/auth';
 import {
@@ -114,8 +116,10 @@ export function createAccountAdapter({
         name: t('account.passkeys.name'),
         defaultName: t('account.passkeys.defaultName'),
         save: t('account.passkeys.save'),
-        created: (at) => t('account.passkeys.created', { date: at.toLocaleDateString() }),
-        lastUsed: (at) => t('account.passkeys.lastUsed', { date: at.toLocaleDateString() }),
+        created: (at) =>
+          t('account.passkeys.created', { date: at.toLocaleDateString(localeFor(i18n.language)) }),
+        lastUsed: (at) =>
+          t('account.passkeys.lastUsed', { date: at.toLocaleDateString(localeFor(i18n.language)) }),
         rename: t('account.passkeys.rename'),
         remove: t('account.passkeys.remove'),
         removeConfirm: (name) => t('account.passkeys.removeConfirm', { name }),
