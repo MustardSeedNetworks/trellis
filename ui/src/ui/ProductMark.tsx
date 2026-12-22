@@ -9,7 +9,7 @@ export function ProductMark({ className = '' }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-brand-primary ${className}`}
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-primary ${className}`}
     >
       <span className="figure text-sm font-extrabold tracking-tight text-on-brand">TR</span>
     </div>

@@ -4,9 +4,11 @@ import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Select } from '@mustardseednetworks/ui-shared/Select';
+import { Spinner } from '@mustardseednetworks/ui-shared/Spinner';
 import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
@@ -204,7 +206,7 @@ export function PredictionView({
 
   function renderPredictionSurface() {
     if (planQuery.isLoading || placementsQuery.isLoading) {
-      return <SurfaceMessage text={t('pages:coverage.loadingPlan')} />;
+      return <SurfaceMessage text={t('pages:coverage.loadingPlan')} loading />;
     }
     if (planQuery.error || placementsQuery.error) {
       return (
@@ -249,7 +251,7 @@ export function PredictionView({
       );
     }
     if (heatmapLoading || !heatmap) {
-      return <SurfaceMessage text={t('pages:coverage.renderingHeatmap')} />;
+      return <SurfaceMessage text={t('pages:coverage.renderingHeatmap')} loading />;
     }
     return (
       <HeatmapSurface
@@ -282,13 +284,26 @@ function describeRadio(ap: APPlacement, t: TFunction<['common', 'pages']>) {
     : t('pages:coverage.radioStated', { band, power: ap.txPowerDbm });
 }
 
-function SurfaceMessage({ text, error = false }: { text: string; error?: boolean }) {
+function SurfaceMessage({
+  text,
+  error = false,
+  loading = false,
+}: {
+  text: string;
+  error?: boolean;
+  loading?: boolean;
+}) {
   return (
     <div data-testid="surface-message">
       {error ? (
         <Alert tone="error">{text}</Alert>
+      ) : loading ? (
+        <div className="flex items-center gap-compact body-small">
+          <Spinner size="sm" />
+          {text}
+        </div>
       ) : (
-        <p className="text-sm text-text-muted">{text}</p>
+        <EmptyState title={text} />
       )}
     </div>
   );
@@ -297,7 +312,7 @@ function SurfaceMessage({ text, error = false }: { text: string; error?: boolean
 function PlanWithLayer({ imageUrl, layer }: { imageUrl: string; layer: ReactNode }) {
   const { t } = useTranslation(['common', 'pages']);
   return (
-    <div className="max-h-[70vh] overflow-auto rounded-[12px] border border-hairline">
+    <div className="max-h-[70vh] overflow-auto rounded-xl border border-hairline">
       <div className="relative">
         <img
           src={imageUrl}

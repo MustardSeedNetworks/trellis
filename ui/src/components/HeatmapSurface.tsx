@@ -157,7 +157,7 @@ export function HeatmapSurface({
        the region they are in. Sticky keeps them in view while it scrolls. */
     <section
       ref={viewportRef}
-      className="max-h-[70vh] overflow-auto rounded-[12px] border border-hairline"
+      className="max-h-[70vh] overflow-auto rounded-xl border border-hairline"
       aria-label={t('pages:coverage.surfaceRegion')}
       data-testid="heatmap-viewport"
       data-zoom={zoom}
