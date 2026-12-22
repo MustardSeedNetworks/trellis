@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.30.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.29.1...v0.30.0) (2026-12-22)
+
+
+### Features
+
+* **ui:** move to ui-shared 0.11.0 and reload once for a missing page file ([#1459](https://github.com/MustardSeedNetworks/trellis/issues/1459)) ([4628f7f](https://github.com/MustardSeedNetworks/trellis/commit/4628f7fea4f5341d647030a12baf9e9d52aad566))
+
+
+### Bug Fixes
+
+* **install:** untrust Trellis's certificate when the Linux package is removed ([#1454](https://github.com/MustardSeedNetworks/trellis/issues/1454)) ([898b67f](https://github.com/MustardSeedNetworks/trellis/commit/898b67f2df8b0f75db271c49571d76f390b59123))
+* **macos:** give Trellis.app its icon ([#1461](https://github.com/MustardSeedNetworks/trellis/issues/1461)) ([af078d1](https://github.com/MustardSeedNetworks/trellis/commit/af078d1a68429e76e9193249678290da365a8518))
+* **macos:** open the page again when Trellis.app is opened while it runs ([#1432](https://github.com/MustardSeedNetworks/trellis/issues/1432)) ([73e58c4](https://github.com/MustardSeedNetworks/trellis/commit/73e58c4f0314db9a259749abf24d2347a0929089))
+* **macos:** put the trellisd command on the PATH ([#1452](https://github.com/MustardSeedNetworks/trellis/issues/1452)) ([b29a61e](https://github.com/MustardSeedNetworks/trellis/commit/b29a61e5c4c28a042cbd1753a74abaf5fb987563))
+* **update:** keep a manual update from starting a second updater ([#1457](https://github.com/MustardSeedNetworks/trellis/issues/1457)) ([438ef66](https://github.com/MustardSeedNetworks/trellis/commit/438ef66f70c38f459087b2f24d275400b720952f)), closes [#1446](https://github.com/MustardSeedNetworks/trellis/issues/1446)
+
+
+### Documentation
+
+* use neutral labels for sample surveys ([#1451](https://github.com/MustardSeedNetworks/trellis/issues/1451)) ([686060b](https://github.com/MustardSeedNetworks/trellis/commit/686060bc31cfa053a53a286117765e92013b924a))
+
+
+### Continuous Integration
+
+* move to .github v1.34.1 and retry the provenance attestation ([#1450](https://github.com/MustardSeedNetworks/trellis/issues/1450)) ([49174c4](https://github.com/MustardSeedNetworks/trellis/commit/49174c460e58b2a6f4191938c92a13d65f28e77a))
+
 ## [0.29.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.29.0...v0.29.1) (2026-12-22)
 
 
