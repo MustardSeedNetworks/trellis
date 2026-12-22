@@ -50,10 +50,11 @@ func (g *Gate) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		// A passkey reset earned before the change would undo it.
 		g.grants.Clear()
-		slog.Info("password changed; other sessions ended", "username", claims.Username)
+		authlog.Succeeded(r.Context(), slog.Default(), r, authlog.EventPasswordChanged, client, claims.Username)
 		g.sendSession(w, r, tokens, claims.Username, client)
 	case errors.Is(err, passwordchange.ErrSignInAgain):
 		g.grants.Clear()
+		authlog.Succeeded(r.Context(), slog.Default(), r, authlog.EventPasswordChanged, client, claims.Username)
 		slog.Warn("password changed but no new session could be opened", "username", claims.Username, "error", err)
 		g.limiter.Reset(client)
 		g.sessions.ClearCookies(w)
