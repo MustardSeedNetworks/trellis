@@ -45,7 +45,12 @@
     "title": "Adaptador Wi-Fi",
     "use": "Usar para {{mode}}",
     "useNeedsApproval": "Usar para {{mode}} (requiere permiso)",
-    "what": "El adaptador con el que Trellis hace estudios. Un cambio se aplica al momento, sin reiniciar."
+    "what": "El adaptador con el que Trellis hace estudios. Un cambio se aplica al momento, sin reiniciar.",
+    "withdraw": "Retirar permiso",
+    "withdrawConfirm": "Retirar",
+    "withdrawHint": "Retirar un permiso cambia lo que puede hacer la radio de este equipo, así que confírmalo con tu contraseña.",
+    "withdrawTitle": "¿Retirar el permiso de {{adapter}}?",
+    "withdrawWhat": "Trellis deja de hacer estudios con {{adapter}} hasta que se vuelva a permitir. Si está en uso, Trellis cambia al adaptador detectado automáticamente."
   },
   "commandPalette": {
     "actions": "Acciones",

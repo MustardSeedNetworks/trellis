@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file trellis/daemon/v1/daemon.proto.
  */
 export const file_trellis_daemon_v1_daemon: GenFile = /*@__PURE__*/
-  fileDesc("Ch50cmVsbGlzL2RhZW1vbi92MS9kYWVtb24ucHJvdG8SEXRyZWxsaXMuZGFlbW9uLnYxIhwKGkxpc3RDYXB0dXJlQWRhcHRlcnNSZXF1ZXN0IpcBChtMaXN0Q2FwdHVyZUFkYXB0ZXJzUmVzcG9uc2USMwoIYWRhcHRlcnMYASADKAsyIS50cmVsbGlzLmRhZW1vbi52MS5DYXB0dXJlQWRhcHRlchJDChBwZW5kaW5nX2FwcHJvdmFsGAIgASgLMikudHJlbGxpcy5kYWVtb24udjEuUGVuZGluZ0FkYXB0ZXJBcHByb3ZhbCJDChZQZW5kaW5nQWRhcHRlckFwcHJvdmFsEgwKBG5hbWUYASABKAkSDQoFbGFiZWwYAiABKAkSDAoEbW9kZRgDIAEoCSKWAQoOQ2FwdHVyZUFkYXB0ZXISDAoEbmFtZRgBIAEoCRINCgVsYWJlbBgCIAEoCRIVCg1hdXRvX2RldGVjdGVkGAMgASgIEjQKBW1vZGVzGAQgAygLMiUudHJlbGxpcy5kYWVtb24udjEuQ2FwdHVyZUFkYXB0ZXJNb2RlEhoKEnVuc3VwcG9ydGVkX3JlYXNvbhgFIAEoCSJeChJDYXB0dXJlQWRhcHRlck1vZGUSDAoEbW9kZRgBIAEoCRIQCghhcHByb3ZlZBgCIAEoCBIWCg5uZWVkc19hcHByb3ZhbBgDIAEoCBIQCghzZWxlY3RlZBgEIAEoCCI5ChtTZWxlY3RDYXB0dXJlQWRhcHRlclJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRtb2RlGAIgASgJIjoKHEFwcHJvdmVDYXB0dXJlQWRhcHRlclJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRtb2RlGAIgASgJImoKHUFwcHJvdmVDYXB0dXJlQWRhcHRlclJlc3BvbnNlEjMKCGFkYXB0ZXJzGAEgAygLMiEudHJlbGxpcy5kYWVtb24udjEuQ2FwdHVyZUFkYXB0ZXISFAoMY2FwdHVyZV9tb2RlGAIgASgJImkKHFNlbGVjdENhcHR1cmVBZGFwdGVyUmVzcG9uc2USMwoIYWRhcHRlcnMYASADKAsyIS50cmVsbGlzLmRhZW1vbi52MS5DYXB0dXJlQWRhcHRlchIUCgxjYXB0dXJlX21vZGUYAiABKAkiFgoUUmVzdGFydERhZW1vblJlcXVlc3QiKwoVUmVzdGFydERhZW1vblJlc3BvbnNlEhIKCnN0YXJ0ZWRfYXQYASABKAkiEgoQR2V0Q29uZmlnUmVxdWVzdCKKAQoRR2V0Q29uZmlnUmVzcG9uc2USEwoLbGlzdGVuX2FkZHIYASABKAkSEAoIZGF0YV9kaXIYAiABKAkSFAoMY2FwdHVyZV9tb2RlGAMgASgJEhAKCGxvZ19maWxlGAYgASgJSgQIBBAFSgQIBRAGUgt0bHNfZW5hYmxlZFINYXV0aF9yZXF1aXJlZDK2BAoNRGFlbW9uU2VydmljZRJWCglHZXRDb25maWcSIy50cmVsbGlzLmRhZW1vbi52MS5HZXRDb25maWdSZXF1ZXN0GiQudHJlbGxpcy5kYWVtb24udjEuR2V0Q29uZmlnUmVzcG9uc2USYgoNUmVzdGFydERhZW1vbhInLnRyZWxsaXMuZGFlbW9uLnYxLlJlc3RhcnREYWVtb25SZXF1ZXN0GigudHJlbGxpcy5kYWVtb24udjEuUmVzdGFydERhZW1vblJlc3BvbnNlEnQKE0xpc3RDYXB0dXJlQWRhcHRlcnMSLS50cmVsbGlzLmRhZW1vbi52MS5MaXN0Q2FwdHVyZUFkYXB0ZXJzUmVxdWVzdBouLnRyZWxsaXMuZGFlbW9uLnYxLkxpc3RDYXB0dXJlQWRhcHRlcnNSZXNwb25zZRJ3ChRTZWxlY3RDYXB0dXJlQWRhcHRlchIuLnRyZWxsaXMuZGFlbW9uLnYxLlNlbGVjdENhcHR1cmVBZGFwdGVyUmVxdWVzdBovLnRyZWxsaXMuZGFlbW9uLnYxLlNlbGVjdENhcHR1cmVBZGFwdGVyUmVzcG9uc2USegoVQXBwcm92ZUNhcHR1cmVBZGFwdGVyEi8udHJlbGxpcy5kYWVtb24udjEuQXBwcm92ZUNhcHR1cmVBZGFwdGVyUmVxdWVzdBowLnRyZWxsaXMuZGFlbW9uLnYxLkFwcHJvdmVDYXB0dXJlQWRhcHRlclJlc3BvbnNlQkdaRWdpdGh1Yi5jb20vTXVzdGFyZFNlZWROZXR3b3Jrcy90cmVsbGlzL2dlbi90cmVsbGlzL2RhZW1vbi92MTtkYWVtb252MWIGcHJvdG8z");
+  fileDesc("Ch50cmVsbGlzL2RhZW1vbi92MS9kYWVtb24ucHJvdG8SEXRyZWxsaXMuZGFlbW9uLnYxIhwKGkxpc3RDYXB0dXJlQWRhcHRlcnNSZXF1ZXN0IpcBChtMaXN0Q2FwdHVyZUFkYXB0ZXJzUmVzcG9uc2USMwoIYWRhcHRlcnMYASADKAsyIS50cmVsbGlzLmRhZW1vbi52MS5DYXB0dXJlQWRhcHRlchJDChBwZW5kaW5nX2FwcHJvdmFsGAIgASgLMikudHJlbGxpcy5kYWVtb24udjEuUGVuZGluZ0FkYXB0ZXJBcHByb3ZhbCJDChZQZW5kaW5nQWRhcHRlckFwcHJvdmFsEgwKBG5hbWUYASABKAkSDQoFbGFiZWwYAiABKAkSDAoEbW9kZRgDIAEoCSKWAQoOQ2FwdHVyZUFkYXB0ZXISDAoEbmFtZRgBIAEoCRINCgVsYWJlbBgCIAEoCRIVCg1hdXRvX2RldGVjdGVkGAMgASgIEjQKBW1vZGVzGAQgAygLMiUudHJlbGxpcy5kYWVtb24udjEuQ2FwdHVyZUFkYXB0ZXJNb2RlEhoKEnVuc3VwcG9ydGVkX3JlYXNvbhgFIAEoCSJeChJDYXB0dXJlQWRhcHRlck1vZGUSDAoEbW9kZRgBIAEoCRIQCghhcHByb3ZlZBgCIAEoCBIWCg5uZWVkc19hcHByb3ZhbBgDIAEoCBIQCghzZWxlY3RlZBgEIAEoCCI5ChtTZWxlY3RDYXB0dXJlQWRhcHRlclJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRtb2RlGAIgASgJIjoKHEFwcHJvdmVDYXB0dXJlQWRhcHRlclJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRtb2RlGAIgASgJImoKHUFwcHJvdmVDYXB0dXJlQWRhcHRlclJlc3BvbnNlEjMKCGFkYXB0ZXJzGAEgAygLMiEudHJlbGxpcy5kYWVtb24udjEuQ2FwdHVyZUFkYXB0ZXISFAoMY2FwdHVyZV9tb2RlGAIgASgJIjUKJVdpdGhkcmF3Q2FwdHVyZUFkYXB0ZXJBcHByb3ZhbFJlcXVlc3QSDAoEbmFtZRgBIAEoCSJzCiZXaXRoZHJhd0NhcHR1cmVBZGFwdGVyQXBwcm92YWxSZXNwb25zZRIzCghhZGFwdGVycxgBIAMoCzIhLnRyZWxsaXMuZGFlbW9uLnYxLkNhcHR1cmVBZGFwdGVyEhQKDGNhcHR1cmVfbW9kZRgCIAEoCSJpChxTZWxlY3RDYXB0dXJlQWRhcHRlclJlc3BvbnNlEjMKCGFkYXB0ZXJzGAEgAygLMiEudHJlbGxpcy5kYWVtb24udjEuQ2FwdHVyZUFkYXB0ZXISFAoMY2FwdHVyZV9tb2RlGAIgASgJIhYKFFJlc3RhcnREYWVtb25SZXF1ZXN0IisKFVJlc3RhcnREYWVtb25SZXNwb25zZRISCgpzdGFydGVkX2F0GAEgASgJIhIKEEdldENvbmZpZ1JlcXVlc3QiigEKEUdldENvbmZpZ1Jlc3BvbnNlEhMKC2xpc3Rlbl9hZGRyGAEgASgJEhAKCGRhdGFfZGlyGAIgASgJEhQKDGNhcHR1cmVfbW9kZRgDIAEoCRIQCghsb2dfZmlsZRgGIAEoCUoECAQQBUoECAUQBlILdGxzX2VuYWJsZWRSDWF1dGhfcmVxdWlyZWQyzgUKDURhZW1vblNlcnZpY2USVgoJR2V0Q29uZmlnEiMudHJlbGxpcy5kYWVtb24udjEuR2V0Q29uZmlnUmVxdWVzdBokLnRyZWxsaXMuZGFlbW9uLnYxLkdldENvbmZpZ1Jlc3BvbnNlEmIKDVJlc3RhcnREYWVtb24SJy50cmVsbGlzLmRhZW1vbi52MS5SZXN0YXJ0RGFlbW9uUmVxdWVzdBooLnRyZWxsaXMuZGFlbW9uLnYxLlJlc3RhcnREYWVtb25SZXNwb25zZRJ0ChNMaXN0Q2FwdHVyZUFkYXB0ZXJzEi0udHJlbGxpcy5kYWVtb24udjEuTGlzdENhcHR1cmVBZGFwdGVyc1JlcXVlc3QaLi50cmVsbGlzLmRhZW1vbi52MS5MaXN0Q2FwdHVyZUFkYXB0ZXJzUmVzcG9uc2USdwoUU2VsZWN0Q2FwdHVyZUFkYXB0ZXISLi50cmVsbGlzLmRhZW1vbi52MS5TZWxlY3RDYXB0dXJlQWRhcHRlclJlcXVlc3QaLy50cmVsbGlzLmRhZW1vbi52MS5TZWxlY3RDYXB0dXJlQWRhcHRlclJlc3BvbnNlEnoKFUFwcHJvdmVDYXB0dXJlQWRhcHRlchIvLnRyZWxsaXMuZGFlbW9uLnYxLkFwcHJvdmVDYXB0dXJlQWRhcHRlclJlcXVlc3QaMC50cmVsbGlzLmRhZW1vbi52MS5BcHByb3ZlQ2FwdHVyZUFkYXB0ZXJSZXNwb25zZRKVAQoeV2l0aGRyYXdDYXB0dXJlQWRhcHRlckFwcHJvdmFsEjgudHJlbGxpcy5kYWVtb24udjEuV2l0aGRyYXdDYXB0dXJlQWRhcHRlckFwcHJvdmFsUmVxdWVzdBo5LnRyZWxsaXMuZGFlbW9uLnYxLldpdGhkcmF3Q2FwdHVyZUFkYXB0ZXJBcHByb3ZhbFJlc3BvbnNlQkdaRWdpdGh1Yi5jb20vTXVzdGFyZFNlZWROZXR3b3Jrcy90cmVsbGlzL2dlbi90cmVsbGlzL2RhZW1vbi92MTtkYWVtb252MWIGcHJvdG8z");
 
 /**
  * @generated from message trellis.daemon.v1.ListCaptureAdaptersRequest
@@ -271,6 +271,51 @@ export const ApproveCaptureAdapterResponseSchema: GenMessage<ApproveCaptureAdapt
   messageDesc(file_trellis_daemon_v1_daemon, 7);
 
 /**
+ * @generated from message trellis.daemon.v1.WithdrawCaptureAdapterApprovalRequest
+ */
+export type WithdrawCaptureAdapterApprovalRequest = Message<"trellis.daemon.v1.WithdrawCaptureAdapterApprovalRequest"> & {
+  /**
+   * name is a CaptureAdapter.name.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.WithdrawCaptureAdapterApprovalRequest.
+ * Use `create(WithdrawCaptureAdapterApprovalRequestSchema)` to create a new message.
+ */
+export const WithdrawCaptureAdapterApprovalRequestSchema: GenMessage<WithdrawCaptureAdapterApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 8);
+
+/**
+ * @generated from message trellis.daemon.v1.WithdrawCaptureAdapterApprovalResponse
+ */
+export type WithdrawCaptureAdapterApprovalResponse = Message<"trellis.daemon.v1.WithdrawCaptureAdapterApprovalResponse"> & {
+  /**
+   * adapters is the list after the change, as ListCaptureAdapters reports it.
+   *
+   * @generated from field: repeated trellis.daemon.v1.CaptureAdapter adapters = 1;
+   */
+  adapters: CaptureAdapter[];
+
+  /**
+   * capture_mode is the mode now running, as GetConfig reports it.
+   *
+   * @generated from field: string capture_mode = 2;
+   */
+  captureMode: string;
+};
+
+/**
+ * Describes the message trellis.daemon.v1.WithdrawCaptureAdapterApprovalResponse.
+ * Use `create(WithdrawCaptureAdapterApprovalResponseSchema)` to create a new message.
+ */
+export const WithdrawCaptureAdapterApprovalResponseSchema: GenMessage<WithdrawCaptureAdapterApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_trellis_daemon_v1_daemon, 9);
+
+/**
  * @generated from message trellis.daemon.v1.SelectCaptureAdapterResponse
  */
 export type SelectCaptureAdapterResponse = Message<"trellis.daemon.v1.SelectCaptureAdapterResponse"> & {
@@ -294,7 +339,7 @@ export type SelectCaptureAdapterResponse = Message<"trellis.daemon.v1.SelectCapt
  * Use `create(SelectCaptureAdapterResponseSchema)` to create a new message.
  */
 export const SelectCaptureAdapterResponseSchema: GenMessage<SelectCaptureAdapterResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 8);
+  messageDesc(file_trellis_daemon_v1_daemon, 10);
 
 /**
  * @generated from message trellis.daemon.v1.RestartDaemonRequest
@@ -307,7 +352,7 @@ export type RestartDaemonRequest = Message<"trellis.daemon.v1.RestartDaemonReque
  * Use `create(RestartDaemonRequestSchema)` to create a new message.
  */
 export const RestartDaemonRequestSchema: GenMessage<RestartDaemonRequest> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 9);
+  messageDesc(file_trellis_daemon_v1_daemon, 11);
 
 /**
  * @generated from message trellis.daemon.v1.RestartDaemonResponse
@@ -327,7 +372,7 @@ export type RestartDaemonResponse = Message<"trellis.daemon.v1.RestartDaemonResp
  * Use `create(RestartDaemonResponseSchema)` to create a new message.
  */
 export const RestartDaemonResponseSchema: GenMessage<RestartDaemonResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 10);
+  messageDesc(file_trellis_daemon_v1_daemon, 12);
 
 /**
  * @generated from message trellis.daemon.v1.GetConfigRequest
@@ -340,7 +385,7 @@ export type GetConfigRequest = Message<"trellis.daemon.v1.GetConfigRequest"> & {
  * Use `create(GetConfigRequestSchema)` to create a new message.
  */
 export const GetConfigRequestSchema: GenMessage<GetConfigRequest> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 11);
+  messageDesc(file_trellis_daemon_v1_daemon, 13);
 
 /**
  * @generated from message trellis.daemon.v1.GetConfigResponse
@@ -383,7 +428,7 @@ export type GetConfigResponse = Message<"trellis.daemon.v1.GetConfigResponse"> &
  * Use `create(GetConfigResponseSchema)` to create a new message.
  */
 export const GetConfigResponseSchema: GenMessage<GetConfigResponse> = /*@__PURE__*/
-  messageDesc(file_trellis_daemon_v1_daemon, 12);
+  messageDesc(file_trellis_daemon_v1_daemon, 14);
 
 /**
  * DaemonService describes the running daemon to its own UI.
@@ -454,6 +499,21 @@ export const DaemonService: GenService<{
     methodKind: "unary";
     input: typeof ApproveCaptureAdapterRequestSchema;
     output: typeof ApproveCaptureAdapterResponseSchema;
+  },
+  /**
+   * WithdrawCaptureAdapterApproval removes the administrator's approval of an
+   * adapter, whichever mode it covers; the adapter need not be plugged in.
+   * When it is in use, Trellis surveys with the auto-detected adapter from
+   * the next scan on, and nothing is left pending approval. It changes what
+   * the host's radio may do, so it needs a password step-up
+   * (X-Trellis-Step-Up) as well as a session.
+   *
+   * @generated from rpc trellis.daemon.v1.DaemonService.WithdrawCaptureAdapterApproval
+   */
+  withdrawCaptureAdapterApproval: {
+    methodKind: "unary";
+    input: typeof WithdrawCaptureAdapterApprovalRequestSchema;
+    output: typeof WithdrawCaptureAdapterApprovalResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_trellis_daemon_v1_daemon, 0);

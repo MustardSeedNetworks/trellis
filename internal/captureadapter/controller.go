@@ -328,6 +328,30 @@ func (c *Controller) approvalNeeded(adapter capture.Adapter, e Entry) (bool, err
 	return needsApproval(adapter, e, approved), nil
 }
 
+// Withdraw removes the administrator's approval of the named adapter, which
+// need not be plugged in. Trellis stops surveying with it at once, falling back
+// to the auto-detected adapter, and forgets it as the adapter in use: it was
+// withdrawn on purpose, so it is not left waiting on a new approval.
+func (c *Controller) Withdraw(name string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if _, err := c.store.Withdraw(name); err != nil {
+		return err
+	}
+	if c.current.Name == name {
+		scanner, err := c.host.Open(auto.Name, auto.Mode)
+		c.install(auto, scanner, err)
+	}
+	// Start may have fallen back from the stored selection, so it can name
+	// the adapter while another is in use. One that does not parse is
+	// Start's to warn about, not the withdrawal's.
+	if selected, ok, err := c.store.Selected(); err == nil && ok && selected.Name == name {
+		return c.store.Deselect()
+	}
+	return nil
+}
+
 func (c *Controller) install(e Entry, scanner survey.Scanner, err error) {
 	c.current, c.failed = e, err
 	if err != nil {

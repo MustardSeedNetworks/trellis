@@ -407,3 +407,92 @@ func TestPending(t *testing.T) {
 		})
 	}
 }
+
+// Withdrawing an approval stops Trellis using the adapter at once and leaves
+// nothing pending: the administrator withdrew it on purpose.
+func TestWithdraw(t *testing.T) {
+	tests := []struct {
+		name         string
+		approved     []Entry
+		choose       Entry
+		host         *fakeHost
+		withdraw     string
+		wantErr      error
+		wantApproved []Entry
+		wantInUse    Entry
+		wantSelected bool
+	}{
+		{"an approved adapter not in use", []Entry{{"wlan1", scan}}, Entry{}, newFakeHost(scan, monitor),
+			"wlan1", nil, nil, auto, false},
+		{"the adapter in use falls back to the auto-detected one", []Entry{{"wlan1", monitor}},
+			Entry{"wlan1", monitor}, newFakeHost(scan, monitor), "wlan1", nil, nil, auto, false},
+		{"monitor on the auto-detected adapter in use", []Entry{{"wlan0", monitor}},
+			Entry{"wlan0", monitor}, newFakeHost(scan, monitor), "wlan0", nil, nil, auto, false},
+		{"another adapter's approval leaves the one in use", []Entry{{"wlan0", monitor}, {"wlan1", scan}},
+			Entry{"wlan1", scan}, newFakeHost(scan, monitor), "wlan0", nil, []Entry{{"wlan1", scan}},
+			Entry{"wlan1", scan}, true},
+		{"an unplugged adapter", []Entry{{"wlan9", scan}}, Entry{}, newFakeHost(scan, monitor),
+			"wlan9", nil, nil, auto, false},
+		{"an adapter with no approval", []Entry{{"wlan1", scan}}, Entry{"wlan1", scan}, newFakeHost(scan, monitor),
+			"wlan0", ErrNoApproval, []Entry{{"wlan1", scan}}, Entry{"wlan1", scan}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := Open(t.TempDir())
+			var rec recorder
+			c := NewController(store, tt.host, rec.use)
+			c.Start()
+			for _, e := range tt.approved {
+				if _, err := store.Approve(e); err != nil {
+					t.Fatalf("Approve: %v", err)
+				}
+			}
+			if tt.choose != (Entry{}) {
+				if err := c.Select(tt.choose.Name, tt.choose.Mode); err != nil {
+					t.Fatalf("Select: %v", err)
+				}
+			}
+
+			if err := c.Withdraw(tt.withdraw); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("Withdraw(%q) = %v, want %v", tt.withdraw, err, tt.wantErr)
+			}
+			if got, err := store.Approved(); err != nil || !slices.Equal(got, tt.wantApproved) {
+				t.Errorf("Approved = %v, %v; want %v", got, err, tt.wantApproved)
+			}
+			if rec.err != nil || rec.scanner != (scanner{tt.wantInUse}) {
+				t.Errorf("installed %v (%v), want a backend reading %+v", rec.scanner, rec.err, tt.wantInUse)
+			}
+			if _, ok, _ := store.Selected(); ok != tt.wantSelected {
+				t.Errorf("a stored selection = %v, want %v", ok, tt.wantSelected)
+			}
+			if p, ok := c.Pending(); ok {
+				t.Errorf("Pending = %+v after the withdrawal", p)
+			}
+		})
+	}
+}
+
+// A selection Start fell back from (its capability went) is forgotten with
+// its approval, so it does not come back as pending.
+func TestWithdrawForgetsASelectionNotInUse(t *testing.T) {
+	store := Open(t.TempDir())
+	if _, err := store.Approve(Entry{"wlan1", monitor}); err != nil {
+		t.Fatalf("Approve: %v", err)
+	}
+	if err := store.Select(Entry{"wlan1", monitor}); err != nil {
+		t.Fatalf("Select: %v", err)
+	}
+	var rec recorder
+	host := &fakeHost{adapters: newFakeHost(scan, monitor).adapters, missing: errors.New("no CAP_NET_RAW")}
+	c := NewController(store, host, rec.use)
+	c.Start()
+	if rec.scanner != (scanner{auto}) {
+		t.Fatalf("Start installed %v, want the auto-detected adapter", rec.scanner)
+	}
+	if err := c.Withdraw("wlan1"); err != nil {
+		t.Fatalf("Withdraw: %v", err)
+	}
+	if _, ok, _ := store.Selected(); ok {
+		t.Error("the withdrawn adapter is still the stored selection")
+	}
+}

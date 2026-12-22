@@ -97,6 +97,36 @@ func (h *DaemonServiceHandler) ApproveCaptureAdapter(
 	return &daemonv1.ApproveCaptureAdapterResponse{Adapters: adapterMessages(adapters), CaptureMode: h.adapters.Mode()}, nil
 }
 
+// WithdrawCaptureAdapterApproval removes the approval of the named adapter.
+// When it is in use Trellis falls back to the auto-detected adapter without a
+// restart. The gate has confirmed the password (cmd/trellisd lists this as a
+// host action).
+func (h *DaemonServiceHandler) WithdrawCaptureAdapterApproval(
+	ctx context.Context,
+	req *daemonv1.WithdrawCaptureAdapterApprovalRequest,
+) (*daemonv1.WithdrawCaptureAdapterApprovalResponse, error) {
+	name := req.GetName()
+	if name == "" {
+		return nil, missing("name")
+	}
+	if err := h.adapters.Withdraw(name); err != nil {
+		slog.WarnContext(ctx, "capture adapter approval not withdrawn",
+			"event", "capture.adapter_withdrawal_failed", "username", auth.Username(ctx),
+			"adapter", name, "error", err)
+		return nil, h.adapterFailure(err)
+	}
+	slog.InfoContext(ctx, "capture adapter approval withdrawn",
+		"event", "capture.adapter_approval_withdrawn", "username", auth.Username(ctx), "adapter", name)
+
+	adapters, err := h.adapters.List()
+	if err != nil {
+		return nil, h.adapterFailure(err)
+	}
+	return &daemonv1.WithdrawCaptureAdapterApprovalResponse{
+		Adapters: adapterMessages(adapters), CaptureMode: h.adapters.Mode(),
+	}, nil
+}
+
 // adapterChoice reads the adapter and mode a choice names.
 func adapterChoice(name, rawMode string) (string, capture.Mode, error) {
 	if name == "" {
@@ -157,6 +187,10 @@ func (h *DaemonServiceHandler) adapterFailure(err error) error {
 		return apierr.Wrap(err, apierr.InterfaceNotFound,
 			"That Wi-Fi adapter is not on this host. It may have been unplugged.",
 			"Plug it back in, or pick another adapter from the list.").WithField("name")
+	case errors.Is(err, captureadapter.ErrNoApproval):
+		return apierr.Wrap(err, apierr.NotFound,
+			"Trellis has no approval of this adapter to withdraw.",
+			"Reload the page to see which adapters are approved now.").WithField("name")
 	case errors.Is(err, captureadapter.ErrCannotRecord):
 		return apierr.Wrap(err, apierr.PermissionDenied,
 			"This Trellis cannot record adapter approvals in "+path+".",

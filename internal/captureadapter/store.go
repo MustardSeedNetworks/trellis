@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
@@ -35,6 +36,9 @@ const (
 // own, which the service (LocalSystem, ADR-0015) writes and a trellisd run
 // unelevated in a user's session does not.
 var ErrCannotRecord = errors.New("this daemon cannot record adapter approvals")
+
+// ErrNoApproval is a withdrawal of an adapter that has no approval recorded.
+var ErrNoApproval = errors.New("no approval of that adapter is recorded")
 
 // Store is where a daemon keeps adapter approvals and the adapter in use.
 type Store struct {
@@ -81,6 +85,30 @@ func (s Store) Approve(e Entry) (ifpolicy.Outcome, error) {
 	return outcome, err
 }
 
+// Withdraw removes the named adapter's approval, whichever mode it is for,
+// and returns it. The adapter need not be on the host.
+func (s Store) Withdraw(name string) (Entry, error) {
+	if !s.Writable() {
+		return Entry{}, ErrCannotRecord
+	}
+	approved, err := s.approvals.Load()
+	if err != nil {
+		return Entry{}, err
+	}
+	i := slices.IndexFunc(approved, func(e Entry) bool { return e.Name == name })
+	if i < 0 {
+		return Entry{}, fmt.Errorf("%w: %q", ErrNoApproval, name)
+	}
+	if _, err := s.approvals.Remove(approved[i]); err != nil {
+		// Someone edited the file between the read and the removal.
+		if errors.Is(err, ifpolicy.ErrAbsent) {
+			return Entry{}, fmt.Errorf("%w: %q", ErrNoApproval, name)
+		}
+		return Entry{}, err
+	}
+	return approved[i], nil
+}
+
 // Selected reads the adapter in use. ok is false when none was chosen.
 func (s Store) Selected() (e Entry, ok bool, err error) {
 	data, err := os.ReadFile(s.selection)
@@ -101,4 +129,13 @@ func (s Store) Selected() (e Entry, ok bool, err error) {
 // leaves the old choice or the new one.
 func (s Store) Select(e Entry) error {
 	return atomicfile.WriteFile(s.selection, []byte(Codec{}.Format(e)+"\n"), 0o600)
+}
+
+// Deselect forgets the adapter in use, so Trellis surveys with the
+// auto-detected one.
+func (s Store) Deselect() error {
+	if err := os.Remove(s.selection); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }

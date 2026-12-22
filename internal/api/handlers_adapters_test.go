@@ -280,3 +280,108 @@ func TestAMalformedApprovalsFileApprovesNothing(t *testing.T) {
 		t.Errorf("choosing wlan1 = %v, want config_invalid naming %s", err, path)
 	}
 }
+
+// Withdrawing an approval answers with the list as it now stands; withdrawing
+// the adapter in use falls back to the auto-detected one with nothing left
+// pending, and one with no approval is refused with a next step.
+func TestWithdrawCaptureAdapterApproval(t *testing.T) {
+	tests := []struct {
+		name         string
+		approve      string
+		reselect     string
+		withdraw     string
+		wantCode     apierr.Code
+		wantSelected string
+	}{
+		{"withdraws an adapter not in use", "wlan1 scan", "wlan0", "wlan1", "", "wlan0 scan"},
+		{"withdraws the adapter in use", "wlan1 monitor", "", "wlan1", "", "wlan0 scan"},
+		{"withdraws monitor mode on the auto-detected adapter", "wlan0 monitor", "", "wlan0", "", "wlan0 scan"},
+		{"refuses an adapter with no approval", "wlan1 scan", "", "wlan0", apierr.NotFound, "wlan1 scan"},
+		{"refuses an adapter the host has never approved", "", "", "wlan7", apierr.NotFound, "wlan0 scan"},
+		{"refuses an empty name", "", "", "", apierr.InvalidInput, "wlan0 scan"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()))
+			if name, mode, ok := strings.Cut(tt.approve, " "); ok {
+				if _, err := h.ApproveCaptureAdapter(t.Context(),
+					&daemonv1.ApproveCaptureAdapterRequest{Name: name, Mode: mode}); err != nil {
+					t.Fatalf("ApproveCaptureAdapter: %v", err)
+				}
+			}
+			if tt.reselect != "" {
+				if _, err := h.SelectCaptureAdapter(t.Context(),
+					&daemonv1.SelectCaptureAdapterRequest{Name: tt.reselect, Mode: "scan"}); err != nil {
+					t.Fatalf("SelectCaptureAdapter: %v", err)
+				}
+			}
+
+			resp, err := h.WithdrawCaptureAdapterApproval(t.Context(),
+				&daemonv1.WithdrawCaptureAdapterApprovalRequest{Name: tt.withdraw})
+			if tt.wantCode != "" {
+				if e, ok := apierr.As(err); !ok || e.Code != tt.wantCode || e.Hint == "" {
+					t.Fatalf("WithdrawCaptureAdapterApproval = %v, want %s with a hint", err, tt.wantCode)
+				}
+			} else if err != nil {
+				t.Fatalf("WithdrawCaptureAdapterApproval: %v", err)
+			}
+
+			list, err := h.ListCaptureAdapters(t.Context(), &daemonv1.ListCaptureAdaptersRequest{})
+			if err != nil {
+				t.Fatalf("ListCaptureAdapters: %v", err)
+			}
+			if list.GetPendingApproval() != nil {
+				t.Errorf("pending_approval = %v, want none", list.GetPendingApproval())
+			}
+			adapters := list.GetAdapters()
+			if tt.wantCode == "" {
+				adapters = resp.GetAdapters()
+				if resp.GetCaptureMode() != "scan" {
+					t.Errorf("capture mode = %q, want scan", resp.GetCaptureMode())
+				}
+			}
+			var selected []string
+			for _, a := range adapters {
+				for _, m := range a.GetModes() {
+					if m.GetSelected() {
+						selected = append(selected, a.GetName()+" "+m.GetMode())
+					}
+					if tt.wantCode == "" && a.GetName() == tt.withdraw && m.GetApproved() {
+						t.Errorf("%s %s is still approved", a.GetName(), m.GetMode())
+					}
+				}
+			}
+			if len(selected) != 1 || selected[0] != tt.wantSelected {
+				t.Errorf("selected = %v, want only %q", selected, tt.wantSelected)
+			}
+		})
+	}
+}
+
+func TestWithdrawCaptureAdapterApprovalAuditsIt(t *testing.T) {
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()))
+	if _, err := h.ApproveCaptureAdapter(t.Context(),
+		&daemonv1.ApproveCaptureAdapterRequest{Name: "wlan1", Mode: "scan"}); err != nil {
+		t.Fatalf("ApproveCaptureAdapter: %v", err)
+	}
+	withdraw := &daemonv1.WithdrawCaptureAdapterApprovalRequest{Name: "wlan1"}
+	if _, err := h.WithdrawCaptureAdapterApproval(t.Context(), withdraw); err != nil {
+		t.Fatalf("WithdrawCaptureAdapterApproval: %v", err)
+	}
+	if _, err := h.WithdrawCaptureAdapterApproval(t.Context(), withdraw); err == nil {
+		t.Fatal("an approval was withdrawn twice")
+	}
+	for _, want := range []string{
+		"event=capture.adapter_approval_withdrawn", "adapter=wlan1",
+		"event=capture.adapter_withdrawal_failed",
+	} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("audit log lacks %q:\n%s", want, buf.String())
+		}
+	}
+}

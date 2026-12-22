@@ -45,6 +45,9 @@ const (
 	// DaemonServiceApproveCaptureAdapterProcedure is the procedure name of the DaemonService's
 	// ApproveCaptureAdapter RPC.
 	DaemonServiceApproveCaptureAdapterProcedure = "/trellis.daemon.v1.DaemonService/ApproveCaptureAdapter"
+	// DaemonServiceWithdrawCaptureAdapterApprovalProcedure is the procedure name of the DaemonService's
+	// WithdrawCaptureAdapterApproval RPC.
+	DaemonServiceWithdrawCaptureAdapterApprovalProcedure = "/trellis.daemon.v1.DaemonService/WithdrawCaptureAdapterApproval"
 )
 
 var (
@@ -83,6 +86,13 @@ var (
 			Procedure:  DaemonServiceApproveCaptureAdapterProcedure,
 		}
 	})
+	daemonServiceWithdrawCaptureAdapterApprovalSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_daemon_v1_daemon_proto.Services().ByName("DaemonService").Methods().ByName("WithdrawCaptureAdapterApproval"),
+			Procedure:  DaemonServiceWithdrawCaptureAdapterApprovalProcedure,
+		}
+	})
 )
 
 // DaemonServiceClient is a client for the trellis.daemon.v1.DaemonService service.
@@ -111,6 +121,13 @@ type DaemonServiceClient interface {
 	// SelectCaptureAdapter does. It changes what the host's radio may do, so
 	// it needs a password step-up (X-Trellis-Step-Up) as well as a session.
 	ApproveCaptureAdapter(context.Context, *v1.ApproveCaptureAdapterRequest) (*v1.ApproveCaptureAdapterResponse, error)
+	// WithdrawCaptureAdapterApproval removes the administrator's approval of an
+	// adapter, whichever mode it covers; the adapter need not be plugged in.
+	// When it is in use, Trellis surveys with the auto-detected adapter from
+	// the next scan on, and nothing is left pending approval. It changes what
+	// the host's radio may do, so it needs a password step-up
+	// (X-Trellis-Step-Up) as well as a session.
+	WithdrawCaptureAdapterApproval(context.Context, *v1.WithdrawCaptureAdapterApprovalRequest) (*v1.WithdrawCaptureAdapterApprovalResponse, error)
 }
 
 // NewDaemonServiceClient constructs a client for the trellis.daemon.v1.DaemonService service.
@@ -145,6 +162,13 @@ type DaemonServiceHandler interface {
 	// SelectCaptureAdapter does. It changes what the host's radio may do, so
 	// it needs a password step-up (X-Trellis-Step-Up) as well as a session.
 	ApproveCaptureAdapter(context.Context, *v1.ApproveCaptureAdapterRequest) (*v1.ApproveCaptureAdapterResponse, error)
+	// WithdrawCaptureAdapterApproval removes the administrator's approval of an
+	// adapter, whichever mode it covers; the adapter need not be plugged in.
+	// When it is in use, Trellis surveys with the auto-detected adapter from
+	// the next scan on, and nothing is left pending approval. It changes what
+	// the host's radio may do, so it needs a password step-up
+	// (X-Trellis-Step-Up) as well as a session.
+	WithdrawCaptureAdapterApproval(context.Context, *v1.WithdrawCaptureAdapterApprovalRequest) (*v1.WithdrawCaptureAdapterApprovalResponse, error)
 }
 
 // RegisterDaemonServiceHandler registers svc as the trellis.daemon.v1.DaemonService implementation
@@ -157,6 +181,7 @@ func RegisterDaemonServiceHandler(server *connect.Server, svc DaemonServiceHandl
 		connect.Method{Spec: daemonServiceListCaptureAdaptersSpec(), Handler: adapter.listCaptureAdapters},
 		connect.Method{Spec: daemonServiceSelectCaptureAdapterSpec(), Handler: adapter.selectCaptureAdapter},
 		connect.Method{Spec: daemonServiceApproveCaptureAdapterSpec(), Handler: adapter.approveCaptureAdapter},
+		connect.Method{Spec: daemonServiceWithdrawCaptureAdapterApprovalSpec(), Handler: adapter.withdrawCaptureAdapterApproval},
 	)
 }
 
@@ -181,6 +206,10 @@ func (UnimplementedDaemonServiceHandler) SelectCaptureAdapter(context.Context, *
 
 func (UnimplementedDaemonServiceHandler) ApproveCaptureAdapter(context.Context, *v1.ApproveCaptureAdapterRequest) (*v1.ApproveCaptureAdapterResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.ApproveCaptureAdapter is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) WithdrawCaptureAdapterApproval(context.Context, *v1.WithdrawCaptureAdapterApprovalRequest) (*v1.WithdrawCaptureAdapterApprovalResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.WithdrawCaptureAdapterApproval is not implemented")
 }
 
 type daemonServiceClient struct {
@@ -222,6 +251,14 @@ func (c *daemonServiceClient) SelectCaptureAdapter(ctx context.Context, req *v1.
 func (c *daemonServiceClient) ApproveCaptureAdapter(ctx context.Context, req *v1.ApproveCaptureAdapterRequest) (*v1.ApproveCaptureAdapterResponse, error) {
 	var res v1.ApproveCaptureAdapterResponse
 	if err := c.client.CallUnary(ctx, daemonServiceApproveCaptureAdapterSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) WithdrawCaptureAdapterApproval(ctx context.Context, req *v1.WithdrawCaptureAdapterApprovalRequest) (*v1.WithdrawCaptureAdapterApprovalResponse, error) {
+	var res v1.WithdrawCaptureAdapterApprovalResponse
+	if err := c.client.CallUnary(ctx, daemonServiceWithdrawCaptureAdapterApprovalSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -283,6 +320,18 @@ func (h daemonServiceHandler) approveCaptureAdapter(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.ApproveCaptureAdapter(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) withdrawCaptureAdapterApproval(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WithdrawCaptureAdapterApprovalRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.WithdrawCaptureAdapterApproval(ctx, &req)
 	if err != nil {
 		return err
 	}

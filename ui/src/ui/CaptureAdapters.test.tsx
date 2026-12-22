@@ -10,11 +10,14 @@ import { CaptureAdapters } from './CaptureAdapters';
 const listCaptureAdapters = vi.fn();
 const selectCaptureAdapter = vi.fn();
 const approveCaptureAdapter = vi.fn();
+const withdrawCaptureAdapterApproval = vi.fn();
 vi.mock('@/lib/client', () => ({
   daemonClient: {
     listCaptureAdapters: (req: unknown) => listCaptureAdapters(req),
     selectCaptureAdapter: (req: unknown) => selectCaptureAdapter(req),
     approveCaptureAdapter: (req: unknown, opts: unknown) => approveCaptureAdapter(req, opts),
+    withdrawCaptureAdapterApproval: (req: unknown, opts: unknown) =>
+      withdrawCaptureAdapterApproval(req, opts),
   },
 }));
 
@@ -27,8 +30,8 @@ function json(status: number, body: unknown): Response {
 
 const GRANT = { token: 'step-up-token', expiresAt: '2026-12-16T21:00:00Z' };
 
-function mode(name: string, selected: boolean, needsApproval: boolean) {
-  return { mode: name, approved: false, needsApproval, selected };
+function mode(name: string, selected: boolean, needsApproval: boolean, approved = false) {
+  return { mode: name, approved, needsApproval, selected };
 }
 
 const before = {
@@ -87,6 +90,7 @@ describe('CaptureAdapters', () => {
     listCaptureAdapters.mockReset().mockResolvedValue(before);
     selectCaptureAdapter.mockReset();
     approveCaptureAdapter.mockReset();
+    withdrawCaptureAdapterApproval.mockReset();
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -101,6 +105,7 @@ describe('CaptureAdapters', () => {
     expect(screen.getByTestId('capture-adapter-en1')).toHaveTextContent(
       'macOS scans with the default Wi-Fi adapter only',
     );
+    expect(screen.queryByTestId('capture-adapter-wlan1-withdraw')).not.toBeInTheDocument();
   });
 
   it('asks to allow an unapproved adapter, steps up and approves it', async () => {
@@ -194,5 +199,77 @@ describe('CaptureAdapters', () => {
     );
     expect(screen.getByTestId('action-error-hint')).toHaveTextContent(remedy);
     expect(screen.getByTestId('capture-adapter-dialog')).toBeInTheDocument();
+  });
+
+  describe('withdrawing an approval', () => {
+    // wlan1 is approved for monitor mode, which covers scan, and in use.
+    const approved = {
+      adapters: [
+        {
+          ...before.adapters[0],
+          modes: [mode('scan', false, false), mode('monitor', false, true)],
+        },
+        {
+          ...before.adapters[1],
+          modes: [mode('scan', false, false, true), mode('monitor', true, false, true)],
+        },
+        before.adapters[2],
+      ],
+    };
+
+    it('offers it once per approved adapter and nowhere else', async () => {
+      listCaptureAdapters.mockResolvedValue(approved);
+      renderPicker();
+      expect(await screen.findByTestId('capture-adapter-wlan1-withdraw')).toHaveTextContent(
+        'Withdraw approval',
+      );
+      expect(screen.getAllByRole('button', { name: 'Withdraw approval' })).toHaveLength(1);
+    });
+
+    it('steps up, withdraws and shows the list the daemon answers with', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, GRANT)));
+      listCaptureAdapters.mockResolvedValue(approved);
+      withdrawCaptureAdapterApproval.mockResolvedValue({ ...before, captureMode: 'scan' });
+      renderPicker();
+
+      await userEvent.click(await screen.findByTestId('capture-adapter-wlan1-withdraw'));
+      const dialog = screen.getByTestId('capture-adapter-dialog');
+      expect(dialog).toHaveTextContent('Withdraw the approval of wlan1?');
+      expect(dialog).not.toHaveTextContent(/takes wlan1 off its network/);
+      expect(screen.getByTestId('capture-adapter-confirm')).toHaveTextContent('Withdraw');
+      await userEvent.type(screen.getByTestId('capture-adapter-password'), 'right-password');
+      await userEvent.click(screen.getByTestId('capture-adapter-confirm'));
+
+      expect(await screen.findByTestId('capture-adapter-wlan0-scan-selected')).toBeInTheDocument();
+      expect(withdrawCaptureAdapterApproval).toHaveBeenCalledWith(
+        { name: 'wlan1' },
+        { headers: { 'X-Trellis-Step-Up': GRANT.token } },
+      );
+      expect(approveCaptureAdapter).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('capture-adapter-wlan1-withdraw')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('capture-adapter-dialog')).not.toBeInTheDocument();
+    });
+
+    it('withdraws nothing on a wrong password', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          json(403, {
+            code: 'permission_denied',
+            message: 'That password is not correct.',
+            requestId: 'req-step',
+          }),
+        ),
+      );
+      listCaptureAdapters.mockResolvedValue(approved);
+      renderPicker();
+      await choose('capture-adapter-wlan1-withdraw', 'wrong');
+
+      expect(await screen.findByTestId('capture-adapter-error')).toHaveTextContent(
+        'That password is not correct.',
+      );
+      expect(withdrawCaptureAdapterApproval).not.toHaveBeenCalled();
+      expect(screen.getByTestId('capture-adapter-wlan1-withdraw')).toBeInTheDocument();
+    });
   });
 });

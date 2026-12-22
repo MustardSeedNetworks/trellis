@@ -49,7 +49,9 @@ approves test interfaces (stem ADR-0013, amended 2026-12-15).
    `event=capture.adapter_approved` with the username, adapter, mode and
    outcome (`added`, `changed`, `present`, or `not_required`), or
    `event=capture.adapter_approval_failed` with the error; switching logs
-   `event=capture.adapter_selected`. A refusal records nothing.
+   `event=capture.adapter_selected`; withdrawing logs
+   `event=capture.adapter_approval_withdrawn` or
+   `event=capture.adapter_withdrawal_failed`. A refusal records nothing.
 5. **Refuse with the exact command.** On Linux an OS scan needs
    `CAP_NET_ADMIN` and monitor mode also `CAP_NET_RAW`; trellisd cannot grant
    itself either. A choice the process lacks them for is refused with
@@ -87,8 +89,10 @@ approves test interfaces (stem ADR-0013, amended 2026-12-15).
   the password dialog, which calls `ApproveCaptureAdapter`, only for one that
   does. A monitor-mode switch to an adapter already approved for it shows no
   warning again; the approval dialog showed it once.
-- An approval is withdrawn by editing the file; Settings does not remove
-  approvals yet.
+- Settings withdraws an approval with `WithdrawCaptureAdapterApproval`,
+  confirmed with the password like approving one. Withdrawing the adapter in
+  use falls back to the auto-detected one and forgets the choice, so it is not
+  reported as waiting on approval.
 - A throughput survey still binds iperf3 to the interface named on the survey
   when it was created, not to the adapter chosen here. Monitor mode cannot
   carry a throughput test anyway (it takes the adapter off its network).
