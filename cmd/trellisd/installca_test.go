@@ -10,6 +10,8 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
+	"io"
 	"math/big"
 	"net"
 	"os"
@@ -144,6 +146,40 @@ func TestServedFingerprintMatchesInstallCA(t *testing.T) {
 	}
 	if strings.TrimSpace(printed.String()) != served || served == "" {
 		t.Errorf("install-ca prints %q, /__version would serve %q", printed.String(), served)
+	}
+}
+
+// Anyone who can write to the certificate's directory could swap in one of
+// their own, so install-ca trusts nothing from it. --cert is the operator's
+// own choice of file and is not second-guessed.
+func TestInstallCARefusesADirectoryOthersCanWriteTo(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows directories have no group-write bit")
+	}
+	dataDir := t.TempDir()
+	t.Setenv(envDataDir, dataDir)
+	ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", dataDir: dataDir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = ln.Close()
+	certPath := certLocator(dataDir).Resolve().CertPath
+	if err := os.Chmod(filepath.Dir(certPath), 0o770); err != nil { // #nosec G302 -- the loose mode is what is refused
+		t.Fatal(err)
+	}
+	fingerprint := func(certFile string) error {
+		opts, optsErr := caOptions(certFile)
+		if optsErr != nil {
+			t.Fatal(optsErr)
+		}
+		return truststore.PrintFingerprint(io.Discard, opts)
+	}
+	var refused *httpserver.UntrustedError
+	if err := fingerprint(""); !errors.As(err, &refused) || !strings.Contains(err.Error(), serviceAccount+" service account") {
+		t.Errorf("err = %v, want a refusal that names who may own the directory", err)
+	}
+	if err := fingerprint(certPath); err != nil {
+		t.Errorf("--cert: %v", err)
 	}
 }
 
