@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.27.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.26.0...v0.27.0) (2026-12-22)
+
+
+### Features
+
+* adopt roots v0.67.0 — certificate reload, trellisd open, auth-ui 0.18.1 (TRL-CERT-RELOAD, LS-TRL) ([#1384](https://github.com/MustardSeedNetworks/trellis/issues/1384)) ([43af917](https://github.com/MustardSeedNetworks/trellis/commit/43af9177fe5f11ae39cdeba030141a209d016341))
+* **auth:** add passkey sign-in, Settings passkeys and passkey password reset (TRL-AUTH-PARITY, TRL-RECOVERY) ([#1379](https://github.com/MustardSeedNetworks/trellis/issues/1379)) ([0b07f92](https://github.com/MustardSeedNetworks/trellis/commit/0b07f92aff8354d6fa883be779b216e54c5e58e0))
+* **auth:** authenticator app sign-in and password change (TRL-AUTH-PARITY, TRL-PASSWD) ([#1377](https://github.com/MustardSeedNetworks/trellis/issues/1377)) ([0567cbc](https://github.com/MustardSeedNetworks/trellis/commit/0567cbc6c65d0fc7b6c1b2f641457c94089c4827))
+* **capture:** withdraw an adapter approval from Settings (FR-TRL-UI) ([#1389](https://github.com/MustardSeedNetworks/trellis/issues/1389)) ([9f019a3](https://github.com/MustardSeedNetworks/trellis/commit/9f019a34c64d8042718dade5bc790ab1d81895f1))
+* **ui:** adopt the shared type and spacing scale (UI-C-TRL-1) ([#1390](https://github.com/MustardSeedNetworks/trellis/issues/1390)) ([081cf8a](https://github.com/MustardSeedNetworks/trellis/commit/081cf8a8c4b4a65e7ac62f60304c8cfc0000c08e))
+* **ui:** put trellis's off-scale controls on the shared scale (UI-C-TRL-2) ([#1393](https://github.com/MustardSeedNetworks/trellis/issues/1393)) ([a09a346](https://github.com/MustardSeedNetworks/trellis/commit/a09a346227bc04eb5a251bf7f67723529c92cff9))
+
+
+### Bug Fixes
+
+* **deps:** update roots to v0.65.3 for elevated key verification ([#1375](https://github.com/MustardSeedNetworks/trellis/issues/1375)) ([c4f0a90](https://github.com/MustardSeedNetworks/trellis/commit/c4f0a908b293b1a5ac1485c0d144ed1422014cc9))
+* **throughput:** drop the sudo command from the Linux iperf3 hint ([#1383](https://github.com/MustardSeedNetworks/trellis/issues/1383)) ([f5b87ff](https://github.com/MustardSeedNetworks/trellis/commit/f5b87ff1f5fbe3129230d82398978d5a1d4e45aa))
+* **ui:** say where passkeys work during setup off the passkey origin ([#1382](https://github.com/MustardSeedNetworks/trellis/issues/1382)) ([dc91071](https://github.com/MustardSeedNetworks/trellis/commit/dc91071cb25621ee8919c230b57007cfb9287d8c))
+* **windows:** delete scan.sock on stop; adopt .github v1.24.0 (D-TRL-41) ([#1380](https://github.com/MustardSeedNetworks/trellis/issues/1380)) ([55fd277](https://github.com/MustardSeedNetworks/trellis/commit/55fd277abea9b49ee02deeedb7132af75190eb05))
+
+
+### Tests
+
+* **survey:** plug the adapter back in under the test's control ([#1381](https://github.com/MustardSeedNetworks/trellis/issues/1381)) ([1da9482](https://github.com/MustardSeedNetworks/trellis/commit/1da9482cf4606cc0dd367d11c15c765b0a945774))
+
+
+### Continuous Integration
+
+* lint the darwin and Windows trees and stop stale release PRs (G-68, G-69) ([#1378](https://github.com/MustardSeedNetworks/trellis/issues/1378)) ([73f4f61](https://github.com/MustardSeedNetworks/trellis/commit/73f4f617dea3350620a02a30355b7e7945fe6982))
+* **main:** delete Main Retry ([#1392](https://github.com/MustardSeedNetworks/trellis/issues/1392)) ([b76dd1c](https://github.com/MustardSeedNetworks/trellis/commit/b76dd1ca60c9b7491c30ad4ad9034e591d4adb3e))
+
 ## [0.26.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.25.0...v0.26.0) (2026-12-21)
 
 
