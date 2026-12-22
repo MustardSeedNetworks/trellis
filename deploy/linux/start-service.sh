@@ -5,6 +5,10 @@
 [ -d /run/systemd/system ] || exit 0
 systemctl daemon-reload
 systemctl enable trellisd.service >/dev/null 2>&1
+# The daily update run and the Install trigger exit before any network call
+# unless an administrator asked or turned automatic installs on, so both are
+# always enabled. Settings > Updates and `trellisd update --mode` choose.
+systemctl enable --now trellisd-update.timer trellisd-update.path >/dev/null 2>&1 || true
 systemctl stop trellisd.service
 # The service writes its code as it starts, under its own account; reset
 # removes any old one first so the link below is the one the service accepts.

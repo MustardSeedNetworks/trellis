@@ -48,6 +48,21 @@ const (
 	// DaemonServiceWithdrawCaptureAdapterApprovalProcedure is the procedure name of the DaemonService's
 	// WithdrawCaptureAdapterApproval RPC.
 	DaemonServiceWithdrawCaptureAdapterApprovalProcedure = "/trellis.daemon.v1.DaemonService/WithdrawCaptureAdapterApproval"
+	// DaemonServiceGetUpdateStatusProcedure is the procedure name of the DaemonService's
+	// GetUpdateStatus RPC.
+	DaemonServiceGetUpdateStatusProcedure = "/trellis.daemon.v1.DaemonService/GetUpdateStatus"
+	// DaemonServiceSetUpdateModeProcedure is the procedure name of the DaemonService's SetUpdateMode
+	// RPC.
+	DaemonServiceSetUpdateModeProcedure = "/trellis.daemon.v1.DaemonService/SetUpdateMode"
+	// DaemonServiceCheckForUpdatesProcedure is the procedure name of the DaemonService's
+	// CheckForUpdates RPC.
+	DaemonServiceCheckForUpdatesProcedure = "/trellis.daemon.v1.DaemonService/CheckForUpdates"
+	// DaemonServiceRequestUpdateInstallProcedure is the procedure name of the DaemonService's
+	// RequestUpdateInstall RPC.
+	DaemonServiceRequestUpdateInstallProcedure = "/trellis.daemon.v1.DaemonService/RequestUpdateInstall"
+	// DaemonServiceRequestUpdateRollbackProcedure is the procedure name of the DaemonService's
+	// RequestUpdateRollback RPC.
+	DaemonServiceRequestUpdateRollbackProcedure = "/trellis.daemon.v1.DaemonService/RequestUpdateRollback"
 )
 
 var (
@@ -93,6 +108,41 @@ var (
 			Procedure:  DaemonServiceWithdrawCaptureAdapterApprovalProcedure,
 		}
 	})
+	daemonServiceGetUpdateStatusSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_daemon_v1_daemon_proto.Services().ByName("DaemonService").Methods().ByName("GetUpdateStatus"),
+			Procedure:  DaemonServiceGetUpdateStatusProcedure,
+		}
+	})
+	daemonServiceSetUpdateModeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_daemon_v1_daemon_proto.Services().ByName("DaemonService").Methods().ByName("SetUpdateMode"),
+			Procedure:  DaemonServiceSetUpdateModeProcedure,
+		}
+	})
+	daemonServiceCheckForUpdatesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_daemon_v1_daemon_proto.Services().ByName("DaemonService").Methods().ByName("CheckForUpdates"),
+			Procedure:  DaemonServiceCheckForUpdatesProcedure,
+		}
+	})
+	daemonServiceRequestUpdateInstallSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_daemon_v1_daemon_proto.Services().ByName("DaemonService").Methods().ByName("RequestUpdateInstall"),
+			Procedure:  DaemonServiceRequestUpdateInstallProcedure,
+		}
+	})
+	daemonServiceRequestUpdateRollbackSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_daemon_v1_daemon_proto.Services().ByName("DaemonService").Methods().ByName("RequestUpdateRollback"),
+			Procedure:  DaemonServiceRequestUpdateRollbackProcedure,
+		}
+	})
 )
 
 // DaemonServiceClient is a client for the trellis.daemon.v1.DaemonService service.
@@ -128,6 +178,26 @@ type DaemonServiceClient interface {
 	// the host's radio may do, so it needs a password step-up
 	// (X-Trellis-Step-Up) as well as a session.
 	WithdrawCaptureAdapterApproval(context.Context, *v1.WithdrawCaptureAdapterApprovalRequest) (*v1.WithdrawCaptureAdapterApprovalResponse, error)
+	// GetUpdateStatus reports the update mode, the running and newest
+	// releases, the newer release's notes, the last update attempt, and what
+	// an administrator may do next. The daemon looks for releases only once
+	// setup is complete and while the mode is not off.
+	GetUpdateStatus(context.Context, *v1.GetUpdateStatusRequest) (*v1.GetUpdateStatusResponse, error)
+	// SetUpdateMode saves the update mode. The release source is set only by
+	// `trellisd update --source`. It changes what the host may install, so it
+	// needs a password step-up (X-Trellis-Step-Up) as well as a session.
+	SetUpdateMode(context.Context, *v1.SetUpdateModeRequest) (*v1.SetUpdateModeResponse, error)
+	// CheckForUpdates looks for a newer release now. It refuses while the mode
+	// is off.
+	CheckForUpdates(context.Context, *v1.CheckForUpdatesRequest) (*v1.CheckForUpdatesResponse, error)
+	// RequestUpdateInstall asks the root-owned update trigger to install the
+	// newest release, which it resolves and verifies itself: the request names
+	// no version. It waits for a walk in progress to end. macOS has no
+	// in-place update and refuses it. Needs a password step-up.
+	RequestUpdateInstall(context.Context, *v1.RequestUpdateInstallRequest) (*v1.RequestUpdateInstallResponse, error)
+	// RequestUpdateRollback asks the update trigger to restore the release,
+	// and the state, from before the last update. Needs a password step-up.
+	RequestUpdateRollback(context.Context, *v1.RequestUpdateRollbackRequest) (*v1.RequestUpdateRollbackResponse, error)
 }
 
 // NewDaemonServiceClient constructs a client for the trellis.daemon.v1.DaemonService service.
@@ -169,6 +239,26 @@ type DaemonServiceHandler interface {
 	// the host's radio may do, so it needs a password step-up
 	// (X-Trellis-Step-Up) as well as a session.
 	WithdrawCaptureAdapterApproval(context.Context, *v1.WithdrawCaptureAdapterApprovalRequest) (*v1.WithdrawCaptureAdapterApprovalResponse, error)
+	// GetUpdateStatus reports the update mode, the running and newest
+	// releases, the newer release's notes, the last update attempt, and what
+	// an administrator may do next. The daemon looks for releases only once
+	// setup is complete and while the mode is not off.
+	GetUpdateStatus(context.Context, *v1.GetUpdateStatusRequest) (*v1.GetUpdateStatusResponse, error)
+	// SetUpdateMode saves the update mode. The release source is set only by
+	// `trellisd update --source`. It changes what the host may install, so it
+	// needs a password step-up (X-Trellis-Step-Up) as well as a session.
+	SetUpdateMode(context.Context, *v1.SetUpdateModeRequest) (*v1.SetUpdateModeResponse, error)
+	// CheckForUpdates looks for a newer release now. It refuses while the mode
+	// is off.
+	CheckForUpdates(context.Context, *v1.CheckForUpdatesRequest) (*v1.CheckForUpdatesResponse, error)
+	// RequestUpdateInstall asks the root-owned update trigger to install the
+	// newest release, which it resolves and verifies itself: the request names
+	// no version. It waits for a walk in progress to end. macOS has no
+	// in-place update and refuses it. Needs a password step-up.
+	RequestUpdateInstall(context.Context, *v1.RequestUpdateInstallRequest) (*v1.RequestUpdateInstallResponse, error)
+	// RequestUpdateRollback asks the update trigger to restore the release,
+	// and the state, from before the last update. Needs a password step-up.
+	RequestUpdateRollback(context.Context, *v1.RequestUpdateRollbackRequest) (*v1.RequestUpdateRollbackResponse, error)
 }
 
 // RegisterDaemonServiceHandler registers svc as the trellis.daemon.v1.DaemonService implementation
@@ -182,6 +272,11 @@ func RegisterDaemonServiceHandler(server *connect.Server, svc DaemonServiceHandl
 		connect.Method{Spec: daemonServiceSelectCaptureAdapterSpec(), Handler: adapter.selectCaptureAdapter},
 		connect.Method{Spec: daemonServiceApproveCaptureAdapterSpec(), Handler: adapter.approveCaptureAdapter},
 		connect.Method{Spec: daemonServiceWithdrawCaptureAdapterApprovalSpec(), Handler: adapter.withdrawCaptureAdapterApproval},
+		connect.Method{Spec: daemonServiceGetUpdateStatusSpec(), Handler: adapter.getUpdateStatus},
+		connect.Method{Spec: daemonServiceSetUpdateModeSpec(), Handler: adapter.setUpdateMode},
+		connect.Method{Spec: daemonServiceCheckForUpdatesSpec(), Handler: adapter.checkForUpdates},
+		connect.Method{Spec: daemonServiceRequestUpdateInstallSpec(), Handler: adapter.requestUpdateInstall},
+		connect.Method{Spec: daemonServiceRequestUpdateRollbackSpec(), Handler: adapter.requestUpdateRollback},
 	)
 }
 
@@ -210,6 +305,26 @@ func (UnimplementedDaemonServiceHandler) ApproveCaptureAdapter(context.Context, 
 
 func (UnimplementedDaemonServiceHandler) WithdrawCaptureAdapterApproval(context.Context, *v1.WithdrawCaptureAdapterApprovalRequest) (*v1.WithdrawCaptureAdapterApprovalResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.WithdrawCaptureAdapterApproval is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) GetUpdateStatus(context.Context, *v1.GetUpdateStatusRequest) (*v1.GetUpdateStatusResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.GetUpdateStatus is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) SetUpdateMode(context.Context, *v1.SetUpdateModeRequest) (*v1.SetUpdateModeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.SetUpdateMode is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) CheckForUpdates(context.Context, *v1.CheckForUpdatesRequest) (*v1.CheckForUpdatesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.CheckForUpdates is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) RequestUpdateInstall(context.Context, *v1.RequestUpdateInstallRequest) (*v1.RequestUpdateInstallResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.RequestUpdateInstall is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) RequestUpdateRollback(context.Context, *v1.RequestUpdateRollbackRequest) (*v1.RequestUpdateRollbackResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.RequestUpdateRollback is not implemented")
 }
 
 type daemonServiceClient struct {
@@ -259,6 +374,46 @@ func (c *daemonServiceClient) ApproveCaptureAdapter(ctx context.Context, req *v1
 func (c *daemonServiceClient) WithdrawCaptureAdapterApproval(ctx context.Context, req *v1.WithdrawCaptureAdapterApprovalRequest) (*v1.WithdrawCaptureAdapterApprovalResponse, error) {
 	var res v1.WithdrawCaptureAdapterApprovalResponse
 	if err := c.client.CallUnary(ctx, daemonServiceWithdrawCaptureAdapterApprovalSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) GetUpdateStatus(ctx context.Context, req *v1.GetUpdateStatusRequest) (*v1.GetUpdateStatusResponse, error) {
+	var res v1.GetUpdateStatusResponse
+	if err := c.client.CallUnary(ctx, daemonServiceGetUpdateStatusSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) SetUpdateMode(ctx context.Context, req *v1.SetUpdateModeRequest) (*v1.SetUpdateModeResponse, error) {
+	var res v1.SetUpdateModeResponse
+	if err := c.client.CallUnary(ctx, daemonServiceSetUpdateModeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) CheckForUpdates(ctx context.Context, req *v1.CheckForUpdatesRequest) (*v1.CheckForUpdatesResponse, error) {
+	var res v1.CheckForUpdatesResponse
+	if err := c.client.CallUnary(ctx, daemonServiceCheckForUpdatesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) RequestUpdateInstall(ctx context.Context, req *v1.RequestUpdateInstallRequest) (*v1.RequestUpdateInstallResponse, error) {
+	var res v1.RequestUpdateInstallResponse
+	if err := c.client.CallUnary(ctx, daemonServiceRequestUpdateInstallSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) RequestUpdateRollback(ctx context.Context, req *v1.RequestUpdateRollbackRequest) (*v1.RequestUpdateRollbackResponse, error) {
+	var res v1.RequestUpdateRollbackResponse
+	if err := c.client.CallUnary(ctx, daemonServiceRequestUpdateRollbackSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -332,6 +487,66 @@ func (h daemonServiceHandler) withdrawCaptureAdapterApproval(ctx context.Context
 		return err
 	}
 	res, err := h.svc.WithdrawCaptureAdapterApproval(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) getUpdateStatus(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetUpdateStatusRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetUpdateStatus(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) setUpdateMode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetUpdateModeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetUpdateMode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) checkForUpdates(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CheckForUpdatesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CheckForUpdates(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) requestUpdateInstall(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RequestUpdateInstallRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RequestUpdateInstall(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) requestUpdateRollback(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RequestUpdateRollbackRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RequestUpdateRollback(ctx, &req)
 	if err != nil {
 		return err
 	}

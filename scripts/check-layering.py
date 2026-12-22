@@ -48,7 +48,10 @@ LAYERS: dict[str, tuple[str, ...]] = {
     "internal/rpcerr": (),
     "internal/auth": ("internal/rpcerr",),
     "internal/version": (),
-    "internal/api": ("core", "gen", "internal/auth", "internal/capture", "internal/captureadapter", "internal/throughput", "internal/version", "internal/rpcerr"),
+    # updatepolicy is Trellis's update policy over roots pkg/update: the
+    # product names and where an install can update itself.
+    "internal/updatepolicy": (),
+    "internal/api": ("core", "gen", "internal/auth", "internal/capture", "internal/captureadapter", "internal/throughput", "internal/version", "internal/rpcerr", "internal/updatepolicy"),
     "tools": ("core",),
     "cmd": ("core", "gen", "internal"),
 }

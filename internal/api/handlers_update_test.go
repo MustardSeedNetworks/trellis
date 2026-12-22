@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/release"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
+
+	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
+	"github.com/MustardSeedNetworks/trellis/internal/api"
+)
+
+// fakeChecker answers as the daemon's checker would, without a network.
+type fakeChecker struct {
+	mu         sync.Mutex
+	last       update.Availability
+	checked    bool
+	checks     int
+	changelogs int
+	notes      []release.Notes
+	notesErr   error
+}
+
+func (f *fakeChecker) Check(context.Context) (update.Availability, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.checks++
+	f.checked = true
+	return f.last, nil
+}
+
+func (f *fakeChecker) Last() (update.Availability, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.last, f.checked
+}
+
+func (f *fakeChecker) Changelog(context.Context, string) ([]release.Notes, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.changelogs++
+	return f.notes, f.notesErr
+}
+
+var newer = update.Availability{
+	CheckedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Running: "1.0.0", Latest: "1.1.0",
+	Available: true, NotesURL: "https://github.com/MustardSeedNetworks/trellis/releases/tag/v1.1.0",
+}
+
+type updateFixture struct {
+	dir      string
+	checker  *fakeChecker
+	updates  *api.Updates
+	handler  *api.DaemonServiceHandler
+	triggers *int
+}
+
+func newUpdateFixture(t *testing.T, installSupported bool) updateFixture {
+	t.Helper()
+	dir := t.TempDir()
+	checker := &fakeChecker{}
+	triggers := new(int)
+	var mu sync.Mutex
+	updates := api.NewUpdates(api.UpdatesConfig{
+		DataDir: dir, Running: "v1.0.0", Checker: checker, InstallSupported: installSupported,
+		StartTrigger: func(context.Context) error {
+			mu.Lock()
+			defer mu.Unlock()
+			*triggers++
+			return nil
+		},
+	})
+	return updateFixture{
+		dir: dir, checker: checker, updates: updates, triggers: triggers,
+		handler: api.NewDaemonServiceHandler(api.DaemonConfig{}, nil, updates),
+	}
+}
+
+func apiCode(t *testing.T, err error) apierr.Code {
+	t.Helper()
+	e, ok := apierr.As(err)
+	if !ok {
+		t.Fatalf("error %v is not an operator error", err)
+	}
+	return e.Code
+}
+
+func TestGetUpdateStatusDefaults(t *testing.T) {
+	t.Parallel()
+	for _, supported := range []bool{true, false} {
+		f := newUpdateFixture(t, supported)
+		resp, err := f.handler.GetUpdateStatus(t.Context(), &daemonv1.GetUpdateStatusRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		st := resp.GetStatus()
+		if st.GetMode() != "check" || st.GetSource() != "github" || st.GetRunningVersion() != "1.0.0" ||
+			st.GetInstallSupported() != supported || st.GetAvailability() != nil || st.GetPendingAction() != "" {
+			t.Errorf("default status = %v", st)
+		}
+	}
+}
+
+func TestSetUpdateMode(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name        string
+		existing    string
+		mode        string
+		unsupported bool
+		wantCode    apierr.Code
+	}{
+		{name: "off", mode: "off"},
+		{name: "automatic", mode: "automatic"},
+		{name: "unknown mode", mode: "sometimes", wantCode: apierr.InvalidInput},
+		{name: "empty mode", mode: "", wantCode: apierr.InvalidInput},
+		{name: "replaces a file it cannot read", existing: `{"mode":"never"}`, mode: "check"},
+		{name: "macOS cannot install automatically", mode: "automatic", unsupported: true, wantCode: apierr.Precondition},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newUpdateFixture(t, !tc.unsupported)
+			if tc.existing != "" {
+				if err := os.WriteFile(filepath.Join(f.dir, update.SettingsName), []byte(tc.existing), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			resp, err := f.handler.SetUpdateMode(t.Context(), &daemonv1.SetUpdateModeRequest{Mode: tc.mode})
+			if tc.wantCode != "" {
+				if code := apiCode(t, err); code != tc.wantCode {
+					t.Fatalf("SetUpdateMode(%q) code = %q, want %q", tc.mode, code, tc.wantCode)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved, err := update.LoadSettings(f.dir)
+			if err != nil || string(saved.Mode) != tc.mode || resp.GetStatus().GetMode() != tc.mode {
+				t.Fatalf("saved %v (%v), status mode %q; want %q", saved, err, resp.GetStatus().GetMode(), tc.mode)
+			}
+		})
+	}
+}
+
+func TestStatusHidesTheLastCheckWhileUpdatesAreOff(t *testing.T) {
+	t.Parallel()
+	f := newUpdateFixture(t, true)
+	f.checker.last, f.checker.checked = newer, true
+	if _, err := f.handler.SetUpdateMode(t.Context(), &daemonv1.SetUpdateModeRequest{Mode: "off"}); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := f.handler.GetUpdateStatus(t.Context(), &daemonv1.GetUpdateStatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.GetStatus().GetAvailability() != nil {
+		t.Errorf("availability shown while updates are off: %v", resp.GetStatus().GetAvailability())
+	}
+	if f.checker.changelogs != 0 {
+		t.Errorf("release notes fetched while updates are off")
+	}
+}
+
+func TestCheckForUpdates(t *testing.T) {
+	t.Parallel()
+	t.Run("off refuses without checking", func(t *testing.T) {
+		t.Parallel()
+		f := newUpdateFixture(t, true)
+		if err := update.SaveSettings(f.dir, update.Settings{Mode: update.ModeOff}); err != nil {
+			t.Fatal(err)
+		}
+		_, err := f.handler.CheckForUpdates(t.Context(), &daemonv1.CheckForUpdatesRequest{})
+		if code := apiCode(t, err); code != apierr.Conflict || f.checker.checks != 0 {
+			t.Fatalf("code %q after %d checks, want conflict after none", code, f.checker.checks)
+		}
+	})
+	t.Run("a newer release shows its notes, fetched once", func(t *testing.T) {
+		t.Parallel()
+		f := newUpdateFixture(t, true)
+		f.checker.last = newer
+		f.checker.notes = []release.Notes{{Tag: "v1.1.0", Body: "Faster heatmaps."}}
+		resp, err := f.handler.CheckForUpdates(t.Context(), &daemonv1.CheckForUpdatesRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		avail := resp.GetStatus().GetAvailability()
+		if !avail.GetAvailable() || avail.GetLatestVersion() != "1.1.0" || avail.GetNotesUrl() != newer.NotesURL ||
+			len(avail.GetChangelog()) != 1 || avail.GetChangelog()[0].GetVersion() != "1.1.0" {
+			t.Fatalf("availability = %v", avail)
+		}
+		if _, err = f.handler.GetUpdateStatus(t.Context(), &daemonv1.GetUpdateStatusRequest{}); err != nil {
+			t.Fatal(err)
+		}
+		if f.checker.changelogs != 1 {
+			t.Errorf("release notes fetched %d times, want once", f.checker.changelogs)
+		}
+	})
+	t.Run("notes that cannot be fetched do not fail the status", func(t *testing.T) {
+		t.Parallel()
+		f := newUpdateFixture(t, true)
+		f.checker.last = newer
+		f.checker.notesErr = errors.New("rate limited")
+		resp, err := f.handler.CheckForUpdates(t.Context(), &daemonv1.CheckForUpdatesRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := resp.GetStatus().GetAvailability().GetChangelogError(); got != "rate limited" {
+			t.Errorf("changelog error = %q", got)
+		}
+		// A status poll keeps the failure rather than waiting on the source
+		// again; Check now tries again.
+		if _, err = f.handler.GetUpdateStatus(t.Context(), &daemonv1.GetUpdateStatusRequest{}); err != nil {
+			t.Fatal(err)
+		}
+		if f.checker.changelogs != 1 {
+			t.Errorf("a failed fetch was retried by a status poll (%d fetches)", f.checker.changelogs)
+		}
+		if _, err = f.handler.CheckForUpdates(t.Context(), &daemonv1.CheckForUpdatesRequest{}); err != nil {
+			t.Fatal(err)
+		}
+		if f.checker.changelogs != 2 {
+			t.Errorf("Check now did not fetch the notes again (%d fetches)", f.checker.changelogs)
+		}
+	})
+}
+
+func TestRequestUpdateInstall(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		supported bool
+		mode      update.Mode
+		last      *update.Availability
+		wantCode  apierr.Code
+	}{
+		{name: "macOS downloads instead", supported: false, mode: update.ModeCheck, last: &newer, wantCode: apierr.Precondition},
+		{name: "updates off", supported: true, mode: update.ModeOff, last: &newer, wantCode: apierr.Conflict},
+		{name: "never checked", supported: true, mode: update.ModeCheck, wantCode: apierr.Conflict},
+		{name: "up to date", supported: true, mode: update.ModeCheck, last: &update.Availability{Running: "1.0.0", Latest: "1.0.0"}, wantCode: apierr.Conflict},
+		{name: "a newer release", supported: true, mode: update.ModeCheck, last: &newer},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newUpdateFixture(t, tc.supported)
+			if err := update.SaveSettings(f.dir, update.Settings{Mode: tc.mode}); err != nil {
+				t.Fatal(err)
+			}
+			if tc.last != nil {
+				f.checker.last, f.checker.checked = *tc.last, true
+			}
+			resp, err := f.handler.RequestUpdateInstall(t.Context(), &daemonv1.RequestUpdateInstallRequest{})
+			_, pending, _ := update.PendingRequest(f.dir)
+			if tc.wantCode != "" {
+				if code := apiCode(t, err); code != tc.wantCode || pending {
+					t.Fatalf("code %q, pending %v; want %q and no request", code, pending, tc.wantCode)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !pending || resp.GetStatus().GetPendingAction() != "install" || *f.triggers != 1 {
+				t.Fatalf("pending %v, status %q, triggers %d; want an install request and one trigger",
+					pending, resp.GetStatus().GetPendingAction(), *f.triggers)
+			}
+		})
+	}
+}
+
+func TestRequestUpdateRollback(t *testing.T) {
+	t.Parallel()
+	t.Run("nothing to roll back", func(t *testing.T) {
+		t.Parallel()
+		f := newUpdateFixture(t, true)
+		_, err := f.handler.RequestUpdateRollback(t.Context(), &daemonv1.RequestUpdateRollbackRequest{})
+		if code := apiCode(t, err); code != apierr.Conflict {
+			t.Fatalf("code = %q, want conflict", code)
+		}
+	})
+	t.Run("a rollback point, with updates off", func(t *testing.T) {
+		t.Parallel()
+		f := newUpdateFixture(t, true)
+		if err := update.SaveSettings(f.dir, update.Settings{Mode: update.ModeOff}); err != nil {
+			t.Fatal(err)
+		}
+		point := `{"version":"0.9.0","replacedBy":"1.0.0","at":"2026-12-01T00:00:00Z"}`
+		if err := os.WriteFile(filepath.Join(f.dir, update.RollbackName), []byte(point), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := f.handler.RequestUpdateRollback(t.Context(), &daemonv1.RequestUpdateRollbackRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		st := resp.GetStatus()
+		if st.GetPendingAction() != "rollback" || st.GetRollback().GetVersion() != "0.9.0" {
+			t.Fatalf("status = %v, want a pending rollback to 0.9.0", st)
+		}
+	})
+	t.Run("macOS", func(t *testing.T) {
+		t.Parallel()
+		f := newUpdateFixture(t, false)
+		_, err := f.handler.RequestUpdateRollback(t.Context(), &daemonv1.RequestUpdateRollbackRequest{})
+		if code := apiCode(t, err); code != apierr.Precondition {
+			t.Fatalf("code = %q, want precondition", code)
+		}
+	})
+}
+
+// A request made during a walk waits for it; when the last walk ends the
+// daemon raises it again so the trigger runs it then.
+func TestRunHoldRaisesAWaitingRequestWhenTheLastWalkEnds(t *testing.T) {
+	t.Parallel()
+	f := newUpdateFixture(t, true)
+	first, err := f.updates.HoldRun()
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := f.updates.HoldRun()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.checker.last, f.checker.checked = newer, true
+	resp, err := f.handler.RequestUpdateInstall(t.Context(), &daemonv1.RequestUpdateInstallRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !resp.GetStatus().GetRunActive() {
+		t.Error("status does not report the walk")
+	}
+
+	first()
+	if *f.triggers != 1 {
+		t.Fatalf("a walk still holds the lock, yet the request was raised again (%d triggers)", *f.triggers)
+	}
+	second()
+	second()
+	req, pending, err := update.PendingRequest(f.dir)
+	if err != nil || !pending || req.Action != update.ActionInstall || req.By == "" || *f.triggers != 2 {
+		t.Fatalf("after the last walk: request %+v pending %v (%v), %d triggers; want it raised once more",
+			req, pending, err, *f.triggers)
+	}
+}

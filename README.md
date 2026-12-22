@@ -205,14 +205,41 @@ When it names one specific IP address, the generated certificate covers that
 address; run `trellisd install-ca` with the same `TRELLIS_ADDR`, or it refuses
 the certificate as naming an address this host did not ask for.
 
+### Updating
+
+Settings > Updates chooses how Trellis updates: Off (no update request at
+all, the air-gapped choice), Check and notify (the default; first-run setup
+records on or off), or Install automatically. Nothing calls out before setup
+is complete. While updates are on, Trellis looks for a newer release every six
+hours and shows it with its release notes. Changing the mode, Install and Roll
+back ask for your password again.
+
+On Linux and Windows, Install hands the request to a root-owned trigger
+(the `trellisd-update.path` and daily `trellisd-update.timer` units on Linux,
+the "Trellis Update" scheduled task on Windows), which runs `trellisd update
+--scheduled`. It verifies the release offline (signature, checksum, build
+provenance), copies the data directory, installs it, and goes back to the
+previous release if the new one does not start. An install never interrupts a
+survey walk: it runs once the walk ends. After an update on Linux, Roll back
+restores the previous release and the surveys as they were before it. From a
+terminal, `sudo trellisd update` installs now and `sudo trellisd update --mode
+off|check|automatic [--source SOURCE]` sets the mode; `--source` takes an
+https mirror or an absolute directory for an air-gapped install. Without root
+the verb exits 77.
+
+On macOS, Trellis.app does not update itself: Settings > Updates still shows a
+newer release, with a link to download it, and `trellisd update` names the
+[release page](https://github.com/MustardSeedNetworks/trellis/releases/latest).
+Install the new `.pkg` over the old one.
+
 ### Commands that remain, and why
 
 Normal operation happens in the web UI: setup, sign-in, password recovery,
 trusting the certificate (Settings > Daemon > Trust this certificate), choosing
 and allowing a Wi-Fi adapter, including Linux monitor mode (Settings > Daemon >
-Wi-Fi adapter), and restarting (Settings > Daemon > Restart Trellis). Allowing
-an adapter and restarting ask for your password again. These steps still use a
-terminal:
+Wi-Fi adapter), restarting (Settings > Daemon > Restart Trellis), and updating
+(Settings > Updates). Allowing an adapter, restarting and updating ask for your
+password again. These steps still use a terminal:
 
 | Step | Why it stays a command |
 | --- | --- |
@@ -222,6 +249,7 @@ terminal:
 | `trellisd install-ca` | Only for command-line clients such as curl on the Trellis computer, which read the system store. Browsers use the Trust this certificate download. |
 | `trellisd setup ...` | Only for headless or scripted installs. The setup page is the normal path. |
 | `trellisd support-bundle [-o FILE]` | Writes a support bundle (platform, build, settings, the running daemon's status and the end of its log, credentials removed) to send with a support request. Nothing is uploaded; review the file first. On Linux, attach `journalctl -u trellisd` output as well. |
+| `trellisd update --source ...` | Only to update from a mirror or an air-gapped directory. The release source is not a browser setting. |
 | Uninstalling (`sudo .../uninstall.sh` on macOS, `install.ps1 -Uninstall` on Windows, the package manager on Linux) | A running Trellis cannot remove its own files, and removing the certificate trust the installer added needs administrator rights. |
 
 ## Docs (read in order)

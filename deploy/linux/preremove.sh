@@ -6,6 +6,7 @@ case "$1" in
 *) exit 0 ;;
 esac
 if [ -d /run/systemd/system ]; then
+    systemctl disable --now trellisd-update.timer trellisd-update.path >/dev/null 2>&1 || true
     systemctl disable --now trellisd.service >/dev/null 2>&1 || true
 fi
 exit 0

@@ -48,6 +48,169 @@ service DaemonService {
   // the host's radio may do, so it needs a password step-up
   // (X-Trellis-Step-Up) as well as a session.
   rpc WithdrawCaptureAdapterApproval(WithdrawCaptureAdapterApprovalRequest) returns (WithdrawCaptureAdapterApprovalResponse);
+
+  // GetUpdateStatus reports the update mode, the running and newest
+  // releases, the newer release's notes, the last update attempt, and what
+  // an administrator may do next. The daemon looks for releases only once
+  // setup is complete and while the mode is not off.
+  rpc GetUpdateStatus(GetUpdateStatusRequest) returns (GetUpdateStatusResponse);
+
+  // SetUpdateMode saves the update mode. The release source is set only by
+  // `trellisd update --source`. It changes what the host may install, so it
+  // needs a password step-up (X-Trellis-Step-Up) as well as a session.
+  rpc SetUpdateMode(SetUpdateModeRequest) returns (SetUpdateModeResponse);
+
+  // CheckForUpdates looks for a newer release now. It refuses while the mode
+  // is off.
+  rpc CheckForUpdates(CheckForUpdatesRequest) returns (CheckForUpdatesResponse);
+
+  // RequestUpdateInstall asks the root-owned update trigger to install the
+  // newest release, which it resolves and verifies itself: the request names
+  // no version. It waits for a walk in progress to end. macOS has no
+  // in-place update and refuses it. Needs a password step-up.
+  rpc RequestUpdateInstall(RequestUpdateInstallRequest) returns (RequestUpdateInstallResponse);
+
+  // RequestUpdateRollback asks the update trigger to restore the release,
+  // and the state, from before the last update. Needs a password step-up.
+  rpc RequestUpdateRollback(RequestUpdateRollbackRequest) returns (RequestUpdateRollbackResponse);
+}
+
+message GetUpdateStatusRequest {}
+
+message GetUpdateStatusResponse {
+  UpdateStatus status = 1;
+}
+
+message SetUpdateModeRequest {
+  // mode is "off", "check" or "automatic".
+  string mode = 1;
+}
+
+message SetUpdateModeResponse {
+  UpdateStatus status = 1;
+}
+
+message CheckForUpdatesRequest {}
+
+message CheckForUpdatesResponse {
+  UpdateStatus status = 1;
+}
+
+message RequestUpdateInstallRequest {}
+
+message RequestUpdateInstallResponse {
+  UpdateStatus status = 1;
+}
+
+message RequestUpdateRollbackRequest {}
+
+message RequestUpdateRollbackResponse {
+  UpdateStatus status = 1;
+}
+
+// UpdateStatus is everything Settings > Updates shows.
+message UpdateStatus {
+  // mode is "off", "check" or "automatic", or empty when the saved settings
+  // were refused and a mode must be chosen again.
+  string mode = 1;
+
+  // source is where releases come from: "github", a mirror URL or a
+  // directory.
+  string source = 2;
+
+  // running_version is this daemon's version, without the leading v.
+  string running_version = 3;
+
+  // availability is the last check, unset before the first one and while
+  // the mode is off.
+  UpdateAvailability availability = 4;
+
+  // last_attempt is the outcome of the last install or rollback, unset when
+  // none was made.
+  UpdateAttempt last_attempt = 5;
+
+  // pending_action is "install" or "rollback" while a request waits for the
+  // update trigger, empty otherwise.
+  string pending_action = 6;
+
+  // rollback is the update that can be rolled back, unset when there is none.
+  UpdateRollbackPoint rollback = 7;
+
+  // install_supported is false where this install cannot update in place
+  // (macOS): a newer release is downloaded from its notes page instead.
+  bool install_supported = 8;
+
+  // run_active reports a walk in progress, which an install waits for.
+  bool run_active = 9;
+}
+
+// UpdateAvailability is what the last check for a newer release found.
+message UpdateAvailability {
+  // checked_at is RFC 3339.
+  string checked_at = 1;
+
+  // latest_version is the newest release, without the leading v.
+  string latest_version = 2;
+
+  // available reports latest_version newer than the running version.
+  bool available = 3;
+
+  // notes_url is the newer release's page; empty for a mirror or directory.
+  string notes_url = 4;
+
+  // error is why the check failed, when it did.
+  string error = 5;
+
+  // changelog is the notes of every release newer than the running one, up
+  // to latest_version, newest first. Unsigned text: render it as text.
+  repeated ReleaseNotes changelog = 6;
+
+  // changelog_error is why the notes could not be fetched, when they could
+  // not.
+  string changelog_error = 7;
+}
+
+// ReleaseNotes is one release's notes.
+message ReleaseNotes {
+  // version is the release, without the leading v.
+  string version = 1;
+
+  string body = 2;
+
+  // published_at is RFC 3339, empty when the source does not say.
+  string published_at = 3;
+
+  // truncated reports a body cut short.
+  bool truncated = 4;
+}
+
+// UpdateAttempt is how the last install or rollback ended.
+message UpdateAttempt {
+  // at is RFC 3339.
+  string at = 1;
+
+  // outcome is "installed", "up_to_date", "rolled_back", "failed",
+  // "run_active", "reverted" or "held".
+  string outcome = 2;
+
+  string from_version = 3;
+
+  string to_version = 4;
+
+  string error = 5;
+}
+
+// UpdateRollbackPoint is the update a rollback undoes.
+message UpdateRollbackPoint {
+  // version is the release a rollback restores.
+  string version = 1;
+
+  // replaced_by is the release the update installed.
+  string replaced_by = 2;
+
+  // at is when the update ran (RFC 3339); everything saved since is
+  // discarded by a rollback.
+  string at = 3;
 }
 
 message ListCaptureAdaptersRequest {}

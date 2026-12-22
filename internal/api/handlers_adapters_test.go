@@ -87,7 +87,7 @@ func TestApproveCaptureAdapter(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, tt.host))
+			h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, tt.host), nil)
 			resp, err := h.ApproveCaptureAdapter(t.Context(),
 				&daemonv1.ApproveCaptureAdapterRequest{Name: tt.adapter, Mode: tt.mode})
 			if tt.wantCode != "" {
@@ -122,7 +122,7 @@ func TestApproveCaptureAdapter(t *testing.T) {
 }
 
 func TestListCaptureAdaptersMarksWhatNeedsApproval(t *testing.T) {
-	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()))
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()), nil)
 	resp, err := h.ListCaptureAdapters(t.Context(), &daemonv1.ListCaptureAdaptersRequest{})
 	if err != nil {
 		t.Fatalf("ListCaptureAdapters: %v", err)
@@ -154,7 +154,7 @@ func TestListCaptureAdaptersReportsThePendingApproval(t *testing.T) {
 	}
 	c := captureadapter.NewController(store, linuxHost(), func(survey.Scanner, error) {})
 	c.Start()
-	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, c)
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, c, nil)
 
 	resp, err := h.ListCaptureAdapters(t.Context(), &daemonv1.ListCaptureAdaptersRequest{})
 	if err != nil {
@@ -177,7 +177,7 @@ func TestListCaptureAdaptersReportsThePendingApproval(t *testing.T) {
 	}
 
 	// A fresh daemon has nothing pending.
-	fresh := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()))
+	fresh := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()), nil)
 	resp, err = fresh.ListCaptureAdapters(t.Context(), &daemonv1.ListCaptureAdaptersRequest{})
 	if err != nil || resp.GetPendingApproval() != nil {
 		t.Errorf("fresh daemon: pending_approval = %v, %v; want none", resp.GetPendingApproval(), err)
@@ -189,7 +189,7 @@ func TestListCaptureAdaptersReportsThePendingApproval(t *testing.T) {
 // Select needs no password, so it switches only to what is approved already
 // and answers anything else with the code the UI opens the approval dialog on.
 func TestSelectCaptureAdapterRefusesWhatIsNotApproved(t *testing.T) {
-	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()))
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()), nil)
 	selectAdapter := func(name, mode string) error {
 		_, err := h.SelectCaptureAdapter(t.Context(), &daemonv1.SelectCaptureAdapterRequest{Name: name, Mode: mode})
 		return err
@@ -219,7 +219,7 @@ func TestApproveCaptureAdapterAuditsTheChoice(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
-	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()))
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()), nil)
 	if _, err := h.ApproveCaptureAdapter(t.Context(),
 		&daemonv1.ApproveCaptureAdapterRequest{Name: "wlan1", Mode: "monitor"}); err != nil {
 		t.Fatalf("ApproveCaptureAdapter: %v", err)
@@ -240,7 +240,7 @@ func TestApproveCaptureAdapterAuditsTheChoice(t *testing.T) {
 
 // A host with no radio lists nothing and says capture is unavailable.
 func TestListCaptureAdaptersOnAHostWithNoRadio(t *testing.T) {
-	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, noRadio{}))
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, noRadio{}), nil)
 	resp, err := h.ListCaptureAdapters(t.Context(), &daemonv1.ListCaptureAdaptersRequest{})
 	if err != nil || len(resp.GetAdapters()) != 0 {
 		t.Fatalf("ListCaptureAdapters = %v, %v; want an empty list", resp, err)
@@ -262,7 +262,7 @@ func TestAMalformedApprovalsFileApprovesNothing(t *testing.T) {
 	}
 	c := captureadapter.NewController(captureadapter.Open(dir), linuxHost(), func(survey.Scanner, error) {})
 	c.Start()
-	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, c)
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, c, nil)
 
 	resp, err := h.ListCaptureAdapters(t.Context(), &daemonv1.ListCaptureAdaptersRequest{})
 	if err != nil {
@@ -302,7 +302,7 @@ func TestWithdrawCaptureAdapterApproval(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()))
+			h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()), nil)
 			if name, mode, ok := strings.Cut(tt.approve, " "); ok {
 				if _, err := h.ApproveCaptureAdapter(t.Context(),
 					&daemonv1.ApproveCaptureAdapterRequest{Name: name, Mode: mode}); err != nil {
@@ -364,7 +364,7 @@ func TestWithdrawCaptureAdapterApprovalAuditsIt(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
-	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()))
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()), nil)
 	if _, err := h.ApproveCaptureAdapter(t.Context(),
 		&daemonv1.ApproveCaptureAdapterRequest{Name: "wlan1", Mode: "scan"}); err != nil {
 		t.Fatalf("ApproveCaptureAdapter: %v", err)

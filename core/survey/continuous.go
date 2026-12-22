@@ -228,6 +228,13 @@ func (m *Manager) StartContinuousCapture(surveyID string, x, y int) error {
 		return m.persistSurvey(s)
 	}
 
+	release := func() {}
+	if m.runHold != nil {
+		var err error
+		if release, err = m.runHold(); err != nil {
+			return fmt.Errorf("start the walk on %s: %w", surveyID, err)
+		}
+	}
 	capture := &continuousCapture{
 		group:    supervise.New(nil),
 		pos:      Position{X: x, Y: y},
@@ -245,18 +252,21 @@ func (m *Manager) StartContinuousCapture(surveyID string, x, y int) error {
 			return nil
 		})
 	capture.group.Start(context.Background())
-	go m.recordSupervisorGaveUp(surveyID, capture)
+	go m.watchCapture(surveyID, capture, release)
 	return nil
 }
 
-// recordSupervisorGaveUp marks a capture stopped when the supervisor ran out of
-// restarts, so the walk reads the same as one the radio killed.
+// watchCapture waits for a capture loop to end, however it ends, and then
+// drops the walk's run hold.
 //
-// Without it the loop is gone and the survey still reports Running: pins stop
-// appearing and nothing on screen says why, which this package already names as
-// the worst of the outcomes.
-func (m *Manager) recordSupervisorGaveUp(surveyID string, capture *continuousCapture) {
+// It also marks a capture stopped when the supervisor ran out of restarts, so
+// the walk reads the same as one the radio killed. Without that the loop is
+// gone and the survey still reports Running: pins stop appearing and nothing
+// on screen says why, which this package already names as the worst of the
+// outcomes.
+func (m *Manager) watchCapture(surveyID string, capture *continuousCapture, release func()) {
 	err := capture.group.Wait()
+	release()
 	if err == nil {
 		return
 	}

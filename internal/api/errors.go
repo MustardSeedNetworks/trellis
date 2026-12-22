@@ -9,6 +9,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
@@ -108,6 +109,9 @@ var domainErrors = []domainError{
 	{throughput.ErrNoAddress, apierr.Precondition,
 		"The Wi-Fi interface has no IP address, so no throughput test can run.",
 		"Join the Wi-Fi network you are surveying, then retry."},
+	{update.ErrRunLockHeld, apierr.Conflict,
+		"Trellis is installing an update, so a walk cannot start now.",
+		"Wait for the update to finish; Trellis restarts, and the walk can start then."},
 	{survey.ErrNoScanner, apierr.Precondition,
 		"This host has no Wi-Fi capture backend, so it cannot take readings.",
 		"Import a survey file instead, or run Trellis on a host with a supported Wi-Fi adapter."},

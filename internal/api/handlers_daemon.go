@@ -30,18 +30,22 @@ type DaemonConfig struct {
 }
 
 // DaemonServiceHandler serves the daemon's own configuration, restarts it on
-// request, and chooses the Wi-Fi adapter it surveys with.
+// request, chooses the Wi-Fi adapter it surveys with, and serves the update
+// surface.
 type DaemonServiceHandler struct {
 	cfg      DaemonConfig
 	adapters *captureadapter.Controller
+	updates  *Updates
 }
 
 // NewDaemonServiceHandler reports cfg, which is fixed for the life of this
 // run: nothing about it changes after the listener is bound. The capture
 // adapter, and so the capture mode, is adapters' and changes when the
 // operator chooses another.
-func NewDaemonServiceHandler(cfg DaemonConfig, adapters *captureadapter.Controller) *DaemonServiceHandler {
-	return &DaemonServiceHandler{cfg: cfg, adapters: adapters}
+func NewDaemonServiceHandler(
+	cfg DaemonConfig, adapters *captureadapter.Controller, updates *Updates,
+) *DaemonServiceHandler {
+	return &DaemonServiceHandler{cfg: cfg, adapters: adapters, updates: updates}
 }
 
 // GetConfig returns the daemon's effective non-secret configuration.

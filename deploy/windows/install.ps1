@@ -7,7 +7,9 @@
 #
 # Installs trellisd.exe and registers the Trellis Windows service, which starts
 # automatically and is started now, and installs the scan helper, which starts
-# at every sign-in (ADR-0015).
+# at every sign-in (ADR-0015). It registers the "Trellis Update" scheduled
+# task, which runs `trellisd update --scheduled` as SYSTEM daily and when an
+# administrator presses Install in Settings > Updates.
 #
 # The service runs as LocalSystem, so the adapter approvals it writes are
 # SYSTEM's and are trusted. It serves HTTPS on loopback and asks for a
@@ -41,6 +43,7 @@ $InstallDir = Join-Path $env:ProgramFiles "Trellis"
 $BinaryName = "trellisd.exe"
 $HelperName = "trellis-scanhelper.exe"
 $ServiceName = "Trellis"
+$UpdateTask = "Trellis Update"
 $SourceBinary = Join-Path $ScriptDir $BinaryName
 $SourceHelper = Join-Path $ScriptDir $HelperName
 $InstalledBinary = Join-Path $InstallDir $BinaryName
@@ -91,6 +94,7 @@ if ($Uninstall) {
         }
     }
     Remove-ItemProperty -Path $RunKey -Name $RunValue -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $UpdateTask -Confirm:$false -ErrorAction SilentlyContinue
     Invoke-ScanHelperStop
     if ($null -ne (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
         [void](Invoke-ServiceStop)
@@ -273,6 +277,17 @@ if ($LASTEXITCODE -ne 0) {
     exit $ExitCode
 }
 
+# The update task exits before any network call unless an administrator
+# pressed Install or Roll back, or turned automatic installs on, so it is
+# always registered. The service starts it on demand (schtasks /Run) and it
+# runs daily at a randomised time otherwise.
+Write-Host "  Registering the update task..."
+$UpdateAction = New-ScheduledTaskAction -Execute $InstalledBinary -Argument "update --scheduled"
+$UpdateTrigger = New-ScheduledTaskTrigger -Daily -At "03:00" -RandomDelay (New-TimeSpan -Hours 1)
+$UpdatePrincipal = New-ScheduledTaskPrincipal -UserId "S-1-5-18" -LogonType ServiceAccount -RunLevel Highest
+$UpdateSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+Register-ScheduledTask -TaskName $UpdateTask -Action $UpdateAction -Trigger $UpdateTrigger -Principal $UpdatePrincipal -Settings $UpdateSettings -Force | Out-Null
+
 # Started at every sign-in, for every user; started now, unelevated, for the
 # user at this desktop (explorer.exe launches it in their own session).
 Set-ItemProperty -Path $RunKey -Name $RunValue -Value "`"$InstalledHelper`""
@@ -303,6 +318,7 @@ Write-Host ""
 Write-Host "Installation complete!" -ForegroundColor Green
 Write-Host "  Service: $ServiceName (automatic start, running)"
 Write-Host "  Scanner: $InstalledHelper (starts at sign-in)"
+Write-Host "  Updates: scheduled task `"$UpdateTask`" (Settings > Updates chooses what it does)"
 Write-Host "  Data:    $DataDir"
 Write-Host ""
 Write-Host "Commands (elevated):"

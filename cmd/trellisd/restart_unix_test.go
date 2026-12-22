@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
@@ -40,7 +41,7 @@ func TestRestartDaemonReexecutesInPlace(t *testing.T) {
 	dataDir := t.TempDir()
 	const password = "restart-test-passphrase-7Qx"
 
-	setup := exec.CommandContext(t.Context(), bin, "setup", "--username", "surveyor", "--password-stdin")
+	setup := exec.CommandContext(t.Context(), bin, "setup", "--username", "surveyor", "--updates", "off", "--password-stdin")
 	setup.Env = daemonEnv(dataDir)
 	setup.Stdin = strings.NewReader(password + "\n")
 	if out, err := setup.CombinedOutput(); err != nil {
@@ -97,6 +98,18 @@ func TestRestartDaemonReexecutesInPlace(t *testing.T) {
 		TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13},
 	}}
 	base := "https://" + addr
+
+	// The update verb's health check finds this daemon through its instance
+	// lock and pins the certificate it serves. This build embeds no UI, so
+	// the check reaches the daemon and refuses it for that, not for a dial or
+	// TLS failure.
+	build, err := fetchBuild(t.Context(), client, base+buildinfo.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := daemonHealth(dataDir)(t.Context(), build.Version); err == nil || !strings.Contains(err.Error(), "uiBuildHash") {
+		t.Fatalf("daemonHealth = %v, want the missing UI named", err)
+	}
 
 	before := startedAt(t, client, base)
 	var login struct {

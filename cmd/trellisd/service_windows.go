@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/winservice"
@@ -199,6 +200,22 @@ func registeredEnvironment() ([]string, error) {
 		return nil, fmt.Errorf("read the installed service's environment: %w", err)
 	}
 	return env, nil
+}
+
+// serviceDataDir is the TRELLIS_DATA_DIR the installed service was registered
+// with, or "" when it has none. The update task runs without the service's
+// environment, so it reads the service's choice here.
+func serviceDataDir() (string, error) {
+	env, err := registeredEnvironment()
+	if err != nil {
+		return "", err
+	}
+	for _, kv := range env {
+		if dir, ok := strings.CutPrefix(kv, envDataDir+"="); ok {
+			return dir, nil
+		}
+	}
+	return "", nil
 }
 
 // controlService runs start, stop, status and uninstall.

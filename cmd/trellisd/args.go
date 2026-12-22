@@ -4,11 +4,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"runtime"
 
+	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/trellis/internal/version"
 )
 
@@ -22,6 +25,8 @@ const usageText = `Usage: trellisd [--version]
        trellisd setup [--username NAME] [--updates on|off] --generate-password|--password-stdin
        trellisd setup link [--wait DURATION] [--open] | trellisd setup reset
        trellisd open
+       trellisd update [--mode off|check|automatic] [--source S] [--scheduled]
+       trellisd version [--json]
        trellisd install-ca [--cert FILE] [--uninstall|--print-fingerprint]
        trellisd service install|start|stop|status|uninstall   (Windows only)
        trellisd migrate-data [--from DIR]                      (Linux only)
@@ -40,10 +45,10 @@ Flags:
 
 // handleArgs settles the command line before the daemon starts. done reports
 // that the process must exit with code instead of serving: --version and
-// --help answer and leave, setup, open, service, migrate-data and
-// support-bundle run their command and leave, and anything else is refused,
-// because a mistyped flag that started a second daemon would sit beside the
-// running service.
+// --help answer and leave, setup, open, update, version, service,
+// migrate-data and support-bundle run their command and leave, and anything
+// else is refused, because a mistyped flag that started a second daemon would
+// sit beside the running service.
 func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int, done bool) {
 	if len(args) > 0 {
 		switch args[0] {
@@ -59,6 +64,10 @@ func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code 
 			return migrateDataCommand(args[1:], stdout, stderr), true
 		case "support-bundle":
 			return supportBundleCommand(context.Background(), args[1:], stdout, stderr), true
+		case "update":
+			return updateCommand(context.Background(), runtime.GOOS, args[1:], stdout, stderr), true
+		case "version":
+			return versionCommand(args[1:], stdout, stderr), true
 		}
 	}
 
@@ -90,4 +99,37 @@ func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code 
 		return exitOK, true
 	}
 	return exitOK, false
+}
+
+// versionCommand is `trellisd version [--json]`. The JSON form is what roots'
+// update verb reads from the installed binary to judge a Windows install that
+// runs no service.
+func versionCommand(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("trellisd version", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	asJSON := fs.Bool("json", false, "print the build as JSON")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return exitOK
+		}
+		return exitUsage
+	}
+	if fs.NArg() > 0 {
+		_, _ = fmt.Fprintf(stderr, "trellisd version: unexpected argument %q\n", fs.Arg(0))
+		return exitUsage
+	}
+	info := version.Build()
+	if *asJSON {
+		// roots judges a build with no UI by an empty uiBuildHash; Resolve
+		// fills a missing one with "unknown", which would pass.
+		if info.UIBuildHash == buildinfo.Unknown {
+			info.UIBuildHash = ""
+		}
+		if err := json.NewEncoder(stdout).Encode(info); err != nil {
+			return exitFailure
+		}
+		return exitOK
+	}
+	_, _ = fmt.Fprintf(stdout, "trellisd %s (commit %s, built %s)\n", info.Version, info.Commit, info.BuildTime)
+	return exitOK
 }

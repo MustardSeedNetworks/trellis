@@ -1,0 +1,15 @@
+# Installs a newer Trellis release in place, or rolls one back. Root, because
+# it replaces the installed package; trellisd.service itself stays
+# unprivileged. Started daily by trellisd-update.timer and by
+# trellisd-update.path when an administrator presses Install or Roll back in
+# Settings > Updates. It exits before any network call unless one of those was
+# requested or automatic installs are on.
+[Unit]
+Description=Trellis - install a newer release (scheduled or requested)
+Documentation=https://github.com/MustardSeedNetworks/trellis#updating
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/trellisd update --scheduled

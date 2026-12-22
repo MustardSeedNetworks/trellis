@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -21,11 +22,13 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/reexec"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
+	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/trellis/internal/version"
 )
 
@@ -182,6 +185,24 @@ func run(parent context.Context) error {
 	// permission the OS has not granted, for instance. A host with no backend
 	// still serves imported surveys, so a missing backend is reported and not
 	// fatal.
+	// The update checker looks for a newer release only once setup is
+	// complete and while the operator's mode lets it call out; a walk holds
+	// the run lock, so an install waits for it to end.
+	checker, err := update.NewChecker(updatepolicy.Product(), dataDir, version.Build().Version,
+		func() (bool, error) { return auth.Claimed(store) })
+	if err != nil {
+		return fmt.Errorf("update checker: %w", err)
+	}
+	updates := api.NewUpdates(api.UpdatesConfig{
+		DataDir:          dataDir,
+		Running:          version.Build().Version,
+		Checker:          checker,
+		InstallSupported: updatepolicy.InstallSupported(runtime.GOOS),
+		StartTrigger:     updatepolicy.StartTrigger,
+	})
+	manager.SetRunHold(updates.HoldRun)
+	go checker.Run(ctx)
+
 	surveyHandler := api.NewSurveyServiceHandler(manager)
 	readiness := &captureReadiness{ctx: ctx, radio: manager, handler: surveyHandler}
 	defer readiness.stop()
@@ -248,7 +269,7 @@ func run(parent context.Context) error {
 		LogFile:    logFile,
 		StartedAt:  startedAt,
 		Restart:    func() { requestRestart(reexec.ErrRestart) },
-	}, adapters)
+	}, adapters, updates)
 	reloadOnHangup(ctx, hangups, ln)
 	siblings, err := fleet.NewDirectory(fleet.Trellis)
 	if err != nil {

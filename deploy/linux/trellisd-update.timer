@@ -1,0 +1,14 @@
+# The daily update run. Off-hours, spread over an hour; a run missed while the
+# host was down runs at the next boot. A survey walk holds the run lock, and an
+# automatic install then waits for the next day.
+[Unit]
+Description=Trellis - daily automatic update run
+Documentation=https://github.com/MustardSeedNetworks/trellis#updating
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

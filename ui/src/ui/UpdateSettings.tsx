@@ -1,0 +1,423 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button, ButtonLink } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
+import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type FormEvent, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActionFailure } from '@/components/ActionFailure';
+import type { UpdateStatus } from '@/gen/trellis/daemon/v1/daemon_pb';
+import { daemonClient } from '@/lib/client';
+import {
+  requestUpdateInstall,
+  requestUpdateRollback,
+  setUpdateMode,
+  stepUp,
+} from '@/lib/hostAction';
+import { SettingsFacts } from '@/ui/SettingsFacts';
+
+const STATUS_KEY = ['update-status'];
+
+/** How often the status is read again while a request waits for the trigger. */
+export const PENDING_POLL_MS = 5_000;
+
+/** Where macOS downloads a release when the check names no notes page. */
+export const RELEASES_URL = 'https://github.com/MustardSeedNetworks/trellis/releases/latest';
+
+const MODES = ['off', 'check', 'automatic'] as const;
+type Mode = (typeof MODES)[number];
+
+function isMode(value: string): value is Mode {
+  return MODES.some((mode) => mode === value);
+}
+
+/** An RFC 3339 time in the browser's locale; empty stays empty. */
+export function localTime(iso: string): string {
+  return iso === '' ? '' : new Date(iso).toLocaleString();
+}
+
+/** A host action waiting for the operator's password. */
+type Pending = { kind: 'mode'; mode: Mode } | { kind: 'install' } | { kind: 'rollback' };
+
+/**
+ * Settings > Updates: whether Trellis looks for new releases, what it found
+ * and its release notes, and the administrator's Install and Roll back.
+ * Changing the mode, installing and rolling back change what runs on this
+ * computer, so each asks for the password again. On macOS Trellis does not
+ * update itself; a newer release is downloaded instead.
+ */
+export function UpdateSettings() {
+  const { t } = useTranslation('common');
+  const queryClient = useQueryClient();
+  const formId = useId();
+  const query = useQuery({
+    queryKey: STATUS_KEY,
+    queryFn: async () => (await daemonClient.getUpdateStatus({})).status,
+    refetchInterval: (q) => (q.state.data?.pendingAction ? PENDING_POLL_MS : false),
+  });
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [checking, setChecking] = useState(false);
+  const [checkFailure, setCheckFailure] = useState<unknown>(null);
+
+  function show(status: UpdateStatus | undefined) {
+    queryClient.setQueryData(STATUS_KEY, status);
+  }
+
+  function close() {
+    setPending(null);
+    setPassword('');
+    setFailure(null);
+  }
+
+  async function checkNow() {
+    setCheckFailure(null);
+    setChecking(true);
+    try {
+      show((await daemonClient.checkForUpdates({})).status);
+    } catch (error) {
+      setCheckFailure(error);
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function confirm(event: FormEvent) {
+    event.preventDefault();
+    if (pending === null) {
+      return;
+    }
+    setFailure(null);
+    setBusy(true);
+    try {
+      const token = await stepUp(password);
+      const result =
+        pending.kind === 'mode'
+          ? await setUpdateMode(token, pending.mode)
+          : pending.kind === 'install'
+            ? await requestUpdateInstall(token)
+            : await requestUpdateRollback(token);
+      show(result.status);
+      close();
+    } catch (error) {
+      setPassword('');
+      setFailure(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const status = query.data;
+  const modeLabel = (mode: Mode) => {
+    switch (mode) {
+      case 'off':
+        return t('updates.modes.off');
+      case 'check':
+        return t('updates.modes.check');
+      case 'automatic':
+        return t('updates.modes.automatic');
+    }
+  };
+  const dialogTitle =
+    pending?.kind === 'mode'
+      ? t('updates.confirmMode', { mode: modeLabel(pending.mode) })
+      : pending?.kind === 'rollback'
+        ? t('updates.confirmRollback', {
+            version: status?.rollback?.version ?? '',
+          })
+        : t('updates.confirmInstall', {
+            version: status?.availability?.latestVersion ?? '',
+          });
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="settings-updates">
+      <p className="text-sm text-text-muted">{t('updates.hint')}</p>
+      {query.isError ? (
+        <ActionFailure
+          error={query.error}
+          phrase={(message) => t('updates.statusFailed', { error: message })}
+          onRetry={() => query.refetch()}
+          data-testid="updates-status-error"
+        />
+      ) : status === undefined ? (
+        <Skeleton lines={4} />
+      ) : (
+        <>
+          <FormField label={t('updates.mode')} hint={t('updates.modeHint')}>
+            {(control) => (
+              <Select
+                {...control}
+                value={status.mode}
+                placeholder={t('updates.modeUnset')}
+                disabled={busy}
+                onValueChange={(value) => {
+                  if (isMode(value) && value !== status.mode) {
+                    setPending({ kind: 'mode', mode: value });
+                  }
+                }}
+                options={MODES.filter(
+                  // macOS does not install in place, so it cannot install
+                  // automatically either.
+                  (mode) => mode !== 'automatic' || status.installSupported || status.mode === mode,
+                ).map((mode) => ({
+                  value: mode,
+                  label: modeLabel(mode),
+                }))}
+                data-testid="updates-mode"
+              />
+            )}
+          </FormField>
+          <SettingsFacts
+            facts={[
+              { label: t('updates.running'), value: status.runningVersion },
+              {
+                label: t('updates.latest'),
+                value: status.availability?.latestVersion ?? '',
+              },
+              {
+                label: t('updates.checkedAt'),
+                value: localTime(status.availability?.checkedAt ?? ''),
+              },
+              { label: t('updates.source'), value: status.source },
+            ]}
+          />
+          {status.availability?.error ? (
+            <Alert tone="warning" data-testid="updates-check-error">
+              {t('updates.checkFailed', { error: status.availability.error })}
+            </Alert>
+          ) : null}
+          <div>
+            <Button
+              type="button"
+              onClick={checkNow}
+              loading={checking}
+              disabled={checking || status.mode === '' || status.mode === 'off'}
+              data-testid="updates-check"
+            >
+              {t('updates.checkNow')}
+            </Button>
+          </div>
+          <ActionFailure error={checkFailure} data-testid="updates-check-failure" />
+          <Availability
+            status={status}
+            onInstall={() => setPending({ kind: 'install' })}
+            busy={busy}
+          />
+          <Progress status={status} />
+          {status.rollback ? (
+            <section className="flex flex-col gap-2" data-testid="updates-rollback">
+              <h3 className="heading-4">{t('updates.rollbackTitle')}</h3>
+              <p className="text-sm text-text-muted">
+                {t('updates.rollbackWhat', {
+                  version: status.rollback.version,
+                  at: localTime(status.rollback.at),
+                })}
+              </p>
+              <div>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => setPending({ kind: 'rollback' })}
+                  disabled={busy || status.pendingAction !== ''}
+                  data-testid="updates-rollback-open"
+                >
+                  {t('updates.rollback', { version: status.rollback.version })}
+                </Button>
+              </div>
+            </section>
+          ) : null}
+        </>
+      )}
+      <Modal
+        open={pending !== null}
+        onClose={close}
+        title={dialogTitle}
+        closeLabel={t('updates.cancel')}
+        busy={busy}
+        closeOnBackdrop={!busy}
+        closeOnEscape={!busy}
+        data-testid="updates-dialog"
+        footer={
+          <>
+            <Button type="button" onClick={close} disabled={busy} data-testid="updates-cancel">
+              {t('updates.cancel')}
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              variant={pending?.kind === 'rollback' ? 'destructive' : 'primary'}
+              loading={busy}
+              disabled={busy || password === ''}
+              data-testid="updates-confirm"
+            >
+              {t('updates.confirm')}
+            </Button>
+          </>
+        }
+      >
+        <form id={formId} onSubmit={confirm} className="flex flex-col gap-4">
+          {pending?.kind === 'rollback' ? (
+            <Alert tone="warning">{t('updates.rollbackWarning')}</Alert>
+          ) : pending?.kind === 'install' ? (
+            <p className="text-sm text-text-muted">{t('updates.installWhat')}</p>
+          ) : null}
+          <FormField label={t('updates.password')} hint={t('updates.passwordHint')}>
+            {(control) => (
+              <Input
+                {...control}
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                disabled={busy}
+                onChange={(e) => setPassword(e.target.value)}
+                data-testid="updates-password"
+              />
+            )}
+          </FormField>
+          <ActionFailure error={failure} data-testid="updates-error" />
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/** The newer release, its notes, and how to get it on this platform. */
+function Availability({
+  status,
+  onInstall,
+  busy,
+}: {
+  status: UpdateStatus;
+  onInstall: () => void;
+  busy: boolean;
+}) {
+  const { t } = useTranslation('common');
+  const availability = status.availability;
+  if (availability === undefined) {
+    return null;
+  }
+  if (!availability.available) {
+    return availability.latestVersion !== '' ? (
+      <p className="text-sm text-text-muted" data-testid="updates-current">
+        {t('updates.upToDate')}
+      </p>
+    ) : null;
+  }
+  return (
+    <section className="flex flex-col gap-2" data-testid="updates-available">
+      <h3 className="heading-4">
+        {t('updates.available', { version: availability.latestVersion })}
+      </h3>
+      <div className="flex flex-wrap items-center gap-2">
+        {status.installSupported ? (
+          <Button
+            type="button"
+            variant="primary"
+            onClick={onInstall}
+            disabled={busy || status.pendingAction !== ''}
+            data-testid="updates-install"
+          >
+            {t('updates.install', { version: availability.latestVersion })}
+          </Button>
+        ) : (
+          <ButtonLink
+            variant="primary"
+            href={availability.notesUrl || RELEASES_URL}
+            target="_blank"
+            rel="noreferrer"
+            data-testid="updates-download"
+          >
+            {t('updates.download')}
+          </ButtonLink>
+        )}
+        {availability.notesUrl ? (
+          <ButtonLink
+            variant="ghost"
+            href={availability.notesUrl}
+            target="_blank"
+            rel="noreferrer"
+            data-testid="updates-notes-link"
+          >
+            {t('updates.notes')}
+          </ButtonLink>
+        ) : null}
+      </div>
+      {status.installSupported ? null : (
+        <p className="text-sm text-text-muted">{t('updates.macosDownload')}</p>
+      )}
+      {availability.changelogError ? (
+        <p className="text-sm text-text-muted" data-testid="updates-changelog-error">
+          {t('updates.changelogFailed', { error: availability.changelogError })}
+        </p>
+      ) : null}
+      {availability.changelog.length > 0 ? (
+        <ul className="flex flex-col gap-3" data-testid="updates-changelog">
+          {availability.changelog.map((notes) => (
+            <li key={notes.version} className="flex flex-col gap-1">
+              <span className="text-sm font-medium">
+                {t('updates.notesFor', { version: notes.version })}
+              </span>
+              {/* Release notes are the source's unsigned text: shown as text. */}
+              <p className="whitespace-pre-wrap break-words text-sm text-text-secondary">
+                {notes.body}
+              </p>
+              {notes.truncated ? (
+                <span className="text-xs text-text-muted">{t('updates.truncated')}</span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+/** A request waiting for the update trigger, and how the last attempt ended. */
+function Progress({ status }: { status: UpdateStatus }) {
+  const { t } = useTranslation('common');
+  const attempt = status.lastAttempt;
+  const outcome = (outcome: string, from: string, to: string) => {
+    switch (outcome) {
+      case 'installed':
+        return t('updates.outcomes.installed', { from, to });
+      case 'up_to_date':
+        return t('updates.outcomes.upToDate');
+      case 'rolled_back':
+        return t('updates.outcomes.rolledBack', { from, to });
+      case 'reverted':
+        return t('updates.outcomes.reverted', { to });
+      case 'run_active':
+        return t('updates.outcomes.runActive');
+      case 'held':
+        return t('updates.outcomes.held');
+      default:
+        return t('updates.outcomes.failed');
+    }
+  };
+  return (
+    <>
+      {status.pendingAction !== '' ? (
+        <Alert tone="info" data-testid="updates-pending">
+          {status.pendingAction === 'rollback'
+            ? t('updates.pendingRollback')
+            : t('updates.pendingInstall')}
+          {status.runActive ? ` ${t('updates.waitingForWalk')}` : ''}
+        </Alert>
+      ) : null}
+      {attempt ? (
+        <p className="text-sm text-text-muted" data-testid="updates-last-attempt">
+          {t('updates.lastAttempt', {
+            at: localTime(attempt.at),
+            outcome: outcome(attempt.outcome, attempt.fromVersion, attempt.toVersion),
+          })}
+          {attempt.error ? ` ${attempt.error}` : ''}
+        </p>
+      ) : null}
+    </>
+  );
+}

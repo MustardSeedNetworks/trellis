@@ -1,0 +1,267 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetCsrfToken } from '@/lib/auth';
+import { PENDING_POLL_MS, RELEASES_URL, UpdateSettings } from './UpdateSettings';
+
+const getUpdateStatus = vi.fn();
+const checkForUpdates = vi.fn();
+const setUpdateMode = vi.fn();
+const requestUpdateInstall = vi.fn();
+const requestUpdateRollback = vi.fn();
+vi.mock('@/lib/client', () => ({
+  daemonClient: {
+    getUpdateStatus: (req: unknown) => getUpdateStatus(req),
+    checkForUpdates: (req: unknown) => checkForUpdates(req),
+    setUpdateMode: (req: unknown, opts: unknown) => setUpdateMode(req, opts),
+    requestUpdateInstall: (req: unknown, opts: unknown) => requestUpdateInstall(req, opts),
+    requestUpdateRollback: (req: unknown, opts: unknown) => requestUpdateRollback(req, opts),
+  },
+}));
+
+const GRANT = { token: 'step-up-token', expiresAt: '2026-12-16T21:00:00Z' };
+const STEP_UP = { headers: { 'X-Trellis-Step-Up': GRANT.token } };
+
+function grantStepUp() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(GRANT), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ),
+  );
+}
+
+const NOTES_URL = 'https://github.com/MustardSeedNetworks/trellis/releases/tag/v1.1.0';
+
+function status(overrides: Record<string, unknown> = {}) {
+  return {
+    mode: 'check',
+    source: 'github',
+    runningVersion: '1.0.0',
+    availability: undefined,
+    lastAttempt: undefined,
+    pendingAction: '',
+    rollback: undefined,
+    installSupported: true,
+    runActive: false,
+    ...overrides,
+  };
+}
+
+const newer = {
+  checkedAt: '2026-12-01T00:00:00Z',
+  latestVersion: '1.1.0',
+  available: true,
+  notesUrl: NOTES_URL,
+  error: '',
+  changelog: [
+    {
+      version: '1.1.0',
+      body: '<b>Faster</b> heatmaps.',
+      publishedAt: '',
+      truncated: false,
+    },
+  ],
+  changelogError: '',
+};
+
+function renderUpdates() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <UpdateSettings />
+    </QueryClientProvider>,
+  );
+}
+
+async function confirmWith(password: string) {
+  await userEvent.type(screen.getByTestId('updates-password'), password);
+  await userEvent.click(screen.getByTestId('updates-confirm'));
+}
+
+describe('UpdateSettings', () => {
+  beforeEach(() => {
+    resetCsrfToken();
+    for (const fn of [
+      getUpdateStatus,
+      checkForUpdates,
+      setUpdateMode,
+      requestUpdateInstall,
+      requestUpdateRollback,
+    ]) {
+      fn.mockReset();
+    }
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows the mode, the running version and that Trellis is up to date', async () => {
+    getUpdateStatus.mockResolvedValue({
+      status: status({
+        availability: { ...newer, available: false, latestVersion: '1.0.0' },
+      }),
+    });
+    renderUpdates();
+
+    expect(await screen.findByTestId('updates-mode')).toHaveValue('check');
+    expect(screen.getByTestId('settings-updates')).toHaveTextContent('1.0.0');
+    expect(screen.getByTestId('updates-current')).toHaveTextContent('Trellis is up to date.');
+    expect(screen.queryByTestId('updates-install')).not.toBeInTheDocument();
+  });
+
+  it('changes the mode only after the password is confirmed', async () => {
+    getUpdateStatus.mockResolvedValue({ status: status() });
+    setUpdateMode.mockResolvedValue({ status: status({ mode: 'off' }) });
+    grantStepUp();
+    renderUpdates();
+
+    await userEvent.selectOptions(await screen.findByTestId('updates-mode'), 'off');
+    expect(setUpdateMode).not.toHaveBeenCalled();
+    expect(screen.getByTestId('updates-dialog')).toHaveTextContent('Change updates to Off?');
+    await confirmWith('right-password');
+
+    expect(setUpdateMode).toHaveBeenCalledWith({ mode: 'off' }, STEP_UP);
+    expect(await screen.findByTestId('updates-mode')).toHaveValue('off');
+    expect(screen.getByTestId('updates-check')).toBeDisabled();
+  });
+
+  it('checks now and shows the newer release with its notes as text', async () => {
+    getUpdateStatus.mockResolvedValue({ status: status() });
+    checkForUpdates.mockResolvedValue({
+      status: status({ availability: newer }),
+    });
+    renderUpdates();
+
+    await userEvent.click(await screen.findByTestId('updates-check'));
+
+    expect(await screen.findByTestId('updates-available')).toHaveTextContent(
+      'Trellis 1.1.0 is available',
+    );
+    expect(screen.getByTestId('updates-changelog')).toHaveTextContent('<b>Faster</b> heatmaps.');
+    expect(screen.getByTestId('updates-notes-link')).toHaveAttribute('href', NOTES_URL);
+  });
+
+  it('installs the newer release after a step-up and shows the waiting request', async () => {
+    getUpdateStatus.mockResolvedValue({
+      status: status({ availability: newer, runActive: true }),
+    });
+    requestUpdateInstall.mockResolvedValue({
+      status: status({
+        availability: newer,
+        runActive: true,
+        pendingAction: 'install',
+      }),
+    });
+    grantStepUp();
+    renderUpdates();
+
+    await userEvent.click(await screen.findByTestId('updates-install'));
+    expect(screen.getByTestId('updates-dialog')).toHaveTextContent('Install Trellis 1.1.0?');
+    await confirmWith('right-password');
+
+    expect(requestUpdateInstall).toHaveBeenCalledWith({}, STEP_UP);
+    expect(await screen.findByTestId('updates-pending')).toHaveTextContent(
+      'An install is waiting to run. It runs when the walk in progress ends.',
+    );
+    expect(screen.getByTestId('updates-install')).toBeDisabled();
+  });
+
+  it('offers a download instead of Install on macOS', async () => {
+    getUpdateStatus.mockResolvedValue({
+      status: status({
+        installSupported: false,
+        availability: { ...newer, notesUrl: '' },
+      }),
+    });
+    renderUpdates();
+
+    expect(await screen.findByTestId('updates-download')).toHaveAttribute('href', RELEASES_URL);
+    expect(screen.queryByTestId('updates-install')).not.toBeInTheDocument();
+  });
+
+  it('rolls back after a warning and a step-up', async () => {
+    const rollback = {
+      version: '0.9.0',
+      replacedBy: '1.0.0',
+      at: '2026-12-01T00:00:00Z',
+    };
+    getUpdateStatus.mockResolvedValue({ status: status({ rollback }) });
+    requestUpdateRollback.mockResolvedValue({
+      status: status({ rollback, pendingAction: 'rollback' }),
+    });
+    grantStepUp();
+    renderUpdates();
+
+    await userEvent.click(await screen.findByTestId('updates-rollback-open'));
+    expect(screen.getByTestId('updates-dialog')).toHaveTextContent('Everything saved since then');
+    await confirmWith('right-password');
+
+    expect(requestUpdateRollback).toHaveBeenCalledWith({}, STEP_UP);
+    expect(await screen.findByTestId('updates-pending')).toHaveTextContent(
+      'A rollback is waiting to run.',
+    );
+  });
+
+  it('reports how the last attempt ended', async () => {
+    getUpdateStatus.mockResolvedValue({
+      status: status({
+        lastAttempt: {
+          at: '2026-12-02T03:10:00Z',
+          outcome: 'rolled_back',
+          fromVersion: '1.0.0',
+          toVersion: '1.1.0',
+          error: '',
+        },
+      }),
+    });
+    renderUpdates();
+
+    expect(await screen.findByTestId('updates-last-attempt')).toHaveTextContent(
+      'the update from 1.0.0 to 1.1.0 did not start, so Trellis went back to 1.0.0',
+    );
+  });
+
+  it('does not offer automatic installs on macOS', async () => {
+    getUpdateStatus.mockResolvedValue({ status: status({ installSupported: false }) });
+    renderUpdates();
+
+    const select = await screen.findByTestId('updates-mode');
+    const values = Array.from(select.querySelectorAll('option')).map((o) => o.value);
+    expect(values).not.toContain('automatic');
+    expect(values).toContain('check');
+  });
+
+  it('reads the status again while a request waits, and stops once it has run', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      getUpdateStatus
+        .mockResolvedValueOnce({
+          status: status({ availability: newer, pendingAction: 'install' }),
+        })
+        .mockResolvedValue({ status: status({ availability: newer }) });
+      renderUpdates();
+      expect(await screen.findByTestId('updates-pending')).toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(PENDING_POLL_MS);
+      await waitFor(() => expect(screen.queryByTestId('updates-pending')).not.toBeInTheDocument());
+      const calls = getUpdateStatus.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(PENDING_POLL_MS * 2);
+      expect(getUpdateStatus).toHaveBeenCalledTimes(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks for a mode when the saved settings were refused', async () => {
+    getUpdateStatus.mockResolvedValue({ status: status({ mode: '' }) });
+    renderUpdates();
+
+    expect(await screen.findByTestId('updates-mode')).toHaveValue('');
+    expect(screen.getByTestId('updates-check')).toBeDisabled();
+  });
+});
