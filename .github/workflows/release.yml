@@ -676,7 +676,8 @@ jobs:
   # =========================================================================
   # SLSA L3 provenance — runs on real releases (not dry-run).
   #
-  # Uses GitHub's first-party actions/attest-build-provenance, which
+  # The shared attest-provenance action runs GitHub's first-party
+  # actions/attest-build-provenance, up to three times. It
   # produces a SLSA L3 in-toto attestation (signed via Sigstore keyless
   # OIDC), surfaces it on the release's GitHub Attestations panel, and
   # attaches the bundle file to the release as a downloadable asset.
@@ -713,7 +714,7 @@ jobs:
 
       - name: Generate SLSA build-provenance attestation
         id: attest
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        uses: MustardSeedNetworks/.github/.github/actions/attest-provenance@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           subject-checksums: subjects.txt
 
