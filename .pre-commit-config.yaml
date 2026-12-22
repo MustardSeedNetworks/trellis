@@ -79,7 +79,7 @@ repos:
   # ===========================================================================
   # Workflow Checks (changed workflows only)
   # ===========================================================================
-  # The versions CI's workflow-lint job installs (ci.yml); move them together.
+  # The versions CI's short-checks action installs (MustardSeedNetworks/.github); move them together.
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12
     hooks:
