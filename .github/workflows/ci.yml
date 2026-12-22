@@ -113,7 +113,8 @@ jobs:
           - 'internal/scanhelper/**'
           - 'cmd/trellisd/hostguard*'
           - 'internal/apppaths/**'
-          - 'scripts/test-windows-install.ps1'
+          - 'scripts/test-windows-msi.ps1'
+          - '.github/workflows/release.yml'
           - '.goreleaser.yml'
           - '.github/workflows/ci.yml'
         # Everything that *implements* a gate, not just the workflow that
@@ -687,7 +688,7 @@ jobs:
   # ===========================================================================
   # Windows installer and service
   # ===========================================================================
-  # Runs install.ps1 and the service on a real Windows host, which no other job
+  # Runs the MSI and the service on a real Windows host, which no other job
   # does: every Windows-tagged test, the installer's ownership and ACL work, a
   # squatted data directory, a junction, the service's account and start mode,
   # and the Host-header refusal over the wire. The runner is an elevated admin,
@@ -720,7 +721,7 @@ jobs:
       - name: Run every Windows-tagged test
         run: go test -count=1 ./internal/capture/... ./internal/scanhelper/... ./cmd/trellisd/... ./internal/apppaths/...
 
-      - name: Lint install.ps1
+      - name: Lint the installer test
         shell: pwsh
         run: |
           # The windows-latest image ships PSScriptAnalyzer. Installing it from
@@ -728,39 +729,74 @@ jobs:
           # reachable, and seed's merge queue ejected #4243 when it was not.
           Import-Module PSScriptAnalyzer -MinimumVersion 1.24.0
           Write-Host "PSScriptAnalyzer $((Get-Module PSScriptAnalyzer).Version)"
-          # Write-Host is the installer's console output; it is a script an
-          # operator reads, not a pipeline component.
-          $findings = foreach ($script in "deploy/windows/install.ps1", "scripts/test-windows-install.ps1") {
-            Invoke-ScriptAnalyzer -Path $script -Severity Warning, Error -ExcludeRule PSAvoidUsingWriteHost
-          }
+          # Write-Host is the script's progress output, not pipeline data.
+          $findings = Invoke-ScriptAnalyzer -Path scripts/test-windows-msi.ps1 -Severity Warning, Error -ExcludeRule PSAvoidUsingWriteHost
           $findings | Format-List RuleName, Severity, ScriptName, Line, Message
           if ($findings) { exit 1 }
 
-      - name: Build trellisd.exe and lay out the release zip
+      - name: Build trellisd.exe and the scan helper
         shell: bash
         run: |
           set -euo pipefail
           pkg=github.com/MustardSeedNetworks/trellis/internal/version
           hash="$(./scripts/ui-build-hash.sh)"
-          zip="${RUNNER_TEMP}/zip"
-          mkdir -p "${zip}"
+          mkdir -p dist
           go build -trimpath -buildvcs=false \
             -ldflags "-s -w -X ${pkg}.Version=0.0.0-ci -X ${pkg}.Commit=$(git rev-parse --short HEAD) -X ${pkg}.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X ${pkg}.UIBuildHash=${hash}" \
-            -o "${zip}/trellisd.exe" ./cmd/trellisd
+            -o dist/trellisd.exe ./cmd/trellisd
           go build -trimpath -buildvcs=false -ldflags "-s -w -H=windowsgui" \
-            -o "${zip}/trellis-scanhelper.exe" ./cmd/trellis-scanhelper
-          cp deploy/windows/install.ps1 LICENSE "${zip}/"
+            -o dist/trellis-scanhelper.exe ./cmd/trellis-scanhelper
 
-      - name: Install, run and uninstall
-        shell: pwsh
-        run: ./scripts/test-windows-install.ps1 -ZipDir "${env:RUNNER_TEMP}\zip"
+      # The inputs match release.yml's windows-msi job. The run directory holds
+      # the scan helper's socket: interactive users may enter it and see the
+      # socket's name, and only SYSTEM and Administrators create in it, so
+      # nobody else can put a socket where helpers look. The socket inherits
+      # read and write for interactive users, which connecting takes.
+      - name: Build the MSI
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@3e52904889323c3d800b0ca9eb28379ce6319593 # v1.31.1
+        with:
+          product-name: Trellis
+          version: 0.0.0-ci
+          upgrade-code: 6B0C1C5E-3D0F-4B7A-9E52-7C1F0A84D2B6
+          binary: dist/trellisd.exe
+          binary-name: trellisd.exe
+          install-dir-name: Trellis
+          data-dir-name: Trellis
+          service-name: Trellis
+          service-display-name: Trellis Wi-Fi Survey Daemon
+          service-description: Wi-Fi survey daemon by Mustard Seed Networks
+          port: '8446'
+          update-task-name: Trellis Update
+          update-task-args: update --scheduled
+          extra-binaries: dist/trellis-scanhelper.exe=trellis-scanhelper.exe
+          run-key-name: TrellisScanHelper
+          run-key-target: trellis-scanhelper.exe
+          extra-dirs: run=O:BAD:P(A;OI;FA;;;SY)(A;OI;FA;;;BA)(A;;0x1200a9;;;IU)(A;OIIO;0x12019f;;;IU)
+          shortcut-args: open
+          icon: deploy/windows/trellis.ico
+          output: dist/trellisd-ci.msi
 
-      # The same cycle with install.ps1 under PowerShell 7, whose .NET dropped
-      # Directory.CreateDirectory(path, DirectorySecurity). The first run left
-      # the data root behind, which the script takes over and removes first.
-      - name: Install, run and uninstall under PowerShell 7
+      - name: Install, check and uninstall the MSI
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@3e52904889323c3d800b0ca9eb28379ce6319593 # v1.31.1
+        with:
+          msi: dist/trellisd-ci.msi
+          product-name: Trellis
+          binary-name: trellisd.exe
+          install-dir-name: Trellis
+          data-dir-name: Trellis
+          service-name: Trellis
+          port: '8446'
+          update-task-name: Trellis Update
+          extra-binaries: dist/trellis-scanhelper.exe=trellis-scanhelper.exe
+          run-key-name: TrellisScanHelper
+          run-key-target: trellis-scanhelper.exe
+          extra-dirs: run=O:BAD:P(A;OI;FA;;;SY)(A;OI;FA;;;BA)(A;;0x1200a9;;;IU)(A;OIIO;0x12019f;;;IU)
+          shortcut-args: open
+          icon: 'true'
+
+      - name: Drive the installed service
         shell: pwsh
-        run: ./scripts/test-windows-install.ps1 -ZipDir "${env:RUNNER_TEMP}\zip" -Shell pwsh
+        run: ./scripts/test-windows-msi.ps1 -Msi dist/trellisd-ci.msi
 
       - name: Show the service log on failure
         if: failure()

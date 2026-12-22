@@ -269,12 +269,92 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Hand the windows amd64 archive to windows-msi
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-msi-inputs
+          path: dist/trellisd-*-windows-amd64.zip
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload dry-run artifact bundle for inspection
         if: inputs.dry_run
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: goreleaser-dryrun-${{ github.run_id }}
           path: dist/
+          retention-days: 14
+
+  # =========================================================================
+  # Windows .msi — built from goreleaser's windows amd64 archive, so the
+  # installer carries the same binaries the zip does, which is what the
+  # in-place update reads. x64 only, as the fleet WiX source is; Windows on
+  # Arm runs it. macos-pkg publishes it with the .pkg.
+  # =========================================================================
+  windows-msi:
+    name: Windows .msi
+    if: ${{ !inputs.provenance_only }}
+    needs: [goreleaser]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      # For the installer's icon only; the binaries come from the archive.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy/windows
+
+      - name: Download the windows amd64 archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-msi-inputs
+          path: ${{ runner.temp }}/windows-msi-inputs/
+
+      - name: Unpack the binaries
+        id: exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zips = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'windows-msi-inputs') -Filter 'trellisd-*-windows-amd64.zip')
+          if ($zips.Count -ne 1) { throw "expected one windows amd64 archive, found $($zips.Count)" }
+          $version = $zips[0].BaseName -replace '^trellisd-', '' -replace '-windows-amd64$', ''
+          Expand-Archive -LiteralPath $zips[0].FullName -DestinationPath windows
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "msi=trellisd-$version-windows-amd64.msi" >> $env:GITHUB_OUTPUT
+
+      # The inputs match ci.yml's windows-service job, which proves them.
+      - name: Build the MSI
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@3e52904889323c3d800b0ca9eb28379ce6319593 # v1.31.1
+        with:
+          product-name: Trellis
+          version: ${{ steps.exe.outputs.version }}
+          upgrade-code: 6B0C1C5E-3D0F-4B7A-9E52-7C1F0A84D2B6
+          binary: windows/trellisd.exe
+          binary-name: trellisd.exe
+          install-dir-name: Trellis
+          data-dir-name: Trellis
+          service-name: Trellis
+          service-display-name: Trellis Wi-Fi Survey Daemon
+          service-description: Wi-Fi survey daemon by Mustard Seed Networks
+          port: '8446'
+          update-task-name: Trellis Update
+          update-task-args: update --scheduled
+          extra-binaries: windows/trellis-scanhelper.exe=trellis-scanhelper.exe
+          run-key-name: TrellisScanHelper
+          run-key-target: trellis-scanhelper.exe
+          extra-dirs: run=O:BAD:P(A;OI;FA;;;SY)(A;OI;FA;;;BA)(A;;0x1200a9;;;IU)(A;OIIO;0x12019f;;;IU)
+          shortcut-args: open
+          icon: deploy/windows/trellis.ico
+          output: ${{ steps.exe.outputs.msi }}
+
+      - name: Hand the MSI to macos-pkg
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-msi
+          path: ${{ steps.exe.outputs.msi }}
+          if-no-files-found: error
           retention-days: 14
 
   # =========================================================================
@@ -289,7 +369,7 @@ jobs:
   macos-pkg:
     name: macOS .pkg
     if: ${{ !inputs.provenance_only }}
-    needs: [goreleaser]
+    needs: [goreleaser, windows-msi]
     runs-on: macos-latest
     timeout-minutes: 30
     permissions:
@@ -487,7 +567,14 @@ jobs:
           chmod 0755 "${bin}/syft" "${bin}/cosign"
           echo "${bin}" >> "$GITHUB_PATH"
 
-      - name: SBOM, sign, and publish the .pkg
+      - name: Download the MSI
+        if: ${{ !inputs.dry_run }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-msi
+          path: ${{ runner.temp }}/windows-msi/
+
+      - name: SBOM, sign, and publish the .pkg and the .msi
         if: ${{ !inputs.dry_run }}
         shell: bash
         env:
@@ -495,22 +582,31 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          msis=("${RUNNER_TEMP}"/windows-msi/trellisd-*-windows-amd64.msi)
+          if [ "${#msis[@]}" -ne 1 ]; then
+            echo "::error::expected one MSI from windows-msi, found ${#msis[@]}"
+            exit 1
+          fi
+          MSI="$(basename "${msis[0]}")"
+          cp "${msis[0]}" "dist/${MSI}"
           cd dist
           cp "${RUNNER_TEMP}/macos-pkg-inputs/checksums.txt" checksums.txt
-          SYFT_FILE_METADATA_CATALOGER_ENABLED=true \
-            syft "${PKG}" --output "spdx-json=${PKG}.sbom.json"
-          cosign sign-blob --yes --bundle "${PKG}.cosign.bundle" "${PKG}"
-          cosign sign-blob --yes --bundle "${PKG}.sbom.json.cosign.bundle" "${PKG}.sbom.json"
-          shasum -a 256 "${PKG}" "${PKG}.sbom.json" >> checksums.txt
+          assets=(checksums.txt checksums.txt.cosign.bundle)
+          for artifact in "${PKG}" "${MSI}"; do
+            SYFT_FILE_METADATA_CATALOGER_ENABLED=true \
+              syft "${artifact}" --output "spdx-json=${artifact}.sbom.json"
+            cosign sign-blob --yes --bundle "${artifact}.cosign.bundle" "${artifact}"
+            cosign sign-blob --yes --bundle "${artifact}.sbom.json.cosign.bundle" "${artifact}.sbom.json"
+            shasum -a 256 "${artifact}" "${artifact}.sbom.json" >> checksums.txt
+            grep -Fq "  ${artifact}" checksums.txt
+            grep -Fq "  ${artifact}.sbom.json" checksums.txt
+            test -s "${artifact}.sbom.json"
+            test -s "${artifact}.cosign.bundle"
+            test -s "${artifact}.sbom.json.cosign.bundle"
+            assets+=("${artifact}" "${artifact}.sbom.json" "${artifact}.cosign.bundle" "${artifact}.sbom.json.cosign.bundle")
+          done
           cosign sign-blob --yes --bundle checksums.txt.cosign.bundle checksums.txt
-          gh release upload "${REF_NAME}" --clobber --repo "${GITHUB_REPOSITORY}" \
-            checksums.txt checksums.txt.cosign.bundle \
-            "${PKG}" "${PKG}.sbom.json" "${PKG}.cosign.bundle" "${PKG}.sbom.json.cosign.bundle"
-          grep -Fq "  ${PKG}" checksums.txt
-          grep -Fq "  ${PKG}.sbom.json" checksums.txt
-          test -s "${PKG}.sbom.json"
-          test -s "${PKG}.cosign.bundle"
-          test -s "${PKG}.sbom.json.cosign.bundle"
+          gh release upload "${REF_NAME}" --clobber --repo "${GITHUB_REPOSITORY}" "${assets[@]}"
 
       - name: Capture artifact hashes for SLSA provenance
         if: ${{ !inputs.dry_run }}

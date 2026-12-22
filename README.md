@@ -94,20 +94,26 @@ that folder yourself if you want them gone.
 
 ### Windows
 
-Extract `trellisd-<version>-windows-amd64.zip` (or `-arm64`) and run `install.ps1`
-from an elevated PowerShell. It installs `trellisd.exe` and
-`trellis-scanhelper.exe` to `C:\Program Files\Trellis`, registers a Windows
-service named `Trellis` that runs as LocalSystem, starts with Windows and is
-started now, and keeps surveys and its log under `%ProgramData%\Trellis`
-(owned by Administrators, writable only by SYSTEM and Administrators)
-([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)):
+Run `trellisd-<version>-windows-amd64.msi` from the release page and approve the
+administrator prompt. Windows on Arm runs the same package. It installs
+`trellisd.exe` and `trellis-scanhelper.exe` to `C:\Program Files\Trellis`,
+registers a Windows service named `Trellis` that runs as LocalSystem and starts
+with Windows, trusts Trellis's certificate on this computer, allows port 8446 in
+Windows Firewall on Domain and Private networks, and opens the setup page. The
+Trellis entry in the Start menu opens it again. Surveys and the log are kept
+under `%ProgramData%\Trellis` (owned by Administrators, writable only by SYSTEM
+and Administrators) ([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)):
 
 ```powershell
-.\install.ps1                  # install, or upgrade in place; trusts Trellis's certificate
-.\install.ps1 -SkipTrust       # the same, leaving the certificate untrusted
-trellisd service status        # also: start, stop, uninstall
-.\install.ps1 -Uninstall       # surveys under %ProgramData%\Trellis are kept
+msiexec /i trellisd-<version>-windows-amd64.msi /qn                # silent; add TRUSTCERT=0 or FIREWALL=0 to skip either
+trellisd service status                                            # also: start, stop
+msiexec /x trellisd-<version>-windows-amd64.msi                    # or Settings > Apps; surveys are kept, PURGE=1 deletes them
 ```
+
+The package is not signed yet, so SmartScreen warns about it: choose More info,
+then Run anyway, once you have checked it against the release's
+`checksums.txt`. The firewall rule does nothing until `TRELLIS_ADDR` names an
+address other than loopback.
 
 The service deletes its scan helper socket, `%ProgramData%\Trellis\run\scan.sock`,
 when it stops. If it crashed instead, the socket can remain after uninstalling:
@@ -120,13 +126,13 @@ every sign-in, runs as that user, and scans for the service over a local
 socket. Turn on Settings > Privacy & security > Location and allow desktop
 apps; `GetCaptureCapability` reports whether it is on. The service runs only the
 `trellisd.exe` in `C:\Program Files\Trellis`: `trellisd service install`
-refuses any other copy, and an upgrade with `install.ps1` moves a service an
-earlier release registered elsewhere. `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`
-and `TRELLIS_TLS_*` set in the shell that runs `install.ps1` (or
-`trellisd service install`) are copied into the service, and an upgrade keeps
-the values the service already has for any the shell leaves unset; none of
-them is a secret, since a service's environment is readable by every local
-user. A
+refuses any other copy. To give the service `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`
+or `TRELLIS_TLS_*`, set them in an elevated shell and run `trellisd service
+install`: they are copied into the service, and it keeps the values it already
+has for any the shell leaves unset. Settings > Updates keeps them too;
+installing a newer MSI registers the service afresh, so run `trellisd service
+install` again after it. None of them is a secret, since a service's
+environment is readable by every local user. A
 routable `TRELLIS_ADDR` is refused at install: a fresh service is unclaimed,
 and an unclaimed daemon binds loopback only. It will not start if its data
 directory is not owned by
@@ -245,7 +251,7 @@ password again. These steps still use a terminal:
 
 | Step | Why it stays a command |
 | --- | --- |
-| Installing the package (`sudo apt`/`dnf install`, the macOS `.pkg`, `install.ps1` from an elevated PowerShell) | Installing software is the operating system's privileged step, and Trellis is not running yet. The macOS package can also be double-clicked. |
+| Installing the package (`sudo apt`/`dnf install`, the macOS `.pkg`, the Windows `.msi`) | Installing software is the operating system's privileged step, and Trellis is not running yet. The macOS and Windows packages can also be double-clicked. |
 | Starting Trellis on macOS (`open -a Trellis`) | The app holds the Location consent, so it runs in your session; Login Items is an optional, one-time choice. The Linux and Windows installers start the service themselves. |
 | Reading the setup code, and creating the recovery file | These are the security boundary: they prove you control the computer Trellis runs on. The setup and recovery pages show the exact command for each operating system. |
 | `trellisd install-ca` | Only for command-line clients such as curl on the Trellis computer, which read the system store. Browsers use the Trust this certificate download. |
@@ -254,7 +260,7 @@ password again. These steps still use a terminal:
 | `trellisd update --source ...` | Only to update from a mirror or an air-gapped directory. The release source is not a browser setting. |
 | `trellisd backup [-o FILE]` | Archives the operator account, the TLS pair, the update choice and the surveys to an owner-only file. It runs with the daemon stopped, so the copy is consistent. |
 | `trellisd restore FILE` | Puts a backup's state back, with the daemon stopped, and lists each file it restored or removed. Wi-Fi adapter approvals are not in a backup; Settings asks for them again. |
-| Uninstalling (`sudo .../uninstall.sh` on macOS, `install.ps1 -Uninstall` on Windows, the package manager on Linux) | A running Trellis cannot remove its own files, and removing the certificate trust the installer added needs administrator rights. |
+| Uninstalling (`sudo .../uninstall.sh` on macOS, Settings > Apps on Windows, the package manager on Linux) | A running Trellis cannot remove its own files, and removing the certificate trust the installer added needs administrator rights. |
 
 ## Docs (read in order)
 

@@ -18,7 +18,7 @@ import (
 )
 
 // The service registers only a binary under %ProgramFiles%\Trellis, the
-// directory install.ps1 copies trellisd.exe to.
+// directory the MSI installs trellisd.exe to.
 func TestTrellisServiceInstallDir(t *testing.T) {
 	t.Parallel()
 	programFiles, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
@@ -52,7 +52,7 @@ func currentUserTrust(t *testing.T) securedir.Options {
 	return securedir.Options{ExtraTrustedSIDs: []string{user.User.Sid.String()}}
 }
 
-// protect gives dir the descriptor install.ps1 writes: SYSTEM, Administrators
+// protect gives dir the descriptor the MSI writes: SYSTEM, Administrators
 // and the trusted account only, inherited by children.
 func protect(t *testing.T, dir string, trust securedir.Options) {
 	t.Helper()
