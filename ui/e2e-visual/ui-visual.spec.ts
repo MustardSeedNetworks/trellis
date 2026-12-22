@@ -4,8 +4,8 @@
  * width.
  */
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import {
   findOffScaleControls,
   findOffScaleTitles,
@@ -63,6 +63,8 @@ test('every story keeps its controls and titles on the shared scale', async ({ p
     test.info().config.updateSnapshots === 'all' ||
     test.info().config.updateSnapshots === 'changed'
   ) {
+    // The first run comes before any screenshot has created the folder.
+    mkdirSync(dirname(ceilingPath), { recursive: true });
     writeFileSync(ceilingPath, `${JSON.stringify(offScale.sort(), null, 2)}\n`);
   }
   const ceiling: string[] = existsSync(ceilingPath)
