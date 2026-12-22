@@ -50,6 +50,7 @@ export function ActionFailure({
       requestIdLabel={t('actionError.requestId')}
       copyLabel={t('actionError.copy')}
       copiedLabel={t('actionError.copied')}
+      copyFailedLabel={t('actionError.copyFailed')}
       className={className}
       data-testid={testId}
       {...retry}

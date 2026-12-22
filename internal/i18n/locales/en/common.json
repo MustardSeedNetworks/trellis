@@ -17,6 +17,7 @@
   "actionError": {
     "copied": "Copied",
     "copy": "Copy",
+    "copyFailed": "Copy failed",
     "network": "Could not reach the Trellis daemon.",
     "networkHint": "Check that trellisd is running and that this device can reach it, then retry.",
     "nextStep": "Next step:",
