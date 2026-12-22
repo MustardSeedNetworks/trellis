@@ -109,13 +109,10 @@ func (u *Updates) runActive() bool {
 	return u.holds > 0
 }
 
-// reraisedBy names the daemon in a request it raises again once the walk that
-// held the update back has ended.
-const reraisedBy = "trellisd (after the walk ended)"
-
 // reraiseRequest rewrites a request that waited for the last walk to end, so
 // the trigger that watches the file runs it now. The verb leaves a request in
-// place while a walk holds the run lock.
+// place while a walk holds the run lock. Only the time changes: who asked, and
+// whether it was automatic, decide what the request may do.
 func (u *Updates) reraiseRequest() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -127,13 +124,13 @@ func (u *Updates) reraiseRequest() {
 	if !pending {
 		return
 	}
-	req := update.Request{Action: waiting.Action, RequestedAt: time.Now().UTC(), By: reraisedBy}
-	if err = update.SaveRequest(u.cfg.DataDir, req); err != nil {
+	waiting.RequestedAt = time.Now().UTC()
+	if err = update.SaveRequest(u.cfg.DataDir, waiting); err != nil {
 		slog.Warn("raise the waiting update request again", "event", "update.reraise_failed", "error", err)
 		return
 	}
 	slog.Info("the walk ended; the waiting update request runs now",
-		"event", "update.requested", "user", reraisedBy, "action", string(req.Action))
+		"event", "update.requested", "user", waiting.By, "action", string(waiting.Action))
 	u.startTrigger(context.Background())
 }
 
@@ -289,7 +286,7 @@ func (h *DaemonServiceHandler) RequestUpdateRollback(
 func (u *Updates) saveRequest(ctx context.Context, action update.Action, user string) error {
 	u.mu.Lock()
 	err := update.SaveRequest(u.cfg.DataDir, update.Request{
-		Action: action, RequestedAt: time.Now().UTC(), By: user,
+		Action: action, Trigger: update.TriggerRequest, RequestedAt: time.Now().UTC(), By: user,
 	})
 	u.mu.Unlock()
 	if err != nil {

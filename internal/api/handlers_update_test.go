@@ -340,6 +340,11 @@ func TestRunHoldRaisesAWaitingRequestWhenTheLastWalkEnds(t *testing.T) {
 		t.Error("status does not report the walk")
 	}
 
+	asked, _, err := update.PendingRequest(f.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	first()
 	if *f.triggers != 1 {
 		t.Fatalf("a walk still holds the lock, yet the request was raised again (%d triggers)", *f.triggers)
@@ -347,8 +352,9 @@ func TestRunHoldRaisesAWaitingRequestWhenTheLastWalkEnds(t *testing.T) {
 	second()
 	second()
 	req, pending, err := update.PendingRequest(f.dir)
-	if err != nil || !pending || req.Action != update.ActionInstall || req.By == "" || *f.triggers != 2 {
-		t.Fatalf("after the last walk: request %+v pending %v (%v), %d triggers; want it raised once more",
-			req, pending, err, *f.triggers)
+	asked.RequestedAt = req.RequestedAt
+	if err != nil || !pending || req != asked || *f.triggers != 2 {
+		t.Fatalf("after the last walk: request %+v pending %v (%v), %d triggers; want %+v raised once more",
+			req, pending, err, *f.triggers, asked)
 	}
 }
