@@ -60,4 +60,16 @@ i18n
     debug: import.meta.env.DEV && import.meta.env.MODE !== 'test',
   });
 
+/**
+ * A screen reader picks its voice from the document's language (WCAG 3.1.1).
+ * It follows the resolved language, the one the page is shown in: a browser
+ * set to French reads this page in English.
+ */
+function syncDocumentLanguage() {
+  document.documentElement.lang = i18n.resolvedLanguage ?? 'en';
+}
+
+i18n.on('languageChanged', syncDocumentLanguage);
+syncDocumentLanguage();
+
 export default i18n;

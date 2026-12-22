@@ -23,6 +23,17 @@
     "requestId": "Request ID",
     "retry": "Retry"
   },
+  "backup": {
+    "backUp": "Back up",
+    "backUpIntro": "Run these on the Trellis host. Trellis is stopped while it is copied, so the backup is consistent.",
+    "contents": "A backup holds the operator account, the TLS certificate and key, the update choice and every survey. Wi-Fi adapter approvals are not in it.",
+    "elevated": "Use a Command Prompt or PowerShell window opened with Run as administrator. The backup takes the permissions of the folder it is written to: use one only administrators can read.",
+    "restore": "Restore",
+    "restoreEffect": "The archive is checked in full before any file changes, and a restore that fails leaves everything as it was. Everyone is signed out: sign in again with the account from the backup.",
+    "restoreIntro": "Replaces this Trellis's account, certificate, update choice and surveys with those in the backup. Put the backup's file name in place of ARCHIVE.",
+    "secrets": "The file is written to the current folder. It holds the operator's credentials and a private key: store it as you would a password.",
+    "unreadable": "Could not read which system Trellis runs on: {{error}}"
+  },
   "buttons": {
     "generating": "Generating…"
   },
@@ -172,6 +183,7 @@
     "aboutHint": "What this daemon reports about itself. Read only.",
     "account": "Account",
     "appearance": "Appearance",
+    "backup": "Backup",
     "built": "Built",
     "captureMode": "Capture mode",
     "captureModes": {
@@ -258,8 +270,8 @@
       "failed": "the update failed",
       "held": "the newest release was rolled back, so it waits to be installed on request",
       "installed": "updated from {{from}} to {{to}}",
-      "rolledBack": "the update from {{from}} to {{to}} did not start, so Trellis went back to {{from}}",
       "reverted": "rolled back to {{to}}",
+      "rolledBack": "the update from {{from}} to {{to}} did not start, so Trellis went back to {{from}}",
       "runActive": "a walk was in progress, so the update waited",
       "upToDate": "already up to date"
     },

@@ -23,6 +23,17 @@
     "requestId": "ID de solicitud",
     "retry": "Reintentar"
   },
+  "backup": {
+    "backUp": "Crear una copia",
+    "backUpIntro": "Ejecuta estos comandos en el equipo de Trellis. Trellis se detiene mientras se copia, para que la copia sea coherente.",
+    "contents": "Una copia de seguridad contiene la cuenta del operador, el certificado TLS y su clave, la opción de actualizaciones y todos los estudios. Las aprobaciones de adaptadores Wi-Fi no se incluyen.",
+    "elevated": "Usa una ventana de Símbolo del sistema o PowerShell abierta con Ejecutar como administrador. La copia toma los permisos de la carpeta en la que se escribe: usa una que solo puedan leer los administradores.",
+    "restore": "Restaurar",
+    "restoreEffect": "El archivo se comprueba por completo antes de cambiar nada, y una restauración que falla lo deja todo como estaba. Se cierran todas las sesiones: vuelve a iniciar sesión con la cuenta de la copia.",
+    "restoreIntro": "Sustituye la cuenta, el certificado, la opción de actualizaciones y los estudios de este Trellis por los de la copia. Escribe el nombre del archivo de la copia en lugar de ARCHIVE.",
+    "secrets": "El archivo se escribe en la carpeta actual. Contiene las credenciales del operador y una clave privada: guárdalo como guardarías una contraseña.",
+    "unreadable": "No se pudo leer en qué sistema se ejecuta Trellis: {{error}}"
+  },
   "buttons": {
     "generating": "Generando…"
   },
@@ -172,6 +183,7 @@
     "aboutHint": "Lo que este daemon informa de sí mismo. Solo lectura.",
     "account": "Cuenta",
     "appearance": "Apariencia",
+    "backup": "Copia de seguridad",
     "built": "Compilado",
     "captureMode": "Modo de captura",
     "captureModes": {
@@ -258,8 +270,8 @@
       "failed": "la actualización falló",
       "held": "la versión más reciente se revirtió, así que espera a instalarse a petición",
       "installed": "actualizado de {{from}} a {{to}}",
-      "rolledBack": "la actualización de {{from}} a {{to}} no arrancó, así que Trellis volvió a {{from}}",
       "reverted": "revertido a {{to}}",
+      "rolledBack": "la actualización de {{from}} a {{to}} no arrancó, así que Trellis volvió a {{from}}",
       "runActive": "había un recorrido en curso, así que la actualización esperó",
       "upToDate": "ya estaba actualizado"
     },
