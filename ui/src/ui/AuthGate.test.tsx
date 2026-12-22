@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLayoutEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { currentCsrfToken, refreshSession } from '@/lib/auth';
+import { currentCsrfToken } from '@/lib/auth';
+import { fetchHealth } from '@/lib/health';
 import { AuthGate, PROBE_RETRY_MS, useAuth } from './AuthGate';
 
 function SignOutProbe() {
@@ -16,7 +17,7 @@ function SignOutProbe() {
 
 function RefusedAsItAppears() {
   useLayoutEffect(() => {
-    void refreshSession();
+    void fetchHealth().then(undefined, () => undefined);
   }, []);
   return <div data-testid="shell" />;
 }
@@ -496,6 +497,7 @@ describe('AuthGate', () => {
           ended = true;
           return new Response(JSON.stringify({ error: 'invalid' }), { status: 401 });
         }
+        if (url === '/api/v1/health') return new Response('{}', { status: 401 });
         return session(ended ? ANONYMOUS : SIGNED_IN);
       }),
     );
@@ -507,7 +509,7 @@ describe('AuthGate', () => {
     expect(await screen.findByTestId('shell')).toBeInTheDocument();
 
     await act(async () => {
-      await refreshSession();
+      await expect(fetchHealth()).rejects.toMatchObject({ status: 401 });
     });
     expect(await screen.findByTestId('login-form')).toBeInTheDocument();
     expect(screen.queryByTestId('shell')).not.toBeInTheDocument();
@@ -527,6 +529,7 @@ describe('AuthGate', () => {
           ended = true;
           return new Response(JSON.stringify({ error: 'invalid' }), { status: 401 });
         }
+        if (url === '/api/v1/health') return new Response('{}', { status: 401 });
         return session(ended ? ANONYMOUS : SIGNED_IN);
       }),
     );

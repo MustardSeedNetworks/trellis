@@ -49,7 +49,8 @@
   },
   "auth": {
     "errors": {
-      "empty": "Fill in every field."
+      "empty": "Fill in every field.",
+      "passkeyNeedsHostName": "Passkeys work only when Trellis is opened by its host name, not an IP address. On this computer, use localhost."
     },
     "hostCommand": {
       "copied": "Copied",
@@ -205,7 +206,7 @@
     "errors": {
       "badRequest": "The daemon could not read the sign-in request.",
       "badRequestHint": "Reload the page, then try again.",
-      "credentials": "That username and password do not match.",
+      "credentials": "That username and password do not match. Repeated failures lock sign-in for a while.",
       "fault": "The daemon could not complete the sign-in.",
       "faultHint": "Look in the daemon log for the line with the request ID shown here.",
       "rateLimited": "Too many sign-in attempts from this address.",

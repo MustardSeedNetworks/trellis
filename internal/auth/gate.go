@@ -486,13 +486,22 @@ func (g *Gate) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	if !g.allowAttempt(w, r, client) {
 		return
 	}
-	token, _ := g.sessions.RefreshToken(r)
 	// Each refresh token works once: the session hands back a new pair and
 	// retires the CSRF token of the access token it replaces.
-	tokens, err := g.sessions.Refresh(token)
-	if err != nil {
+	tokens, err := g.sessions.RefreshCookies(w, r)
+	switch {
+	case err == nil:
+	case errors.Is(err, session.ErrRotated):
+		// Two tabs share the cookie, so the slower one can present a token the
+		// other has just spent. A 401 would show it sign-in.
+		writeError(w, r, errSessionRenewed)
+		return
+	case errors.Is(err, session.ErrInvalidToken), errors.Is(err, session.ErrNoToken):
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
 		writeError(w, r, errSessionEnded)
+		return
+	default:
+		writeError(w, r, g.fault(err, "The daemon could not renew this session."))
 		return
 	}
 	claims, err := g.sessions.Authenticate(tokens.Access)
@@ -500,7 +509,7 @@ func (g *Gate) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, errSessionEnded.WithCause(err))
 		return
 	}
-	g.sendSession(w, r, tokens, claims.Username, client)
+	g.answerSession(w, r, tokens, claims.Username, client)
 }
 
 // handleLogout ends the session rather than only the browser's copy of it.
@@ -630,16 +639,20 @@ func (g *Gate) issueSession(w http.ResponseWriter, r *http.Request, username, cl
 	g.sendSession(w, r, tokens, username, client)
 }
 
-// sendSession sets the cookies and returns the CSRF token the UI must echo on
-// every RPC.
+// sendSession sets the cookies of a new session and answers with it.
 func (g *Gate) sendSession(w http.ResponseWriter, r *http.Request, tokens session.Tokens, username, client string) {
+	g.sessions.SetCookies(w, tokens)
+	g.answerSession(w, r, tokens, username, client)
+}
+
+// answerSession returns the CSRF token the UI must echo on every RPC.
+func (g *Gate) answerSession(w http.ResponseWriter, r *http.Request, tokens session.Tokens, username, client string) {
 	csrfToken, err := g.csrf.Generate(csrf.SessionKey(tokens.Access))
 	if err != nil {
 		writeError(w, r, g.fault(err, "The daemon could not issue this session's security token."))
 		return
 	}
 	g.limiter.Reset(client)
-	g.sessions.SetCookies(w, tokens)
 	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, map[string]string{"username": username, "csrfToken": csrfToken})
 }
 

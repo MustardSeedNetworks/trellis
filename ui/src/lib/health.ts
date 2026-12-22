@@ -1,4 +1,4 @@
-import { AuthError, getJSON, refreshSession } from '@/lib/auth';
+import { getSigned } from '@/lib/auth';
 
 const HEALTH_URL = '/api/v1/health';
 
@@ -56,13 +56,6 @@ export function isHealthReport(value: unknown): value is HealthReport {
  * readiness route it takes the session cookie, so a read that outlived the
  * access token renews the session once and reads again.
  */
-export async function fetchHealth(signal?: AbortSignal): Promise<HealthReport> {
-  try {
-    return await getJSON(HEALTH_URL, isHealthReport, signal);
-  } catch (error) {
-    if (!(error instanceof AuthError && error.status === 401) || !(await refreshSession())) {
-      throw error;
-    }
-    return getJSON(HEALTH_URL, isHealthReport, signal);
-  }
+export function fetchHealth(signal?: AbortSignal): Promise<HealthReport> {
+  return getSigned(HEALTH_URL, isHealthReport, signal);
 }

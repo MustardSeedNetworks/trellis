@@ -65,6 +65,57 @@ test('a reload renews a lapsed access token, during a renewal too', async ({ pag
   await expect(page.getByTestId('login-form')).toHaveCount(0);
 });
 
+test('two tabs that renew one session at the same moment both stay signed in', async ({
+  page,
+  context,
+}) => {
+  const tabs = [page, await context.newPage()];
+  await Promise.all(tabs.map((tab) => tab.goto('/')));
+  for (const tab of tabs) await expect(tab.getByTestId('sidebar')).toBeVisible();
+
+  // Neither renewal leaves until both tabs have sent one, so both carry the
+  // same refresh token and only one of them can be given a session for it.
+  const held: (() => void)[] = [];
+  await context.route('**/api/v1/auth/refresh', async (route) => {
+    await new Promise<void>((go) => {
+      held.push(go);
+      if (held.length >= tabs.length) for (const release of held) release();
+    });
+    await route.continue();
+  });
+  await context.clearCookies({ name: ACCESS });
+  await Promise.all(tabs.map((tab) => tab.reload()));
+  for (const tab of tabs) await expect(tab.getByTestId('sidebar')).toBeVisible();
+  await context.unroute('**/api/v1/auth/refresh');
+
+  // The session itself survived, not only what the tabs show.
+  await page.reload();
+  await expect(page.getByTestId('sidebar')).toBeVisible();
+});
+
+test('a renewal the daemon is too busy for says so and keeps the session', async ({
+  page,
+  context,
+}) => {
+  await context.clearCookies({ name: ACCESS });
+  await context.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '1' },
+      json: { code: 'rate_limited', message: 'Too many attempts from this address.' },
+    }),
+  );
+  await page.goto('/');
+  await expect(page.getByTestId('daemon-fault')).toContainText('Too many attempts');
+  await expect(page.getByTestId('login-form')).toHaveCount(0);
+
+  // The gate asks again by itself, five seconds after the last refusal.
+  const renewed = page.waitForResponse((r) => r.url().endsWith('/auth/refresh') && r.ok());
+  await context.unroute('**/api/v1/auth/refresh');
+  await renewed;
+  await expect(page.getByTestId('sidebar')).toBeVisible();
+});
+
 test('a reload with a dead session asks for a sign-in, once', async ({ page, context }) => {
   await openSurveys(page);
   await context.clearCookies({ name: ACCESS });
@@ -79,7 +130,7 @@ test('a reload with a dead session asks for a sign-in, once', async ({ page, con
   expect((await refused).status()).toBe(401);
   await expect(page.getByTestId('login-session-expired')).toBeVisible();
 
-  // The page dropped the dead cookies, so the next load has nothing to try.
+  // The refusal cleared the dead cookies, so the next load has nothing to try.
   let renewals = 0;
   page.on('request', (request) => {
     renewals += request.url().endsWith('/api/v1/auth/refresh') ? 1 : 0;

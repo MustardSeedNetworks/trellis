@@ -116,6 +116,7 @@ export function setupCopy(t: SetupT): SetupCopy {
       passkeyRecovers: t('setup.secure.passkeyRecovers'),
       passkeyUnsupported: t('setup.secure.passkeyUnsupported'),
       passkeyCancelled: t('setup.secure.passkeyCancelled'),
+      passkeyNeedsHostName: t('auth.errors.passkeyNeedsHostName'),
     },
     readiness: {
       title: t('setup.readiness.title'),
