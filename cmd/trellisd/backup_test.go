@@ -636,8 +636,8 @@ func TestBackupCommandWritesAnOwnerOnlyArchiveOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info, _ := os.Stat(output); runtime.GOOS != "windows" && info.Mode().Perm() != archiveMode {
-		t.Errorf("archive mode = %v, want %v", info.Mode().Perm(), os.FileMode(archiveMode))
+	if info, _ := os.Stat(output); runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("archive mode = %v, want 0600", info.Mode().Perm())
 	}
 
 	stderr.Reset()
