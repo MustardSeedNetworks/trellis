@@ -17,15 +17,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 )
 
-// serviceRecord is root's record of the certificate an installer trusted for
-// the service, in roots' root-only record directory. Per-account records
-// on macOS are subdirectories of it.
-func serviceRecord() truststore.Record {
-	return truststore.Record{Dir: truststore.RecordDir(httpserver.ServiceDirNames{
-		Darwin: "Trellis", Linux: "trellis", Windows: `Mustard Seed Networks\Trellis`,
-	})}
-}
-
 // trustRecorded trusts certPEM, bytes the caller read once, and records them.
 // The certificate trusted before under the same record is untrusted first, by
 // root's recorded bytes, so an upgrade does not leave the old root behind and
