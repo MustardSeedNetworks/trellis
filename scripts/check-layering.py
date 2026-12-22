@@ -39,9 +39,10 @@ LAYERS: dict[str, tuple[str, ...]] = {
     "internal/captureadapter": ("core", "internal/capture"),
     "internal/throughput": ("core",),
     # scanhelper carries scans between the Windows service and the user's
-    # helper; datamigrate moves the old user unit's surveys (ADR-0015).
+    # helper; datamigrate moves the old user unit's surveys into the survey
+    # engine's database (ADR-0015).
     "internal/scanhelper": ("core/wifi", "internal/capture"),
-    "internal/datamigrate": (),
+    "internal/datamigrate": ("core",),
     "internal/apppaths": (),
     # macapp answers macOS for the app bundle and knows nothing of the daemon.
     "internal/macapp": (),

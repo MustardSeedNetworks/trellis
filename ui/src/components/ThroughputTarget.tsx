@@ -23,8 +23,7 @@ export function ThroughputTarget({ surveyId, server }: { surveyId: string; serve
   const [draft, setDraft] = useState(server);
 
   const saveMutation = useMutation({
-    mutationFn: (target: string) =>
-      surveyClient.setThroughputTarget({ surveyId, server: target, durationSec: 0 }),
+    mutationFn: (target: string) => surveyClient.setThroughputTarget({ surveyId, server: target }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['surveys'] });
     },

@@ -5,12 +5,12 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"github.com/MustardSeedNetworks/trellis/internal/datamigrate"
 )
@@ -27,12 +28,18 @@ const migrateUsage = `Usage: trellisd migrate-data [--from DIR]
 Copies an operator's survey database from the store the old user unit kept in
 their home into the service's data directory, owned by the trellis account
 (ADR-0015). The account, certificate and setup state are not copied; the
-service is claimed with its setup code. The package runs it at install; run
-it as root with --from to migrate a store it did not find, such as one under
-a custom XDG_DATA_HOME. It copies only into a data directory with no survey
-database and leaves the source in place. A trellisd its operator still runs on
-the old store is asked to stop first: the service replaces it. Stop the service
-yourself: systemctl stop trellisd.
+service is claimed with its setup code. The package runs it at install. Run it
+yourself, with --from, when the package found surveys in more than one home,
+could not copy them, or did not find them, such as under a custom
+XDG_DATA_HOME:
+
+  sudo systemctl stop trellisd
+  sudo trellisd migrate-data --from DIR
+  sudo systemctl start trellisd
+
+It never replaces surveys. A service database that holds none is replaced, and
+kept beside the new one. The source is left in place. A trellisd its operator
+still runs on the old store is asked to stop first: the service replaces it.
 
 Flags:
 `
@@ -64,23 +71,17 @@ func migrateDataCommand(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "trellisd migrate-data: run as root; it writes the trellis account's data directory")
 		return exitFailure
 	}
-	if err := migrateData(*from, stdout); err != nil {
+	if err := migrateData(context.Background(), *from, stdout); err != nil {
 		_, _ = fmt.Fprintf(stderr, "trellisd migrate-data: %v\n", err)
 		return exitFailure
 	}
 	return exitOK
 }
 
-func migrateData(from string, out io.Writer) error {
+func migrateData(ctx context.Context, from string, out io.Writer) error {
 	to, err := apppaths.DataDir()
 	if err != nil {
 		return err
-	}
-	if datamigrate.HasSurveys(to) {
-		if from != "" {
-			return fmt.Errorf("%s: %w", to, datamigrate.ErrTargetInUse)
-		}
-		return nil
 	}
 	if from == "" {
 		passwd, err := os.Open("/etc/passwd")
@@ -89,47 +90,94 @@ func migrateData(from string, out io.Writer) error {
 		}
 		found, err := datamigrate.Candidates(passwd)
 		_ = passwd.Close()
-		if err != nil {
+		if err != nil || len(found) == 0 {
 			return err
 		}
-		switch len(found) {
-		case 0:
-			return nil
-		case 1:
-			from = found[0]
-		default:
-			_, _ = fmt.Fprintf(out, "Trellis found surveys in more than one home and migrated none: %v.\n"+
-				"Choose one with: trellisd migrate-data --from DIR\n", found)
+		if datamigrate.HasDatabase(to) {
+			return remindOfSurveys(ctx, found, to, out)
+		}
+		if len(found) > 1 {
+			_, _ = fmt.Fprintf(out, "Trellis found surveys in more than one home and copied none.\n%s", migrateSteps(found))
 			return nil
 		}
+		from = found[0]
 	}
 
+	kept, err := migrateFrom(ctx, from, to, out)
+	switch {
+	case errors.Is(err, datamigrate.ErrTargetInUse):
+		return fmt.Errorf("%w; only a database with no surveys is replaced. To use the surveys in %s instead, "+
+			"run trellisd backup, delete the surveys in Trellis, then run this again", err, from)
+	case err != nil:
+		return fmt.Errorf("%w\nNo surveys were changed. Once that is fixed:\n%s", err, migrateSteps([]string{from}))
+	}
+	_, _ = fmt.Fprintf(out, "Trellis copied the surveys in %s to %s; the original was left in place.\n"+
+		"The operator account was not copied: claim the service with its setup code.\n", from, to)
+	if kept != "" {
+		_, _ = fmt.Fprintf(out, "The empty database it replaced is kept as %s.\n", filepath.Join(to, kept))
+	}
+	return nil
+}
+
+func migrateFrom(ctx context.Context, from, to string, out io.Writer) (kept string, err error) {
+	// Before the operator's own daemon is stopped for nothing.
+	if _, held, err := instance.Probe(to); err != nil {
+		return "", err
+	} else if held {
+		return "", fmt.Errorf("%s: %w", to, datamigrate.ErrInUse)
+	}
 	stopped, err := stopOldDaemon(from)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if stopped {
 		_, _ = fmt.Fprintf(out, "Trellis stopped the trellisd still running on %s; the trellisd service replaces it.\n", from)
 	}
+	// Only root can read the operator's files, and only the service account
+	// may write the service's.
+	src, err := datamigrate.OpenSource(from)
+	if err != nil {
+		return "", err
+	}
+	defer src.Close()
+	if err := becomeServiceAccount(to); err != nil {
+		return "", err
+	}
+	return src.CopyInto(ctx, to)
+}
 
-	account, err := user.Lookup(serviceUser)
-	if err != nil {
+// remindOfSurveys names the surveys still waiting in found when the service
+// has started without them: the message of the install that could not choose,
+// or could not copy, has scrolled away by the next upgrade. It copies nothing,
+// because an operator may have deleted the service's surveys on purpose.
+func remindOfSurveys(ctx context.Context, found []string, to string, out io.Writer) error {
+	if err := becomeServiceAccount(to); err != nil {
 		return err
 	}
-	uid, err := strconv.Atoi(account.Uid)
-	if err != nil {
+	count, err := survey.Count(ctx, filepath.Join(to, datamigrate.SurveyDB))
+	if err != nil || count > 0 {
 		return err
 	}
-	gid, err := strconv.Atoi(account.Gid)
-	if err != nil {
-		return err
-	}
-	if err := datamigrate.Copy(from, to, uid, gid); err != nil {
-		return err
-	}
-	_, _ = fmt.Fprintf(out, "Trellis copied the surveys in %s to %s; the original was left in place.\n"+
-		"The operator account was not copied: claim the service with its setup code.\n", from, to)
+	_, _ = fmt.Fprintf(out, "Trellis has no surveys yet, and a home directory does.\n%s", migrateSteps(found))
 	return nil
+}
+
+// migrateSteps is what an operator runs to copy one of the stores in found.
+func migrateSteps(found []string) string {
+	var steps strings.Builder
+	from := found[0]
+	if len(found) > 1 {
+		from = "DIR"
+		steps.WriteString("Choose one of these as DIR:\n")
+		for _, dir := range found {
+			steps.WriteString("  " + dir + "\n")
+		}
+	}
+	steps.WriteString("To copy it, run:\n" +
+		"  sudo systemctl stop trellisd\n" +
+		"  sudo trellisd migrate-data --from " + from + "\n" +
+		"  sudo systemctl start trellisd\n")
+	return steps.String()
 }
 
 // oldDaemonStopTimeout covers the daemon's own shutdown grace.

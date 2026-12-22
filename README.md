@@ -129,9 +129,8 @@ apps; `GetCaptureCapability` reports whether it is on. The service runs only the
 refuses any other copy. To give the service `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`
 or `TRELLIS_TLS_*`, set them in an elevated shell and run `trellisd service
 install`: they are copied into the service, and it keeps the values it already
-has for any the shell leaves unset. Settings > Updates keeps them too;
-installing a newer MSI registers the service afresh, so run `trellisd service
-install` again after it. None of them is a secret, since a service's
+has for any the shell leaves unset. An update or a rollback in Settings >
+Updates keeps them, and so does installing a newer MSI. None of them is a secret, since a service's
 environment is readable by every local user. A
 routable `TRELLIS_ADDR` is refused at install: a fresh service is unclaimed,
 and an unclaimed daemon binds loopback only. It will not start if its data

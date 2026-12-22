@@ -17,17 +17,28 @@ func TestProductIsValid(t *testing.T) {
 	}
 }
 
-// StartTrigger runs the task by name, so the MSI must register that same name,
+// StartTrigger runs the task by name, and the update recognises an MSI install
+// by its upgrade code and folder, so the MSI must be built with the same ones,
 // in the release and in the CI job that proves the MSI.
-func TestInstallerRegistersTheUpdateTask(t *testing.T) {
+func TestInstallerMatchesThePolicy(t *testing.T) {
 	t.Parallel()
+	pkg := updatepolicy.Product().WindowsPackage
+	wants := []string{
+		"update-task-name: " + updatepolicy.WindowsUpdateTask + "\n",
+		"upgrade-code: " + pkg.UpgradeCode + "\n",
+		"install-dir-name: " + pkg.InstallDir + "\n",
+	}
 	for _, workflow := range []string{"release.yml", "ci.yml"} {
 		raw, err := os.ReadFile("../../.github/workflows/" + workflow)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := "update-task-name: " + updatepolicy.WindowsUpdateTask + "\n"; !strings.Contains(string(raw), want) {
-			t.Errorf("%s does not register %q", workflow, updatepolicy.WindowsUpdateTask)
+		// A Windows checkout may end its lines with CRLF.
+		text := strings.ReplaceAll(string(raw), "\r\n", "\n")
+		for _, want := range wants {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s does not build the MSI with %q", workflow, want)
+			}
 		}
 	}
 }

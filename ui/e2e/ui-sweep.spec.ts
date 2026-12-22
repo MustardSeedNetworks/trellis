@@ -73,13 +73,27 @@ interface Guard {
   problems: string[];
   /** Responses a state is designed to produce, matched on "<status> <METHOD> <path>". */
   allow: (pattern: RegExp) => void;
+  /** Replaces the document. Use it, not page.goto, once the guard is watching. */
+  goto: (path: string) => Promise<void>;
 }
+
+/**
+ * What WebKit logs for each request it cancels when a document is replaced. It
+ * is the browser's own message, which Playwright reports as a page error, and
+ * nothing in the page can catch it. Every request the app makes is same-origin,
+ * so while the page stays the message would mean something else, and counts.
+ */
+const CANCELLED_BY_LEAVING = / due to access control checks\.$/;
 
 function guard(page: Page): Guard {
   const problems: string[] = [];
   const allowed: RegExp[] = [];
+  let leaving = false;
   const where = () => new URL(page.url()).pathname;
   page.on('pageerror', (error) => {
+    if (leaving && CANCELLED_BY_LEAVING.test(error.message)) {
+      return;
+    }
     problems.push(`uncaught on ${where()}: ${error.message}`);
   });
   page.on('console', (message) => {
@@ -104,7 +118,15 @@ function guard(page: Page): Guard {
       problems.push(`response: ${line}`);
     }
   });
-  return { problems, allow: (pattern) => allowed.push(pattern) };
+  return {
+    problems,
+    allow: (pattern) => allowed.push(pattern),
+    goto: async (path) => {
+      leaving = true;
+      await page.goto(path);
+      leaving = false;
+    },
+  };
 }
 
 async function expectNoBoundary(page: Page, where: string) {
@@ -211,9 +233,9 @@ interface Target {
 }
 
 /** Click each kind of control on the page once and check the page survives it. */
-async function crawl(page: Page, target: Target) {
+async function crawl(page: Page, watch: Guard, target: Target) {
   const open = async () => {
-    await page.goto(target.path);
+    await watch.goto(target.path);
     await expect(page.getByTestId('page-frame')).toBeVisible();
     await target.arrange(page);
     await expectNoBoundary(page, `${target.path} on load`);
@@ -369,10 +391,10 @@ for (const state of ['idle', 'walking'] as const) {
             await startWalking(page);
           }
           const watch = guard(page);
-          await crawl(page, targetFor(railPage, name, surveyId));
+          await crawl(page, watch, targetFor(railPage, name, surveyId));
           if (state === 'walking') {
             // The crawl must not have stopped the walk it was meant to run inside.
-            await page.goto('/');
+            await watch.goto('/');
             await selectOwn(name)(page);
             await expect(page.getByTestId('toggle-continuous')).toHaveText('Stop walking');
           }

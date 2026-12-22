@@ -36,7 +36,10 @@ const ground = create(FloorSchema, {
   isActive: true,
 });
 
-const floors = [ground, create(FloorSchema, { id: 'flr-2', name: 'Basement', level: -1 })];
+const floors = [
+  ground,
+  create(FloorSchema, { id: 'flr-2', name: 'Basement', level: -1, revision: 'rev-2' }),
+];
 
 function renderRail(rows = floors) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -128,6 +131,25 @@ describe('FloorRail', () => {
       name: 'Lower ground',
       level: 0,
     });
+  });
+
+  // The list is read again while the editor is open, and by then it may hold
+  // another window's change. The save names what the operator saw.
+  it('saves against the floor as it was when the rename began', async () => {
+    const { rerender } = renderRail();
+    fireEvent.click(screen.getByTestId('rename-floor-flr-2'));
+    rerender(
+      <FloorRail
+        surveyId="svy-9"
+        floors={floors.map((floor) =>
+          floor.id === 'flr-2' ? { ...floor, name: 'Cellar', revision: 'rev-later' } : floor,
+        )}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('floor-rename-save-flr-2'));
+
+    await waitFor(() => expect(updateFloor).toHaveBeenCalled());
+    expect(updateFloor.mock.calls[0]?.[0]).toMatchObject({ revision: 'rev-2' });
   });
 
   it('does not delete a floor until the confirmation is clicked', async () => {

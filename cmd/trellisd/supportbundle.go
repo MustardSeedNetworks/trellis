@@ -25,6 +25,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/redact"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
@@ -171,7 +172,7 @@ type bundleManifest struct {
 // meant to keep or a link planted to redirect the write. A failed write
 // removes what it created.
 func writeSupportBundle(ctx context.Context, path string, src bundleSources) (err error) {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	f, err := securedir.CreateFile(path)
 	if err != nil {
 		return err
 	}

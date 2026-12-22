@@ -10,12 +10,16 @@
 // CAP_NET_ADMIN. The service creates its own, and the operator claims it with
 // the setup code as on any fresh install.
 //
-// The package postinstall runs this as root over files a user owns, so it
-// reads them through an [os.Root] and refuses anything but a regular file.
+// The package postinstall runs this as root over files a user owns, so
+// [OpenSource] reads them through an [os.Root] and refuses anything but a
+// regular file. [Source.CopyInto] then runs as the service account, so what it
+// writes is the service's.
 package datamigrate
 
 import (
 	"bufio"
+	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -24,19 +28,22 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/trellis/core/survey"
 )
 
 // LegacyDir is where the user unit's daemon kept a user's store, relative to
 // their home, when XDG_DATA_HOME was unset.
 var LegacyDir = filepath.Join(".local", "share", "trellis")
 
-// SurveyDB is the survey database; the journal files beside it go with it.
+// SurveyDB is the survey database.
 const SurveyDB = "surveys.db"
 
-// surveyFiles is everything that moves, the database first.
-var surveyFiles = []string{SurveyDB, SurveyDB + "-wal", SurveyDB + "-shm"}
+// journals are the suffixes of the files SQLite leaves beside a database that
+// was not closed cleanly. Each can hold writes the database file lacks.
+var journals = []string{"-wal", "-journal"}
 
 // firstUserUID is the lowest UID useradd gives a person rather than a system
 // account; nobody (65534) is excluded separately.
@@ -46,8 +53,8 @@ const (
 )
 
 var (
-	// ErrTargetInUse means the service's data directory already has surveys.
-	ErrTargetInUse = errors.New("the service's data directory already has a survey database")
+	// ErrTargetInUse means the service already has surveys of its own.
+	ErrTargetInUse = errors.New("the service already has surveys")
 	// ErrInUse means a trellisd holds the directory's instance lock: a copy of
 	// a database being written is not a consistent one.
 	ErrInUse = errors.New("a running trellisd holds this directory; stop it first")
@@ -72,16 +79,16 @@ func Candidates(passwd io.Reader) ([]string, error) {
 			continue
 		}
 		dir := filepath.Join(fields[5], LegacyDir)
-		if HasSurveys(dir) {
+		if HasDatabase(dir) {
 			found = append(found, dir)
 		}
 	}
 	return found, scanner.Err()
 }
 
-// HasSurveys reports whether dir holds a survey database as a regular file,
-// reached without following a link.
-func HasSurveys(dir string) bool {
+// HasDatabase reports whether dir holds a survey database as a regular file,
+// reached without following a link. The database may hold no surveys.
+func HasDatabase(dir string) bool {
 	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
 		return false
 	}
@@ -89,86 +96,179 @@ func HasSurveys(dir string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// Copy copies the survey database in from into to, owned by uid:gid and
-// readable by them alone. Neither directory may be held by a running
-// trellisd, and to may not have a survey database yet. A failed copy removes
-// what it wrote.
-func Copy(from, to string, uid, gid int) (err error) {
-	for _, dir := range []string{from, to} {
-		if _, held, err := instance.Probe(dir); err != nil {
-			return err
-		} else if held {
-			return fmt.Errorf("%s: %w", dir, ErrInUse)
-		}
-	}
-	if _, err := os.Lstat(filepath.Join(to, SurveyDB)); err == nil {
-		return fmt.Errorf("%s: %w", to, ErrTargetInUse)
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
+// Source is a legacy store's survey database, opened for reading.
+type Source struct {
+	dir string
+	// files is keyed by suffix: "" is the database, the rest its journals.
+	files map[string]*os.File
+}
 
-	src, err := os.OpenRoot(from)
-	if err != nil {
-		return err
+// OpenSource opens the survey database in dir and its journals. It refuses a
+// store a running trellisd holds, and anything that is not a regular file.
+func OpenSource(dir string) (_ *Source, err error) {
+	if _, held, err := instance.Probe(dir); err != nil {
+		return nil, err
+	} else if held {
+		return nil, fmt.Errorf("%s: %w", dir, ErrInUse)
 	}
-	defer func() { _ = src.Close() }()
-	dst, err := os.OpenRoot(to)
+	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer func() { _ = dst.Close() }()
+	defer func() { _ = root.Close() }()
 
-	var copied []string
+	src := &Source{dir: dir, files: make(map[string]*os.File)}
 	defer func() {
 		if err != nil {
-			for _, name := range copied {
-				_ = dst.Remove(name)
-			}
+			src.Close()
 		}
 	}()
-	for _, name := range surveyFiles {
-		info, err := src.Lstat(name)
+	for _, suffix := range append([]string{""}, journals...) {
+		file, err := openRegular(root, SurveyDB+suffix)
 		if errors.Is(err, fs.ErrNotExist) {
-			if name == SurveyDB {
-				return fmt.Errorf("%s: %w", from, ErrNoSurveys)
+			if suffix == "" {
+				return nil, fmt.Errorf("%s: %w", dir, ErrNoSurveys)
 			}
 			continue
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if !info.Mode().IsRegular() {
-			return fmt.Errorf("%s is %v, not a file; refusing to migrate", filepath.Join(from, name), info.Mode().Type())
-		}
-		copied = append(copied, name)
-		if err := copyFile(src, dst, name, uid, gid); err != nil {
-			return fmt.Errorf("copy %s: %w", name, err)
-		}
+		src.files[suffix] = file
 	}
-	return nil
+	return src, nil
 }
 
-func copyFile(src, dst *os.Root, name string, uid, gid int) error {
-	in, err := src.OpenFile(name, os.O_RDONLY|noFollow, 0)
+// Close closes the source's files.
+func (s *Source) Close() {
+	for _, file := range s.files {
+		_ = file.Close()
+	}
+}
+
+// CopyInto makes the source's surveys the ones in the data directory to. A
+// database already there is replaced only when it holds no surveys, which is
+// what the service creates when it starts before a migration has succeeded, and
+// it is kept beside the new one under the name returned as kept. Nothing in to
+// changes until the copy is complete and SQLite has read it as a database this
+// build can open.
+func (s *Source) CopyInto(ctx context.Context, to string) (kept string, err error) {
+	lock, err := instance.Acquire(to)
 	if err != nil {
-		return err
+		if _, held := errors.AsType[*instance.HeldError](err); held {
+			return "", fmt.Errorf("%s: %w", to, ErrInUse)
+		}
+		return "", err
 	}
-	defer func() { _ = in.Close() }()
+	defer func() { _ = lock.Release() }()
+	root, err := os.OpenRoot(to)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = root.Close() }()
+
+	replacing, err := replaceable(ctx, root)
+	if err != nil {
+		return "", err
+	}
+
+	// SQLite makes the final copy, so a journal the old daemon left behind is
+	// folded in rather than carried along.
+	raw := ".surveys-migrate-" + rand.Text()
+	staged := ".surveys-migrate-" + rand.Text()
+	defer func() {
+		_ = root.Remove(staged)
+		// SQLite may leave any of its side files if the snapshot fails.
+		for _, suffix := range append([]string{"", "-shm"}, journals...) {
+			_ = root.Remove(raw + suffix)
+		}
+	}()
+	for suffix, file := range s.files {
+		if err := copyFile(root, raw+suffix, file); err != nil {
+			return "", fmt.Errorf("copy %s: %w", SurveyDB+suffix, err)
+		}
+	}
+	if err := survey.Snapshot(ctx, filepath.Join(to, raw), filepath.Join(to, staged)); err != nil {
+		return "", fmt.Errorf("%s: %w", filepath.Join(s.dir, SurveyDB), err)
+	}
+
+	if replacing {
+		kept = "surveys-replaced-" + time.Now().UTC().Format("20060102T150405.000Z") + ".db"
+		if err := root.Rename(SurveyDB, kept); err != nil {
+			return "", fmt.Errorf("keep the empty %s: %w", SurveyDB, err)
+		}
+	}
+	if err := root.Rename(staged, SurveyDB); err != nil {
+		if replacing {
+			err = errors.Join(err, root.Rename(kept, SurveyDB))
+		}
+		return "", err
+	}
+	return kept, nil
+}
+
+// replaceable reports whether root already has a survey database, and fails
+// unless that database holds no surveys. Reading it settles any journal beside
+// it; one that is still there belongs to nothing readable, and SQLite would
+// apply it to whatever database is put in its place.
+func replaceable(ctx context.Context, root *os.Root) (exists bool, err error) {
+	info, err := root.Lstat(SurveyDB)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return false, err
+	case !info.Mode().IsRegular():
+		return false, fmt.Errorf("%s is %v, not a file", filepath.Join(root.Name(), SurveyDB), info.Mode().Type())
+	default:
+		exists = true
+		count, err := survey.Count(ctx, filepath.Join(root.Name(), SurveyDB))
+		if err != nil {
+			return true, fmt.Errorf("%s: %w", filepath.Join(root.Name(), SurveyDB), err)
+		}
+		if count > 0 {
+			return true, fmt.Errorf("%s: %w (%d)", root.Name(), ErrTargetInUse, count)
+		}
+	}
+	for _, suffix := range journals {
+		if _, err := root.Lstat(SurveyDB + suffix); err == nil {
+			return exists, fmt.Errorf("%s may hold surveys that were never written to %s; move it aside first",
+				filepath.Join(root.Name(), SurveyDB+suffix), SurveyDB)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return exists, err
+		}
+	}
+	return exists, nil
+}
+
+func openRegular(root *os.Root, name string) (*os.File, error) {
+	info, err := root.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is %v, not a file; refusing to migrate", filepath.Join(root.Name(), name), info.Mode().Type())
+	}
+	file, err := root.OpenFile(name, os.O_RDONLY|noFollow, 0)
+	if err != nil {
+		return nil, err
+	}
 	// It was a regular file when checked; check the handle actually read.
-	if info, err := in.Stat(); err != nil {
-		return err
-	} else if !info.Mode().IsRegular() {
-		return fmt.Errorf("%s changed while being migrated", name)
+	if info, err = file.Stat(); err == nil && !info.Mode().IsRegular() {
+		err = fmt.Errorf("%s changed while being migrated", name)
 	}
+	if err != nil {
+		_ = file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
+func copyFile(dst *os.Root, name string, in io.Reader) error {
 	out, err := dst.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}
 	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close()
-		return err
-	}
-	if err := out.Chown(uid, gid); err != nil {
 		_ = out.Close()
 		return err
 	}
