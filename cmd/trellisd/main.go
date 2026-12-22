@@ -26,6 +26,7 @@ import (
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
+	"github.com/MustardSeedNetworks/trellis/internal/version"
 )
 
 const (
@@ -257,6 +258,7 @@ func run(parent context.Context) error {
 		survey: surveyHandler, daemon: daemonHandler, gate: gate, ui: uiHandler,
 		tlsFingerprint: ln.Fingerprint, certPath: servedCertPath(dataDir), startedAt: startedAt,
 		siblings: siblings, readiness: surveyHandler.ReadinessHandler(),
+		health: api.NewHealth(version.Build, runStart, healthChecks(manager, store)...),
 	})
 
 	// Published now rather than at Acquire: the port is not known until the
@@ -324,15 +326,23 @@ func run(parent context.Context) error {
 // for this process. The daemon and every CLI verb must agree on it, or setup
 // would claim a store the daemon never opens.
 func resolveDataDir() (string, error) {
-	if dir := os.Getenv(envDataDir); dir != "" {
-		return dir, nil
-	}
-	dir, err := apppaths.DataDir()
-	if err != nil {
-		return "", err
+	dir, isDefault, err := dataDirPath()
+	if err != nil || !isDefault {
+		return dir, err
 	}
 	if err := prepareDefaultDataDir(dir); err != nil {
 		return "", err
 	}
 	return dir, nil
+}
+
+// dataDirPath is the directory resolveDataDir settles on, and whether it is
+// the platform default, without touching anything: a verb that only reads,
+// like support-bundle, must not create the service's directory.
+func dataDirPath() (dir string, isDefault bool, err error) {
+	if dir := os.Getenv(envDataDir); dir != "" {
+		return dir, false, nil
+	}
+	dir, err = apppaths.DataDir()
+	return dir, err == nil, err
 }

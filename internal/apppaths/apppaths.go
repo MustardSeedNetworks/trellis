@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -62,7 +63,21 @@ func LogFile() (string, error) {
 	if !inBundle(exe) {
 		return "", nil
 	}
+	return bundleLogFile()
+}
 
+// InstalledLogFile is the file the installed daemon logs to, whichever way the
+// asking process was started: LogFile answers for the caller, and a CLI verb
+// run from a terminal is neither the service nor the bundle. "" means the
+// installed daemon logs to the journal, as the Linux service does.
+func InstalledLogFile() (string, error) {
+	if runtime.GOOS == "darwin" {
+		return bundleLogFile()
+	}
+	return serviceLogFile()
+}
+
+func bundleLogFile() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("resolve home directory: %w", err)

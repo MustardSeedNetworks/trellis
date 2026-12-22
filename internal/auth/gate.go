@@ -194,9 +194,9 @@ func (g *Gate) Close() { g.csrf.Stop() }
 
 // RegisterRoutes adds the auth surface to mux, on the first-run and session
 // routes every product serves. These routes are the only ones reachable
-// without a session, along with the UI itself, /healthz and /__version: the
-// operator has to be able to load the setup and login pages and a deployment
-// check has to be able to read the version.
+// without a session, along with the UI itself, /health/live, /health/ready and
+// /__version: the operator has to be able to load the setup and login pages,
+// and a deployment check has to be able to read the version.
 func (g *Gate) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/setup/status", g.handleSetupStatus)
 	mux.HandleFunc("POST /api/v1/setup/complete", g.handleSetup)

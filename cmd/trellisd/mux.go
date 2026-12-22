@@ -42,6 +42,9 @@ type muxDeps struct {
 	// readiness is the host-readiness report, served behind a session: it
 	// names the host's adapters and what it is missing.
 	readiness http.Handler
+	// health serves the liveness and readiness probes and the signed-in
+	// health report.
+	health *api.Health
 }
 
 // newMux builds the daemon's routing, including the auth interceptor the
@@ -60,21 +63,37 @@ func newMux(deps muxDeps) *http.ServeMux {
 	deps.gate.RegisterRoutes(mux)
 
 	// Outside the gate on purpose: a deployment check reads the version and a
-	// health probe reads /healthz without credentials, the operator has to be
-	// able to load the setup and login pages, and the certificate a browser is
-	// warned about has to be downloadable before anyone signs in.
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
+	// service manager the liveness and readiness probes without credentials,
+	// the operator has to be able to load the setup and login pages, and the
+	// certificate a browser is warned about has to be downloadable before
+	// anyone signs in.
+	mux.Handle(api.LivePath, getOnly(deps.health.LiveHandler()))
+	mux.Handle(api.ReadyPath, getOnly(deps.health.ReadyHandler()))
 	mux.Handle(buildinfo.Path, buildinfo.Handler(version.Build, func() map[string]string {
 		return map[string]string{"tlsFingerprint": deps.tlsFingerprint(), buildinfo.StartedAtKey: deps.startedAt}
 	}))
 	mux.Handle("GET "+fleet.SiblingsPath, deps.gate.RequireSession(deps.siblings.Handler()))
 	mux.Handle("GET "+api.ReadinessPath, deps.gate.RequireSession(deps.readiness))
+	mux.Handle(api.HealthPath, getOnly(deps.gate.RequireSession(deps.health.Handler())))
 	mux.Handle("GET "+certificatePath, certificateHandler(deps.certPath))
 	mux.Handle("/", deps.ui)
 
 	return mux
+}
+
+// getOnly refuses every method but GET and HEAD with a 405, ahead of any
+// session check, so a probe sending the wrong verb learns that rather than
+// being sent to log in. A "GET " pattern cannot do it here: the UI's catch-all
+// would answer the other methods.
+func getOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // newRPCServer is the Connect server the daemon dispatches RPCs on: inside the
