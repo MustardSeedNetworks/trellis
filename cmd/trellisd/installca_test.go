@@ -136,7 +136,13 @@ func TestServedFingerprintMatchesInstallCA(t *testing.T) {
 	t.Cleanup(func() { _ = ln.Close() })
 
 	served := ln.Fingerprint()
-	opts, err := caOptions("")
+	certFile := ""
+	if runtime.GOOS == "windows" {
+		// The temp directory is in a user's profile, and install-ca finds a
+		// certificate by itself only where SYSTEM and Administrators alone can write.
+		certFile = certLocator(dataDir).Resolve().CertPath
+	}
+	opts, err := caOptions(certFile)
 	if err != nil {
 		t.Fatal(err)
 	}
