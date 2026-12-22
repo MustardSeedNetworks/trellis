@@ -141,6 +141,13 @@ func writeBackup(ctx context.Context, output string) (dataDir string, err error)
 	if err != nil {
 		return "", err
 	}
+	// Refuse a running daemon before the archive exists: once the process is
+	// the service account it may not remove a file root created. The lock
+	// taken later stays the real guard; this only spares the empty file.
+	if holder, running, probeErr := instance.Probe(dataDir); probeErr == nil && running {
+		held := &instance.HeldError{Dir: dataDir, PID: holder.PID, Port: holder.Port}
+		return "", fmt.Errorf("%w; stop the trellisd service first", held)
+	}
 	file, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, archiveMode)
 	if err != nil {
 		return "", fmt.Errorf("create the archive: %w", err)

@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -323,6 +324,35 @@ func TestBackupAndRestoreRefuseWhileTheDaemonRuns(t *testing.T) {
 		if _, held := errors.AsType[*instance.HeldError](err); !held || !strings.Contains(err.Error(), "stop the trellisd service first") {
 			t.Errorf("%s under a running daemon = %v; want it refused, naming the service to stop", verb, err)
 		}
+	}
+}
+
+// Refused before the archive exists: once the process is the service account
+// it may not remove a file root created, so the refusal must not leave one.
+func TestBackupUnderARunningDaemonLeavesNoArchive(t *testing.T) {
+	dataDir := t.TempDir()
+	writeFile(t, dataDir, update.SettingsName, `{"mode":"off","source":"github"}`)
+	t.Setenv(envDataDir, dataDir)
+	lock, err := instance.Acquire(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lock.Release() })
+
+	// An unwritable destination tells the two orders apart: creating the
+	// archive first fails on the directory instead of naming the daemon.
+	outDir := t.TempDir()
+	if err := os.Chmod(outDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(outDir, 0o700) })
+	output := filepath.Join(outDir, "backup.tar.gz")
+	_, err = writeBackup(t.Context(), output)
+	if _, held := errors.AsType[*instance.HeldError](err); !held {
+		t.Fatalf("writeBackup under a running daemon = %v, want HeldError", err)
+	}
+	if _, statErr := os.Stat(output); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Errorf("archive after a refused backup: stat = %v, want not exist", statErr)
 	}
 }
 
