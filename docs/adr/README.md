@@ -20,7 +20,7 @@ ADR that references the old one — don't edit history.
 | [0013](ADR-0013-password-step-up-for-host-actions.md) | Host actions need a password step-up; Restart Trellis is the first | Accepted |
 | [0014](ADR-0014-capture-adapter-approval.md) | The administrator approves capture adapters from Settings, applied without a restart | Accepted, amended by 0015 |
 | [0015](ADR-0015-fleet-service-model.md) | Trellis runs as a system service on every OS; a per-user helper scans on Windows (supersedes 0007, amends 0014) | Accepted |
-| [0016](ADR-0016-trellis-app-answers-macos.md) | Trellis.app answers macOS as an application (amends 0006) | Proposed |
+| [0016](ADR-0016-trellis-app-answers-macos.md) | Trellis.app answers macOS as an application (amends 0006) | Accepted |
 
 Fleet decisions recorded outside this repository: the API style. Trellis stays
 Connect-RPC over its proto contract, and seed, stem and niac stay REST/JSON

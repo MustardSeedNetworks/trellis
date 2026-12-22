@@ -1,6 +1,6 @@
 # ADR-0016 — Trellis.app answers macOS as an application (amends 0006)
 
-**Status:** Proposed · 2026-12-22
+**Status:** Accepted · 2026-12-22 (approved by the owner, relayed by the hub session)
 
 ## Context
 
