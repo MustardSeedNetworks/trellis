@@ -339,14 +339,9 @@ func TestBackupUnderARunningDaemonLeavesNoArchive(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = lock.Release() })
 
-	// An unwritable destination tells the two orders apart: creating the
-	// archive first fails on the directory instead of naming the daemon.
-	outDir := t.TempDir()
-	if err := os.Chmod(outDir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(outDir, 0o700) })
-	output := filepath.Join(outDir, "backup.tar.gz")
+	// A destination that cannot be created tells the two orders apart:
+	// creating the archive first fails on the path instead of naming the daemon.
+	output := filepath.Join(t.TempDir(), "absent", "backup.tar.gz")
 	_, err = writeBackup(t.Context(), output)
 	if _, held := errors.AsType[*instance.HeldError](err); !held {
 		t.Fatalf("writeBackup under a running daemon = %v, want HeldError", err)
