@@ -72,6 +72,28 @@ func Verify(ctx context.Context, path string) error {
 	return nil
 }
 
+// Count returns how many surveys the database at path holds. A database with no
+// surveys table, which is what a first start that failed leaves, holds none.
+// Any journal beside it is settled first, as opening it for use would.
+func Count(ctx context.Context, path string) (int, error) {
+	conn, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=rw&_pragma=busy_timeout(5000)", path))
+	if err != nil {
+		return 0, fmt.Errorf("open survey db: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	var tables, surveys int
+	err = conn.QueryRowContext(ctx,
+		"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'surveys'").Scan(&tables)
+	if err == nil && tables > 0 {
+		err = conn.QueryRowContext(ctx, "SELECT count(*) FROM surveys").Scan(&surveys)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("count surveys: %w", err)
+	}
+	return surveys, nil
+}
+
 func vacuumInto(ctx context.Context, src, dst string) error {
 	dsn := fmt.Sprintf("file:%s?mode=rw&_pragma=busy_timeout(5000)", src)
 	conn, err := sql.Open("sqlite", dsn)
