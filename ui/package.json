@@ -27,7 +27,8 @@
     "build-storybook": "storybook build",
     "test:storybook": "npm run build-storybook -- --quiet && npm run test:storybook:run",
     "test:storybook:run": "vitest run --config vitest.storybook.config.ts --project=storybook",
-    "test:storybook:contract": "../scripts/test-storybook-contract.sh"
+    "test:storybook:contract": "../scripts/test-storybook-contract.sh",
+    "test:ui-visual": "playwright test --config playwright.visual.config.ts"
   },
   "dependencies": {
     "@bufbuild/protobuf": "2.17.0",
