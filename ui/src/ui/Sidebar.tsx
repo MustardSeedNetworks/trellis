@@ -99,7 +99,7 @@ export function Sidebar({
       aria-label={item.label}
       data-testid={`nav-${item.path === '/' ? 'surveys' : item.path.slice(1)}`}
       className={({ isActive }) =>
-        `group relative flex min-h-11 w-full items-center gap-3 rounded-[11px] px-3 py-2.5 text-sm font-medium transition-all duration-200 motion-reduce:transition-none ${
+        `group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 motion-reduce:transition-none ${
           isActive
             ? 'bg-[color-mix(in_oklab,var(--color-brand-primary)_16%,transparent)] text-text-primary'
             : 'text-text-muted hover:bg-surface-hover hover:text-text-primary'

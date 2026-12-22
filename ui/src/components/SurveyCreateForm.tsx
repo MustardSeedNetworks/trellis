@@ -63,7 +63,7 @@ export function SurveyCreateForm({ onCreated, primary = true }: SurveyCreateForm
     [own, createMutation.isError ? errorId : undefined].filter(Boolean).join(' ') || undefined;
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-wrap items-start gap-4">
+    <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-4">
       <FormField label={t('pages:surveys.newSurveyName')}>
         {(control) => (
           <Input
@@ -94,7 +94,6 @@ export function SurveyCreateForm({ onCreated, primary = true }: SurveyCreateForm
         variant={primary ? 'primary' : 'secondary'}
         loading={createMutation.isPending}
         disabled={name.trim() === ''}
-        className="sm:mt-[1.625rem]"
         data-testid="create-survey"
       >
         {createMutation.isPending ? t('pages:surveys.creating') : t('pages:surveys.create')}

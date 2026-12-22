@@ -114,7 +114,8 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
             aria-label={t('pages:surveys.floorName')}
             aria-describedby={renameFailed ? 'floor-rail-error' : undefined}
             data-testid={`floor-rename-input-${floor.id}`}
-            className="min-h-8 w-40 py-1"
+            size="sm"
+            className="w-40"
           />
         ) : (
           <span className="inline-flex flex-wrap items-center gap-2">
@@ -137,7 +138,8 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
             aria-label={t('pages:surveys.floorLevelField')}
             aria-describedby={renameFailed ? 'floor-rail-error' : undefined}
             data-testid={`floor-relevel-input-${floor.id}`}
-            className="min-h-8 w-20 py-1"
+            size="sm"
+            className="w-20"
           />
         ) : (
           t('pages:surveys.floorLevel', { level: floor.level })

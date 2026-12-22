@@ -355,7 +355,7 @@ export function CaptureSurface({
         onKeyDown={handleKeyDown}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        className={`block w-full rounded-[12px] border border-hairline bg-surface-sunken p-0 focus:outline-2 focus:outline-brand-primary ${
+        className={`block w-full rounded-xl border border-hairline bg-surface-sunken p-0 focus:outline-2 focus:outline-brand-primary ${
           captureMutation.isPending ? 'cursor-progress' : walking ? 'cursor-crosshair' : ''
         }`}
         data-testid="capture-surface"
@@ -408,11 +408,7 @@ export function CaptureSurface({
                 {/* Only the marks are labelled. A walk stores a reading every few
                   seconds, and a value beside each one is an unreadable page. */}
                 {pin.interpolated ? null : (
-                  <text
-                    x={pin.x + 14}
-                    y={pin.y + 4}
-                    className="figure fill-text-primary text-[13px]"
-                  >
+                  <text x={pin.x + 14} y={pin.y + 4} className="figure fill-text-primary text-xs">
                     {signalText(pin.strongestDbm)}
                   </text>
                 )}
