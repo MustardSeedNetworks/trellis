@@ -247,6 +247,21 @@ func TestGatedMuxHoldsHostActionsToAStepUp(t *testing.T) {
 	}
 }
 
+// The policy itself: the loop above holds whatever hostActions lists to a
+// step-up, so dropping an RPC from the list would pass it. These change the
+// host and must stay on it.
+func TestHostActionsListTheHostChanges(t *testing.T) {
+	for _, procedure := range []string{
+		daemonv1connect.DaemonServiceRestartDaemonProcedure,
+		daemonv1connect.DaemonServiceApproveCaptureAdapterProcedure,
+		daemonv1connect.DaemonServiceWithdrawCaptureAdapterApprovalProcedure,
+	} {
+		if !slices.Contains(hostActions, procedure) {
+			t.Errorf("%s is not a host action", procedure)
+		}
+	}
+}
+
 // The version endpoint is outside the gate by build-contract rule 4: a
 // deployment check reads it with no credentials. /healthz is there for the same
 // reason, and the login routes have to be reachable or nobody can log in.

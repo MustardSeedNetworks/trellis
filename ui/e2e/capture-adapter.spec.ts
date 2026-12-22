@@ -56,7 +56,7 @@ async function switchWithoutPrompt(page: Page, settings: Locator, adapter: strin
   await expect(settings.getByTestId('capture-adapter-switch-error')).toHaveCount(0);
 }
 
-test('an adapter is approved once with the password, and switching back asks nothing', async ({
+test('an adapter is approved once with the password, switching back asks nothing, and the approval can be withdrawn', async ({
   page,
 }, testInfo) => {
   const pool = ADAPTERS_BY_PROJECT[testInfo.project.name];
@@ -104,5 +104,21 @@ test('an adapter is approved once with the password, and switching back asks not
   await switchWithoutPrompt(page, settings, 'wlan0');
   await switchWithoutPrompt(page, settings, adapter);
   await page.reload();
-  await switchWithoutPrompt(page, await openDaemonSettings(page), adapter);
+  const reloaded = await openDaemonSettings(page);
+  await switchWithoutPrompt(page, reloaded, adapter);
+
+  // Withdrawing the approval takes the password again and leaves the adapter
+  // needing approval. The other browser shares the daemon's selection, so
+  // what is in use afterwards is not asserted here.
+  await reloaded.getByTestId(`capture-adapter-${adapter}-withdraw`).click();
+  await expect(dialog).toContainText(`Withdraw the approval of ${adapter}?`);
+  await page.getByTestId('capture-adapter-password').fill(E2E_PASSWORD);
+  const withdrawn = page.waitForResponse((r) =>
+    r.url().endsWith('/WithdrawCaptureAdapterApproval'),
+  );
+  await page.getByTestId('capture-adapter-confirm').click();
+  expect((await withdrawn).ok()).toBe(true);
+  await expect(dialog).toHaveCount(0);
+  await expect(reloaded.getByTestId(`capture-adapter-${adapter}-scan`)).toHaveText(NEEDS_APPROVAL);
+  await expect(reloaded.getByTestId(`capture-adapter-${adapter}-withdraw`)).toHaveCount(0);
 });

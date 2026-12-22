@@ -92,3 +92,15 @@ export function approveCaptureAdapter(token: string, name: string, mode: string)
     { headers: { [STEP_UP_HEADER]: token } },
   );
 }
+
+/**
+ * withdrawCaptureAdapterApproval withdraws an adapter's approval, confirmed by
+ * token. The daemon answers with the adapter list as it now stands, back on the
+ * auto-detected adapter if the withdrawn one was in use.
+ */
+export function withdrawCaptureAdapterApproval(token: string, name: string) {
+  return daemonClient.withdrawCaptureAdapterApproval(
+    { name },
+    { headers: { [STEP_UP_HEADER]: token } },
+  );
+}

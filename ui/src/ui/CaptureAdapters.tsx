@@ -11,21 +11,21 @@ import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import type { CaptureAdapter } from '@/gen/trellis/daemon/v1/daemon_pb';
 import { daemonClient } from '@/lib/client';
-import { approveCaptureAdapter, stepUp } from '@/lib/hostAction';
+import { approveCaptureAdapter, stepUp, withdrawCaptureAdapterApproval } from '@/lib/hostAction';
 
 const ADAPTERS_KEY = ['capture-adapters'];
 
-interface Choice {
-  adapter: CaptureAdapter;
-  mode: string;
-}
+/** What the password dialog confirms: an approval, or withdrawing one. */
+type Choice =
+  | { action: 'approve'; adapter: CaptureAdapter; mode: string }
+  | { action: 'withdraw'; adapter: CaptureAdapter };
 
 /**
  * The Wi-Fi adapter Trellis surveys with, and how it reads it. Every adapter on
  * the host is listed; one Trellis has not been allowed to use is marked, and
  * choosing it asks for the password once, after which the approval is kept and
- * switching back to it asks nothing. A choice applies at once, without a
- * restart.
+ * switching back to it asks nothing. Withdrawing an approval asks for the
+ * password too. A choice applies at once, without a restart.
  */
 export function CaptureAdapters() {
   const { t } = useTranslation('common');
@@ -77,7 +77,10 @@ export function CaptureAdapters() {
     setBusy(true);
     try {
       const token = await stepUp(password);
-      const result = await approveCaptureAdapter(token, choice.adapter.name, choice.mode);
+      const result =
+        choice.action === 'approve'
+          ? await approveCaptureAdapter(token, choice.adapter.name, choice.mode)
+          : await withdrawCaptureAdapterApproval(token, choice.adapter.name);
       await applied(result.adapters);
       close();
     } catch (error) {
@@ -100,6 +103,7 @@ export function CaptureAdapters() {
   };
   const adapters = query.data?.adapters;
   const label = choice?.adapter.label ?? '';
+  const withdrawing = choice?.action === 'withdraw';
   return (
     <section
       className="flex flex-col gap-2"
@@ -162,7 +166,7 @@ export function CaptureAdapters() {
                       disabled={busy}
                       onClick={() =>
                         m.needsApproval
-                          ? setChoice({ adapter, mode: m.mode })
+                          ? setChoice({ action: 'approve', adapter, mode: m.mode })
                           : switchTo(adapter, m.mode)
                       }
                       data-testid={`capture-adapter-${adapter.name}-${m.mode}`}
@@ -175,6 +179,18 @@ export function CaptureAdapters() {
                     </Button>
                   ),
                 )}
+                {adapter.modes.some((m) => m.approved) ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={busy}
+                    onClick={() => setChoice({ action: 'withdraw', adapter })}
+                    data-testid={`capture-adapter-${adapter.name}-withdraw`}
+                  >
+                    {t('captureAdapter.withdraw')}
+                  </Button>
+                ) : null}
               </div>
             </li>
           ))}
@@ -184,7 +200,11 @@ export function CaptureAdapters() {
       <Modal
         open={choice !== null}
         onClose={close}
-        title={t('captureAdapter.allowTitle', { adapter: label })}
+        title={
+          withdrawing
+            ? t('captureAdapter.withdrawTitle', { adapter: label })
+            : t('captureAdapter.allowTitle', { adapter: label })
+        }
         closeLabel={t('captureAdapter.cancel')}
         busy={busy}
         closeOnBackdrop={!busy}
@@ -203,22 +223,29 @@ export function CaptureAdapters() {
             <Button
               type="submit"
               form={formId}
-              variant="primary"
+              variant={withdrawing ? 'destructive' : 'primary'}
               loading={busy}
               disabled={busy || password === ''}
               data-testid="capture-adapter-confirm"
             >
-              {t('captureAdapter.allow')}
+              {withdrawing ? t('captureAdapter.withdrawConfirm') : t('captureAdapter.allow')}
             </Button>
           </>
         }
       >
         <form id={formId} onSubmit={confirm} className="flex flex-col gap-4">
-          <p className="text-sm">{t('captureAdapter.allowWhat', { adapter: label })}</p>
-          {choice?.mode === 'monitor' ? (
+          <p className="text-sm">
+            {withdrawing
+              ? t('captureAdapter.withdrawWhat', { adapter: label })
+              : t('captureAdapter.allowWhat', { adapter: label })}
+          </p>
+          {choice?.action === 'approve' && choice.mode === 'monitor' ? (
             <Alert tone="warning">{t('captureAdapter.monitorWarning', { adapter: label })}</Alert>
           ) : null}
-          <FormField label={t('captureAdapter.password')} hint={t('captureAdapter.passwordHint')}>
+          <FormField
+            label={t('captureAdapter.password')}
+            hint={withdrawing ? t('captureAdapter.withdrawHint') : t('captureAdapter.passwordHint')}
+          >
             {(control) => (
               <Input
                 {...control}

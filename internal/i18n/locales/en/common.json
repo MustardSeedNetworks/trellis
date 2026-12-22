@@ -45,7 +45,12 @@
     "title": "Wi-Fi adapter",
     "use": "Use for {{mode}}",
     "useNeedsApproval": "Use for {{mode}} (needs approval)",
-    "what": "The adapter Trellis surveys with. A change applies at once, without a restart."
+    "what": "The adapter Trellis surveys with. A change applies at once, without a restart.",
+    "withdraw": "Withdraw approval",
+    "withdrawConfirm": "Withdraw",
+    "withdrawHint": "Withdrawing an approval changes what this computer's radio may do, so confirm it with your password.",
+    "withdrawTitle": "Withdraw the approval of {{adapter}}?",
+    "withdrawWhat": "Trellis stops surveying with {{adapter}} until it is allowed again. If it is in use, Trellis switches to the adapter detected automatically."
   },
   "commandPalette": {
     "actions": "Actions",

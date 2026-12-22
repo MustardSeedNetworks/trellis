@@ -40,6 +40,14 @@ service DaemonService {
   // SelectCaptureAdapter does. It changes what the host's radio may do, so
   // it needs a password step-up (X-Trellis-Step-Up) as well as a session.
   rpc ApproveCaptureAdapter(ApproveCaptureAdapterRequest) returns (ApproveCaptureAdapterResponse);
+
+  // WithdrawCaptureAdapterApproval removes the administrator's approval of an
+  // adapter, whichever mode it covers; the adapter need not be plugged in.
+  // When it is in use, Trellis surveys with the auto-detected adapter from
+  // the next scan on, and nothing is left pending approval. It changes what
+  // the host's radio may do, so it needs a password step-up
+  // (X-Trellis-Step-Up) as well as a session.
+  rpc WithdrawCaptureAdapterApproval(WithdrawCaptureAdapterApprovalRequest) returns (WithdrawCaptureAdapterApprovalResponse);
 }
 
 message ListCaptureAdaptersRequest {}
@@ -123,6 +131,19 @@ message ApproveCaptureAdapterRequest {
 }
 
 message ApproveCaptureAdapterResponse {
+  // adapters is the list after the change, as ListCaptureAdapters reports it.
+  repeated CaptureAdapter adapters = 1;
+
+  // capture_mode is the mode now running, as GetConfig reports it.
+  string capture_mode = 2;
+}
+
+message WithdrawCaptureAdapterApprovalRequest {
+  // name is a CaptureAdapter.name.
+  string name = 1;
+}
+
+message WithdrawCaptureAdapterApprovalResponse {
   // adapters is the list after the change, as ListCaptureAdapters reports it.
   repeated CaptureAdapter adapters = 1;
 

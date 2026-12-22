@@ -96,6 +96,7 @@ func newRPCServer(gate *auth.Gate) *connect.Server {
 var hostActions = []string{
 	daemonv1connect.DaemonServiceRestartDaemonProcedure,
 	daemonv1connect.DaemonServiceApproveCaptureAdapterProcedure,
+	daemonv1connect.DaemonServiceWithdrawCaptureAdapterApprovalProcedure,
 }
 
 func mountRPC(mux *http.ServeMux, server *connect.Server) {
