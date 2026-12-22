@@ -32,9 +32,7 @@ const certDirName = "certs"
 // the data directory, named explicitly so roots never falls back to the
 // working directory, which a Finder launch sets to "/" and a Windows service to
 // System32. The Windows service's data directory is already
-// %ProgramData%\Trellis\data, so the same rule covers it. trellis has no
-// install-ca yet; one would read this Locator with Find, so the daemon and the
-// CLI could not name different files.
+// %ProgramData%\Trellis\data, so the same rule covers it.
 func certLocator(dataDir string) httpserver.Locator {
 	return httpserver.Locator{Dir: filepath.Join(cleanPath(dataDir), certDirName)}
 }

@@ -133,9 +133,16 @@ func cliOptions(certFile string) (truststore.CAOptions, error) {
 	return opts, err
 }
 
-// caOptions is install-ca's policy: trellis's name and port, and the same
-// Locator the daemon picks its certificate directory with, so the two cannot
-// name different files. An explicit --cert replaces the data directory.
+// serviceAccount is the account the Linux package runs the service as
+// (deploy/linux/preinstall.sh); it owns the data directory there.
+const serviceAccount = "trellis"
+
+// caOptions is install-ca's policy: trellis's name and port, and the
+// certificate directory the daemon uses, so the two cannot name different
+// files. It is a candidate rather than an explicit directory because trusting
+// the certificate makes it a root: roots then accepts it only if root, this
+// user or the service account owns it and nobody else can write to it. An
+// explicit --cert replaces it.
 func caOptions(certFile string) (truststore.CAOptions, error) {
 	locator := httpserver.Locator{CertFile: certFile}
 	if certFile == "" {
@@ -143,7 +150,9 @@ func caOptions(certFile string) (truststore.CAOptions, error) {
 		if err != nil {
 			return truststore.CAOptions{}, err
 		}
-		locator = certLocator(dataDir)
+		locator = httpserver.Locator{
+			Candidates: []string{certLocator(dataDir).Resolve().Dir}, ServiceAccount: serviceAccount,
+		}
 	}
 	_, portText, err := net.SplitHostPort(defaultAddr)
 	if err != nil {
