@@ -104,3 +104,21 @@ export function withdrawCaptureAdapterApproval(token: string, name: string) {
     { headers: { [STEP_UP_HEADER]: token } },
   );
 }
+
+/** setUpdateMode saves the update mode, confirmed by token. */
+export function setUpdateMode(token: string, mode: string) {
+  return daemonClient.setUpdateMode({ mode }, { headers: { [STEP_UP_HEADER]: token } });
+}
+
+/**
+ * requestUpdateInstall asks the update trigger to install the newest release,
+ * confirmed by token. It waits for a walk in progress to end.
+ */
+export function requestUpdateInstall(token: string) {
+  return daemonClient.requestUpdateInstall({}, { headers: { [STEP_UP_HEADER]: token } });
+}
+
+/** requestUpdateRollback asks the update trigger to undo the last update. */
+export function requestUpdateRollback(token: string) {
+  return daemonClient.requestUpdateRollback({}, { headers: { [STEP_UP_HEADER]: token } });
+}

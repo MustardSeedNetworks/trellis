@@ -197,7 +197,8 @@
     "themeLight": "Claro",
     "themeSystem": "Sistema",
     "title": "Ajustes",
-    "uiBuild": "Compilación de la interfaz"
+    "uiBuild": "Compilación de la interfaz",
+    "updates": "Actualizaciones"
   },
   "status": {
     "crit": "Crítico",
@@ -224,6 +225,58 @@
     "stepsWindows": "Windows: abre trellis.crt, elige Instalar certificado > Equipo local > Entidades de certificación raíz de confianza y recarga esta página.",
     "title": "Confiar en este certificado",
     "what": "Instala el certificado de Trellis en el equipo desde el que navegas para que el navegador deje de avisar de que la conexión no es privada. No se ejecuta nada en el equipo de Trellis."
+  },
+  "updates": {
+    "available": "Trellis {{version}} está disponible",
+    "cancel": "Cancelar",
+    "changelogFailed": "No se pudieron obtener las notas de la versión: {{error}}",
+    "checkFailed": "La última búsqueda de actualizaciones falló: {{error}}",
+    "checkNow": "Buscar ahora",
+    "checkedAt": "Última búsqueda",
+    "confirm": "Confirmar",
+    "confirmInstall": "¿Instalar Trellis {{version}}?",
+    "confirmMode": "¿Cambiar las actualizaciones a {{mode}}?",
+    "confirmRollback": "¿Volver a Trellis {{version}}?",
+    "download": "Descargar la nueva versión",
+    "hint": "Trellis busca versiones nuevas solo después de la configuración, y nunca con las actualizaciones desactivadas. Cada versión se verifica antes de instalarla.",
+    "install": "Instalar {{version}}",
+    "installWhat": "Trellis instala la versión, se reinicia y vuelve a la versión anterior si la nueva no arranca. Un recorrido en curso termina antes.",
+    "lastAttempt": "Última actualización ({{at}}): {{outcome}}",
+    "latest": "Versión más reciente",
+    "macosDownload": "Trellis en macOS no se actualiza solo: descargue la nueva versión e instálela sobre esta.",
+    "mode": "Actualizaciones",
+    "modeHint": "Buscar muestra aquí las versiones nuevas para que un administrador las instale. Automático también las instala cada noche.",
+    "modeUnset": "Elija cómo se actualiza Trellis",
+    "modes": {
+      "automatic": "Instalar automáticamente",
+      "check": "Buscar y avisar",
+      "off": "Desactivadas"
+    },
+    "notes": "Notas de la versión",
+    "notesFor": "Trellis {{version}}",
+    "outcomes": {
+      "failed": "la actualización falló",
+      "held": "la versión más reciente se revirtió, así que espera a instalarse a petición",
+      "installed": "actualizado de {{from}} a {{to}}",
+      "rolledBack": "la actualización de {{from}} a {{to}} no arrancó, así que Trellis volvió a {{from}}",
+      "reverted": "revertido a {{to}}",
+      "runActive": "había un recorrido en curso, así que la actualización esperó",
+      "upToDate": "ya estaba actualizado"
+    },
+    "password": "Su contraseña",
+    "passwordHint": "Esto cambia lo que se ejecuta en este equipo, así que confírmelo con su contraseña.",
+    "pendingInstall": "Hay una instalación esperando para ejecutarse.",
+    "pendingRollback": "Hay una reversión esperando para ejecutarse.",
+    "rollback": "Volver a {{version}}",
+    "rollbackTitle": "Revertir",
+    "rollbackWarning": "Revertir restaura la versión y los estudios tal como estaban antes de la última actualización. Se descarta todo lo guardado desde entonces.",
+    "rollbackWhat": "La última actualización se puede deshacer: Trellis {{version}} y los estudios tal como estaban el {{at}}.",
+    "running": "Versión en ejecución",
+    "source": "Origen de las versiones",
+    "statusFailed": "El estado de las actualizaciones no llega: {{error}}",
+    "truncated": "Estas notas están recortadas; la página de la versión tiene el resto.",
+    "upToDate": "Trellis está actualizado.",
+    "waitingForWalk": "Se ejecuta cuando termine el recorrido en curso."
   },
   "values": {
     "none": "Ninguno",

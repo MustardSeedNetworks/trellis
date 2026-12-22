@@ -197,7 +197,8 @@
     "themeLight": "Light",
     "themeSystem": "System",
     "title": "Settings",
-    "uiBuild": "UI build"
+    "uiBuild": "UI build",
+    "updates": "Updates"
   },
   "status": {
     "crit": "Critical",
@@ -224,6 +225,58 @@
     "stepsWindows": "Windows: open trellis.crt, choose Install Certificate > Local Machine > Trusted Root Certification Authorities, then reload this page.",
     "title": "Trust this certificate",
     "what": "Install Trellis's certificate on the computer you browse from, so the browser stops warning that the connection is not private. Nothing runs on the Trellis computer."
+  },
+  "updates": {
+    "available": "Trellis {{version}} is available",
+    "cancel": "Cancel",
+    "changelogFailed": "The release notes could not be fetched: {{error}}",
+    "checkFailed": "The last check for updates failed: {{error}}",
+    "checkNow": "Check now",
+    "checkedAt": "Last checked",
+    "confirm": "Confirm",
+    "confirmInstall": "Install Trellis {{version}}?",
+    "confirmMode": "Change updates to {{mode}}?",
+    "confirmRollback": "Roll back to Trellis {{version}}?",
+    "download": "Download the new release",
+    "hint": "Trellis looks for new releases only after setup, and never while updates are off. Every release is verified before it is installed.",
+    "install": "Install {{version}}",
+    "installWhat": "Trellis installs the release, restarts, and goes back to the previous release if the new one does not start. A walk in progress finishes first.",
+    "lastAttempt": "Last update ({{at}}): {{outcome}}",
+    "latest": "Newest release",
+    "macosDownload": "Trellis on macOS does not update itself: download the new release and install it over this one.",
+    "mode": "Updates",
+    "modeHint": "Check shows new releases here for an administrator to install. Automatic also installs them each night.",
+    "modeUnset": "Choose how Trellis updates",
+    "modes": {
+      "automatic": "Install automatically",
+      "check": "Check and notify",
+      "off": "Off"
+    },
+    "notes": "Release notes",
+    "notesFor": "Trellis {{version}}",
+    "outcomes": {
+      "failed": "the update failed",
+      "held": "the newest release was rolled back, so it waits to be installed on request",
+      "installed": "updated from {{from}} to {{to}}",
+      "rolledBack": "the update from {{from}} to {{to}} did not start, so Trellis went back to {{from}}",
+      "reverted": "rolled back to {{to}}",
+      "runActive": "a walk was in progress, so the update waited",
+      "upToDate": "already up to date"
+    },
+    "password": "Your password",
+    "passwordHint": "This changes what runs on this computer, so confirm it with your password.",
+    "pendingInstall": "An install is waiting to run.",
+    "pendingRollback": "A rollback is waiting to run.",
+    "rollback": "Roll back to {{version}}",
+    "rollbackTitle": "Roll back",
+    "rollbackWarning": "Rolling back restores the release and the surveys as they were before the last update. Everything saved since then is discarded.",
+    "rollbackWhat": "The last update can be undone: Trellis {{version}} and the surveys as they were at {{at}}.",
+    "running": "Running version",
+    "source": "Release source",
+    "statusFailed": "Update status is not arriving: {{error}}",
+    "truncated": "These notes were cut short; the release page has the rest.",
+    "upToDate": "Trellis is up to date.",
+    "waitingForWalk": "It runs when the walk in progress ends."
   },
   "values": {
     "none": "None",

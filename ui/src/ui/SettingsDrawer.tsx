@@ -5,7 +5,7 @@ import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { SettingsTabs } from '@mustardseednetworks/ui-shared/SettingsTabs';
 import type { Theme } from '@mustardseednetworks/ui-shared/themeStore';
 import type { BuildVersion } from '@mustardseednetworks/ui-shared/useBuildVersion';
-import { Activity, Info, Palette, Server, UserRound } from 'lucide-react';
+import { Activity, Download, Info, Palette, Server, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/hooks/useTheme';
@@ -14,8 +14,9 @@ import { AccountSettings } from '@/ui/AccountSettings';
 import { DaemonSettings } from '@/ui/DaemonSettings';
 import { HealthSettings } from '@/ui/HealthSettings';
 import { SettingsFacts } from '@/ui/SettingsFacts';
+import { UpdateSettings } from '@/ui/UpdateSettings';
 
-const SECTIONS = ['appearance', 'account', 'daemon', 'health', 'about'] as const;
+const SECTIONS = ['appearance', 'account', 'daemon', 'health', 'updates', 'about'] as const;
 type SectionId = (typeof SECTIONS)[number];
 
 function isSectionId(value: string): value is SectionId {
@@ -32,8 +33,8 @@ function isTheme(value: string): value is Theme {
 
 /**
  * Settings: the preferences that live in this browser (theme, language), the
- * operator's account, and what this daemon says about itself: its
- * configuration, its health and its build.
+ * operator's account, what this daemon says about itself (its configuration,
+ * its health and its build), and its updates.
  */
 export function SettingsDrawer({
   open,
@@ -52,6 +53,7 @@ export function SettingsDrawer({
     { id: 'account', label: t('settings.account'), icon: <UserRound className="h-4 w-4" /> },
     { id: 'daemon', label: t('settings.daemon'), icon: <Server className="h-4 w-4" /> },
     { id: 'health', label: t('settings.health'), icon: <Activity className="h-4 w-4" /> },
+    { id: 'updates', label: t('settings.updates'), icon: <Download className="h-4 w-4" /> },
     { id: 'about', label: t('settings.about'), icon: <Info className="h-4 w-4" /> },
   ];
 
@@ -77,6 +79,7 @@ export function SettingsDrawer({
         {section === 'account' ? <AccountSettings /> : null}
         {section === 'daemon' ? <DaemonSettings /> : null}
         {section === 'health' ? <HealthSettings /> : null}
+        {section === 'updates' ? <UpdateSettings /> : null}
         {section === 'about' ? <AboutSection build={build} /> : null}
       </SettingsTabs>
     </RightDrawer>
