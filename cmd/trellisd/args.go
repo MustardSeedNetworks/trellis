@@ -28,6 +28,7 @@ const usageText = `Usage: trellisd [--version]
        trellisd update [--mode off|check|automatic] [--source S] [--scheduled]
        trellisd version [--json]
        trellisd install-ca [--cert FILE] [--uninstall|--print-fingerprint]
+       trellisd backup [-o FILE] | trellisd restore ARCHIVE
        trellisd service install|start|stop|status|uninstall   (Windows only)
        trellisd migrate-data [--from DIR]                      (Linux only)
        trellisd support-bundle [-o FILE]
@@ -45,10 +46,10 @@ Flags:
 
 // handleArgs settles the command line before the daemon starts. done reports
 // that the process must exit with code instead of serving: --version and
-// --help answer and leave, setup, open, update, version, service,
-// migrate-data and support-bundle run their command and leave, and anything
-// else is refused, because a mistyped flag that started a second daemon would
-// sit beside the running service.
+// --help answer and leave, setup, open, update, version, backup, restore,
+// service, migrate-data and support-bundle run their command and leave, and
+// anything else is refused, because a mistyped flag that started a second
+// daemon would sit beside the running service.
 func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int, done bool) {
 	if len(args) > 0 {
 		switch args[0] {
@@ -60,6 +61,10 @@ func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code 
 			return setupCommand(context.Background(), args[1:], stdin, stdout, stderr), true
 		case "open":
 			return openCommand(context.Background(), args[1:], stdout, stderr), true
+		case "backup":
+			return backupCommand(context.Background(), args[1:], stdout, stderr), true
+		case "restore":
+			return restoreCommand(args[1:], stdout, stderr), true
 		case "migrate-data":
 			return migrateDataCommand(args[1:], stdout, stderr), true
 		case "support-bundle":

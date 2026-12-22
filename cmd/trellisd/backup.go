@@ -1,0 +1,450 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package main
+
+// A backup carries what the daemon keeps and cannot regenerate: the operator
+// account (auth/), the TLS pair (certs/), the update choice and the surveys.
+// The instance lock, the setup and recovery tokens, the update request, status
+// and rollback state, and the capture-adapter approvals stay out both ways. The
+// tokens grant access by themselves, the update files describe one host's
+// install, and an adapter approval is an administrator's decision about this
+// host's hardware, which a restore on another host must ask for again.
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
+	"github.com/MustardSeedNetworks/trellis/core/survey"
+	"github.com/MustardSeedNetworks/trellis/internal/datamigrate"
+)
+
+const backupUsage = `Usage: trellisd backup [-o FILE]
+
+Archives Trellis's state: the operator account, the TLS certificate and key,
+the update choice and the survey database. Run it with the same
+TRELLIS_DATA_DIR the daemon uses, while the daemon is stopped: it takes the
+lock the daemon holds and refuses while the daemon runs. On Linux, run it as
+root for the service (sudo systemctl stop trellisd first).
+
+The archive holds credentials and a private key, so it is written owner-only
+and never overwrites a file. The setup and recovery tokens and the Wi-Fi
+adapter approvals are not in it. Two backups of unchanged state are
+byte-identical.
+
+Flags:
+`
+
+const restoreUsage = `Usage: trellisd restore ARCHIVE
+
+Replaces Trellis's state with an archive written by "trellisd backup", and
+lists each file it restored or removed. Run it with the same TRELLIS_DATA_DIR
+the daemon uses, while the daemon is stopped; on Linux, as root for the service
+(sudo systemctl stop trellisd first). It writes as the trellis account.
+
+The archive is read and checked in full before any file changes, so a refused
+archive changes nothing. A file that is not part of a Trellis backup refuses
+the archive. Setup and recovery tokens are left as they are, and Wi-Fi adapter
+approvals are kept: Settings asks for any adapter this host has not approved.
+`
+
+// archiveMode is the backup's own mode: it carries the operator's credentials
+// and the TLS private key.
+const archiveMode = 0o600
+
+// restoredMode is what a restored file is written as: the data directory is
+// the service account's alone, and the credential store refuses a file anyone
+// else could read. The update settings keep the group read roots gives them.
+func restoredMode(name string) fs.FileMode {
+	if name == update.SettingsName {
+		return 0o640
+	}
+	return 0o600
+}
+
+// stateDirs are carried recursively: the credential store and the TLS pair.
+// Their file names belong to roots.
+var stateDirs = []string{"auth", certDirName}
+
+// surveyJournals are SQLite's files beside the survey database. They are never
+// archived, and a restore removes them: replayed into a restored database, a
+// journal left by the one it replaced would corrupt it.
+var surveyJournals = []string{
+	datamigrate.SurveyDB + "-wal",
+	datamigrate.SurveyDB + "-shm",
+	datamigrate.SurveyDB + "-journal",
+}
+
+// What a restore expands, and so what a backup may hold. A large site survey
+// runs to a few gigabytes, all of it in one database file.
+func archiveLimits() supportbundle.Limits {
+	return supportbundle.Limits{Entries: 10_000, EntryBytes: 4 << 30, TotalBytes: 8 << 30}
+}
+
+var (
+	errNothingToBackUp = errors.New("no Trellis state found")
+	errEmptyArchive    = errors.New("the archive holds no Trellis state")
+)
+
+// backupCommand runs `trellisd backup` and returns the exit code.
+func backupCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("trellisd backup", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	output := flags.String("o", "", "the archive to write (default trellis-backup-<UTC time>.tar.gz here)")
+	flags.Usage = func() {
+		_, _ = fmt.Fprint(flags.Output(), backupUsage)
+		flags.PrintDefaults()
+	}
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			flags.SetOutput(stdout)
+			flags.Usage()
+			return exitOK
+		}
+		return exitUsage
+	}
+	if flags.NArg() > 0 {
+		_, _ = fmt.Fprintf(stderr, "trellisd backup: unexpected argument %q; name the archive with -o\n", flags.Arg(0))
+		return exitUsage
+	}
+	if *output == "" {
+		*output = "trellis-backup-" + time.Now().UTC().Format("20060102T150405Z") + ".tar.gz"
+	}
+
+	dataDir, err := writeBackup(ctx, *output)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "trellisd backup: %v\n", err)
+		return exitFailure
+	}
+	_, _ = fmt.Fprintf(stdout, "State in %s backed up to %s\n", dataDir, *output)
+	return exitOK
+}
+
+// writeBackup creates the archive as the operator who ran the command, then
+// reads the state as the service account, so that neither the instance lock
+// nor SQLite's files are ever created as root in the service's directory.
+func writeBackup(ctx context.Context, output string) (dataDir string, err error) {
+	dataDir, err = resolveDataDir()
+	if err != nil {
+		return "", err
+	}
+	file, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, archiveMode)
+	if err != nil {
+		return "", fmt.Errorf("create the archive: %w", err)
+	}
+	defer func() {
+		if err == nil {
+			return
+		}
+		// Emptied through the open file first: once the process is the
+		// service account it may not be allowed to remove it, and a truncated
+		// backup must never pass for a complete one.
+		_ = file.Truncate(0)
+		_ = file.Close()
+		if removeErr := os.Remove(output); removeErr != nil {
+			err = fmt.Errorf("%w (remove the empty %s)", err, output)
+		}
+	}()
+	if err = becomeServiceAccount(dataDir); err != nil {
+		return "", err
+	}
+	if err = backupState(ctx, dataDir, file, archiveLimits()); err != nil {
+		return "", err
+	}
+	if err = file.Close(); err != nil {
+		return "", fmt.Errorf("close the archive: %w", err)
+	}
+	return dataDir, nil
+}
+
+// backupState writes the state under dataDir into w. Entries come in lexical
+// order and carry no time or owner, so unchanged state archives identically.
+func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbundle.Limits) error {
+	root, err := openDataDir(dataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	lock, err := holdDataDir(dataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lock.Release() }()
+
+	names, err := liveState(root)
+	if err != nil {
+		return err
+	}
+	if len(names) == 0 {
+		return fmt.Errorf("%w in %s", errNothingToBackUp, dataDir)
+	}
+
+	// The database is archived from a copy SQLite makes, never read as a file:
+	// a log an unclean stop left beside it holds writes the file lacks.
+	sources := make(map[string]string, len(names))
+	for _, name := range names {
+		sources[name] = name
+	}
+	if _, ok := sources[datamigrate.SurveyDB]; ok {
+		snapshot := ".surveys-backup-" + rand.Text()
+		defer func() { _ = root.Remove(snapshot) }()
+		err = survey.Snapshot(ctx,
+			filepath.Join(root.Name(), datamigrate.SurveyDB), filepath.Join(root.Name(), snapshot))
+		if err != nil {
+			return err
+		}
+		sources[datamigrate.SurveyDB] = snapshot
+	}
+	if err = checkLimits(root, names, sources, lim); err != nil {
+		return err
+	}
+
+	backup := supportbundle.NewBackup(w)
+	for _, name := range names {
+		if err = backup.AddFile(name, root, sources[name]); err != nil {
+			return err
+		}
+	}
+	return backup.Close()
+}
+
+// checkLimits refuses, before anything is written, state that a restore would
+// refuse: a backup that cannot be restored is worse than none.
+func checkLimits(root *os.Root, names []string, sources map[string]string, lim supportbundle.Limits) error {
+	if len(names) > lim.Entries {
+		return fmt.Errorf("the state is %d files, more than the %d a restore accepts", len(names), lim.Entries)
+	}
+	var total int64
+	for _, name := range names {
+		info, err := root.Lstat(sources[name])
+		if err != nil {
+			return fmt.Errorf("inspect %s: %w", name, err)
+		}
+		if info.Size() > lim.EntryBytes {
+			return fmt.Errorf("%s is %d bytes, more than the %d a restore accepts", name, info.Size(), lim.EntryBytes)
+		}
+		if total += info.Size(); total > lim.TotalBytes {
+			return fmt.Errorf("the state exceeds the %d bytes a restore accepts", lim.TotalBytes)
+		}
+	}
+	return nil
+}
+
+// managed reports whether name, slash-separated and relative to the data
+// directory, is part of what a backup carries.
+func managed(name string) bool {
+	if name == datamigrate.SurveyDB || name == update.SettingsName {
+		return true
+	}
+	first, _, _ := strings.Cut(name, "/")
+	if !slices.Contains(stateDirs, first) || first == name {
+		return false
+	}
+	return !slices.ContainsFunc(strings.Split(name, "/"), hidden)
+}
+
+// hidden names are left alone both ways: the snapshot above and the side
+// files a restore stages are hidden, and nothing the daemon keeps is.
+func hidden(name string) bool { return strings.HasPrefix(name, ".") }
+
+// liveState lists the managed files present under root, in archive order.
+// Links and other non-regular files are skipped, never followed.
+func liveState(root *os.Root) ([]string, error) {
+	var names []string
+	for _, name := range []string{datamigrate.SurveyDB, update.SettingsName} {
+		info, err := root.Lstat(name)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			return nil, fmt.Errorf("inspect %s: %w", name, err)
+		case info.Mode().IsRegular():
+			names = append(names, name)
+		}
+	}
+	for _, dir := range stateDirs {
+		err := fs.WalkDir(root.FS(), dir, func(name string, entry fs.DirEntry, err error) error {
+			switch {
+			case errors.Is(err, fs.ErrNotExist) && name == dir:
+				return fs.SkipAll
+			case err != nil:
+				return err
+			case hidden(path.Base(name)) && entry.IsDir():
+				return fs.SkipDir
+			case entry.Type().IsRegular() && managed(name):
+				names = append(names, name)
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list %s: %w", dir, err)
+		}
+	}
+	slices.Sort(names)
+	return names, nil
+}
+
+// restoreCommand runs `trellisd restore` and returns the exit code.
+func restoreCommand(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("trellisd restore", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() { _, _ = fmt.Fprint(flags.Output(), restoreUsage) }
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			flags.SetOutput(stdout)
+			flags.Usage()
+			return exitOK
+		}
+		return exitUsage
+	}
+	if flags.NArg() != 1 {
+		_, _ = fmt.Fprintln(stderr, "trellisd restore: name exactly one archive")
+		return exitUsage
+	}
+
+	dataDir, changes, err := readBackup(flags.Arg(0))
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "trellisd restore: %v\n", err)
+		return exitFailure
+	}
+	_, _ = fmt.Fprintf(stdout, "State in %s restored from %s:\n", dataDir, flags.Arg(0))
+	for _, change := range changes {
+		_, _ = fmt.Fprintf(stdout, "  %s\n", change)
+	}
+	return exitOK
+}
+
+// readBackup opens the archive as the operator who ran the command, whose
+// file it is, then restores as the service account, so every file it writes
+// is one the service can open.
+func readBackup(archive string) (dataDir string, changes []string, err error) {
+	dataDir, err = resolveDataDir()
+	if err != nil {
+		return "", nil, err
+	}
+	file, err := os.Open(archive)
+	if err != nil {
+		return "", nil, fmt.Errorf("open the archive: %w", err)
+	}
+	defer func() { _ = file.Close() }()
+	if err = becomeServiceAccount(dataDir); err != nil {
+		return "", nil, err
+	}
+	changes, err = restoreState(file, dataDir, archiveLimits())
+	return dataDir, changes, err
+}
+
+// restoreState replaces the managed state under dataDir with the archive in
+// r and describes each file it restored or removed. Every member is staged
+// before any live file changes, and the change is undone if a step fails.
+func restoreState(r io.Reader, dataDir string, lim supportbundle.Limits) ([]string, error) {
+	root, err := openDataDir(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	lock, err := holdDataDir(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = lock.Release() }()
+
+	var swap supportbundle.Swap
+	defer swap.Abort()
+	var restored []string
+	err = supportbundle.Read(r, lim, func(entry supportbundle.Entry) error {
+		if !managed(entry.Name) {
+			return fmt.Errorf("%w: %s is not part of a Trellis backup", supportbundle.ErrArchive, entry.Name)
+		}
+		restored = append(restored, entry.Name)
+		return swap.Write(root, entry.Name, entry.Body, restoredMode(entry.Name))
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(restored) == 0 {
+		return nil, errEmptyArchive
+	}
+
+	live, err := liveState(root)
+	if err != nil {
+		return nil, err
+	}
+	changes := make([]string, 0, len(restored))
+	for _, name := range restored {
+		changes = append(changes, "restored "+name)
+	}
+	for _, name := range append(live, surveyJournals...) {
+		if slices.Contains(restored, name) {
+			continue
+		}
+		if _, statErr := root.Lstat(name); errors.Is(statErr, fs.ErrNotExist) {
+			continue
+		}
+		if err = swap.Remove(root, name); err != nil {
+			return nil, err
+		}
+		changes = append(changes, "removed "+name)
+	}
+	if err = swap.Commit(); err != nil {
+		return nil, err
+	}
+	return changes, nil
+}
+
+// openDataDir opens the data directory as an [os.Root] without following a
+// link at its own name: the root is opened on the parent and the base name is
+// checked with Lstat. It never creates the directory, as the instance lock
+// would: naming one the daemon does not use is a mistake to report.
+func openDataDir(dataDir string) (*os.Root, error) {
+	absolute, err := filepath.Abs(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve %s: %w", dataDir, err)
+	}
+	parent, err := os.OpenRoot(filepath.Dir(absolute))
+	if err != nil {
+		return nil, fmt.Errorf("open the parent of %s: %w", dataDir, err)
+	}
+	defer func() { _ = parent.Close() }()
+
+	info, err := parent.Lstat(filepath.Base(absolute))
+	switch {
+	case err != nil:
+		return nil, fmt.Errorf("data directory %s: %w", dataDir, err)
+	case info.Mode()&fs.ModeSymlink != 0:
+		return nil, fmt.Errorf("data directory %s is a symbolic link; name the directory itself", dataDir)
+	case !info.IsDir():
+		return nil, fmt.Errorf("data directory %s is not a directory", dataDir)
+	}
+	root, err := parent.OpenRoot(filepath.Base(absolute))
+	if err != nil {
+		return nil, fmt.Errorf("open data directory: %w", err)
+	}
+	return root, nil
+}
+
+// holdDataDir takes the lock the daemon holds for its whole life. A copy taken
+// under a running daemon is not a backup, and a restore under one replaces
+// files it has open.
+func holdDataDir(dataDir string) (*instance.Lock, error) {
+	lock, err := instance.Acquire(dataDir)
+	if err != nil {
+		if held, ok := errors.AsType[*instance.HeldError](err); ok {
+			return nil, fmt.Errorf("%w; stop the trellisd service first", held)
+		}
+		return nil, err
+	}
+	return lock, nil
+}
