@@ -9,6 +9,9 @@ export const FIRST_RUN_PORTS = { chromium: 18447, webkit: 18448 } as const;
 /** The claimed daemon passkeys.spec.ts enrols a passkey on and resets. */
 export const PASSKEY_PORT = 18449;
 
+/** The claimed daemon lockout.spec.ts locks password sign-in on. */
+export const LOCKOUT_PORT = 18450;
+
 /**
  * The operator the main E2E daemon is set up with. The password is generated once
  * per run in the Playwright runner and inherited through the environment by
