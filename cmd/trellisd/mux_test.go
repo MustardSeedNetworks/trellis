@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
@@ -25,6 +26,7 @@ import (
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1/surveyv1connect"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
+	"github.com/MustardSeedNetworks/trellis/internal/version"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -94,6 +96,13 @@ func gatedMux(t *testing.T) *http.ServeMux {
 func gatedMuxAndGate(t *testing.T) (*http.ServeMux, *auth.Gate) {
 	t.Helper()
 
+	return gatedMuxWithChecks(t, api.HealthCheck{Name: "surveyStore", Run: func(context.Context) error { return nil }})
+}
+
+// gatedMuxWithChecks is gatedMuxAndGate with the readiness checks given.
+func gatedMuxWithChecks(t *testing.T, checks ...api.HealthCheck) (*http.ServeMux, *auth.Gate) {
+	t.Helper()
+
 	gate := claimedGate(t)
 	siblings, err := fleet.NewDirectory(fleet.Trellis)
 	if err != nil {
@@ -108,6 +117,7 @@ func gatedMuxAndGate(t *testing.T) (*http.ServeMux, *auth.Gate) {
 		ui:             http.NotFoundHandler(),
 		readiness:      http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }),
 		siblings:       siblings,
+		health:         api.NewHealth(version.Build, time.Now(), checks...),
 	}), gate
 }
 
@@ -263,8 +273,9 @@ func TestHostActionsListTheHostChanges(t *testing.T) {
 }
 
 // The version endpoint is outside the gate by build-contract rule 4: a
-// deployment check reads it with no credentials. /healthz is there for the same
-// reason, and the login routes have to be reachable or nobody can log in.
+// deployment check reads it with no credentials. The liveness and readiness
+// probes are there for the same reason, and the login routes have to be
+// reachable or nobody can log in.
 func TestGatedMuxLeavesTheUnauthenticatedRoutesOpen(t *testing.T) {
 	mux := gatedMux(t)
 
@@ -273,7 +284,9 @@ func TestGatedMuxLeavesTheUnauthenticatedRoutesOpen(t *testing.T) {
 		path   string
 	}{
 		{http.MethodGet, "/__version"},
-		{http.MethodGet, "/healthz"},
+		{http.MethodGet, api.LivePath},
+		{http.MethodHead, api.LivePath},
+		{http.MethodGet, api.ReadyPath},
 	} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), route.method, route.path, nil))
@@ -334,6 +347,79 @@ func TestGatedMuxServesReadinessOnlyWithASession(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("signed-in GET %s = %d %q, want the readiness handler", api.ReadinessPath, rec.Code, rec.Body.String())
+	}
+}
+
+// The readiness probe answers 503 while a check fails, naming the check and
+// its generic failure, without a session.
+func TestGatedMuxReadinessProbeFailsWithAFailingCheck(t *testing.T) {
+	mux, _ := gatedMuxWithChecks(t,
+		api.HealthCheck{Name: "surveyStore", Run: func(context.Context) error { return nil }},
+		api.HealthCheck{Name: "operatorAccount", Run: func(context.Context) error { return errUnclaimed }},
+	)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, api.ReadyPath, nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("anonymous GET %s = %d, want 503", api.ReadyPath, rec.Code)
+	}
+	var body api.ReadyReport
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode %s: %v", api.ReadyPath, err)
+	}
+	want := api.CheckResult{Status: api.StatusError, Error: errUnclaimed.Error()}
+	if body.Status != api.StatusNotReady || body.Checks["operatorAccount"] != want ||
+		body.Checks["surveyStore"].Status != api.StatusOK {
+		t.Errorf("%s = %+v, want not_ready with operatorAccount %+v", api.ReadyPath, body, want)
+	}
+}
+
+// The health report carries the build and the platform, so it is served to a
+// signed-in operator only.
+func TestGatedMuxServesTheHealthReportOnlyWithASession(t *testing.T) {
+	mux := gatedMux(t)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, api.HealthPath, nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("anonymous GET %s = %d, want 401", api.HealthPath, rec.Code)
+	}
+
+	cookies, _ := loginThroughMux(t, mux)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, api.HealthPath, nil)
+	req = req.WithContext(context.WithValue(req.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8446}))
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("signed-in GET %s = %d %q, want 200", api.HealthPath, rec.Code, rec.Body.String())
+	}
+	var body api.HealthReport
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode %s: %v", api.HealthPath, err)
+	}
+	if body.Status != api.StatusReady || body.Product != fleet.Trellis || body.Version == "" ||
+		body.StartedAt == "" || body.Platform.OS == "" || body.Checks["surveyStore"].Status != api.StatusOK {
+		t.Errorf("%s = %+v, want a ready trellis report", api.HealthPath, body)
+	}
+}
+
+// The health routes are reads. Any other method is a 405 ahead of the session
+// check, like /__version.
+func TestGatedMuxRefusesWritesToTheHealthRoutes(t *testing.T) {
+	mux := gatedMux(t)
+
+	for _, path := range []string{api.LivePath, api.ReadyPath, api.HealthPath} {
+		for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete} {
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), method, path, nil))
+			if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "GET, HEAD" {
+				t.Errorf("anonymous %s %s = %d (Allow %q), want 405 with GET, HEAD",
+					method, path, rec.Code, rec.Header().Get("Allow"))
+			}
+		}
 	}
 }
 

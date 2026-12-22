@@ -103,6 +103,12 @@ func (m *Manager) Close() error {
 	return m.db.Close()
 }
 
+// Ping reports whether the survey database still answers, for the daemon's
+// readiness probe.
+func (m *Manager) Ping(ctx context.Context) error {
+	return m.db.PingContext(ctx)
+}
+
 // CreateSurvey creates a new survey with a default floor.
 func (m *Manager) CreateSurvey(name, description, iface string, surveyType Type) (*Survey, error) {
 	m.mu.Lock()

@@ -16,9 +16,10 @@ import (
 //
 // Trellis serves its API over Connect rather than the REST handlers Seed and
 // Stem wrap, so the fleet's auth middleware becomes an interceptor. Everything
-// behind it is survey data; the UI bundle, /healthz and /__version stay outside
-// it, because the operator has to be able to load the login page and a
-// deployment check has to read the version without credentials.
+// behind it is survey data; the UI bundle, the liveness and readiness probes
+// and /__version stay outside it, because the operator has to be able to load
+// the login page and a deployment check has to read the version without
+// credentials.
 //
 // CSRF is checked on every RPC, not only on the mutating ones. Connect carries
 // reads and writes over the same POST, so there is no method to discriminate on

@@ -81,6 +81,36 @@
     "retry": "Try again",
     "title": "Trellis hit an unexpected error"
   },
+  "health": {
+    "checkError": "Error: {{error}}",
+    "checkOk": "OK",
+    "checks": {
+      "operatorAccount": "Operator account",
+      "surveyStore": "Survey store"
+    },
+    "commit": "Commit",
+    "daemon": "This daemon",
+    "diagnostics": "Diagnostics for support",
+    "goVersion": "Go version",
+    "loading": "Reading this daemon's health…",
+    "noReport": "No report: this daemon's health could not be read.",
+    "notReady": "A readiness check failed.",
+    "notReadyBody": "The failing check below names its error. Fix it, then refresh.",
+    "platform": "Platform",
+    "readiness": "Readiness",
+    "ready": "Trellis is ready.",
+    "refresh": "Refresh",
+    "startedAt": "Started at",
+    "supportBundleIntro": "To collect diagnostics for support, run this on the Trellis host:",
+    "supportBundleRedacted": "The bundle is redacted, not anonymised: review it before you share it.",
+    "unreadable": "Could not read this daemon's health.",
+    "uptime": "Uptime",
+    "uptimeDays": "{{days}} d {{hours}} h",
+    "uptimeHours": "{{hours}} h {{minutes}} min",
+    "uptimeMinutes": "{{minutes}} min",
+    "uptimeSeconds": "{{seconds}} s",
+    "version": "Version"
+  },
   "labels": {
     "accessPoint": "Access point",
     "companyName": "Company name",
@@ -155,6 +185,7 @@
     "daemonHint": "How this daemon was started. Read only; no credentials or keys are shown.",
     "daemonUnavailable": "Daemon settings are not arriving: {{error}}",
     "dataDir": "Data directory",
+    "health": "Health",
     "languageHint": "Saved in this browser.",
     "listenAddr": "Listening on",
     "logFile": "Log file",
@@ -170,6 +201,7 @@
   },
   "status": {
     "crit": "Critical",
+    "idle": "Idle",
     "ok": "All clear",
     "unknown": "No data",
     "warn": "Degraded"
