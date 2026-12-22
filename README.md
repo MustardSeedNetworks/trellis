@@ -52,7 +52,9 @@ started, running as the `trellis` account with the two capabilities a Wi-Fi
 scan needs granted in the unit. Surveys live in `/var/lib/trellis`; an install
 over the old user unit copies the one operator's surveys from
 `~/.local/share/trellis` there, but not the account: claim the service with its
-setup code ([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)).
+setup code ([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)). A trellisd
+still running from the old unit is stopped first. The package replaces the one
+named `trellis` that 0.25.0 and earlier used.
 
 ```bash
 sudo apt install ./trellisd_<version>_amd64.deb    # or: sudo dnf install ./trellisd-<version>-1.x86_64.rpm
