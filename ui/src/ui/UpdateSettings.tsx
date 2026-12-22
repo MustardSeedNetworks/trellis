@@ -21,6 +21,9 @@ import { SettingsFacts } from '@/ui/SettingsFacts';
 
 const STATUS_KEY = ['update-status'];
 
+/** How often the status is read again while a request waits for the trigger. */
+export const PENDING_POLL_MS = 5_000;
+
 /** Where macOS downloads a release when the check names no notes page. */
 export const RELEASES_URL = 'https://github.com/MustardSeedNetworks/trellis/releases/latest';
 
@@ -29,6 +32,11 @@ type Mode = (typeof MODES)[number];
 
 function isMode(value: string): value is Mode {
   return MODES.some((mode) => mode === value);
+}
+
+/** An RFC 3339 time in the browser's locale; empty stays empty. */
+export function localTime(iso: string): string {
+  return iso === '' ? '' : new Date(iso).toLocaleString();
 }
 
 /** A host action waiting for the operator's password. */
@@ -48,6 +56,7 @@ export function UpdateSettings() {
   const query = useQuery({
     queryKey: STATUS_KEY,
     queryFn: async () => (await daemonClient.getUpdateStatus({})).status,
+    refetchInterval: (q) => (q.state.data?.pendingAction ? PENDING_POLL_MS : false),
   });
   const [pending, setPending] = useState<Pending | null>(null);
   const [password, setPassword] = useState('');
@@ -151,7 +160,11 @@ export function UpdateSettings() {
                     setPending({ kind: 'mode', mode: value });
                   }
                 }}
-                options={MODES.map((mode) => ({
+                options={MODES.filter(
+                  // macOS does not install in place, so it cannot install
+                  // automatically either.
+                  (mode) => mode !== 'automatic' || status.installSupported || status.mode === mode,
+                ).map((mode) => ({
                   value: mode,
                   label: modeLabel(mode),
                 }))}
@@ -168,7 +181,7 @@ export function UpdateSettings() {
               },
               {
                 label: t('updates.checkedAt'),
-                value: status.availability?.checkedAt ?? '',
+                value: localTime(status.availability?.checkedAt ?? ''),
               },
               { label: t('updates.source'), value: status.source },
             ]}
@@ -202,7 +215,7 @@ export function UpdateSettings() {
               <p className="text-sm text-text-muted">
                 {t('updates.rollbackWhat', {
                   version: status.rollback.version,
-                  at: status.rollback.at,
+                  at: localTime(status.rollback.at),
                 })}
               </p>
               <div>
@@ -399,7 +412,7 @@ function Progress({ status }: { status: UpdateStatus }) {
       {attempt ? (
         <p className="text-sm text-text-muted" data-testid="updates-last-attempt">
           {t('updates.lastAttempt', {
-            at: attempt.at,
+            at: localTime(attempt.at),
             outcome: outcome(attempt.outcome, attempt.fromVersion, attempt.toVersion),
           })}
           {attempt.error ? ` ${attempt.error}` : ''}

@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetCsrfToken } from '@/lib/auth';
-import { RELEASES_URL, UpdateSettings } from './UpdateSettings';
+import { PENDING_POLL_MS, RELEASES_URL, UpdateSettings } from './UpdateSettings';
 
 const getUpdateStatus = vi.fn();
 const checkForUpdates = vi.fn();
@@ -224,6 +224,37 @@ describe('UpdateSettings', () => {
     expect(await screen.findByTestId('updates-last-attempt')).toHaveTextContent(
       'the update from 1.0.0 to 1.1.0 did not start, so Trellis went back to 1.0.0',
     );
+  });
+
+  it('does not offer automatic installs on macOS', async () => {
+    getUpdateStatus.mockResolvedValue({ status: status({ installSupported: false }) });
+    renderUpdates();
+
+    const select = await screen.findByTestId('updates-mode');
+    const values = Array.from(select.querySelectorAll('option')).map((o) => o.value);
+    expect(values).not.toContain('automatic');
+    expect(values).toContain('check');
+  });
+
+  it('reads the status again while a request waits, and stops once it has run', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      getUpdateStatus
+        .mockResolvedValueOnce({
+          status: status({ availability: newer, pendingAction: 'install' }),
+        })
+        .mockResolvedValue({ status: status({ availability: newer }) });
+      renderUpdates();
+      expect(await screen.findByTestId('updates-pending')).toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(PENDING_POLL_MS);
+      await waitFor(() => expect(screen.queryByTestId('updates-pending')).not.toBeInTheDocument());
+      const calls = getUpdateStatus.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(PENDING_POLL_MS * 2);
+      expect(getUpdateStatus).toHaveBeenCalledTimes(calls);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks for a mode when the saved settings were refused', async () => {
