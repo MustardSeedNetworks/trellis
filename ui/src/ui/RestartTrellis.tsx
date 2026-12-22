@@ -77,7 +77,7 @@ export function RestartTrellis({
       aria-labelledby={`${formId}-title`}
       data-testid="restart-trellis"
     >
-      <h3 id={`${formId}-title`} className="text-sm font-semibold">
+      <h3 id={`${formId}-title`} className="heading-4">
         {t('restart.title')}
       </h3>
       <p className="text-sm text-text-muted">{t('restart.what')}</p>

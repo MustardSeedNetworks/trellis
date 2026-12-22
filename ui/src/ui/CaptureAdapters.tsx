@@ -110,7 +110,7 @@ export function CaptureAdapters() {
       aria-labelledby={`${formId}-title`}
       data-testid="capture-adapters"
     >
-      <h3 id={`${formId}-title`} className="text-sm font-semibold">
+      <h3 id={`${formId}-title`} className="heading-4">
         {t('captureAdapter.title')}
       </h3>
       <p className="text-sm text-text-muted">{t('captureAdapter.what')}</p>

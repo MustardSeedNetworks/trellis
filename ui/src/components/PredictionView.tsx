@@ -354,7 +354,7 @@ function PlacementEditor({
       className="flex flex-col gap-3 border-t border-hairline pt-4"
       data-testid="placement-editor"
     >
-      <h3 className="text-base font-semibold text-text-primary">{name}</h3>
+      <h3 className="heading-4">{name}</h3>
       <FormField label={t('pages:coverage.band')}>
         {(control) => (
           <Select

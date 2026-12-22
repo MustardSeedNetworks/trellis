@@ -18,8 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const src = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sharedTheme = createRequire(import.meta.url).resolve(
-  '@mustardseednetworks/ui-shared/theme.css',
+const shared = ['theme.css', 'scale.css'].map((f) =>
+  createRequire(import.meta.url).resolve(`@mustardseednetworks/ui-shared/${f}`),
 );
 
 const SEMANTIC = new RegExp(
@@ -39,7 +39,7 @@ function files(ext: string): string[] {
 }
 
 function definedClasses(): Set<string> {
-  const css = [...files('.css'), sharedTheme].map((f) => readFileSync(f, 'utf8')).join('\n');
+  const css = [...files('.css'), ...shared].map((f) => readFileSync(f, 'utf8')).join('\n');
   return new Set(Array.from(css.matchAll(CLASS_DEF)).flatMap((m) => m.slice(1)));
 }
 
