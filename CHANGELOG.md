@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.29.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.28.0...v0.29.0) (2026-12-22)
+
+
+### Features
+
+* **setup:** recover the setup code without a restart ([#1408](https://github.com/MustardSeedNetworks/trellis/issues/1408)) ([b10044a](https://github.com/MustardSeedNetworks/trellis/commit/b10044ad363395c01fd76d7ed1866984cdfa7837))
+* **ui:** add Settings &gt; Backup and set the page language (FR-TRL-UI) ([#1415](https://github.com/MustardSeedNetworks/trellis/issues/1415)) ([0aa4eb2](https://github.com/MustardSeedNetworks/trellis/commit/0aa4eb29164d8aff0cfe4ecb1df6f7e2414ca494))
+* **windows:** ship the installer as an MSI (FR-TRL) ([#1416](https://github.com/MustardSeedNetworks/trellis/issues/1416)) ([de03fda](https://github.com/MustardSeedNetworks/trellis/commit/de03fdaf3b344ecf377e182873194dfb7c5ab315))
+
+
+### Tests
+
+* **e2e:** gate accessibility on every page and first-run setup (FR-A11Y) ([#1420](https://github.com/MustardSeedNetworks/trellis/issues/1420)) ([795a851](https://github.com/MustardSeedNetworks/trellis/commit/795a851431c66d180001d632916e1b4ea7af57f7))
+
+
+### Continuous Integration
+
+* call the fleet's shared workflows, security gate and repo checks ([#1412](https://github.com/MustardSeedNetworks/trellis/issues/1412)) ([b840448](https://github.com/MustardSeedNetworks/trellis/commit/b840448fe510feda0c7f96bd8d29407b42580cca))
+
+
+### Miscellaneous
+
+* remove the committed trellisd binary and the unused actions: write ([#1422](https://github.com/MustardSeedNetworks/trellis/issues/1422)) ([a5b413a](https://github.com/MustardSeedNetworks/trellis/commit/a5b413ae2f896278b794402b64b1677cf8c1196e))
+
 ## [0.28.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.27.0...v0.28.0) (2026-12-22)
 
 
