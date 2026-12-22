@@ -12,6 +12,9 @@ export const PASSKEY_PORT = 18449;
 /** The claimed daemon lockout.spec.ts locks password sign-in on. */
 export const LOCKOUT_PORT = 18450;
 
+/** The unclaimed daemon a11y-setup.spec.ts sets up from the keyboard. */
+export const KEYBOARD_SETUP_PORT = 18451;
+
 /**
  * The operator the main E2E daemon is set up with. The password is generated once
  * per run in the Playwright runner and inherited through the environment by

@@ -1,5 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
-import { E2E_USERNAME, FIRST_RUN_PORTS, LOCKOUT_PORT, PASSKEY_PORT } from './e2e/daemons';
+import {
+  E2E_USERNAME,
+  FIRST_RUN_PORTS,
+  KEYBOARD_SETUP_PORT,
+  LOCKOUT_PORT,
+  PASSKEY_PORT,
+} from './e2e/daemons';
 
 /**
  * Trellis E2E.
@@ -132,6 +138,8 @@ export default defineConfig({
     },
     unclaimedDaemon(FIRST_RUN_PORTS.chromium),
     unclaimedDaemon(FIRST_RUN_PORTS.webkit),
+    // a11y-setup.spec.ts claims this one from the keyboard, in chromium only.
+    unclaimedDaemon(KEYBOARD_SETUP_PORT),
     // passkeys.spec.ts resets this one's password, so it is the spec's own.
     ownedDaemon(PASSKEY_PORT),
     // lockout.spec.ts locks password sign-in on this one for a quarter hour.
