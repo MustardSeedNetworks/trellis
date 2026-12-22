@@ -235,7 +235,7 @@ func (g *Gate) handlePasskeyFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	switch _, err := g.store.AddPasskey(name, *credential, g.now()); {
 	case err == nil:
-		slog.Info("passkey added", "username", claims.Username, "name", name)
+		authlog.FactorChanged(r.Context(), slog.With("name", name), r, authlog.EventFactorEnrolled, authlog.FactorPasskey, client, claims.Username)
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, credstore.ErrInvalid):
 		// One the account already holds (the authenticator was told to
@@ -288,7 +288,7 @@ func (g *Gate) handlePasskeyRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	switch err := g.store.RemovePasskey(r.PathValue("id")); {
 	case err == nil:
-		slog.Info("passkey removed", "username", claims.Username)
+		authlog.FactorChanged(r.Context(), slog.Default(), r, authlog.EventFactorRemoved, authlog.FactorPasskey, client, claims.Username)
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, credstore.ErrPasskeyUnknown):
 		writeError(w, r, errPasskeyNotFound)

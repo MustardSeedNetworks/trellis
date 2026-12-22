@@ -566,7 +566,7 @@ func (g *Gate) handleRecover(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			slog.Warn("recovery completed but the token file was not removed", "error", err)
 		}
-		slog.Info("password recovered; second factors cleared and sessions ended", "username", account.Username)
+		authlog.Succeeded(r.Context(), slog.Default(), r, authlog.EventRecovery, client, account.Username)
 		g.sessions.RevokeAll()
 		// The passkeys are gone: neither a ceremony nor a grant from one
 		// begun before may finish after.

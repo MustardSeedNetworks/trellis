@@ -201,7 +201,7 @@ func (g *Gate) handleTOTPConfirm(w http.ResponseWriter, r *http.Request) {
 	switch err := g.totp.ConfirmEnrolment(claims.SessionID, body.Code); {
 	case err == nil:
 		g.limiter.Reset(client)
-		slog.Info("authenticator app enrolled", "username", claims.Username)
+		authlog.FactorChanged(r.Context(), slog.Default(), r, authlog.EventFactorEnrolled, authlog.FactorTOTP, client, claims.Username)
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, totp.ErrNoEnrolment):
 		writeError(w, r, errTOTPNoEnrolment)
@@ -244,6 +244,6 @@ func (g *Gate) handleTOTPRemove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g.limiter.Reset(client)
-	slog.Info("authenticator app removed", "username", claims.Username)
+	authlog.FactorChanged(r.Context(), slog.Default(), r, authlog.EventFactorRemoved, authlog.FactorTOTP, client, claims.Username)
 	w.WriteHeader(http.StatusNoContent)
 }
