@@ -82,6 +82,9 @@ Allowed types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`,
 `refactor`, `revert`, `test`. release-please builds the changelog and version
 from these, so the type matters.
 
+When an upgrade needs the operator to do something, add a note to
+`docs/upgrade-notes/`; the release page shows it first.
+
 ### Pull Request Process
 
 1. **Open an issue first.** Issue titles start with a category (`Defect:`,
