@@ -38,7 +38,7 @@ async function plotAPlannedFloor(page: Page, label: string) {
 test.describe('where the findings sit beside the map', () => {
   test.use({ viewport: WIDE });
 
-  test('shows the legend with the map at 1440x900 without scrolling', async ({ page }) => {
+  test('shows a readable legend with the map at 1440x900 without scrolling', async ({ page }) => {
     await plotAPlannedFloor(page, 'Legend');
 
     const legend = page.getByTestId('heatmap-legend');
@@ -56,23 +56,12 @@ test.describe('where the findings sit beside the map', () => {
       throw new Error('heatmap image has no layout box');
     }
     expect(imageBox.height, 'map collapsed to make room').toBeGreaterThan(100);
-  });
-});
 
-/**
- * The key names the threshold step, not two copies of it (trellis#602).
- *
- * The daemon's ramp steps at the operator's threshold with two stops a
- * hundredth apart; printed raw the key read "-60.01 dBm" beside "-60 dBm".
- * Read off the stops the real daemon sent, so a change to the scale that
- * moved or removed the step would fail here rather than pass vacuously.
- */
-test.describe('the threshold step in the key', () => {
-  test.use({ viewport: WIDE });
-
-  test('labels the band below the threshold "< threshold"', async ({ page }) => {
-    await plotAPlannedFloor(page, 'Step');
-
+    /* The key names the threshold step, not two copies of it (trellis#602). The
+       daemon's ramp steps at the operator's threshold with two stops a
+       hundredth apart; printed raw the key read "-60.01 dBm" beside "-60 dBm".
+       Read off the stops the real daemon sent, so a scale that moved or removed
+       the step fails here rather than passing vacuously. */
     const labels = await page.getByTestId('legend-stop').allTextContents();
     const step = labels.findIndex((label) => label.startsWith('< '));
     expect(step, `no "<" label in ${JSON.stringify(labels)}`).toBeGreaterThan(-1);
