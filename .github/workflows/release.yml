@@ -491,13 +491,13 @@ jobs:
           pkgutil --expand-full "dist/${PKG}" "${expanded}"
           app="$(find "${expanded}" -type d -name Trellis.app)"
           test "$(echo "${app}" | wc -l)" -eq 1
-          # Installs to /Applications and nothing else: the app component runs
-          # only the preinstall that stops a running daemon, no launchd job,
-          # no port. The trust component carries no payload, only the
+          # The payload is /Applications and nothing else: the app component's
+          # scripts stop a running daemon and link the command into
+          # /usr/local/bin, no launchd job, no port. The trust component carries no payload, only the
           # postinstall behind the "Trust Trellis's certificate" choice.
           test "$(pkgutil --payload-files "dist/${PKG}" | grep -c -E '^\./Applications/Trellis\.app$')" -eq 1
           test -f "${expanded}/trellis-app.pkg/Scripts/preinstall"
-          test ! -e "${expanded}/trellis-app.pkg/Scripts/postinstall"
+          test -f "${expanded}/trellis-app.pkg/Scripts/postinstall"
           test -f "${expanded}/trellis-trust.pkg/Scripts/postinstall"
           test ! -e "${expanded}/trellis-trust.pkg/Payload"
           test "$(pkgutil --payload-files "dist/${PKG}" | grep -c -E '^\./Library/Launch')" -eq 0

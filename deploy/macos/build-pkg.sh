@@ -88,6 +88,24 @@ exit 0
 SCRIPT
 chmod 755 "$WORK/scripts/preinstall"
 
+# Put `trellisd` on the PATH, as the Linux and Windows packages do: the docs and
+# the command line's own messages name it bare. Run through the link it is a
+# command-line start, not a launch of the app (cmd/trellisd/browser.go). A file
+# someone else put there stays.
+cat > "$WORK/scripts/postinstall" <<'SCRIPT'
+#!/bin/bash
+binary=/Applications/Trellis.app/Contents/MacOS/trellisd
+link=/usr/local/bin/trellisd
+mkdir -p /usr/local/bin
+if [ ! -e "$link" ] && [ ! -L "$link" ]; then
+    ln -s "$binary" "$link"
+elif [ "$(readlink "$link")" != "$binary" ]; then
+    echo "Trellis: $link is not this package's; run $binary instead."
+fi
+exit 0
+SCRIPT
+chmod 755 "$WORK/scripts/postinstall"
+
 # The trust choice. It never fails the install: the app is what was asked for,
 # and Trust this certificate in the web UI remains for later. With no one at the console (an
 # MDM push, a remote install) there is no data directory to hand the pair to.
