@@ -31,10 +31,13 @@ UI_SOURCES := $(shell find ui/src ui/public -type f 2>/dev/null) \
 	ui/index.html ui/package.json ui/vite.config.ts \
 	ui/tsconfig.json ui/tsconfig.app.json ui/postcss.config.js
 
-# Must match the golangci-lint pin in .github/workflows/ci.yml. A copy on PATH
-# of any other version is a false clear: it passes what CI rejects or rejects
-# what CI passes.
-GOLANGCI_LINT_VERSION := v2.16.0
+# The one golangci-lint pin is ci.yml's golangci-lint-version, which the fleet
+# Renovate preset bumps. A copy on PATH of any other version is a false clear:
+# it passes what CI rejects or rejects what CI passes.
+GOLANGCI_LINT_VERSION := $(shell sed -n 's/^ *golangci-lint-version: *//p' .github/workflows/ci.yml)
+ifneq ($(words $(GOLANGCI_LINT_VERSION)),1)
+$(error .github/workflows/ci.yml must set golangci-lint-version exactly once, got "$(GOLANGCI_LINT_VERSION)")
+endif
 GOLANGCI_LINT := $(shell go env GOPATH)/bin/golangci-lint
 
 # The buf pin. CI's drift gate is `make check-generated`, which installs this
@@ -43,8 +46,7 @@ GOLANGCI_LINT := $(shell go env GOPATH)/bin/golangci-lint
 # 1.72.0, so `make lint` and CI were linting the protos with different rule sets.
 #
 # The version is derived FROM the install line, not the other way round. The org
-# Renovate preset has dedicated managers for GOLANGCI_LINT_VERSION and
-# MARKDOWNLINT_CLI2_VERSION and none for buf, so only the literal
+# Renovate preset has no dedicated manager for buf, so only the literal
 # `go install <module>@<version>` form is tracked; `@$(BUF_VERSION)` would be an
 # invisible pin, which the preset's own description calls worse than a floating
 # one. One literal means a Renovate bump cannot leave a stale copy behind.

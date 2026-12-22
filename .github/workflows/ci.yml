@@ -232,7 +232,7 @@ jobs:
       setup-node: true
       ui-install: true
       # ci-conformance.yml reads the linter version from this line.
-      golangci-lint-version: v2.15.0
+      golangci-lint-version: v2.16.0
       golangci-lint-args: --timeout=5m
       cgo-enabled-windows: "1"
       fetch-depth: 1

@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import os
+import re
 import subprocess
 import sys
 import time
@@ -408,9 +409,17 @@ def make_pin(makefile: str, name: str) -> str:
     sys.exit(f"validate-touched: {makefile} pins no {name}")
 
 
+def ci_golangci_pin() -> str:
+    """ci.yml's golangci-lint-version, the one pin the Makefile also reads."""
+    pins = re.findall(r"^\s*golangci-lint-version:\s*(\S+)\s*$", (ROOT / ".github/workflows/ci.yml").read_text(), re.M)
+    if len(pins) != 1:
+        sys.exit(f"validate-touched: ci.yml must set golangci-lint-version exactly once, got {pins}")
+    return pins[0]
+
+
 def golangci_binary() -> str:
     """The GOPATH golangci-lint, refused unless it is the version CI pins."""
-    want = make_pin("Makefile", "GOLANGCI_LINT_VERSION").removeprefix("v")
+    want = ci_golangci_pin().removeprefix("v")
     binary = str(Path(run_capture(["go", "env", "GOPATH"]).strip()) / "bin" / "golangci-lint")
     try:
         version = run_capture([binary, "version"])

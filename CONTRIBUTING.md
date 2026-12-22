@@ -19,7 +19,7 @@ Versions are pinned by the repository; use these, not newer or older ones.
 - Git
 - GNU Make
 
-`golangci-lint` (v2.15.0) and `buf` are installed at their pinned versions by
+`golangci-lint` (at the version `.github/workflows/ci.yml` pins) and `buf` are installed by
 `make lint`; do not rely on a copy on your `PATH`. A copy of any other version
 passes what CI rejects or rejects what CI passes.
 
