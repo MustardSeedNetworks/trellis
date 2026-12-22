@@ -1,5 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import { QueryClient } from '@tanstack/react-query';
+import { isLeaving } from '@/lib/departure';
 
 /**
  * Codes the daemon has already decided. Asking again returns the same answer,
@@ -23,12 +24,15 @@ const answered = new Set<Code>([
  * ConnectError.from maps a non-Connect rejection (a transport TypeError) to
  * Code.Unknown, which is deliberately not in the set above: that is the case
  * the retry policy exists for.
+ *
+ * A request cancelled because the page is being replaced is not a failure to
+ * show, however long the next page takes.
  */
 export function retryQuery(failureCount: number, error: unknown): boolean {
   if (answered.has(ConnectError.from(error).code)) {
     return false;
   }
-  return failureCount < 3;
+  return failureCount < 3 || isLeaving();
 }
 
 export function createQueryClient(): QueryClient {

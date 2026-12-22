@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLayoutEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentCsrfToken, refreshSession } from '@/lib/auth';
 import { AuthGate, PROBE_RETRY_MS, useAuth } from './AuthGate';
@@ -11,6 +12,13 @@ function SignOutProbe() {
       sign out
     </button>
   );
+}
+
+function RefusedAsItAppears() {
+  useLayoutEffect(() => {
+    void refreshSession();
+  }, []);
+  return <div data-testid="shell" />;
 }
 
 function session(body: object): Response {
@@ -506,6 +514,31 @@ describe('AuthGate', () => {
     expect(screen.getByTestId('login-session-expired')).toHaveTextContent(
       'Your session expired. Sign in again.',
     );
+  });
+
+  // The app is on screen before React runs its passive effects, so a refusal
+  // that lands in between must already have a listener.
+  it('returns to the login form when the session ends as the app appears', async () => {
+    let ended = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/v1/auth/refresh') {
+          ended = true;
+          return new Response(JSON.stringify({ error: 'invalid' }), { status: 401 });
+        }
+        return session(ended ? ANONYMOUS : SIGNED_IN);
+      }),
+    );
+    // Outside act, which would run the passive effects with the commit.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    render(
+      <AuthGate>
+        <RefusedAsItAppears />
+      </AuthGate>,
+    );
+    expect(await screen.findByTestId('login-session-expired')).toBeInTheDocument();
+    expect(ended).toBe(true);
   });
 
   // Signing out on purpose is not an expiry; telling the operator their
