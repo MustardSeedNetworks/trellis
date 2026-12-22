@@ -7,6 +7,7 @@ import (
 	"context"
 	"image"
 	"image/png"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect/v2"
@@ -491,6 +492,7 @@ func TestUpdateFloorRenamesAndRestoreys(t *testing.T) {
 	resp, err := handler.UpdateFloor(context.Background(),
 		&surveyv1.UpdateFloorRequest{
 			SurveyId: surveyID, FloorId: basement, Name: "Lower ground", Level: 0,
+			Revision: floorRevision(t, handler, surveyID, basement),
 		})
 	if err != nil {
 		t.Fatalf("UpdateFloor: %v", err)
@@ -507,6 +509,35 @@ func TestUpdateFloorRenamesAndRestoreys(t *testing.T) {
 	}
 }
 
+func floorRevision(t *testing.T, h *api.SurveyServiceHandler, surveyID, floorID string) string {
+	t.Helper()
+	got, err := h.GetFloor(t.Context(), &surveyv1.GetFloorRequest{SurveyId: surveyID, FloorId: floorID})
+	if err != nil {
+		t.Fatalf("GetFloor: %v", err)
+	}
+	return got.GetFloor().GetRevision()
+}
+
+func TestUpdateFloorSaysWhenAnotherWindowSavedFirst(t *testing.T) {
+	t.Parallel()
+
+	handler, _, surveyID, _, basement := twoFloorSurvey(t)
+	read := floorRevision(t, handler, surveyID, basement)
+	save := func(name string) error {
+		_, err := handler.UpdateFloor(t.Context(), &surveyv1.UpdateFloorRequest{
+			SurveyId: surveyID, FloorId: basement, Name: name, Revision: read,
+		})
+		return err
+	}
+	if err := save("Lower ground"); err != nil {
+		t.Fatal(err)
+	}
+	err := save("Cellar")
+	if wireCode(err) != connect.CodeAlreadyExists || !strings.Contains(err.Error(), "changed in another window") {
+		t.Errorf("a save over another window's = %v, want it refused and said so", err)
+	}
+}
+
 func TestUpdateFloorRejectsAnEmptyName(t *testing.T) {
 	t.Parallel()
 
@@ -515,6 +546,7 @@ func TestUpdateFloorRejectsAnEmptyName(t *testing.T) {
 	_, err := handler.UpdateFloor(context.Background(),
 		&surveyv1.UpdateFloorRequest{
 			SurveyId: surveyID, FloorId: basement, Name: "   ",
+			Revision: floorRevision(t, handler, surveyID, basement),
 		})
 	if wireCode(err) != connect.CodeInvalidArgument {
 		t.Fatalf("UpdateFloor with a blank name = %v, want InvalidArgument", err)
@@ -528,7 +560,7 @@ func TestUpdateFloorOnAnUnknownFloorIsNotFound(t *testing.T) {
 
 	_, err := handler.UpdateFloor(context.Background(),
 		&surveyv1.UpdateFloorRequest{
-			SurveyId: surveyID, FloorId: "no-such-floor", Name: "Anywhere",
+			SurveyId: surveyID, FloorId: "no-such-floor", Name: "Anywhere", Revision: "any",
 		})
 	if wireCode(err) != connect.CodeNotFound {
 		t.Fatalf("UpdateFloor of an unknown floor = %v, want NotFound", err)

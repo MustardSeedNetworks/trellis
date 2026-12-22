@@ -61,7 +61,7 @@ func TestManager_UpdateFloor(t *testing.T) {
 	s, _ := m.CreateSurvey("Test", "Desc", "en0", survey.TypePassive)
 	floorID := s.Floors[0].ID
 
-	err := m.UpdateFloor(s.ID, floorID, "Updated Name", 3)
+	err := m.UpdateFloor(s.ID, floorID, s.Floors[0].Revision(), "Updated Name", 3)
 	if err != nil {
 		t.Fatalf("Failed to update floor: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestManager_UpdateFloor_SurveyNotFound(t *testing.T) {
 	tempDir := t.TempDir()
 	m := mustManager(t, tempDir, nil, nil, nil, nil)
 
-	err := m.UpdateFloor("non-existent", "floor", "Name", 1)
+	err := m.UpdateFloor("non-existent", "floor", "any", "Name", 1)
 	if err == nil {
 		t.Error("Expected error for non-existent survey")
 	}
@@ -95,7 +95,7 @@ func TestManager_UpdateFloor_FloorNotFound(t *testing.T) {
 
 	s, _ := m.CreateSurvey("Test", "Desc", "en0", survey.TypePassive)
 
-	err := m.UpdateFloor(s.ID, "non-existent-floor", "Name", 1)
+	err := m.UpdateFloor(s.ID, "non-existent-floor", "any", "Name", 1)
 	if err == nil {
 		t.Error("Expected error for non-existent floor")
 	}

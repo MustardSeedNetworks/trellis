@@ -48,11 +48,14 @@ func (h *SurveyServiceHandler) UpdateAPPlacement(
 	if placementID == "" {
 		return nil, missing("placement_id")
 	}
+	if req.GetRevision() == "" {
+		return nil, missing("revision")
+	}
 	svy, floor, err := h.floorFor(req.GetSurveyId(), req.GetFloorId())
 	if err != nil {
 		return nil, err
 	}
-	ap, err := h.manager.UpdateAPPlacement(svy.ID, floor.ID, placementID,
+	ap, err := h.manager.UpdateAPPlacement(svy.ID, floor.ID, placementID, req.GetRevision(),
 		fromAPPlacementEdit(req.GetPlacement()))
 	if err != nil {
 		return nil, toAPIError(err)
@@ -110,5 +113,6 @@ func toAPPlacement(ap survey.APLocation) *surveyv1.APPlacement {
 		TxPowerDbm: ap.TxPowerDBm,
 		Band:       ap.Band,
 		Imported:   ap.Imported,
+		Revision:   ap.Revision(),
 	}
 }

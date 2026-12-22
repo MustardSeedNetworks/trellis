@@ -44,7 +44,8 @@ describe('ThroughputTarget', () => {
     await waitFor(() => expect(setThroughputTarget).toHaveBeenCalled());
     // Trimmed: a pasted address carries whitespace, and iperf3 would fail on it
     // with a message about the host rather than about the space.
-    expect(setThroughputTarget.mock.calls[0]?.[0]).toMatchObject({
+    // And nothing else: a duration sent along would replace the survey's own.
+    expect(setThroughputTarget.mock.calls[0]?.[0]).toEqual({
       surveyId: 'svy-9',
       server: '10.44.30.30',
     });

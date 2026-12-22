@@ -135,7 +135,11 @@ func (h *SurveyServiceHandler) UpdateFloor(
 		return nil, missing("floor_id")
 	}
 
-	if err := h.manager.UpdateFloor(surveyID, floorID,
+	if req.GetRevision() == "" {
+		return nil, missing("revision")
+	}
+
+	if err := h.manager.UpdateFloor(surveyID, floorID, req.GetRevision(),
 		req.GetName(), int(req.GetLevel())); err != nil {
 		return nil, toAPIError(err)
 	}
@@ -187,6 +191,7 @@ func toFloor(floor *survey.Floor, active *survey.Floor) *surveyv1.Floor {
 		SampleCount:  int32Of(len(floor.MeasuredSamples())),
 		HasFloorPlan: floor.FloorPlan != nil,
 		IsActive:     active != nil && active.ID == floor.ID,
+		Revision:     floor.Revision(),
 	}
 	if floor.FloorPlan != nil {
 		out.PlanWidth = int32Of(floor.FloorPlan.Width)

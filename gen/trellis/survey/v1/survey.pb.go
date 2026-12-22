@@ -604,9 +604,12 @@ type Floor struct {
 	// The plan's pixel dimensions, and how many metres one of those pixels is.
 	// The scale is zero until an operator calibrates: a plan carries none of its
 	// own, so every distance derived from it is in pixels until then.
-	PlanWidth     int32   `protobuf:"varint,7,opt,name=plan_width,json=planWidth,proto3" json:"plan_width,omitempty"`
-	PlanHeight    int32   `protobuf:"varint,8,opt,name=plan_height,json=planHeight,proto3" json:"plan_height,omitempty"`
-	ScaleM        float64 `protobuf:"fixed64,9,opt,name=scale_m,json=scaleM,proto3" json:"scale_m,omitempty"`
+	PlanWidth  int32   `protobuf:"varint,7,opt,name=plan_width,json=planWidth,proto3" json:"plan_width,omitempty"`
+	PlanHeight int32   `protobuf:"varint,8,opt,name=plan_height,json=planHeight,proto3" json:"plan_height,omitempty"`
+	ScaleM     float64 `protobuf:"fixed64,9,opt,name=scale_m,json=scaleM,proto3" json:"scale_m,omitempty"`
+	// Identifies the name and level as read here. UpdateFloor takes it back, so
+	// a save over somebody else's change is refused. Opaque.
+	Revision      string `protobuf:"bytes,10,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -702,6 +705,13 @@ func (x *Floor) GetScaleM() float64 {
 		return x.ScaleM
 	}
 	return 0
+}
+
+func (x *Floor) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
 }
 
 type ListFloorsRequest struct {
@@ -1097,8 +1107,11 @@ type UpdateFloorRequest struct {
 	SurveyId string                 `protobuf:"bytes,1,opt,name=survey_id,json=surveyId,proto3" json:"survey_id,omitempty"`
 	FloorId  string                 `protobuf:"bytes,2,opt,name=floor_id,json=floorId,proto3" json:"floor_id,omitempty"`
 	// Required, for the reason CreateFloorRequest.name is.
-	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Level         int32  `protobuf:"varint,4,opt,name=level,proto3" json:"level,omitempty"`
+	Name  string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Level int32  `protobuf:"varint,4,opt,name=level,proto3" json:"level,omitempty"`
+	// Required: Floor.revision as the caller read it. A floor renamed or
+	// relevelled since is refused with ALREADY_EXISTS and left as it is.
+	Revision      string `protobuf:"bytes,5,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1159,6 +1172,13 @@ func (x *UpdateFloorRequest) GetLevel() int32 {
 		return x.Level
 	}
 	return 0
+}
+
+func (x *UpdateFloorRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
 }
 
 type UpdateFloorResponse struct {
@@ -3037,8 +3057,11 @@ type APPlacement struct {
 	TxPowerDbm *float64 `protobuf:"fixed64,6,opt,name=tx_power_dbm,json=txPowerDbm,proto3,oneof" json:"tx_power_dbm,omitempty"`
 	// "2.4 GHz", "5 GHz" or "6 GHz"; empty when not stated, which the
 	// prediction draws on every band.
-	Band          string `protobuf:"bytes,7,opt,name=band,proto3" json:"band,omitempty"`
-	Imported      bool   `protobuf:"varint,8,opt,name=imported,proto3" json:"imported,omitempty"`
+	Band     string `protobuf:"bytes,7,opt,name=band,proto3" json:"band,omitempty"`
+	Imported bool   `protobuf:"varint,8,opt,name=imported,proto3" json:"imported,omitempty"`
+	// Identifies the position, label, power and band as read here.
+	// UpdateAPPlacement takes it back. Opaque.
+	Revision      string `protobuf:"bytes,9,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3127,6 +3150,13 @@ func (x *APPlacement) GetImported() bool {
 		return x.Imported
 	}
 	return false
+}
+
+func (x *APPlacement) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
 }
 
 // What an operator sets on a placed AP. The position must be a pixel of the
@@ -3415,9 +3445,12 @@ type UpdateAPPlacementRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	SurveyId string                 `protobuf:"bytes,1,opt,name=survey_id,json=surveyId,proto3" json:"survey_id,omitempty"`
 	// Empty means the survey's active floor.
-	FloorId       string           `protobuf:"bytes,2,opt,name=floor_id,json=floorId,proto3" json:"floor_id,omitempty"`
-	PlacementId   string           `protobuf:"bytes,3,opt,name=placement_id,json=placementId,proto3" json:"placement_id,omitempty"`
-	Placement     *APPlacementEdit `protobuf:"bytes,4,opt,name=placement,proto3" json:"placement,omitempty"`
+	FloorId     string           `protobuf:"bytes,2,opt,name=floor_id,json=floorId,proto3" json:"floor_id,omitempty"`
+	PlacementId string           `protobuf:"bytes,3,opt,name=placement_id,json=placementId,proto3" json:"placement_id,omitempty"`
+	Placement   *APPlacementEdit `protobuf:"bytes,4,opt,name=placement,proto3" json:"placement,omitempty"`
+	// Required: APPlacement.revision as the caller read it. A placement changed
+	// since is refused with ALREADY_EXISTS and left as it is.
+	Revision      string `protobuf:"bytes,5,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3478,6 +3511,13 @@ func (x *UpdateAPPlacementRequest) GetPlacement() *APPlacementEdit {
 		return x.Placement
 	}
 	return nil
+}
+
+func (x *UpdateAPPlacementRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
 }
 
 type UpdateAPPlacementResponse struct {
@@ -4066,8 +4106,9 @@ type SetThroughputTargetRequest struct {
 	SurveyId string                 `protobuf:"bytes,1,opt,name=survey_id,json=surveyId,proto3" json:"survey_id,omitempty"`
 	// Host or address of the iperf3 server. Empty clears the target.
 	Server string `protobuf:"bytes,2,opt,name=server,proto3" json:"server,omitempty"`
-	// Seconds each direction runs. Zero takes the service default.
-	DurationSec   int32 `protobuf:"varint,3,opt,name=duration_sec,json=durationSec,proto3" json:"duration_sec,omitempty"`
+	// Seconds each direction runs. Zero takes the service default; absent keeps
+	// the duration the survey has.
+	DurationSec   *int32 `protobuf:"varint,3,opt,name=duration_sec,json=durationSec,proto3,oneof" json:"duration_sec,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4117,8 +4158,8 @@ func (x *SetThroughputTargetRequest) GetServer() string {
 }
 
 func (x *SetThroughputTargetRequest) GetDurationSec() int32 {
-	if x != nil {
-		return x.DurationSec
+	if x != nil && x.DurationSec != nil {
+		return *x.DurationSec
 	}
 	return 0
 }
@@ -4891,7 +4932,7 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\x06survey\x18\x01 \x01(\v2 .trellis.survey.v1.SurveySummaryR\x06survey\"%\n" +
 	"\x13DeleteSurveyRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
-	"\x14DeleteSurveyResponse\"\x80\x02\n" +
+	"\x14DeleteSurveyResponse\"\x9c\x02\n" +
 	"\x05Floor\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -4903,7 +4944,9 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"plan_width\x18\a \x01(\x05R\tplanWidth\x12\x1f\n" +
 	"\vplan_height\x18\b \x01(\x05R\n" +
 	"planHeight\x12\x17\n" +
-	"\ascale_m\x18\t \x01(\x01R\x06scaleM\"0\n" +
+	"\ascale_m\x18\t \x01(\x01R\x06scaleM\x12\x1a\n" +
+	"\brevision\x18\n" +
+	" \x01(\tR\brevision\"0\n" +
 	"\x11ListFloorsRequest\x12\x1b\n" +
 	"\tsurvey_id\x18\x01 \x01(\tR\bsurveyId\"F\n" +
 	"\x12ListFloorsResponse\x120\n" +
@@ -4923,12 +4966,13 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\tsurvey_id\x18\x01 \x01(\tR\bsurveyId\x12\x19\n" +
 	"\bfloor_id\x18\x02 \x01(\tR\afloorId\"H\n" +
 	"\x16SetActiveFloorResponse\x12.\n" +
-	"\x05floor\x18\x01 \x01(\v2\x18.trellis.survey.v1.FloorR\x05floor\"v\n" +
+	"\x05floor\x18\x01 \x01(\v2\x18.trellis.survey.v1.FloorR\x05floor\"\x92\x01\n" +
 	"\x12UpdateFloorRequest\x12\x1b\n" +
 	"\tsurvey_id\x18\x01 \x01(\tR\bsurveyId\x12\x19\n" +
 	"\bfloor_id\x18\x02 \x01(\tR\afloorId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
-	"\x05level\x18\x04 \x01(\x05R\x05level\"E\n" +
+	"\x05level\x18\x04 \x01(\x05R\x05level\x12\x1a\n" +
+	"\brevision\x18\x05 \x01(\tR\brevision\"E\n" +
 	"\x13UpdateFloorResponse\x12.\n" +
 	"\x05floor\x18\x01 \x01(\v2\x18.trellis.survey.v1.FloorR\x05floor\"L\n" +
 	"\x12DeleteFloorRequest\x12\x1b\n" +
@@ -5071,7 +5115,7 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\x19GetFloorPlanImageResponse\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\fR\x05image\x12\x14\n" +
 	"\x05width\x18\x02 \x01(\x05R\x05width\x12\x16\n" +
-	"\x06height\x18\x03 \x01(\x05R\x06height\"\xcd\x01\n" +
+	"\x06height\x18\x03 \x01(\x05R\x06height\"\xe9\x01\n" +
 	"\vAPPlacement\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\f\n" +
 	"\x01x\x18\x02 \x01(\x05R\x01x\x12\f\n" +
@@ -5081,7 +5125,8 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\ftx_power_dbm\x18\x06 \x01(\x01H\x00R\n" +
 	"txPowerDbm\x88\x01\x01\x12\x12\n" +
 	"\x04band\x18\a \x01(\tR\x04band\x12\x1a\n" +
-	"\bimported\x18\b \x01(\bR\bimportedB\x0f\n" +
+	"\bimported\x18\b \x01(\bR\bimported\x12\x1a\n" +
+	"\brevision\x18\t \x01(\tR\brevisionB\x0f\n" +
 	"\r_tx_power_dbm\"\x8f\x01\n" +
 	"\x0fAPPlacementEdit\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x05R\x01x\x12\f\n" +
@@ -5103,12 +5148,13 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\bfloor_id\x18\x02 \x01(\tR\afloorId\x12@\n" +
 	"\tplacement\x18\x03 \x01(\v2\".trellis.survey.v1.APPlacementEditR\tplacement\"Y\n" +
 	"\x19CreateAPPlacementResponse\x12<\n" +
-	"\tplacement\x18\x01 \x01(\v2\x1e.trellis.survey.v1.APPlacementR\tplacement\"\xb7\x01\n" +
+	"\tplacement\x18\x01 \x01(\v2\x1e.trellis.survey.v1.APPlacementR\tplacement\"\xd3\x01\n" +
 	"\x18UpdateAPPlacementRequest\x12\x1b\n" +
 	"\tsurvey_id\x18\x01 \x01(\tR\bsurveyId\x12\x19\n" +
 	"\bfloor_id\x18\x02 \x01(\tR\afloorId\x12!\n" +
 	"\fplacement_id\x18\x03 \x01(\tR\vplacementId\x12@\n" +
-	"\tplacement\x18\x04 \x01(\v2\".trellis.survey.v1.APPlacementEditR\tplacement\"Y\n" +
+	"\tplacement\x18\x04 \x01(\v2\".trellis.survey.v1.APPlacementEditR\tplacement\x12\x1a\n" +
+	"\brevision\x18\x05 \x01(\tR\brevision\"Y\n" +
 	"\x19UpdateAPPlacementResponse\x12<\n" +
 	"\tplacement\x18\x01 \x01(\v2\x1e.trellis.survey.v1.APPlacementR\tplacement\"u\n" +
 	"\x18DeleteAPPlacementRequest\x12\x1b\n" +
@@ -5148,11 +5194,12 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\x04ssid\x18\x03 \x01(\tR\x04ssid\x12\x14\n" +
 	"\x05bssid\x18\x04 \x01(\tR\x05bssid\x12\x1d\n" +
 	"\n" +
-	"signal_dbm\x18\x05 \x01(\x05R\tsignalDbm\"t\n" +
+	"signal_dbm\x18\x05 \x01(\x05R\tsignalDbm\"\x8a\x01\n" +
 	"\x1aSetThroughputTargetRequest\x12\x1b\n" +
 	"\tsurvey_id\x18\x01 \x01(\tR\bsurveyId\x12\x16\n" +
-	"\x06server\x18\x02 \x01(\tR\x06server\x12!\n" +
-	"\fduration_sec\x18\x03 \x01(\x05R\vdurationSec\"W\n" +
+	"\x06server\x18\x02 \x01(\tR\x06server\x12&\n" +
+	"\fduration_sec\x18\x03 \x01(\x05H\x00R\vdurationSec\x88\x01\x01B\x0f\n" +
+	"\r_duration_sec\"W\n" +
 	"\x1bSetThroughputTargetResponse\x128\n" +
 	"\x06survey\x18\x01 \x01(\v2 .trellis.survey.v1.SurveySummaryR\x06survey\"X\n" +
 	"\x1dStartContinuousCaptureRequest\x12\x1b\n" +
@@ -5450,6 +5497,7 @@ func file_trellis_survey_v1_survey_proto_init() {
 	file_trellis_survey_v1_survey_proto_msgTypes[44].OneofWrappers = []any{}
 	file_trellis_survey_v1_survey_proto_msgTypes[47].OneofWrappers = []any{}
 	file_trellis_survey_v1_survey_proto_msgTypes[48].OneofWrappers = []any{}
+	file_trellis_survey_v1_survey_proto_msgTypes[64].OneofWrappers = []any{}
 	file_trellis_survey_v1_survey_proto_msgTypes[77].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -257,6 +257,10 @@ message Floor {
   int32 plan_width = 7;
   int32 plan_height = 8;
   double scale_m = 9;
+
+  // Identifies the name and level as read here. UpdateFloor takes it back, so
+  // a save over somebody else's change is refused. Opaque.
+  string revision = 10;
 }
 
 message ListFloorsRequest {
@@ -305,6 +309,9 @@ message UpdateFloorRequest {
   // Required, for the reason CreateFloorRequest.name is.
   string name = 3;
   int32 level = 4;
+  // Required: Floor.revision as the caller read it. A floor renamed or
+  // relevelled since is refused with ALREADY_EXISTS and left as it is.
+  string revision = 5;
 }
 
 message UpdateFloorResponse {
@@ -641,6 +648,9 @@ message APPlacement {
   // prediction draws on every band.
   string band = 7;
   bool imported = 8;
+  // Identifies the position, label, power and band as read here.
+  // UpdateAPPlacement takes it back. Opaque.
+  string revision = 9;
 }
 
 // What an operator sets on a placed AP. The position must be a pixel of the
@@ -682,6 +692,9 @@ message UpdateAPPlacementRequest {
   string floor_id = 2;
   string placement_id = 3;
   APPlacementEdit placement = 4;
+  // Required: APPlacement.revision as the caller read it. A placement changed
+  // since is refused with ALREADY_EXISTS and left as it is.
+  string revision = 5;
 }
 
 message UpdateAPPlacementResponse {
@@ -758,8 +771,9 @@ message SetThroughputTargetRequest {
   string survey_id = 1;
   // Host or address of the iperf3 server. Empty clears the target.
   string server = 2;
-  // Seconds each direction runs. Zero takes the service default.
-  int32 duration_sec = 3;
+  // Seconds each direction runs. Zero takes the service default; absent keeps
+  // the duration the survey has.
+  optional int32 duration_sec = 3;
 }
 
 message SetThroughputTargetResponse {

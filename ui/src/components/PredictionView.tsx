@@ -22,6 +22,7 @@ import type {
   APCalibration,
   APPlacement,
   GetHeatmapResponse,
+  ListAPPlacementsResponse,
 } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
 import { failureMessage } from '@/lib/failure';
@@ -69,6 +70,7 @@ export function PredictionView({
     queryFn: () => surveyClient.listAPPlacements({ surveyId, floorId }),
   });
   const placements = placementsQuery.data?.placements ?? [];
+  const readPlacements = () => queryClient.getQueryData<ListAPPlacementsResponse>(placementsKey);
 
   /* Every edit changes the map, so each one re-reads both. */
   async function refresh() {
@@ -93,14 +95,29 @@ export function PredictionView({
     },
   });
   const editMutation = useMutation({
-    mutationFn: ({ ap, edit }: { ap: APPlacement; edit: Partial<PlacementEdit> }) =>
-      surveyClient.updateAPPlacement({
+    /* One at a time, each on the placement as the one before left it: two
+       quick drags are not two windows disagreeing. */
+    scope: { id: placementsKey.join('/') },
+    mutationFn: async ({ ap, edit }: { ap: APPlacement; edit: Partial<PlacementEdit> }) => {
+      const current = readPlacements()?.placements.find((held) => held.id === ap.id) ?? ap;
+      const reply = await surveyClient.updateAPPlacement({
         surveyId,
         floorId,
         placementId: ap.id,
-        placement: { ...editOf(ap), ...edit },
-      }),
-    onSuccess: refresh,
+        revision: current.revision,
+        placement: { ...editOf(current), ...edit },
+      });
+      const saved = reply.placement;
+      const held = readPlacements();
+      if (saved && held) {
+        queryClient.setQueryData(placementsKey, {
+          ...held,
+          placements: held.placements.map((each) => (each.id === saved.id ? saved : each)),
+        });
+      }
+    },
+    /* A refused edit too: the map then shows what the service holds. */
+    onSettled: refresh,
   });
   const deleteMutation = useMutation({
     mutationFn: (id: string) =>
@@ -191,7 +208,9 @@ export function PredictionView({
         ) : null}
         {selected ? (
           <PlacementEditor
-            key={selected.id}
+            /* The stored radio is part of the key, so the fields follow it when
+               another window changes it and never offer to undo that unseen. */
+            key={`${selected.id}/${selected.band}/${selected.txPowerDbm}`}
             ap={selected}
             name={apLabel(selected, selectedIndex, t)}
             calibration={calibrations.find((entry) => entry.placementId === selected.id)}

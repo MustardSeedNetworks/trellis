@@ -213,9 +213,11 @@ func (h *SurveyServiceHandler) SetThroughputTarget(
 		return nil, missing("survey_id")
 	}
 
-	if err := h.manager.SetThroughputTarget(
-		id, strings.TrimSpace(req.GetServer()), int(req.GetDurationSec()),
-	); err != nil {
+	var duration *int
+	if req.DurationSec != nil {
+		duration = new(int(req.GetDurationSec()))
+	}
+	if err := h.manager.SetThroughputTarget(id, strings.TrimSpace(req.GetServer()), duration); err != nil {
 		return nil, toAPIError(err)
 	}
 	s, err := h.manager.GetSurvey(id)

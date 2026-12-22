@@ -29,7 +29,16 @@ vi.mock('@/lib/client', () => ({
 }));
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
-const placed = { id: 'p-1', x: 100, y: 80, label: '', bssid: '', band: '5 GHz', imported: false };
+const placed = {
+  id: 'p-1',
+  x: 100,
+  y: 80,
+  label: '',
+  bssid: '',
+  band: '5 GHz',
+  imported: false,
+  revision: 'rev-1',
+};
 
 function renderView(props: Partial<ComponentProps<typeof PredictionView>> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -197,6 +206,48 @@ describe('PredictionView', () => {
       placementId: 'p-1',
       placement: { x: 95, y: 80, band: '5 GHz', txPowerDbm: 17 },
     });
+  });
+
+  // Two quick moves in one window are not two windows disagreeing: the second
+  // waits for the first and starts from where it left the AP.
+  it('makes a second move on the AP as the first left it', async () => {
+    let held = placed;
+    listAPPlacements.mockImplementation(async () => ({ placements: [held] }));
+    updateAPPlacement.mockImplementation(
+      async (req: { revision: string; placement: { x: number; y: number } }) => {
+        held = { ...held, x: req.placement.x, y: req.placement.y, revision: `${req.revision}+` };
+        return { placement: held };
+      },
+    );
+    renderView({ heatmapError: noPlacements });
+
+    const marker = await screen.findByTestId('ap-marker');
+    fireEvent.keyDown(marker, { key: 'ArrowLeft' });
+    fireEvent.keyDown(marker, { key: 'ArrowUp' });
+
+    await waitFor(() => expect(updateAPPlacement).toHaveBeenCalledTimes(2));
+    expect(updateAPPlacement.mock.calls[0]?.[0]).toMatchObject({
+      revision: 'rev-1',
+      placement: { x: 95, y: 80 },
+    });
+    expect(updateAPPlacement.mock.calls[1]?.[0]).toMatchObject({ revision: 'rev-1+' });
+  });
+
+  it('reads the placements again when an edit is refused', async () => {
+    listAPPlacements.mockResolvedValue({ placements: [placed] });
+    updateAPPlacement.mockRejectedValue(
+      new ConnectError('This was changed in another window.', Code.AlreadyExists),
+    );
+    renderView({ heatmapError: noPlacements });
+
+    const marker = await screen.findByTestId('ap-marker');
+    listAPPlacements.mockResolvedValue({ placements: [{ ...placed, x: 200, revision: 'rev-2' }] });
+    fireEvent.keyDown(marker, { key: 'ArrowLeft' });
+
+    expect(await screen.findByTestId('placement-error')).toHaveTextContent(
+      'changed in another window',
+    );
+    await waitFor(() => expect(screen.getByTestId('ap-marker')).toHaveAttribute('data-x', '200'));
   });
 
   it('moves an AP to another band, and deletes it', async () => {

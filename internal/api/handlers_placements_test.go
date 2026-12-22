@@ -93,13 +93,19 @@ func TestUpdateAPPlacementMovesItAndChangesItsSettings(t *testing.T) {
 	})
 
 	resp, err := h.UpdateAPPlacement(context.Background(), &surveyv1.UpdateAPPlacementRequest{
-		SurveyId: surveyID, FloorId: floorID, PlacementId: created.GetId(),
+		SurveyId: surveyID, FloorId: floorID, PlacementId: created.GetId(), Revision: created.GetRevision(),
 		Placement: &surveyv1.APPlacementEdit{X: 799, Y: 599, Label: "AP-1 moved", Band: "6 GHz"},
 	})
 	if err != nil {
 		t.Fatalf("UpdateAPPlacement: %v", err)
 	}
-	want := &surveyv1.APPlacement{Id: created.GetId(), X: 799, Y: 599, Label: "AP-1 moved", Band: "6 GHz"}
+	revision := resp.GetPlacement().GetRevision()
+	if revision == "" || revision == created.GetRevision() {
+		t.Errorf("revision = %q after an edit of %q, want a new one", revision, created.GetRevision())
+	}
+	want := &surveyv1.APPlacement{
+		Id: created.GetId(), X: 799, Y: 599, Label: "AP-1 moved", Band: "6 GHz", Revision: revision,
+	}
 	if got := resp.GetPlacement(); !proto.Equal(got, want) {
 		t.Fatalf("updated = %v, want %v", got, want)
 	}
@@ -189,18 +195,32 @@ func TestAPPlacementWritesAreRefused(t *testing.T) {
 		}, connect.CodeNotFound},
 		{"move off the plan", func() error {
 			_, err := h.UpdateAPPlacement(context.Background(), &surveyv1.UpdateAPPlacementRequest{
-				SurveyId: surveyID, FloorId: floorID, PlacementId: existing.GetId(),
+				SurveyId: surveyID, FloorId: floorID, PlacementId: existing.GetId(), Revision: existing.GetRevision(),
 				Placement: &surveyv1.APPlacementEdit{X: 10, Y: 600},
 			})
 			return err
 		}, connect.CodeInvalidArgument},
 		{"update an unknown placement", func() error {
 			_, err := h.UpdateAPPlacement(context.Background(), &surveyv1.UpdateAPPlacementRequest{
-				SurveyId: surveyID, FloorId: floorID, PlacementId: "no-such-ap",
+				SurveyId: surveyID, FloorId: floorID, PlacementId: "no-such-ap", Revision: "any",
 				Placement: &surveyv1.APPlacementEdit{X: 1, Y: 1},
 			})
 			return err
 		}, connect.CodeNotFound},
+		{"update of what has changed", func() error {
+			_, err := h.UpdateAPPlacement(context.Background(), &surveyv1.UpdateAPPlacementRequest{
+				SurveyId: surveyID, FloorId: floorID, PlacementId: existing.GetId(), Revision: "an-older-one",
+				Placement: &surveyv1.APPlacementEdit{X: 1, Y: 1},
+			})
+			return err
+		}, connect.CodeAlreadyExists},
+		{"update without a revision", func() error {
+			_, err := h.UpdateAPPlacement(context.Background(), &surveyv1.UpdateAPPlacementRequest{
+				SurveyId: surveyID, FloorId: floorID, PlacementId: existing.GetId(),
+				Placement: &surveyv1.APPlacementEdit{X: 1, Y: 1},
+			})
+			return err
+		}, connect.CodeInvalidArgument},
 		{"update without a placement ID", func() error {
 			_, err := h.UpdateAPPlacement(context.Background(), &surveyv1.UpdateAPPlacementRequest{
 				SurveyId: surveyID, FloorId: floorID, Placement: &surveyv1.APPlacementEdit{X: 1, Y: 1},
