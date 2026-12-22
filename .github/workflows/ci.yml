@@ -116,6 +116,7 @@ jobs:
           - 'cmd/trellisd/capture_backend*'
           - 'cmd/trellis-scanhelper/**'
           - 'internal/scanhelper/**'
+          - 'internal/updatepolicy/**'
           - 'cmd/trellisd/hostguard*'
           - 'internal/apppaths/**'
           - 'scripts/test-windows-msi.ps1'
@@ -770,7 +771,7 @@ jobs:
       # nobody else can put a socket where helpers look. The socket inherits
       # read and write for interactive users, which connecting takes.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@d788ac225e993c40635a0d21cbc636e03b36a712 # v1.32.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@65d00c7ccf770f84897e9d39364b96f9454b251a # .github#518
         with:
           product-name: Trellis
           version: 0.0.0-ci
@@ -794,7 +795,7 @@ jobs:
           output: dist/trellisd-ci.msi
 
       - name: Install, check and uninstall the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@d788ac225e993c40635a0d21cbc636e03b36a712 # v1.32.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@65d00c7ccf770f84897e9d39364b96f9454b251a # .github#518
         with:
           msi: dist/trellisd-ci.msi
           product-name: Trellis
@@ -814,6 +815,53 @@ jobs:
       - name: Drive the installed service
         shell: pwsh
         run: ./scripts/test-windows-msi.ps1 -Msi dist/trellisd-ci.msi
+
+      # The in-place update against real packages: the published release is
+      # installed, updated to this build and rolled back through roots
+      # pkg/update. 0.29.0 is the first release that ships an MSI.
+      - name: Fetch the 0.29.0 MSI and build the newer trellisd.exe
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          gh release download v0.29.0 -R MustardSeedNetworks/trellis -p trellisd-0.29.0-windows-amd64.msi -O dist/trellisd-older.msi
+          echo "85d7289e07849252bf3c8af0c3546cbd59c10f88bff4817630dbd1a8f050e965  dist/trellisd-older.msi" | sha256sum -c
+          go build -trimpath -buildvcs=false -ldflags "-s -w -X github.com/MustardSeedNetworks/trellis/internal/version.Version=99.0.0" \
+            -o dist/newer/trellisd.exe ./cmd/trellisd
+
+      - name: Build the MSI to update to
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@65d00c7ccf770f84897e9d39364b96f9454b251a # .github#518
+        with:
+          product-name: Trellis
+          version: 99.0.0
+          upgrade-code: 6B0C1C5E-3D0F-4B7A-9E52-7C1F0A84D2B6
+          binary: dist/newer/trellisd.exe
+          binary-name: trellisd.exe
+          install-dir-name: Trellis
+          data-dir-name: Trellis
+          service-name: Trellis
+          service-display-name: Trellis Wi-Fi Survey Daemon
+          service-description: Wi-Fi survey daemon by Mustard Seed Networks
+          port: '8446'
+          update-task-name: Trellis Update
+          update-task-args: update --scheduled
+          extra-binaries: dist/trellis-scanhelper.exe=trellis-scanhelper.exe
+          run-key-name: TrellisScanHelper
+          run-key-target: trellis-scanhelper.exe
+          extra-dirs: run=O:BAD:P(A;OI;FA;;;SY)(A;OI;FA;;;BA)(A;;0x1200a9;;;IU)(A;OIIO;0x12019f;;;IU)
+          shortcut-args: open
+          icon: deploy/windows/trellis.ico
+          output: dist/trellisd-newer.msi
+
+      - name: Update and roll back an installed release
+        shell: pwsh
+        run: |
+          $env:TRELLIS_TEST_MSI_OLDER = (Resolve-Path dist/trellisd-older.msi).Path
+          $env:TRELLIS_TEST_MSI_NEWER = (Resolve-Path dist/trellisd-newer.msi).Path
+          go test -count=1 -v ./internal/updatepolicy
+          exit $LASTEXITCODE
 
       - name: Show the service log on failure
         if: failure()
