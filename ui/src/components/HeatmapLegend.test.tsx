@@ -18,11 +18,12 @@ describe('HeatmapLegend', () => {
       />,
     );
     const gradient = container.querySelector('[data-testid="legend-gradient"]');
-    /* jsdom normalises the hex the server sent into rgb() when it parses
-       the style, so the colours are asserted in that form. */
-    expect(gradient?.getAttribute('style')).toContain('rgb(128, 128, 128) 0.0%');
-    expect(gradient?.getAttribute('style')).toContain('rgb(255, 204, 0) 50.0%');
-    expect(gradient?.getAttribute('style')).toContain('rgb(34, 170, 85) 100.0%');
+    /* jsdom normalises the hex the server sent into rgb() and prints the
+       percentages in their shortest form (0%, not 0.0%), so the colours are
+       asserted in that form. */
+    expect(gradient?.getAttribute('style')).toMatch(/rgb\(128, 128, 128\) 0(\.0)?%/);
+    expect(gradient?.getAttribute('style')).toMatch(/rgb\(255, 204, 0\) 50(\.0)?%/);
+    expect(gradient?.getAttribute('style')).toMatch(/rgb\(34, 170, 85\) 100(\.0)?%/);
   });
 
   it('labels every stop with its value, so the scale is never colour alone', () => {
