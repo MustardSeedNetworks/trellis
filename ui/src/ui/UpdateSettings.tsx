@@ -211,7 +211,7 @@ export function UpdateSettings() {
           <Progress status={status} />
           {status.rollback ? (
             <section className="flex flex-col gap-2" data-testid="updates-rollback">
-              <h3 className="text-sm font-semibold">{t('updates.rollbackTitle')}</h3>
+              <h3 className="heading-4">{t('updates.rollbackTitle')}</h3>
               <p className="text-sm text-text-muted">
                 {t('updates.rollbackWhat', {
                   version: status.rollback.version,
@@ -310,7 +310,7 @@ function Availability({
   }
   return (
     <section className="flex flex-col gap-2" data-testid="updates-available">
-      <h3 className="text-sm font-semibold">
+      <h3 className="heading-4">
         {t('updates.available', { version: availability.latestVersion })}
       </h3>
       <div className="flex flex-wrap items-center gap-2">

@@ -142,6 +142,21 @@ Assert-That ($null -ne $Task) "the update task is registered"
 Assert-That ($Task.Principal.UserId -in @("SYSTEM", "S-1-5-18")) "the update task runs as SYSTEM"
 Assert-That ($Task.Actions[0].Execute -eq (Join-Path $InstallDir "trellisd.exe") -and $Task.Actions[0].Arguments -eq "update --scheduled") "the update task runs trellisd update --scheduled"
 
+# The verb itself, elevated as the task runs it: the mode is saved, and with no
+# Install pressed the scheduled run exits before any network call.
+& (Join-Path $InstallDir "trellisd.exe") update --mode check
+Assert-That ($LASTEXITCODE -eq 0) "trellisd update --mode check succeeds elevated"
+& (Join-Path $InstallDir "trellisd.exe") update --scheduled
+Assert-That ($LASTEXITCODE -eq 0) "trellisd update --scheduled exits cleanly with nothing requested"
+Start-ScheduledTask -TaskName "Trellis Update"
+$Deadline = (Get-Date).AddMinutes(2)
+do {
+    Start-Sleep -Seconds 1
+    $Run = Get-ScheduledTaskInfo -TaskName "Trellis Update"
+    # 267011: not run yet; 267009: still running.
+} while ($Run.LastTaskResult -in @(267009, 267011) -and (Get-Date) -lt $Deadline)
+Assert-That ($Run.LastTaskResult -eq 0) "the update task runs as SYSTEM and exits 0 (got $($Run.LastTaskResult))"
+
 # --- 4. A junction makes the installer refuse -----------------------------------------
 $Target = Join-Path $env:RUNNER_TEMP "junction-target"
 $Junction = Join-Path $DataDir "junction"
