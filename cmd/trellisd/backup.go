@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
@@ -41,10 +42,9 @@ TRELLIS_DATA_DIR the daemon uses, while the daemon is stopped: it takes the
 lock the daemon holds and refuses while the daemon runs. On Linux, run it as
 root for the service (sudo systemctl stop trellisd first).
 
-The archive holds credentials and a private key, so it is written owner-only
-and never overwrites a file. On Windows it takes the permissions of the folder
-it is written to: choose one only administrators can read. The setup and
-recovery tokens and the Wi-Fi adapter approvals are not in it. Two backups of
+The archive holds credentials and a private key, so only you and this host's
+administrators can open it, whatever folder it is written to, and it never
+overwrites a file. The setup and recovery tokens and the Wi-Fi adapter approvals are not in it. Two backups of
 unchanged state are byte-identical.
 
 Flags:
@@ -64,10 +64,6 @@ those already replaced are put back. Every browser is signed out: sign in again
 with the account the archive holds. Setup and recovery tokens are left as they are, and Wi-Fi adapter
 approvals are kept: Settings asks for any adapter this host has not approved.
 `
-
-// archiveMode is the backup's own mode: it carries the operator's credentials
-// and the TLS private key.
-const archiveMode = 0o600
 
 // restoredMode is what a restored file is written as: the data directory is
 // the service account's alone, and the credential store refuses a file anyone
@@ -168,7 +164,7 @@ func writeBackup(ctx context.Context, output string) (dataDir string, err error)
 		held := &instance.HeldError{Dir: dataDir, PID: holder.PID, Port: holder.Port}
 		return "", fmt.Errorf("%w; stop the trellisd service first", held)
 	}
-	file, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, archiveMode)
+	file, err := securedir.CreateFile(output)
 	if err != nil {
 		return "", fmt.Errorf("create the archive: %w", err)
 	}
@@ -472,7 +468,7 @@ func checkManifest(entry supportbundle.Entry) error {
 func stageSurveys(ctx context.Context, root *os.Root, swap *supportbundle.Swap, entry supportbundle.Entry) error {
 	scratch := ".surveys-restore-" + rand.Text()
 	defer func() { _ = root.Remove(scratch) }()
-	file, err := root.OpenFile(scratch, os.O_RDWR|os.O_CREATE|os.O_EXCL, archiveMode)
+	file, err := root.OpenFile(scratch, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return fmt.Errorf("stage %s: %w", entry.Name, err)
 	}
