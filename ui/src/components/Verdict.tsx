@@ -82,7 +82,7 @@ export function Verdict({
           <div className="min-w-0">
             {kicker ? <p className="kicker mb-2 text-text-muted">{kicker}</p> : null}
             <StatusPill tone={TONES[state]} label={labels[state]} />
-            <h2 className="mt-2 text-lg font-bold leading-snug text-text-primary">{headline}</h2>
+            <h2 className="mt-2 heading-3">{headline}</h2>
             {body ? <p className="mt-1 max-w-prose text-sm text-text-secondary">{body}</p> : null}
             {actions ? <div className="mt-3 flex flex-wrap gap-2">{actions}</div> : null}
           </div>

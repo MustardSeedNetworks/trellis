@@ -45,7 +45,7 @@ export function HostReadiness() {
 
   return (
     <section className="flex flex-col gap-2" aria-labelledby={titleId} data-testid="host-readiness">
-      <h3 id={titleId} className="text-sm font-semibold">
+      <h3 id={titleId} className="heading-4">
         {copy.readiness.title}
       </h3>
       <ReadinessPanel

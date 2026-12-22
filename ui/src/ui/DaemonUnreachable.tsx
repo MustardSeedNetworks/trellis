@@ -18,7 +18,7 @@ export function DaemonUnreachable({ fullScreen = false }: { fullScreen?: boolean
       >
         <div className="panel w-full max-w-md p-6 text-center">
           <WifiOff className={`${iconSizes['3xl']} mx-auto text-status-warning`} aria-hidden />
-          <h1 className="mt-4 text-lg font-semibold">{t('connection.unreachableTitle')}</h1>
+          <h1 className="mt-4 heading-1">{t('connection.unreachableTitle')}</h1>
           <p className="mt-2 text-sm text-text-secondary">{t('connection.unreachableBody')}</p>
         </div>
       </div>

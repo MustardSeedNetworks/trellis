@@ -63,7 +63,7 @@ export function DaemonSettings() {
       <HostReadiness />
       <CaptureAdapters />
       <section className="flex flex-col gap-2" aria-labelledby="trust-certificate-title">
-        <h3 id="trust-certificate-title" className="text-sm font-semibold">
+        <h3 id="trust-certificate-title" className="heading-4">
           {t('trustCertificate.title')}
         </h3>
         <TrustCertificate />

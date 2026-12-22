@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@mustardseednetworks/ui-shared/theme.css";
+@import "@mustardseednetworks/ui-shared/scale.css";
 @import "./theme/product-trellis.css";
 
 /* Trellis had no theme layer at all: index.css was a single Tailwind import, so
@@ -63,78 +64,4 @@
   --color-hairline-strong: var(--color-hairline-strong);
   --color-rail-from: var(--color-rail-from);
   --color-rail-to: var(--color-rail-to);
-}
-
-/* The semantic spacing and type scale the shared shell components are written
- * against. This block lived in the shared theme until that became the fleet's
- * canonical theme, now @mustardseednetworks/ui-shared (UI-TRL-8): a product's own type scale
- * is explicitly not shared, and seed, stem and niac-go define these in their
- * own index.css. It moves here unchanged.
- *
- * PageHeader was copied from the siblings using nine semantic classes while
- * trellis defined one, so eight resolved to nothing and every page header
- * rendered with no gaps and default type. theme/themeContract.test.ts is
- * the gate that now catches that; values match the siblings exactly, because
- * a shared component has to render here as it does in the other products. */
-@layer components {
-  /* Stepped down one rung (was 24px, 30px at sm) in the desktop density pass:
-   * a 30px bold title above a 14px description read as a banner rather than a
-   * heading, and cost the page a line of height on every route (UI-TRL-13).
-   * stem and NIAC took the same step, so the fleet keeps one page-title scale.
-   * Weight, tracking and colour are the design language and are unchanged. */
-  .heading-1 {
-    font-size: 1.25rem; /* 20px */
-    font-weight: 700;
-    line-height: 1.25;
-    letter-spacing: -0.025em;
-    color: var(--color-text-primary);
-  }
-
-  .body-small {
-    font-size: 0.875rem; /* 14px */
-    line-height: 1.625;
-    color: var(--color-text-secondary);
-  }
-
-  .gap-tight {
-    gap: 0.25rem; /* 4px */
-  }
-
-  .gap-default {
-    gap: 0.75rem; /* 12px */
-  }
-
-  .gap-comfortable {
-    gap: 1rem; /* 16px */
-  }
-
-  .mb-tight {
-    margin-bottom: 0.25rem; /* 4px — labels and breadcrumbs */
-  }
-
-  .mb-heading {
-    margin-bottom: 0.75rem; /* 12px — after a heading */
-  }
-
-  .mb-content {
-    margin-bottom: 1rem; /* 16px — after a content block */
-  }
-
-  .mb-section {
-    margin-bottom: 1.5rem; /* 24px — between major sections */
-  }
-
-  .mt-tight {
-    margin-top: 0.25rem; /* 4px */
-  }
-}
-
-/* The siblings widen heading-1 at the sm breakpoint; kept out of the component
- * layer above so the media query is visible rather than buried in a shared
- * @apply. Both figures stepped down one rung with the density pass, matching
- * stem's and NIAC's text-xl sm:text-2xl (UI-TRL-13). */
-@media (min-width: 40rem) {
-  .heading-1 {
-    font-size: 1.5rem; /* 24px */
-  }
 }

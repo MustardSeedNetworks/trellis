@@ -94,9 +94,7 @@ export function SurveyDetail({ survey, onDeleted }: SurveyDetailProps) {
   return (
     <Card data-testid="survey-detail" className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="min-w-0 truncate text-base font-semibold text-text-primary">
-          {survey.name}
-        </h2>
+        <h2 className="min-w-0 truncate heading-3">{survey.name}</h2>
         <StatusPill
           tone={surveyStatusTone(survey.status)}
           label={surveyStatusLabel(t, survey.status)}
