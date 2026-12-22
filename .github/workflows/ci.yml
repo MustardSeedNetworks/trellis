@@ -437,7 +437,7 @@ jobs:
         with:
           checks: >-
             banned-vocabulary component-variants file-size filename-policy
-            json-casing output-escaping package-reachability playwright-pin
+            json-casing npm-deps output-escaping package-reachability playwright-pin
             token-discipline tsconfig-flags untracked-todo
 
       # The inner loop's selection: a reverse dependency it misses is a test

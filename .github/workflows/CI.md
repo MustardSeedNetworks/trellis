@@ -85,7 +85,6 @@ untouched file.
 | --- | --- |
 | `ci-smoke.yml` | Main-branch smoke. The success `release-please.yml` waits for; not the full suite |
 | `codeql.yml` | CodeQL security analysis (Go, JS/TS) |
-| `dead-code.yml` | Weekly dead code detection |
 | `docs-link-check.yml` | Weekly external link check |
 | `label-sync.yml` | Sync label definitions |
 | `license-check.yml` | Verify dependency licenses |
@@ -94,7 +93,6 @@ untouched file.
 | `release-please.yml` | Automated version management and release PRs |
 | `release.yml` | goreleaser release builds, macOS `.pkg` (signed, notarized), signing, provenance |
 | `scorecard.yml` | OpenSSF Scorecard |
-| `todo-tracker.yml` | Weekly TODO tracking |
 
 ## Workflow security
 

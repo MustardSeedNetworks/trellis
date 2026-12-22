@@ -158,6 +158,7 @@ SHARED_GATES = (
     SharedGate("playwright-pin", ("ui/package.json", "ui/package-lock.json")),
     SharedGate("token-discipline", ("ui/src/*",)),
     SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
+    SharedGate("npm-deps", ("ui/*",)),
     SharedGate("untracked-todo", ("*",)),
 )
 
