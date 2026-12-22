@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, signInByApi, test } from './fixtures';
 import { createSurvey, surveyIdOf, surveyRow, uniqueName } from './helpers';
 
@@ -15,13 +16,24 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const ACCESS = /trellis_access$/;
 const REFRESH = /trellis_refresh$/;
 
+/**
+ * Open Surveys and let the page's own reads finish. One still out when a
+ * cookie goes would meet the lapsed session before the operator does anything.
+ */
+async function openSurveys(page: Page): Promise<void> {
+  await Promise.all([
+    page.waitForResponse('**/ListSurveys'),
+    page.waitForResponse('**/GetCaptureCapability'),
+    page.goto('/'),
+  ]);
+}
+
 test.beforeEach(async ({ context }) => {
   await signInByApi(context.request);
 });
 
 test('a lapsed access token is renewed under the operator', async ({ page, context }) => {
-  await page.goto('/');
-  await expect(page.getByTestId('new-survey-name')).toBeVisible();
+  await openSurveys(page);
   await context.clearCookies({ name: ACCESS });
 
   const renewed = page.waitForResponse((r) => r.url().endsWith('/api/v1/auth/refresh'));
@@ -37,13 +49,11 @@ test('a lapsed access token is renewed under the operator', async ({ page, conte
 });
 
 test('an expired session returns to sign-in and changes nothing', async ({ page, context }) => {
-  await page.goto('/');
-  await expect(page.getByTestId('new-survey-name')).toBeVisible();
-  await context.clearCookies({ name: ACCESS });
-  await context.clearCookies({ name: REFRESH });
-
+  await openSurveys(page);
   const name = uniqueName('Expired');
   await page.getByTestId('new-survey-name').fill(name);
+  await context.clearCookies({ name: ACCESS });
+  await context.clearCookies({ name: REFRESH });
   await page.getByTestId('create-survey').click();
 
   await expect(page.getByTestId('login-form')).toBeVisible();
