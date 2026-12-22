@@ -5,10 +5,14 @@
  * unmatched path a mistake rather than a promise.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import axe from 'axe-core';
+import { BrowserRouter, MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '@/i18n';
+import enPages from '../../internal/i18n/locales/en/pages.json' with { type: 'json' };
+import esPages from '../../internal/i18n/locales/es/pages.json' with { type: 'json' };
 import { App } from './App';
 
 vi.mock('@/lib/client', () => ({
@@ -185,5 +189,116 @@ describe('App daemon status', () => {
 
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByTestId('page-help-drawer')).not.toBeInTheDocument();
+  });
+});
+
+const ROUTES = [
+  { path: '/', key: 'surveys' },
+  { path: '/coverage', key: 'coverage' },
+  { path: '/live', key: 'live' },
+  { path: '/reports', key: 'reports' },
+] as const;
+
+describe.each([
+  { language: 'en', copy: enPages, help: 'Help' },
+  { language: 'es', copy: esPages, help: 'Ayuda' },
+])('page help in $language', ({ language, copy, help }) => {
+  beforeEach(async () => {
+    await i18n.changeLanguage(language);
+  });
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it.each(ROUTES)('$path has named controls and help that hands focus back', async (route) => {
+    const { container } = renderAt(route.path);
+    const { title } = copy[route.key];
+    expect(await screen.findByTestId('page-header-title')).toHaveTextContent(title);
+    expect(document.title).toBe(`${title} \u00b7 Trellis`);
+
+    const names = await axe.run(container, {
+      runOnly: ['button-name', 'link-name', 'aria-command-name'],
+    });
+    expect(names.violations).toEqual([]);
+    expect(names.incomplete).toEqual([]);
+    expect(names.passes.length).toBeGreaterThan(0);
+
+    const opener = screen.getByTestId('page-header-help-button');
+    await userEvent.click(opener);
+    expect(screen.getByTestId('page-help-drawer')).toHaveAccessibleName(`${help}: ${title}`);
+    expect(screen.getByTestId('page-help-copy')).toHaveTextContent(copy.help[route.key]);
+    expect(screen.getByTestId('page-help-drawer-close')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByTestId('page-help-drawer')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+
+    await userEvent.click(opener);
+    await userEvent.click(screen.getByTestId('page-help-drawer-close'));
+    expect(screen.queryByTestId('page-help-drawer')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+});
+
+describe('page help and the address', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('stays closed when browser history changes the page', async () => {
+    window.history.replaceState(null, '', '/');
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </QueryClientProvider>,
+    );
+    const title = (name: string) =>
+      waitFor(() => expect(document.title).toBe(`${name} \u00b7 Trellis`));
+    await title('Surveys');
+    await userEvent.click(within(screen.getByTestId('sidebar')).getByTestId('nav-coverage'));
+    await title('Coverage');
+    await userEvent.click(screen.getByTestId('page-header-help-button'));
+    expect(screen.getByTestId('page-help-drawer')).toBeInTheDocument();
+
+    window.history.back();
+    await title('Surveys');
+    expect(screen.queryByTestId('page-help-drawer')).not.toBeInTheDocument();
+    window.history.forward();
+    await title('Coverage');
+    expect(screen.queryByTestId('page-help-drawer')).not.toBeInTheDocument();
+  });
+
+  it('has help to give on an address that is not a page', async () => {
+    renderAt('/nope');
+    await screen.findByTestId('not-found');
+    const railHelp = within(screen.getByTestId('sidebar')).getByTestId('rail-help');
+    await userEvent.click(railHelp);
+    expect(screen.getByTestId('page-help-copy')).not.toBeEmptyDOMElement();
+    await userEvent.keyboard('{Escape}');
+    expect(railHelp).toHaveFocus();
+  });
+});
+
+describe('the theme choice', () => {
+  const dark = () => document.documentElement.classList.contains('dark');
+  const railTheme = () => within(screen.getByTestId('sidebar')).getByTestId('rail-theme');
+
+  it('is one choice, whether made in Settings or on the rail', async () => {
+    renderAt('/');
+    const openSettings = async () => {
+      await userEvent.click(within(screen.getByTestId('sidebar')).getByTestId('rail-settings'));
+      return within(screen.getByTestId('settings-drawer'));
+    };
+    await screen.findByTestId('page-header-title');
+
+    const settings = await openSettings();
+    expect(settings.getByRole('radio', { name: 'System' })).toBeChecked();
+    await userEvent.click(settings.getByRole('radio', { name: 'Dark' }));
+    expect(dark()).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    expect(railTheme()).toHaveAccessibleName('Switch to light theme');
+
+    await userEvent.click(railTheme());
+    expect(dark()).toBe(false);
+    expect((await openSettings()).getByRole('radio', { name: 'Light' })).toBeChecked();
   });
 });
