@@ -109,8 +109,10 @@ test('a renewal the daemon is too busy for says so and keeps the session', async
   await expect(page.getByTestId('daemon-fault')).toContainText('Too many attempts');
   await expect(page.getByTestId('login-form')).toHaveCount(0);
 
-  // The gate asks again by itself.
+  // The gate asks again by itself, five seconds after the last refusal.
+  const renewed = page.waitForResponse((r) => r.url().endsWith('/auth/refresh') && r.ok());
   await context.unroute('**/api/v1/auth/refresh');
+  await renewed;
   await expect(page.getByTestId('sidebar')).toBeVisible();
 });
 
