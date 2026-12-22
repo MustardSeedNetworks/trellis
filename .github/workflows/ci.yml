@@ -856,12 +856,13 @@ jobs:
           output: dist/trellisd-newer.msi
 
       - name: Update and roll back an installed release
-        shell: pwsh
+        # Not pwsh: Windows PowerShell started from it inherits its module path
+        # and then finds no Get-Package, which the test uninstalls with.
+        shell: bash
         run: |
-          $env:TRELLIS_TEST_MSI_OLDER = (Resolve-Path dist/trellisd-older.msi).Path
-          $env:TRELLIS_TEST_MSI_NEWER = (Resolve-Path dist/trellisd-newer.msi).Path
-          go test -count=1 -v ./internal/updatepolicy
-          exit $LASTEXITCODE
+          TRELLIS_TEST_MSI_OLDER="$(cygpath -aw dist/trellisd-older.msi)" \
+          TRELLIS_TEST_MSI_NEWER="$(cygpath -aw dist/trellisd-newer.msi)" \
+            go test -count=1 -v ./internal/updatepolicy
 
       - name: Show the service log on failure
         if: failure()

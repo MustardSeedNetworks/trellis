@@ -33,8 +33,10 @@ func TestInstallerMatchesThePolicy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// A Windows checkout may end its lines with CRLF.
+		text := strings.ReplaceAll(string(raw), "\r\n", "\n")
 		for _, want := range wants {
-			if !strings.Contains(string(raw), want) {
+			if !strings.Contains(text, want) {
 				t.Errorf("%s does not build the MSI with %q", workflow, want)
 			}
 		}
