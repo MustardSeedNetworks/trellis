@@ -25,7 +25,7 @@ const (
 // The values of a report's and a check's status field.
 const (
 	StatusOK       = "ok"
-	StatusFail     = "fail"
+	StatusError    = "error"
 	StatusReady    = "ready"
 	StatusNotReady = "not_ready"
 )
@@ -141,7 +141,7 @@ func (h *Health) ready(ctx context.Context) ReadyReport {
 	for _, check := range h.checks {
 		if err := check.Run(ctx); err != nil {
 			report.Status = StatusNotReady
-			report.Checks[check.Name] = CheckResult{Status: StatusFail, Error: err.Error()}
+			report.Checks[check.Name] = CheckResult{Status: StatusError, Error: err.Error()}
 			continue
 		}
 		report.Checks[check.Name] = CheckResult{Status: StatusOK}

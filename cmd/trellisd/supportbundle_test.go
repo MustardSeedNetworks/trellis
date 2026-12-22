@@ -270,7 +270,7 @@ func TestFetchDaemonStatus(t *testing.T) {
 			_, _ = io.WriteString(w, `{"product":"trellis","version":"v1.2.3"}`)
 		case api.ReadyPath:
 			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = io.WriteString(w, `{"status":"not_ready","checks":{"operatorAccount":{"status":"fail","error":"operator account is not set up"}}}`)
+			_, _ = io.WriteString(w, `{"status":"not_ready","checks":{"operatorAccount":{"status":"error","error":"operator account is not set up"}}}`)
 		default:
 			http.NotFound(w, r)
 		}

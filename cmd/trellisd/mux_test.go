@@ -367,7 +367,7 @@ func TestGatedMuxReadinessProbeFailsWithAFailingCheck(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatalf("decode %s: %v", api.ReadyPath, err)
 	}
-	want := api.CheckResult{Status: api.StatusFail, Error: errUnclaimed.Error()}
+	want := api.CheckResult{Status: api.StatusError, Error: errUnclaimed.Error()}
 	if body.Status != api.StatusNotReady || body.Checks["operatorAccount"] != want ||
 		body.Checks["surveyStore"].Status != api.StatusOK {
 		t.Errorf("%s = %+v, want not_ready with operatorAccount %+v", api.ReadyPath, body, want)

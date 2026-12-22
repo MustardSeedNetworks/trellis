@@ -64,7 +64,7 @@ func TestHealthReady(t *testing.T) {
 			code:   http.StatusServiceUnavailable,
 			want: ReadyReport{Status: StatusNotReady, Checks: map[string]CheckResult{
 				"store":    {Status: StatusOK},
-				"operator": {Status: StatusFail, Error: "operator account is not set up"},
+				"operator": {Status: StatusError, Error: "operator account is not set up"},
 			}},
 		},
 		{
