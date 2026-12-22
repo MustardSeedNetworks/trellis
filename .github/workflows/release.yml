@@ -491,6 +491,7 @@ jobs:
           pkgutil --expand-full "dist/${PKG}" "${expanded}"
           app="$(find "${expanded}" -type d -name Trellis.app)"
           test "$(echo "${app}" | wc -l)" -eq 1
+          test -f "${app}/Contents/Resources/Trellis.icns"
           # The payload is /Applications and nothing else: the app component's
           # scripts stop a running daemon and link the command into
           # /usr/local/bin, no launchd job, no port. The trust component carries no payload, only the

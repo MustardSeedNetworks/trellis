@@ -88,6 +88,19 @@ sed -e "s|<string>0\.0\.0</string>|<string>$VERSION</string>|g" \
 
 plutil -lint "$BUNDLE/Contents/Info.plist" > /dev/null
 
+# The icon is the UI's own; the largest source is 512 px, so the iconset stops
+# at 512x512 (256@2x).
+ICONSET="$OUTPUT_DIR/Trellis.iconset"
+mkdir -p "$ICONSET"
+for spec in 16x16:16 16x16@2x:32 32x32:32 32x32@2x:64 128x128:128 128x128@2x:256 \
+    256x256:256 256x256@2x:512 512x512:512; do
+    px="${spec#*:}"
+    sips -z "$px" "$px" "$REPO_ROOT/ui/public/android-chrome-512x512.png" \
+        --out "$ICONSET/icon_${spec%:*}.png" > /dev/null
+done
+iconutil -c icns "$ICONSET" -o "$BUNDLE/Contents/Resources/Trellis.icns"
+rm -rf "$ICONSET"
+
 if [ "$SIGN_IDENTITY" != "-" ] && ! security find-identity -v -p codesigning | grep -q "$SIGN_IDENTITY"; then
     echo -e "${RED}No '$SIGN_IDENTITY' identity found in the keychain.${NC}"
     echo "An unsigned bundle cannot hold Location Services authorization, so every"
