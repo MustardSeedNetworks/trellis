@@ -127,6 +127,10 @@ describe('pageRegistry <-> phone-width routes', () => {
   });
 });
 
+// Load the pages' code with this file, so the wait below measures rendering
+// and not Vite compiling a page on its first import.
+import.meta.glob('./pages/*Page.tsx', { eager: true });
+
 /**
  * Each page.component is now React.lazy(), which resolves through a dynamic
  * import().then() mapping to the page's named export (see pageRegistry.tsx).

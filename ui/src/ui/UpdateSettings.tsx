@@ -5,6 +5,7 @@ import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
+import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,9 +35,9 @@ function isMode(value: string): value is Mode {
   return MODES.some((mode) => mode === value);
 }
 
-/** An RFC 3339 time in the browser's locale; empty stays empty. */
-export function localTime(iso: string): string {
-  return iso === '' ? '' : new Date(iso).toLocaleString();
+/** An RFC 3339 time in `locale`; empty stays empty. */
+export function localTime(iso: string, locale: string): string {
+  return iso === '' ? '' : new Date(iso).toLocaleString(locale);
 }
 
 /** A host action waiting for the operator's password. */
@@ -51,6 +52,7 @@ type Pending = { kind: 'mode'; mode: Mode } | { kind: 'install' } | { kind: 'rol
  */
 export function UpdateSettings() {
   const { t } = useTranslation('common');
+  const locale = useLocale();
   const queryClient = useQueryClient();
   const formId = useId();
   const query = useQuery({
@@ -181,7 +183,7 @@ export function UpdateSettings() {
               },
               {
                 label: t('updates.checkedAt'),
-                value: localTime(status.availability?.checkedAt ?? ''),
+                value: localTime(status.availability?.checkedAt ?? '', locale),
               },
               { label: t('updates.source'), value: status.source },
             ]}
@@ -215,7 +217,7 @@ export function UpdateSettings() {
               <p className="text-sm text-text-muted">
                 {t('updates.rollbackWhat', {
                   version: status.rollback.version,
-                  at: localTime(status.rollback.at),
+                  at: localTime(status.rollback.at, locale),
                 })}
               </p>
               <div>
@@ -380,6 +382,7 @@ function Availability({
 /** A request waiting for the update trigger, and how the last attempt ended. */
 function Progress({ status }: { status: UpdateStatus }) {
   const { t } = useTranslation('common');
+  const locale = useLocale();
   const attempt = status.lastAttempt;
   const outcome = (outcome: string, from: string, to: string) => {
     switch (outcome) {
@@ -412,7 +415,7 @@ function Progress({ status }: { status: UpdateStatus }) {
       {attempt ? (
         <p className="text-sm text-text-muted" data-testid="updates-last-attempt">
           {t('updates.lastAttempt', {
-            at: localTime(attempt.at),
+            at: localTime(attempt.at, locale),
             outcome: outcome(attempt.outcome, attempt.fromVersion, attempt.toVersion),
           })}
           {attempt.error ? ` ${attempt.error}` : ''}

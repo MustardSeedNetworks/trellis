@@ -1,4 +1,10 @@
-import { ErrorBoundary as SharedErrorBoundary } from '@mustardseednetworks/ui-shared/ErrorBoundary';
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import {
+  type ErrorFallbackProps,
+  ErrorBoundary as SharedErrorBoundary,
+} from '@mustardseednetworks/ui-shared/ErrorBoundary';
+import { PageLoadError } from '@mustardseednetworks/ui-shared/lazyPage';
 import type { ErrorInfo, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -31,6 +37,32 @@ export function ErrorBoundary({ children }: { children: ReactNode }) {
 }
 
 /**
+ * A page whose code will not load is a tab from before an update, not a page
+ * bug: retrying in place cannot help, reloading does.
+ */
+function UpdatedNotice({ reload }: { reload: () => void }) {
+  const { t } = useTranslation('common');
+  return (
+    <Alert
+      tone="error"
+      title={t('errorBoundary.updatedTitle')}
+      data-testid="page-load-error"
+      action={
+        <Button size="sm" onClick={reload} data-testid="page-load-reload">
+          {t('errorBoundary.reload')}
+        </Button>
+      }
+    >
+      {t('errorBoundary.updatedDescription')}
+    </Alert>
+  );
+}
+
+function updatedFallback({ error, reload }: ErrorFallbackProps): ReactNode {
+  return error instanceof PageLoadError ? <UpdatedNotice reload={reload} /> : null;
+}
+
+/**
  * One page. The rail and header stay up; the caller keys it by path so the
  * error does not follow the operator to the next page.
  */
@@ -46,6 +78,7 @@ export function PageErrorBoundary({ children }: { children: ReactNode }) {
         retry: t('errorBoundary.retry'),
       }}
       onError={logRenderError}
+      fallback={updatedFallback}
     >
       {children}
     </SharedErrorBoundary>

@@ -1,7 +1,6 @@
 /**
  * Every story's controls and titles sit on the shared scale, and the key
- * survey and coverage stories match their screenshots at desktop and phone
- * width.
+ * stories match their screenshots, in both languages at desktop and phone width.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -17,74 +16,93 @@ interface StoryIndex {
 }
 
 /** The survey and coverage screens a surveyor spends the day in. */
-const SCREENSHOT_TITLES = [
-  'Surveys/SurveyList',
-  'Surveys/SurveyCreateForm',
-  'Surveys/SurveyLifecycle',
-  'Coverage/HeatmapSurface',
-  'Coverage/CoverageFindings',
-  'Live/NeighbourTable',
+const SCREENSHOT_STORIES = [
+  'surveys-surveylist--populated',
+  'surveys-surveycreateform--empty',
+  'surveys-surveylifecycle--created',
+  'coverage-heatmapsurface--rssi',
+  'coverage-coveragefindings--clear',
+  'live-neighbourtable--airspace',
 ];
 
-const WIDTHS = [
-  { name: 'desktop', width: 1280, height: 800 },
-  { name: 'phone', width: 390, height: 844 },
-];
+const VARIANTS = ['en', 'es'].flatMap((lang) => [
+  { lang, name: 'desktop', width: 1280, height: 800 },
+  { lang, name: 'phone', width: 390, height: 844 },
+]);
+
+/** A fixed clock, so dates and relative times never move. */
+const NOW = new Date('2026-09-07T10:05:00Z');
 
 async function openStory(page: Page, id: string): Promise<void> {
-  await page.goto(`/iframe.html?id=${id}&viewMode=story`, { waitUntil: 'networkidle' });
-  // Attached, not visible: a story may render only a portal (a modal) or an
-  // empty state into the root.
-  await page.locator('#storybook-root > *').first().waitFor({ state: 'attached' });
+  await page.goto(`/iframe.html?id=${id}&viewMode=story`);
+  // Rendered, and any play function done.
+  await page.waitForFunction(() => {
+    const preview = (
+      globalThis as unknown as {
+        __STORYBOOK_PREVIEW__?: { currentRender?: { phase?: string } };
+      }
+    ).__STORYBOOK_PREVIEW__;
+    return ['completed', 'finished', 'errored'].includes(preview?.currentRender?.phase ?? '');
+  });
   await page.evaluate(() => document.fonts.ready);
 }
 
-test('every story keeps its controls and titles on the shared scale', async ({ page, request }) => {
-  test.setTimeout(10 * 60_000);
-  const index = (await (await request.get('/index.json')).json()) as StoryIndex;
-  const stories = Object.values(index.entries).filter((e) => e.type === 'story');
-  expect(stories.length).toBeGreaterThan(0);
+for (const { lang, name, width, height } of VARIANTS) {
+  test.describe(`${lang} ${name}`, () => {
+    test.use({ viewport: { width, height } });
 
-  const offScale: string[] = [];
-  for (const story of stories) {
-    await openStory(page, story.id);
-    for (const c of await findOffScaleControls(page)) {
-      offScale.push(`${story.id}: ${c.selector} is ${c.height}px`);
-    }
-    for (const t of await findOffScaleTitles(page)) {
-      offScale.push(`${story.id}: ${t.selector} is ${t.fontSize}/${t.fontWeight}`);
-    }
-  }
-  // The ceiling: the off-scale controls trellis still owes, one line each. A new
-  // one fails, and so does one that is fixed until it is dropped from the
-  // file, so the list only shrinks. --update-snapshots rewrites it.
-  const ceilingPath = resolve(import.meta.dirname, '__screenshots__/off-scale.json');
-  if (
-    test.info().config.updateSnapshots === 'all' ||
-    test.info().config.updateSnapshots === 'changed'
-  ) {
-    // The first run comes before any screenshot has created the folder.
-    mkdirSync(dirname(ceilingPath), { recursive: true });
-    writeFileSync(ceilingPath, `${JSON.stringify(offScale.sort(), null, 2)}\n`);
-  }
-  const ceiling: string[] = existsSync(ceilingPath)
-    ? JSON.parse(readFileSync(ceilingPath, 'utf8'))
-    : [];
-  expect(offScale.sort()).toEqual(ceiling);
-});
+    test.beforeEach(async ({ page }) => {
+      await page.clock.install({ time: NOW });
+      await page.addInitScript((lng) => localStorage.setItem('language', lng), lang);
+    });
 
-for (const { name, width, height } of WIDTHS) {
-  test(`key sections match their screenshots at ${name} width`, async ({ page, request }) => {
-    await page.setViewportSize({ width, height });
-    const index = (await (await request.get('/index.json')).json()) as StoryIndex;
-    for (const title of SCREENSHOT_TITLES) {
-      const story = Object.values(index.entries).find(
-        (e) => e.type === 'story' && e.title === title,
+    test('every story keeps its controls and titles on the shared scale', async ({
+      page,
+      request,
+    }) => {
+      test.setTimeout(10 * 60_000);
+      const index = (await (await request.get('/index.json')).json()) as StoryIndex;
+      const stories = Object.values(index.entries).filter((e) => e.type === 'story');
+      expect(stories.length).toBeGreaterThan(0);
+
+      const offScale: string[] = [];
+      for (const story of stories) {
+        await openStory(page, story.id);
+        for (const c of await findOffScaleControls(page)) {
+          offScale.push(`${story.id}: ${c.selector} is ${c.height}px`);
+        }
+        for (const t of await findOffScaleTitles(page)) {
+          offScale.push(`${story.id}: ${t.selector} is ${t.fontSize}/${t.fontWeight}`);
+        }
+      }
+      offScale.sort((a, b) => a.localeCompare(b));
+      // The ceiling: the off-scale controls trellis still owes, one line each. A
+      // new one fails, and so does one that is fixed until it is dropped from
+      // the file, so the list only shrinks. --update-snapshots rewrites it.
+      const ceilingPath = resolve(
+        import.meta.dirname,
+        `__screenshots__/off-scale-${lang}-${name}.json`,
       );
-      expect(story, `no story titled ${title}`).toBeDefined();
-      if (!story) continue;
-      await openStory(page, story.id);
-      await expect(page).toHaveScreenshot(`${story.id}-${name}.png`, { fullPage: true });
-    }
+      if (
+        test.info().config.updateSnapshots === 'all' ||
+        test.info().config.updateSnapshots === 'changed'
+      ) {
+        // The first run comes before any screenshot has created the folder.
+        mkdirSync(dirname(ceilingPath), { recursive: true });
+        writeFileSync(ceilingPath, `${JSON.stringify(offScale, null, 2)}\n`);
+      }
+      const ceiling: string[] = existsSync(ceilingPath)
+        ? JSON.parse(readFileSync(ceilingPath, 'utf8'))
+        : [];
+      expect(offScale).toEqual(ceiling);
+    });
+
+    test('key stories match their screenshots', async ({ page }) => {
+      test.setTimeout(2 * 60_000);
+      for (const id of SCREENSHOT_STORIES) {
+        await openStory(page, id);
+        await expect(page).toHaveScreenshot(`${id}-${lang}-${name}.png`, { fullPage: true });
+      }
+    });
   });
 }
