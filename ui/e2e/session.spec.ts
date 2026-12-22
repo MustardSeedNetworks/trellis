@@ -48,6 +48,47 @@ test('a lapsed access token is renewed under the operator', async ({ page, conte
   expect((await context.cookies()).filter((cookie) => ACCESS.test(cookie.name))).toHaveLength(1);
 });
 
+test('a reload renews a lapsed access token, during a renewal too', async ({ page, context }) => {
+  await openSurveys(page);
+  await context.clearCookies({ name: ACCESS });
+  await openSurveys(page);
+  await expect(page.getByTestId('sidebar')).toBeVisible();
+
+  // Reload again before the renewal's answer is in.
+  await context.clearCookies({ name: ACCESS });
+  const renewing = page.waitForRequest('**/api/v1/auth/refresh');
+  await page.getByTestId('new-survey-name').fill(uniqueName('Reloaded'));
+  await page.getByTestId('create-survey').click({ noWaitAfter: true });
+  await renewing;
+  await page.reload();
+  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await expect(page.getByTestId('login-form')).toHaveCount(0);
+});
+
+test('a reload with a dead session asks for a sign-in, once', async ({ page, context }) => {
+  await openSurveys(page);
+  await context.clearCookies({ name: ACCESS });
+  const refresh = (await context.cookies()).find((cookie) => REFRESH.test(cookie.name));
+  if (!refresh) {
+    throw new Error('no refresh cookie to spoil');
+  }
+  await context.addCookies([{ ...refresh, value: 'not-a-refresh-token' }]);
+
+  const refused = page.waitForResponse('**/api/v1/auth/refresh');
+  await page.reload();
+  expect((await refused).status()).toBe(401);
+  await expect(page.getByTestId('login-session-expired')).toBeVisible();
+
+  // The page dropped the dead cookies, so the next load has nothing to try.
+  let renewals = 0;
+  page.on('request', (request) => {
+    renewals += request.url().endsWith('/api/v1/auth/refresh') ? 1 : 0;
+  });
+  await page.reload();
+  await expect(page.getByTestId('login-form')).toBeVisible();
+  expect(renewals).toBe(0);
+});
+
 test('an expired session returns to sign-in and changes nothing', async ({ page, context }) => {
   await openSurveys(page);
   const name = uniqueName('Expired');

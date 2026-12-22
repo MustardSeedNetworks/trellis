@@ -14,7 +14,13 @@ import type { ReactNode } from 'react';
 import { createContext, use, useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
-import { DaemonUnreachableError, fetchSession, logout, onSessionLost } from '@/lib/auth';
+import {
+  DaemonUnreachableError,
+  fetchSession,
+  logout,
+  onSessionLost,
+  refreshSession,
+} from '@/lib/auth';
 import { isLeaving } from '@/lib/departure';
 import { passkeyAvailability } from '@/lib/passkeys';
 import { AuthFrame } from '@/pages/AuthFrame';
@@ -94,7 +100,14 @@ export function AuthGate({
         setPhase('checking');
         for (;;) {
           try {
-            const session = await fetchSession(signal);
+            let session = await fetchSession(signal);
+            if (session.state === 'anonymous' && session.renewable) {
+              // The access token lapsed while the page was closed or reloading.
+              // One renewal settles it; asking again says how it went.
+              await refreshSession();
+              session = await fetchSession(signal);
+              if (session.state === 'anonymous') setNotice('expired');
+            }
             const state: GateState =
               session.state === 'unclaimed'
                 ? 'setup'

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -325,6 +326,18 @@ func TestSessionProbe(t *testing.T) {
 		_, mux := newGateMux(t)
 		if got := strings.TrimSpace(string(get(t, mux, "/api/v1/auth/session", session{}))); got != `{"claimed":true,"authenticated":false}` {
 			t.Fatalf("anonymous probe = %s", got)
+		}
+	})
+
+	// The access cookie goes first, after fifteen minutes. The page renews
+	// the session only when told there is a refresh token to try.
+	t.Run("claimed, access token lapsed", func(t *testing.T) {
+		t.Parallel()
+		_, mux := newGateMux(t)
+		_, s := login(t, mux, testUsername, testPassword)
+		s.cookies = slices.DeleteFunc(s.cookies, func(c *http.Cookie) bool { return c.Name != cookieRefresh })
+		if got := strings.TrimSpace(string(get(t, mux, "/api/v1/auth/session", s))); got != `{"claimed":true,"authenticated":false,"renewable":true}` {
+			t.Fatalf("lapsed probe = %s", got)
 		}
 	})
 
