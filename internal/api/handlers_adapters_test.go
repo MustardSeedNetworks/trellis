@@ -302,7 +302,7 @@ func TestWithdrawCaptureAdapterApproval(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()))
+			h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()), nil)
 			if name, mode, ok := strings.Cut(tt.approve, " "); ok {
 				if _, err := h.ApproveCaptureAdapter(t.Context(),
 					&daemonv1.ApproveCaptureAdapterRequest{Name: name, Mode: mode}); err != nil {
@@ -364,7 +364,7 @@ func TestWithdrawCaptureAdapterApprovalAuditsIt(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
-	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()))
+	h := api.NewDaemonServiceHandler(api.DaemonConfig{}, startedController(t, linuxHost()), nil)
 	if _, err := h.ApproveCaptureAdapter(t.Context(),
 		&daemonv1.ApproveCaptureAdapterRequest{Name: "wlan1", Mode: "scan"}); err != nil {
 		t.Fatalf("ApproveCaptureAdapter: %v", err)
