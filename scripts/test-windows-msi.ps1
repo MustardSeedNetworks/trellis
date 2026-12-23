@@ -117,7 +117,8 @@ Assert-That ($Chain.Count -eq 2) "the certificate file holds the server certific
 $Served, $Authority = $Chain
 Assert-That (Test-Path "Cert:\LocalMachine\Root\$($Authority.Thumbprint)") "the authority is trusted in LocalMachine\Root"
 Assert-That (-not (Test-Path "Cert:\LocalMachine\Root\$($Served.Thumbprint)")) "the server certificate itself is not in LocalMachine\Root"
-$ServedSha256 = ($Served.GetCertHash([Security.Cryptography.HashAlgorithmName]::SHA256) | ForEach-Object { $_.ToString("X2") }) -join ":"
+# What /__version reports is the certificate a person trusts: the authority.
+$TrustedSha256 = ($Authority.GetCertHash([Security.Cryptography.HashAlgorithmName]::SHA256) | ForEach-Object { $_.ToString("X2") }) -join ":"
 
 # --- 3. Service shape -----------------------------------------------------------------
 $Service = Get-CimInstance Win32_Service -Filter "Name='Trellis'"
@@ -181,7 +182,7 @@ for ($i = 0; $i -lt 30 -and $null -eq $Version; $i++) {
 if ($null -eq $Version) { Show-ServiceLog; throw "$Url/__version never answered" }
 Assert-That (-not [string]::IsNullOrEmpty($Version.version)) "/__version reports a version ($($Version.version))"
 Assert-That (-not [string]::IsNullOrEmpty($Version.uiBuildHash) -and $Version.uiBuildHash -ne "unknown") "/__version reports an embedded UI hash"
-Assert-That ($Version.tlsFingerprint -eq $ServedSha256) "the service serves the certificate from its file ($($Version.tlsFingerprint) vs $ServedSha256)"
+Assert-That ($Version.tlsFingerprint -eq $TrustedSha256) "/__version reports the authority in the certificate file ($($Version.tlsFingerprint) vs $TrustedSha256)"
 
 # Every daemon asks for a session (ADR-0012): an RPC with none is refused.
 $Rpc = & curl.exe -sk -o NUL -w "%{http_code}" -X POST -H "Content-Type: application/json" -d "{}" "$Url/trellis.daemon.v1.DaemonService/GetConfig"
@@ -241,7 +242,7 @@ Remove-Item -LiteralPath $Archive
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start exited $LASTEXITCODE after a restore" }
 Assert-That (Wait-Session "after a restore").claimed "the account survives the restore"
 $Version = Invoke-RestMethod -Uri "$Url/__version" -TimeoutSec 5 -SkipCertificateCheck
-Assert-That ($Version.tlsFingerprint -eq $ServedSha256) "the service still serves the same certificate ($($Version.tlsFingerprint) vs $ServedSha256)"
+Assert-That ($Version.tlsFingerprint -eq $TrustedSha256) "the service still serves the same certificate ($($Version.tlsFingerprint) vs $TrustedSha256)"
 Assert-That ($Restored -eq $KeyAccess) "the restored key is the service's alone ($Restored, was $KeyAccess)"
 $Login = Invoke-WebRequest -Uri "$Url/api/v1/auth/login" -Method Post -ContentType "application/json" -SkipCertificateCheck -SkipHttpErrorCheck `
     -Body (@{ username = "ci-operator"; password = $Password } | ConvertTo-Json)
