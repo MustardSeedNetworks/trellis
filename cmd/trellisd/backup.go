@@ -385,6 +385,11 @@ func readBackup(ctx context.Context, archive string) (dataDir string, changes []
 		return "", nil, fmt.Errorf("open the archive: %w", err)
 	}
 	defer func() { _ = file.Close() }()
+	// Before this process is the service account, which cannot read the record of
+	// an update. Finishing one would replace what is restored here.
+	if err = refuseUnsettled(dataDir); err != nil {
+		return "", nil, err
+	}
 	if err = becomeServiceAccount(dataDir); err != nil {
 		return "", nil, err
 	}
@@ -535,6 +540,15 @@ func openDataDir(dataDir string) (*os.Root, error) {
 		return nil, fmt.Errorf("open data directory: %w", err)
 	}
 	return root, nil
+}
+
+// refuseUnsettled is updatepolicy.RefuseUnsettled under the service's trust.
+func refuseUnsettled(dataDir string) error {
+	trust, err := readerTrust(dataDir)
+	if err != nil {
+		return err
+	}
+	return updatepolicy.RefuseUnsettled(dataDir, trust)
 }
 
 // holdDataDir takes the lock the daemon holds for its whole life. A copy taken

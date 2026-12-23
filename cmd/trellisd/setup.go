@@ -105,7 +105,7 @@ func claimAccount(ctx context.Context, username, password string, updates setupc
 	}
 	// An update that was cut off can leave entries missing here, which would read
 	// as a new install.
-	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+	if err := refuseUnsettled(dataDir); err != nil {
 		return err
 	}
 	if err := becomeServiceAccount(dataDir); err != nil {
@@ -119,6 +119,10 @@ func claimAccount(ctx context.Context, username, password string, updates setupc
 		return err
 	}
 	defer func() { _ = lock.Release() }()
+	// Again, now that no update can start: one may have since the first look.
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return err
+	}
 
 	trust, err := auth.Trust()
 	if err != nil {

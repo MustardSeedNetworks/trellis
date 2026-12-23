@@ -27,6 +27,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -34,6 +35,9 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
+	"github.com/MustardSeedNetworks/trellis/internal/auth"
+	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
+	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
 
 // heldPort is the port the fake holder publishes. Any value will do; it is
@@ -214,5 +218,50 @@ func TestNothingOpensHalfReplacedData(t *testing.T) {
 	entries, err := os.ReadDir(dataDir)
 	if err != nil || len(entries) != 1 {
 		t.Errorf("the refused commands left %v in the data directory (%v)", entries, err)
+	}
+}
+
+// Finishing a cut-off update can put the older state back, over what a command
+// did in the meantime.
+func TestCommandsRefuseAnUnfinishedUpdate(t *testing.T) {
+	dataDir := filepath.Join(t.TempDir(), "data")
+	if err := os.Mkdir(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dataDir, update.SettingsName, `{"mode":"off","source":"github"}`)
+	t.Setenv(envDataDir, dataDir)
+	archive := filepath.Join(t.TempDir(), "b.tar.gz")
+	if _, err := writeBackup(t.Context(), archive); err != nil {
+		t.Fatal(err)
+	}
+	staging := filepath.Join(filepath.Dir(dataDir), ".trellisd-update-TEST")
+	if err := os.Mkdir(staging, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(staging, "attempt.json"), []byte(`{"from":"0.30.0","to":"0.31.0"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := readBackup(t.Context(), archive); !errors.Is(err, updatepolicy.ErrUnfinished) {
+		t.Errorf("restore = %v, want ErrUnfinished", err)
+	}
+	code, _, stderr := runSetup(t, "", "--generate-password", "--updates", "off")
+	if code != exitFailure || !strings.Contains(stderr, "sudo trellisd update") {
+		t.Errorf("setup: exit code %d, %q; want the refusal", code, stderr)
+	}
+}
+
+// Undoing an update must not undo who may sign in, or which adapter Trellis may
+// use. The names are the daemon's own, so one that moves is noticed here.
+func TestUndoingAnUpdateKeepsWhatWasTakenAway(t *testing.T) {
+	dataDir := t.TempDir()
+	paths := auth.PathsFor(dataDir)
+	for _, path := range []string{
+		paths.Store, paths.Setup, paths.Recovery,
+		captureadapter.Open(dataDir).Path(), filepath.Join(dataDir, captureadapter.SelectionFile),
+	} {
+		if name := filepath.Base(path); !slices.Contains(updatepolicy.Product().KeepOnRollback, name) {
+			t.Errorf("%s goes back to an older state when an update is undone", name)
+		}
 	}
 }
