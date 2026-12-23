@@ -33,7 +33,7 @@ export function AuthFrame({
       <ProductMark />
       <div className="min-w-0">
         {/* allow-hardcoded: product name, not copy. */}
-        <h1 className="text-xl font-extrabold tracking-tight">Trellis</h1>
+        <h1 className="heading-1">Trellis</h1>
         <p className="text-sm text-text-secondary">{t('login.tagline')}</p>
       </div>
     </div>
@@ -53,7 +53,7 @@ export function AuthFrame({
           aria-labelledby={headingId}
         >
           {brand}
-          <h2 id={headingId} className="mt-6 text-lg font-semibold">
+          <h2 id={headingId} className="heading-3 mt-6">
             {title}
           </h2>
           {children}

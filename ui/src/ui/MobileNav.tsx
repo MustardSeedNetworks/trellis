@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnectionStatus';
 import { Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -58,19 +59,19 @@ export function MobileNav({
           {/* allow-hardcoded: product name, not copy. */}
           <span className="font-extrabold tracking-tight text-text-primary">Trellis</span>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          iconOnly
+          icon={open ? <X className={iconSizes.lg} /> : <Menu className={iconSizes.lg} />}
           onClick={() => setOpenOn(open ? null : pathname)}
           data-testid="mobile-menu-toggle"
           aria-label={label}
           aria-expanded={open}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text-primary"
-        >
-          {open ? <X className={iconSizes.lg} /> : <Menu className={iconSizes.lg} />}
-        </button>
+        />
       </header>
 
       {open ? (
+        // raw-control: a full-screen scrim behind the menu, no visible control
         <button
           type="button"
           data-testid="mobile-scrim"

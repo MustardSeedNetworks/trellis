@@ -109,6 +109,7 @@ export function PlanCalibrator({ plan, onApply, pending, errorId }: PlanCalibrat
 
   return (
     <div className="flex flex-col gap-3" data-testid="plan-calibrator">
+      {/* raw-control: the plan itself is the target, and where it is clicked matters */}
       <button
         type="button"
         onClick={handleClick}

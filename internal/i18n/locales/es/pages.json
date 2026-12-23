@@ -216,7 +216,7 @@
     },
     "forgot": "¿Olvidaste tu contraseña?",
     "passkey": {
-      "button": "Iniciar sesión con una llave de acceso",
+      "button": "Usar una llave de acceso",
       "cancelled": "No se usó ninguna llave de acceso. Inténtelo de nuevo o inicie sesión con su contraseña.",
       "elsewhere": "Las llaves de acceso solo funcionan en {{origin}}. Abra Trellis en esa dirección para iniciar sesión con una.",
       "unknown": "Esa llave de acceso no inicia sesión en este Trellis. Elija la llave que agregó aquí o inicie sesión con su contraseña."

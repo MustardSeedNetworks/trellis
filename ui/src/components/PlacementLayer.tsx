@@ -113,6 +113,7 @@ export function PlacementLayer({
 
   return (
     <div ref={layerRef} className="absolute inset-0 overflow-hidden" data-testid="placement-layer">
+      {/* raw-control: the plan itself is the target, and where it is clicked matters */}
       <button
         type="button"
         onClick={handlePlanClick}
@@ -124,6 +125,7 @@ export function PlacementLayer({
         const at = drag?.id === ap.id ? drag.point : ap;
         const selected = ap.id === selectedId;
         return (
+          // raw-control: a numbered pin on the plan, dragged as well as pressed
           <button
             key={ap.id}
             type="button"
