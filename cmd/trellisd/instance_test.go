@@ -272,7 +272,8 @@ func TestTheUnitDoesNotRestartARefusedStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "RestartPreventExitStatus=" + strconv.Itoa(exitNeedsOperator) + "\n"; !strings.Contains(string(unit), want) {
+	want := "RestartPreventExitStatus=" + strconv.Itoa(exitNeedsOperator)
+	if !slices.Contains(strings.Fields(string(unit)), want) {
 		t.Errorf("trellisd.service has no %q", want)
 	}
 }
