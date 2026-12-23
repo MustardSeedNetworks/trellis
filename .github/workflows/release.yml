@@ -729,9 +729,9 @@ jobs:
         run: |
           set -euo pipefail
           cp "${{ steps.attest.outputs.bundle-path }}" \
-             trellisd-slsa-provenance.intoto.jsonl
+             trellisd-provenance.intoto.jsonl
           gh release upload "$TARGET_TAG" \
-             trellisd-slsa-provenance.intoto.jsonl --clobber --repo "${GITHUB_REPOSITORY}"
+             trellisd-provenance.intoto.jsonl --clobber --repo "${GITHUB_REPOSITORY}"
 
       # Fails when a breaking change is not on the page, which leaves the
       # release a draft.

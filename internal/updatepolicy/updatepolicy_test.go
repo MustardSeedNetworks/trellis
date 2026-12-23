@@ -4,6 +4,7 @@ package updatepolicy_test
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -48,6 +49,26 @@ func TestInstallSupported(t *testing.T) {
 	for goos, want := range map[string]bool{"linux": true, "windows": true, "darwin": false} {
 		if got := updatepolicy.InstallSupported(goos); got != want {
 			t.Errorf("InstallSupported(%q) = %v, want %v", goos, got, want)
+		}
+	}
+}
+
+// The updater refuses a release without the provenance under the name roots
+// gives, so the release workflow must upload it under that one.
+func TestReleaseWorkflowNamesTheProvenance(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := updatepolicy.Product().Policy().ProvenanceAsset
+	names := regexp.MustCompile(`[\w-]+\.intoto\.jsonl`).FindAllString(string(raw), -1)
+	if len(names) == 0 {
+		t.Error("release.yml uploads no provenance")
+	}
+	for _, name := range names {
+		if name != want {
+			t.Errorf("release.yml has the provenance as %s, and the updater looks for %s", name, want)
 		}
 	}
 }
