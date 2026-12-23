@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -33,6 +34,7 @@ func (f *fakeHelper) Consent() capture.Consent { return f.consent }
 type pipeListener struct {
 	conns  chan net.Conn
 	closed chan struct{}
+	busy   atomic.Int32 // how many times Accept fails first
 }
 
 func newPipeListener() *pipeListener {
@@ -40,6 +42,9 @@ func newPipeListener() *pipeListener {
 }
 
 func (l *pipeListener) Accept() (net.Conn, error) {
+	if l.busy.Add(-1) >= 0 {
+		return nil, &net.OpError{Op: "accept", Net: "unix", Err: syscall.EMFILE}
+	}
 	select {
 	case c := <-l.conns:
 		return c, nil
@@ -73,11 +78,15 @@ func (l *pipeListener) dial(context.Context) (net.Conn, error) {
 // is admitted.
 func serve(t *testing.T, h scanhelper.Handler, verify func(net.Conn) error) *scanhelper.Server {
 	t.Helper()
+	return serveOn(t, newPipeListener(), h, verify)
+}
+
+func serveOn(t *testing.T, ln *pipeListener, h scanhelper.Handler, verify func(net.Conn) error) *scanhelper.Server {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	connected := make(chan struct{}, 4)
 	srv := scanhelper.NewServer(verify, func() { connected <- struct{}{} })
-	ln := newPipeListener()
 	go func() { _ = srv.Serve(ctx, ln) }()
 	go scanhelper.Run(ctx, ln.dial, func(net.Conn) error { return nil }, h, 10*time.Millisecond)
 	select {
@@ -89,6 +98,15 @@ func serve(t *testing.T, h scanhelper.Handler, verify func(net.Conn) error) *sca
 }
 
 func accept(net.Conn) error { return nil }
+
+func TestATemporaryAcceptErrorKeepsTheSocketOpen(t *testing.T) {
+	ln := newPipeListener()
+	ln.busy.Store(2)
+	srv := serveOn(t, ln, &fakeHelper{consent: capture.ConsentGranted}, accept)
+	if got := srv.Consent(t.Context()); got != capture.ConsentGranted {
+		t.Errorf("Consent = %v, want granted", got)
+	}
+}
 
 func TestScanAndConsentRoundTrip(t *testing.T) {
 	seen := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)

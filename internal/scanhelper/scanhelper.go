@@ -29,6 +29,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
 )
@@ -116,6 +117,7 @@ func NewServer(verify func(net.Conn) error, onConnect func()) *Server {
 // Serve accepts helpers until ctx ends, then closes the listener and the
 // current helper. A newer helper replaces the one connected before it.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	ln = httpserver.RetryAccept(ln, slog.Default())
 	stop := context.AfterFunc(ctx, func() { _ = ln.Close() })
 	defer stop()
 	defer s.replace(nil)
