@@ -64,6 +64,19 @@ The install prints the setup link, with its one-time code, to open in a browser
 on that computer; [first run](#first-run) explains the page. Run
 `sudo trellisd setup link` to print it again while Trellis is not set up.
 
+Removing the package keeps the surveys in `/var/lib/trellis`. To delete them too:
+
+```bash
+sudo apt purge trellisd        # Debian, Ubuntu
+# RHEL, Fedora: rpm has no purge, so after `sudo dnf remove trellisd`
+sudo rm -rf /var/lib/trellis /var/lib/.trellisd-rollback /var/lib/.trellisd-update-* /var/lib/.trellisd-taken-* /var/lib/.trellisd-moving
+sudo userdel trellis
+```
+
+Trellis refuses to be removed while an update or a rollback is unfinished, because
+only the installed version can finish it. It names the command that does, and says
+how to remove Trellis anyway.
+
 ### macOS (Apple silicon only)
 
 Trellis for macOS runs on Apple silicon (arm64) only; there is no Intel build.
@@ -115,6 +128,10 @@ msiexec /i trellisd-<version>-windows-amd64.msi /qn                # silent; add
 trellisd service status                                            # also: start, stop
 msiexec /x trellisd-<version>-windows-amd64.msi                    # or Settings > Apps; surveys are kept, PURGE=1 deletes them
 ```
+
+While an update is unfinished, uninstalling fails: run `trellisd update` as
+administrator first, or uninstall with `PURGE=1` to delete everything without
+finishing it.
 
 The package is not signed yet, so SmartScreen warns about it: choose More info,
 then Run anyway, once you have checked it against the release's
