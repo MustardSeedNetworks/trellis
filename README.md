@@ -69,7 +69,7 @@ Removing the package keeps the surveys in `/var/lib/trellis`. To delete them too
 ```bash
 sudo apt purge trellisd        # Debian, Ubuntu
 # RHEL, Fedora: rpm has no purge, so after `sudo dnf remove trellisd`
-sudo rm -rf /var/lib/trellis /var/lib/.trellisd-rollback /var/lib/.trellisd-update-* /var/lib/.trellisd-taken-* /var/lib/.trellisd-moving
+sudo rm -rf /var/lib/trellis /var/lib/.trellisd-rollback /var/lib/.trellisd-update-* /var/lib/.trellisd-taken-* /var/lib/.trellisd-moving /var/lib/.trellisd-updating
 sudo userdel trellis
 ```
 

@@ -5,7 +5,7 @@
 if [ "$1" = purge ]; then
     rm -rf /var/lib/trellis
     # What the updater keeps beside the data, copies of it included.
-    rm -rf /var/lib/.trellisd-rollback /var/lib/.trellisd-update-* /var/lib/.trellisd-taken-* /var/lib/.trellisd-moving
+    rm -rf /var/lib/.trellisd-rollback /var/lib/.trellisd-update-* /var/lib/.trellisd-taken-* /var/lib/.trellisd-moving /var/lib/.trellisd-updating
     if getent passwd trellis >/dev/null; then userdel trellis; fi
     if getent group trellis >/dev/null; then groupdel trellis; fi
 elif [ "$1" = remove ] || [ "$1" = 0 ]; then
