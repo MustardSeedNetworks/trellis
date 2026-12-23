@@ -37,6 +37,7 @@ func TestUpdateCommand(t *testing.T) {
 		{name: "unknown mode", goos: "linux", args: []string{"--mode", "sometimes"}, wantCode: exitFailure, wantStderr: "--mode"},
 		{name: "empty mode is checked", goos: "linux", args: []string{"--mode="}, wantCode: exitFailure, wantStderr: "--mode"},
 		{name: "scheduled takes no other flag", goos: "linux", args: []string{"--scheduled", "--mode", "off"}, wantCode: exitFailure, wantStderr: "--scheduled takes no other flag"},
+		{name: "settle takes no other flag", goos: "linux", args: []string{"--settle", "--scheduled"}, wantCode: exitFailure, wantStderr: "--settle takes no other flag"},
 		{name: "relative source directory", goos: "linux", args: []string{"--source", "releases"}, wantCode: exitFailure, wantStderr: "--source"},
 		{name: "unprivileged install", goos: "linux", args: nil, wantCode: exitNotPrivileged, wantStderr: "run this as root", unprivileged: true},
 		{name: "unprivileged mode change", goos: "windows", args: []string{"--mode", "check"}, wantCode: exitNotPrivileged, wantStderr: "run this as root", unprivileged: true},

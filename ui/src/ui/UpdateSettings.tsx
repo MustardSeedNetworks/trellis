@@ -398,6 +398,8 @@ function Progress({ status }: { status: UpdateStatus }) {
         return t('updates.outcomes.runActive');
       case 'held':
         return t('updates.outcomes.held');
+      case 'unsettled':
+        return t('updates.outcomes.unsettled', { to });
       default:
         return t('updates.outcomes.failed');
     }
@@ -410,6 +412,11 @@ function Progress({ status }: { status: UpdateStatus }) {
             ? t('updates.pendingRollback')
             : t('updates.pendingInstall')}
           {status.runActive ? ` ${t('updates.waitingForWalk')}` : ''}
+        </Alert>
+      ) : null}
+      {attempt?.cutShort ? (
+        <Alert tone="error" title={t('updates.cutShort')} data-testid="updates-cut-short">
+          <p>{t('updates.cutShortDetail', { to: attempt.toVersion })}</p>
         </Alert>
       ) : null}
       {attempt ? (

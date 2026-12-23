@@ -252,6 +252,8 @@
     "confirmInstall": "Install Trellis {{version}}?",
     "confirmMode": "Change updates to {{mode}}?",
     "confirmRollback": "Roll back to Trellis {{version}}?",
+    "cutShort": "An update was cut off",
+    "cutShortDetail": "The update to {{to}} did not finish. Trellis finishes it, or puts the previous version back, a few minutes after this computer starts the next time. To do it now, run \"sudo trellisd update\" on it (on Windows, \"trellisd update\" as administrator).",
     "download": "Download the new release",
     "hint": "Trellis looks for new releases only after setup, and never while updates are off. Every release is verified before it is installed.",
     "install": "Install {{version}}",
@@ -276,6 +278,7 @@
       "reverted": "rolled back to {{to}}",
       "rolledBack": "the update from {{from}} to {{to}} did not start, so Trellis went back to {{from}}",
       "runActive": "a walk was in progress, so the update waited",
+      "unsettled": "an update to {{to}} is under way",
       "upToDate": "already up to date"
     },
     "password": "Your password",

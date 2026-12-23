@@ -190,7 +190,8 @@ message UpdateAttempt {
   string at = 1;
 
   // outcome is "installed", "up_to_date", "rolled_back", "failed",
-  // "run_active", "reverted" or "held".
+  // "run_active", "reverted", "held", or "unsettled" for one that is under way
+  // or was cut off.
   string outcome = 2;
 
   string from_version = 3;
@@ -198,6 +199,9 @@ message UpdateAttempt {
   string to_version = 4;
 
   string error = 5;
+
+  // cut_short is true when it began and never ended, by a power failure say.
+  bool cut_short = 6;
 }
 
 // UpdateRollbackPoint is the update a rollback undoes.

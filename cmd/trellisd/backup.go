@@ -33,6 +33,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/datamigrate"
+	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
 
 const backupUsage = `Usage: trellisd backup [-o FILE]
@@ -160,6 +161,9 @@ func backupCommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 func writeBackup(ctx context.Context, output string) (dataDir string, err error) {
 	dataDir, err = resolveDataDir()
 	if err != nil {
+		return "", err
+	}
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return "", err
 	}
 	// Refuse a running daemon before the archive exists: once the process is
@@ -381,6 +385,11 @@ func readBackup(ctx context.Context, archive string) (dataDir string, changes []
 		return "", nil, fmt.Errorf("open the archive: %w", err)
 	}
 	defer func() { _ = file.Close() }()
+	// Before this process is the service account, which cannot read the record of
+	// an update. Finishing one would replace what is restored here.
+	if err = refuseUnsettled(dataDir); err != nil {
+		return "", nil, err
+	}
 	if err = becomeServiceAccount(dataDir); err != nil {
 		return "", nil, err
 	}
@@ -402,6 +411,11 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 		return nil, err
 	}
 	defer func() { _ = lock.Release() }()
+	// Again, for what the service account can see: readBackup asked for all of it
+	// before the process became that account.
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return nil, err
+	}
 
 	trust, err := keyTrust(dataDir)
 	if err != nil {
@@ -531,6 +545,15 @@ func openDataDir(dataDir string) (*os.Root, error) {
 		return nil, fmt.Errorf("open data directory: %w", err)
 	}
 	return root, nil
+}
+
+// refuseUnsettled is updatepolicy.RefuseUnsettled under the service's trust.
+func refuseUnsettled(dataDir string) error {
+	trust, err := readerTrust(dataDir)
+	if err != nil {
+		return err
+	}
+	return updatepolicy.RefuseUnsettled(dataDir, trust)
 }
 
 // holdDataDir takes the lock the daemon holds for its whole life. A copy taken

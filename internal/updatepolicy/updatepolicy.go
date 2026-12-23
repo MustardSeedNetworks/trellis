@@ -30,6 +30,14 @@ func Product() update.Product {
 		LaunchdLabel:   "net.mustardseed.trellis",
 		DarwinBinary:   "/Applications/Trellis.app/Contents/MacOS/trellisd",
 		WindowsService: "Trellis",
+		// Who may sign in, and which adapter Trellis may use, never goes back in
+		// time when an update is undone: an older copy could undo a changed
+		// password, or bring back a passkey or an approval that was taken away. The older release has to read the newer files. roots'
+		// credstore has kept its format since v0.72.0; a release that changes it
+		// must carry the changes over instead (update.Updater.AfterRestore).
+		KeepOnRollback: []string{
+			"auth", "setup", "recovery", "capture-adapters", "capture-adapter-selected",
+		},
 		// upgrade-code and install-dir-name in release.yml.
 		WindowsPackage: update.WindowsPackage{
 			UpgradeCode: "6B0C1C5E-3D0F-4B7A-9E52-7C1F0A84D2B6",

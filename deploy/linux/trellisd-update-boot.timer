@@ -1,0 +1,12 @@
+# A timer of its own: trellisd-update.timer spreads its run over an hour, and that
+# delay would apply here too.
+[Unit]
+Description=Trellis - finish a cut-off update after a boot
+Documentation=https://github.com/MustardSeedNetworks/trellis#updating
+
+[Timer]
+OnBootSec=2min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

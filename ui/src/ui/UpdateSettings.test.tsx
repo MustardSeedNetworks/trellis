@@ -226,6 +226,33 @@ describe('UpdateSettings', () => {
     );
   });
 
+  it('says that an update was cut off, and how to finish it', async () => {
+    const lastAttempt = {
+      at: '2026-12-02T03:10:00Z',
+      outcome: 'unsettled',
+      fromVersion: '1.0.0',
+      toVersion: '1.1.0',
+      error: '',
+    };
+    getUpdateStatus.mockResolvedValue({
+      status: status({ lastAttempt: { ...lastAttempt, cutShort: true } }),
+    });
+    const { unmount } = renderUpdates();
+    const notice = await screen.findByTestId('updates-cut-short');
+    expect(notice).toHaveTextContent('The update to 1.1.0 did not finish');
+    expect(notice).toHaveTextContent('sudo trellisd update');
+    unmount();
+
+    getUpdateStatus.mockResolvedValue({
+      status: status({ lastAttempt: { ...lastAttempt, cutShort: false } }),
+    });
+    renderUpdates();
+    expect(await screen.findByTestId('updates-last-attempt')).toHaveTextContent(
+      'an update to 1.1.0 is under way',
+    );
+    expect(screen.queryByTestId('updates-cut-short')).toBeNull();
+  });
+
   it('does not offer automatic installs on macOS', async () => {
     getUpdateStatus.mockResolvedValue({ status: status({ installSupported: false }) });
     renderUpdates();

@@ -166,6 +166,17 @@ which command-line clients such as curl read; `trellisd install-ca
 --print-fingerprint` and the `tlsFingerprint` in
 `https://127.0.0.1:8446/__version` must match.
 
+Trellis generates two certificates: the one it serves, and the authority that
+signed it. The authority is what you trust. It can only vouch for this host's own
+names, and its private key was discarded once it had signed.
+
+To replace both, for example when the service's private key may have been copied,
+run `trellisd install-ca --new-certificate` and restart Trellis. The restart makes a
+new key, certificate and authority. The old authority stays trusted where it was,
+and whoever has the old key can still pose as this host there. So run `trellisd
+install-ca` again on this host, and remove the old authority from every trust store
+that holds it; on Linux, install-ca does that for this host.
+
 A renewed certificate is served without a restart: trellisd notices the files
 changing within a few seconds, and on Linux and macOS a SIGHUP (`sudo systemctl
 reload trellisd`) reads them at once. A pair that does not load is logged and
@@ -236,6 +247,12 @@ off|check|automatic [--source SOURCE]` sets the mode; `--source` takes an
 https mirror or an absolute directory for an air-gapped install. Without root
 the verb exits 77.
 
+An update that lost power is finished, or undone, a few minutes after the host
+starts again, whatever the update mode is: a trigger of its own
+(`trellisd-update-boot.timer` on Linux) runs `trellisd update --settle`, which
+installs no other release and uses no network. Until then Trellis may not start,
+and says so in its log. To do it at once, run `sudo trellisd update`.
+
 On macOS, Trellis.app does not update itself: Settings > Updates still shows a
 newer release, with a link to download it, and `trellisd update` names the
 [release page](https://github.com/MustardSeedNetworks/trellis/releases/latest).
@@ -256,6 +273,7 @@ password again. These steps still use a terminal:
 | Starting Trellis on macOS (`open -a Trellis`) | The app holds the Location consent, so it runs in your session; Login Items is an optional, one-time choice. The Linux and Windows installers start the service themselves. |
 | Reading the setup code, and creating the recovery file | These are the security boundary: they prove you control the computer Trellis runs on. The setup and recovery pages show the exact command for each operating system. |
 | `trellisd install-ca` | Only for command-line clients such as curl on the Trellis computer, which read the system store. Browsers use the Trust this certificate download. |
+| `trellisd install-ca --new-certificate` | It cuts off every computer that trusted the old certificate, so it runs on the Trellis computer, on purpose. |
 | `trellisd setup ...` | Only for headless or scripted installs. The setup page is the normal path. |
 | `trellisd support-bundle [-o FILE]` | Writes a support bundle (platform, build, settings, the running daemon's status and the end of its log, credentials removed) to send with a support request. Nothing is uploaded; review the file first. On Linux, attach `journalctl -u trellisd` output as well. |
 | `trellisd update --source ...` | Only to update from a mirror or an air-gapped directory. The release source is not a browser setting. |

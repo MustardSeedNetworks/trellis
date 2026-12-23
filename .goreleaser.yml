@@ -234,6 +234,14 @@ nfpms:
         dst: /usr/lib/systemd/system/trellisd-update.path
         file_info:
           mode: 0o644
+      - src: ./deploy/linux/trellisd-update-boot.service
+        dst: /usr/lib/systemd/system/trellisd-update-boot.service
+        file_info:
+          mode: 0o644
+      - src: ./deploy/linux/trellisd-update-boot.timer
+        dst: /usr/lib/systemd/system/trellisd-update-boot.timer
+        file_info:
+          mode: 0o644
       - src: ./deploy/linux/start-service.sh
         dst: /usr/share/trellis/start-service.sh
         file_info:

@@ -18,9 +18,11 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"github.com/MustardSeedNetworks/trellis/internal/datamigrate"
+	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
 
 const migrateUsage = `Usage: trellisd migrate-data [--from DIR]
@@ -120,6 +122,13 @@ func migrateData(ctx context.Context, from string, out io.Writer) error {
 }
 
 func migrateFrom(ctx context.Context, from, to string, out io.Writer) (kept string, err error) {
+	// Finishing a cut-off update would replace what is copied here. Only
+	// half-replaced data is refused, not every unfinished update: the package runs
+	// this while it is installed, and an update that installs it is under way then.
+	// Nothing can be lost, since the original stays where it is.
+	if err := update.CheckState(updatepolicy.Product(), to); err != nil {
+		return "", err
+	}
 	// Before the operator's own daemon is stopped for nothing.
 	if _, held, err := instance.Probe(to); err != nil {
 		return "", err

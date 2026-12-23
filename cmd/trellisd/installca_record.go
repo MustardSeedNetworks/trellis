@@ -34,7 +34,8 @@ func trustRecorded(ctx context.Context, stdout io.Writer, record truststore.Reco
 	if err != nil {
 		return err
 	}
-	if err := checkTrustable(certPath); err != nil {
+	authority, err := checkTrustable(certPath)
+	if err != nil {
 		return err
 	}
 	// Fail closed: a previous trust that cannot be removed, or a record that
@@ -48,7 +49,7 @@ func trustRecorded(ctx context.Context, stdout io.Writer, record truststore.Reco
 	// Recorded before it is trusted: a record of a certificate that never got
 	// trusted costs an uninstall nothing, a trust with no record is a root
 	// nothing will ever remove.
-	if err := record.Write(certPEM); err != nil {
+	if err := record.Write(truststore.PEM(authority)); err != nil {
 		return fmt.Errorf("root's record of the certificate could not be written, so it was not trusted: %w", err)
 	}
 	opts, err := caOptions(certPath)

@@ -18,9 +18,9 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 )
 
-// servedLeaf is the fingerprint of the certificate a new handshake with addr
-// is given, trusting only the pairs in pool.
-func servedLeaf(t *testing.T, pool *x509.CertPool, addr string) string {
+// servedFingerprint is the fingerprint to compare for the certificate a new
+// handshake with addr is given, trusting only the pairs in pool.
+func servedFingerprint(t *testing.T, pool *x509.CertPool, addr string) string {
 	t.Helper()
 	dialer := tls.Dialer{Config: &tls.Config{RootCAs: pool, ServerName: "localhost", MinVersion: tls.VersionTLS13}}
 	conn, err := dialer.DialContext(t.Context(), "tcp", addr)
@@ -28,7 +28,7 @@ func servedLeaf(t *testing.T, pool *x509.CertPool, addr string) string {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close() }()
-	return httpserver.Fingerprint(conn.(*tls.Conn).ConnectionState().PeerCertificates[0].Raw)
+	return httpserver.Fingerprint(httpserver.Anchor(conn.(*tls.Conn).ConnectionState().PeerCertificates).Raw)
 }
 
 func copyPair(t *testing.T, from, to string) {
@@ -91,7 +91,7 @@ func TestHangupServesARenewedCertificate(t *testing.T) {
 	reloadOnHangup(t.Context(), hangups, ln)
 
 	addr := ln.Addr().String()
-	before := servedLeaf(t, pool, addr)
+	before := servedFingerprint(t, pool, addr)
 	if before != ln.Fingerprint() {
 		t.Fatalf("served %s, Fingerprint says %s", before, ln.Fingerprint())
 	}
@@ -101,13 +101,13 @@ func TestHangupServesARenewedCertificate(t *testing.T) {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(1500 * time.Millisecond)
-	for servedLeaf(t, pool, addr) == before {
+	for servedFingerprint(t, pool, addr) == before {
 		if time.Now().After(deadline) {
 			t.Fatal("the replaced certificate was not served on SIGHUP")
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if after := servedLeaf(t, pool, addr); after != ln.Fingerprint() {
+	if after := servedFingerprint(t, pool, addr); after != ln.Fingerprint() {
 		t.Errorf("served %s, Fingerprint says %s", after, ln.Fingerprint())
 	}
 }

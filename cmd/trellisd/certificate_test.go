@@ -3,6 +3,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"encoding/pem"
 	"net/http"
@@ -26,10 +27,20 @@ func writeCert(t *testing.T, opts httpserver.CertOptions) string {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), httpserver.DefaultCertFileName)
-	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: pair.Certificate[0]}), 0o600); err != nil {
+	if err := os.WriteFile(path, chainPEM(pair), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return path
+}
+
+// chainPEM is the pair's certificates as Trellis stores them: the one it
+// serves, then the authority that signed it.
+func chainPEM(pair tls.Certificate) []byte {
+	var out []byte
+	for _, der := range pair.Certificate {
+		out = append(out, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...)
+	}
+	return out
 }
 
 // The download is served anonymously, through the daemon's own routing, in

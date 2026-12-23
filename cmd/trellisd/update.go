@@ -26,6 +26,7 @@ const exitNotPrivileged = 77
 const updateUsage = `Usage: trellisd update [--source SOURCE]
        trellisd update --mode off|check|automatic [--source SOURCE]
        trellisd update --scheduled
+       trellisd update --settle
 
 Installs the newest Trellis release in place, or sets the update mode. Run it
 as root (an elevated Administrator prompt on Windows). Settings > Updates does
@@ -53,6 +54,12 @@ once the walk ends, and an automatic install waits for the next daily run.
 units on Linux, the "Trellis Update" scheduled task on Windows). It acts only
 when an administrator pressed Install or Roll back, or the mode is automatic.
 
+A power failure can cut an update off. --settle is what the boot trigger runs
+after the next start: it finishes the update or puts the previous version back,
+installs nothing else and uses no network. "trellisd update" does the same
+first, by hand. --settle exits 0 when the host ends up on one whole version, the
+previous one included, and 1 when it could not be settled.
+
 macOS: Trellis.app does not update itself. Download the new release instead.
 
 Sources:
@@ -71,6 +78,8 @@ func updateCommand(ctx context.Context, goos string, args []string, stdout, stde
 	mode := fs.String("mode", "", `set the update mode: "off", "check" or "automatic"`)
 	source := fs.String("source", "", `where releases come from: "github", an https:// mirror, or an absolute directory`)
 	scheduled := fs.Bool("scheduled", false, "run as the update triggers do: install only what is due")
+	settle := fs.Bool("settle", false,
+		"run as the boot trigger does: finish an update that was cut off, and nothing else")
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(fs.Output(), updateUsage)
 		fs.PrintDefaults()
@@ -91,7 +100,7 @@ func updateCommand(ctx context.Context, goos string, args []string, stdout, stde
 		_, _ = fmt.Fprintf(stderr, "trellisd update: %s\n", updatepolicy.DownloadInstead)
 		return exitFailure
 	}
-	parsed := update.Args{Mode: update.Mode(*mode), Source: *source, Scheduled: *scheduled}
+	parsed := update.Args{Mode: update.Mode(*mode), Source: *source, Scheduled: *scheduled, Settle: *settle}
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
 		case "mode":

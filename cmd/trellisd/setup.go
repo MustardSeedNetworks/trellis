@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
+	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
 
 const setupUsage = `Usage: trellisd setup [--username NAME] [--updates on|off] --generate-password
@@ -102,6 +103,12 @@ func claimAccount(ctx context.Context, username, password string, updates setupc
 	if err != nil {
 		return err
 	}
+	// An update that was cut off can leave entries missing here, which would read
+	// as a new install. This is the last moment to ask: past the next step the
+	// process is the service account, which cannot read the record of an update.
+	if err := refuseUnsettled(dataDir); err != nil {
+		return err
+	}
 	if err := becomeServiceAccount(dataDir); err != nil {
 		return err
 	}
@@ -113,6 +120,11 @@ func claimAccount(ctx context.Context, username, password string, updates setupc
 		return err
 	}
 	defer func() { _ = lock.Release() }()
+	// Again, for what the service account can see. The updater does not take this
+	// lock yet, so an update can still have begun since.
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return err
+	}
 
 	trust, err := auth.Trust()
 	if err != nil {

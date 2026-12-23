@@ -232,7 +232,7 @@ func TestListenReplacesAnUnconstrainedCertificate(t *testing.T) {
 	}
 
 	// install-ca refuses it outright: trusted, its key could vouch for any site.
-	if err := checkTrustable(certPath); err == nil || !strings.Contains(err.Error(), "not safe to trust") {
+	if _, err := checkTrustable(certPath); err == nil || !strings.Contains(err.Error(), "not safe to trust") {
 		t.Errorf("checkTrustable accepted an unconstrained CA: %v", err)
 	}
 
@@ -242,25 +242,20 @@ func TestListenReplacesAnUnconstrainedCertificate(t *testing.T) {
 	}
 	_ = ln.Close()
 
-	raw, err := os.ReadFile(certPath)
+	authority, err := truststore.ValidateCertFile(certPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	block, _ := pem.Decode(raw)
-	served, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Equal(served.Raw, der) {
+	if bytes.Equal(authority.Raw, der) {
 		t.Fatal("the unconstrained certificate is still in place")
 	}
-	if !served.PermittedDNSDomainsCritical || !served.MaxPathLenZero {
+	if !authority.PermittedDNSDomainsCritical || !authority.MaxPathLenZero {
 		t.Errorf("replacement is not name-constrained: critical=%v maxPathLenZero=%v",
-			served.PermittedDNSDomainsCritical, served.MaxPathLenZero)
+			authority.PermittedDNSDomainsCritical, authority.MaxPathLenZero)
 	}
 
 	// What replaced it is one install-ca accepts.
-	if err := checkTrustable(certPath); err != nil {
+	if _, err := checkTrustable(certPath); err != nil {
 		t.Errorf("checkTrustable refused the constrained replacement: %v", err)
 	}
 }
@@ -285,7 +280,7 @@ func TestCheckTrustableRefusesALeaf(t *testing.T) {
 	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkTrustable(path); err == nil {
+	if _, err := checkTrustable(path); err == nil {
 		t.Error("checkTrustable accepted a leaf")
 	}
 }
@@ -293,23 +288,12 @@ func TestCheckTrustableRefusesALeaf(t *testing.T) {
 // A CA is trustable only as roots generates it for this host: one
 // generated for other names is refused, even with the right common name.
 func TestCheckTrustableNeedsThisHostsNames(t *testing.T) {
-	write := func(opts httpserver.CertOptions) string {
-		pair, err := httpserver.SelfSignedCertificate(opts)
-		if err != nil {
-			t.Fatal(err)
-		}
-		path := filepath.Join(t.TempDir(), "server.crt")
-		if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: pair.Certificate[0]}), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	}
-	if err := checkTrustable(write(certOptions())); err != nil {
+	if _, err := checkTrustable(writeCert(t, certOptions())); err != nil {
 		t.Errorf("checkTrustable refused this host's certificate: %v", err)
 	}
 	other := certOptions()
 	other.DNSNames = []string{"localhost", "bank.example"}
-	if err := checkTrustable(write(other)); err == nil {
+	if _, err := checkTrustable(writeCert(t, other)); err == nil {
 		t.Error("checkTrustable accepted a CA constrained to another site")
 	}
 }
@@ -320,42 +304,30 @@ func TestCheckTrustableNeedsThisHostsNames(t *testing.T) {
 // address cannot drift between them. One generated for another address, or
 // for this address when install-ca was not told about it, is refused.
 func TestCheckTrustableFollowsTheBindAddress(t *testing.T) {
-	write := func(opts httpserver.CertOptions) string {
-		pair, err := httpserver.SelfSignedCertificate(opts)
-		if err != nil {
-			t.Fatal(err)
-		}
-		path := filepath.Join(t.TempDir(), "server.crt")
-		if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: pair.Certificate[0]}), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	}
-
 	t.Setenv(envAddr, "192.0.2.10:8446")
 	served := certOptions()
 	if len(served.IPAddresses) != 1 || !served.IPAddresses[0].Equal(net.ParseIP("192.0.2.10")) {
 		t.Fatalf("IPAddresses = %v, want [192.0.2.10]", served.IPAddresses)
 	}
-	opts, err := caOptions(write(served))
+	opts, err := caOptions(writeCert(t, served))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !slices.EqualFunc(opts.Cert.IPAddresses, served.IPAddresses, net.IP.Equal) {
 		t.Errorf("install-ca expects %v, the daemon serves %v", opts.Cert.IPAddresses, served.IPAddresses)
 	}
-	if err := checkTrustable(write(served)); err != nil {
+	if _, err := checkTrustable(writeCert(t, served)); err != nil {
 		t.Errorf("checkTrustable refused the certificate for the bind address: %v", err)
 	}
 
 	elsewhere := certOptions()
 	elsewhere.IPAddresses = []net.IP{net.ParseIP("192.0.2.99")}
-	if err := checkTrustable(write(elsewhere)); err == nil {
+	if _, err := checkTrustable(writeCert(t, elsewhere)); err == nil {
 		t.Error("checkTrustable accepted a certificate for an address this host does not bind")
 	}
 
 	t.Setenv(envAddr, "")
-	if err := checkTrustable(write(served)); err == nil {
+	if _, err := checkTrustable(writeCert(t, served)); err == nil {
 		t.Error("checkTrustable accepted a bind address install-ca was not told about")
 	}
 }
