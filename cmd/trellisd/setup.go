@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
+	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
 
 const setupUsage = `Usage: trellisd setup [--username NAME] [--updates on|off] --generate-password
@@ -100,6 +101,11 @@ func setupCommand(ctx context.Context, args []string, stdin io.Reader, stdout, s
 func claimAccount(ctx context.Context, username, password string, updates setupcode.Updates) error {
 	dataDir, err := resolveDataDir()
 	if err != nil {
+		return err
+	}
+	// An update that was cut off can leave entries missing here, which would read
+	// as a new install.
+	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return err
 	}
 	if err := becomeServiceAccount(dataDir); err != nil {

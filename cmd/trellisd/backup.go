@@ -33,6 +33,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/datamigrate"
+	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
 
 const backupUsage = `Usage: trellisd backup [-o FILE]
@@ -160,6 +161,9 @@ func backupCommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 func writeBackup(ctx context.Context, output string) (dataDir string, err error) {
 	dataDir, err = resolveDataDir()
 	if err != nil {
+		return "", err
+	}
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return "", err
 	}
 	// Refuse a running daemon before the archive exists: once the process is

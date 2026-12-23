@@ -251,6 +251,8 @@
     "confirmInstall": "¿Instalar Trellis {{version}}?",
     "confirmMode": "¿Cambiar las actualizaciones a {{mode}}?",
     "confirmRollback": "¿Volver a Trellis {{version}}?",
+    "cutShort": "Una actualización quedó interrumpida",
+    "cutShortDetail": "La actualización a {{to}} no terminó. Trellis la termina, o vuelve a la versión anterior, unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo trellisd update\" en él (en Windows, \"trellisd update\" como administrador).",
     "download": "Descargar la nueva versión",
     "hint": "Trellis busca versiones nuevas solo después de la configuración, y nunca con las actualizaciones desactivadas. Cada versión se verifica antes de instalarla.",
     "install": "Instalar {{version}}",
@@ -275,6 +277,7 @@
       "reverted": "revertido a {{to}}",
       "rolledBack": "la actualización de {{from}} a {{to}} no arrancó, así que Trellis volvió a {{from}}",
       "runActive": "había un recorrido en curso, así que la actualización esperó",
+      "unsettled": "una actualización a {{to}} está en curso",
       "upToDate": "ya estaba actualizado"
     },
     "password": "Su contraseña",

@@ -352,6 +352,7 @@ func (u *Updates) status(ctx context.Context) (*daemonv1.UpdateStatus, error) {
 		status.LastAttempt = &daemonv1.UpdateAttempt{
 			At: rfc3339(attempt.At), Outcome: string(attempt.Outcome),
 			FromVersion: attempt.From, ToVersion: attempt.To, Error: attempt.Error,
+			CutShort: attempt.CutShort(time.Now()),
 		}
 	}
 	pending, found, err := update.PendingRequest(u.cfg.DataDir)

@@ -148,6 +148,11 @@ func run(parent context.Context) error {
 		addr = defaultAddr
 	}
 
+	// An update that was cut off can leave entries missing here, which would read
+	// as a new install.
+	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return err
+	}
 	// One daemon per data directory, taken before anything under it is opened.
 	// The +1..+9 port fallback means a second trellisd does not collide on the
 	// port: it binds a neighbour and opens the same SQLite file and the same

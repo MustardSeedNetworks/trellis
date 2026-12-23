@@ -741,11 +741,14 @@ type UpdateAttempt struct {
 	// at is RFC 3339.
 	At string `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
 	// outcome is "installed", "up_to_date", "rolled_back", "failed",
-	// "run_active", "reverted" or "held".
-	Outcome       string `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
-	FromVersion   string `protobuf:"bytes,3,opt,name=from_version,json=fromVersion,proto3" json:"from_version,omitempty"`
-	ToVersion     string `protobuf:"bytes,4,opt,name=to_version,json=toVersion,proto3" json:"to_version,omitempty"`
-	Error         string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	// "run_active", "reverted", "held", or "unsettled" for one that is under way
+	// or was cut off.
+	Outcome     string `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	FromVersion string `protobuf:"bytes,3,opt,name=from_version,json=fromVersion,proto3" json:"from_version,omitempty"`
+	ToVersion   string `protobuf:"bytes,4,opt,name=to_version,json=toVersion,proto3" json:"to_version,omitempty"`
+	Error       string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	// cut_short is true when it began and never ended, by a power failure say.
+	CutShort      bool `protobuf:"varint,6,opt,name=cut_short,json=cutShort,proto3" json:"cut_short,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -813,6 +816,13 @@ func (x *UpdateAttempt) GetError() string {
 		return x.Error
 	}
 	return ""
+}
+
+func (x *UpdateAttempt) GetCutShort() bool {
+	if x != nil {
+		return x.CutShort
+	}
+	return false
 }
 
 // UpdateRollbackPoint is the update a rollback undoes.
@@ -1751,14 +1761,15 @@ const file_trellis_daemon_v1_daemon_proto_rawDesc = "" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12!\n" +
 	"\fpublished_at\x18\x03 \x01(\tR\vpublishedAt\x12\x1c\n" +
-	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"\x91\x01\n" +
+	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"\xae\x01\n" +
 	"\rUpdateAttempt\x12\x0e\n" +
 	"\x02at\x18\x01 \x01(\tR\x02at\x12\x18\n" +
 	"\aoutcome\x18\x02 \x01(\tR\aoutcome\x12!\n" +
 	"\ffrom_version\x18\x03 \x01(\tR\vfromVersion\x12\x1d\n" +
 	"\n" +
 	"to_version\x18\x04 \x01(\tR\ttoVersion\x12\x14\n" +
-	"\x05error\x18\x05 \x01(\tR\x05error\"`\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\x12\x1b\n" +
+	"\tcut_short\x18\x06 \x01(\bR\bcutShort\"`\n" +
 	"\x13UpdateRollbackPoint\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1f\n" +
 	"\vreplaced_by\x18\x02 \x01(\tR\n" +

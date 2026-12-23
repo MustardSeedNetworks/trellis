@@ -1,0 +1,10 @@
+# Finishes an update or a rollback that a power failure cut off. Root, as
+# trellisd-update.service is. It needs no network, installs no release that was
+# not under way, and exits at once when there is nothing to finish.
+[Unit]
+Description=Trellis - finish an update that a power failure cut off
+Documentation=https://github.com/MustardSeedNetworks/trellis#updating
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/trellisd update --settle

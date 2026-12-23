@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 )
 
 // heldPort is the port the fake holder publishes. Any value will do; it is
@@ -190,4 +191,28 @@ func runDaemon(t *testing.T, dataDir, bin string) (output string, exitCode int) 
 		t.Fatalf("run trellisd: %v\n%s", err, out)
 	}
 	return string(out), exit.ExitCode()
+}
+
+// An update cut off by a power failure can leave the data of two versions, with
+// entries missing. A start or a setup would read that as a new install.
+func TestNothingOpensHalfReplacedData(t *testing.T) {
+	dataDir := t.TempDir()
+	writeFile(t, dataDir, update.MixedName, "{}")
+	t.Setenv(envDataDir, dataDir)
+
+	out, exitCode := runDaemon(t, dataDir, buildDaemon(t))
+	if exitCode != 1 || !strings.Contains(out, "sudo trellisd update") {
+		t.Errorf("start: exit code %d, output:\n%s\nwant 1 and the command that finishes the update", exitCode, out)
+	}
+	if _, err := writeBackup(t.Context(), filepath.Join(t.TempDir(), "b.tar.gz")); !errors.Is(err, update.ErrStateMixed) {
+		t.Errorf("backup = %v, want ErrStateMixed", err)
+	}
+	code, _, stderr := runSetup(t, "", "--generate-password", "--updates", "off")
+	if code != exitFailure || !strings.Contains(stderr, "sudo trellisd update") {
+		t.Errorf("setup: exit code %d, %q; want the refusal", code, stderr)
+	}
+	entries, err := os.ReadDir(dataDir)
+	if err != nil || len(entries) != 1 {
+		t.Errorf("the refused commands left %v in the data directory (%v)", entries, err)
+	}
 }

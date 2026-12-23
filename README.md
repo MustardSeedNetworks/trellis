@@ -242,6 +242,12 @@ off|check|automatic [--source SOURCE]` sets the mode; `--source` takes an
 https mirror or an absolute directory for an air-gapped install. Without root
 the verb exits 77.
 
+An update that lost power is finished, or undone, a few minutes after the host
+starts again, whatever the update mode is: a trigger of its own
+(`trellisd-update-boot.timer` on Linux) runs `trellisd update --settle`, which
+installs no other release and uses no network. Until then Trellis may not start,
+and says so in its log. To do it at once, run `sudo trellisd update`.
+
 On macOS, Trellis.app does not update itself: Settings > Updates still shows a
 newer release, with a link to download it, and `trellisd update` names the
 [release page](https://github.com/MustardSeedNetworks/trellis/releases/latest).
