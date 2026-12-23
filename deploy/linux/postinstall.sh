@@ -8,6 +8,12 @@
 # started by posttrans instead, once that has run.
 set -e
 
+# dpkg calls this when preremove.sh refused the removal. Nothing was stopped,
+# and starting the service again would run it on a half-finished update.
+if [ "${1:-}" = abort-remove ]; then
+    exit 0
+fi
+
 /usr/bin/trellisd migrate-data ||
     echo "Trellis could not migrate surveys from a home directory; see the message above." >&2
 

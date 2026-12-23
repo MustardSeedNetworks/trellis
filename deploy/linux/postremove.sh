@@ -3,7 +3,9 @@
 # them and the trellis account (ADR-0015). rpm has no purge, so an rpm
 # removal always keeps them.
 if [ "$1" = purge ]; then
-    rm -rf /var/lib/trellis /var/lib/.trellisd-rollback
+    rm -rf /var/lib/trellis
+    # What the updater keeps beside the data, copies of it included.
+    rm -rf /var/lib/.trellisd-rollback /var/lib/.trellisd-update-* /var/lib/.trellisd-taken-* /var/lib/.trellisd-moving
     if getent passwd trellis >/dev/null; then userdel trellis; fi
     if getent group trellis >/dev/null; then groupdel trellis; fi
 elif [ "$1" = remove ] || [ "$1" = 0 ]; then
