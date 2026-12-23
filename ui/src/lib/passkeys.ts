@@ -7,7 +7,7 @@ import {
 import {
   AuthError,
   currentPasskeyOrigin,
-  getJSON,
+  getSigned,
   sendAnonymous,
   sendSigned,
   signInWith,
@@ -77,7 +77,7 @@ function malformed(what: string): AuthError {
 
 /** listPasskeys returns the account's passkeys. */
 export function listPasskeys(signal?: AbortSignal): Promise<readonly PasskeyEntry[]> {
-  return getJSON(PASSKEYS_URL, isEntryList, signal);
+  return getSigned(PASSKEYS_URL, isEntryList, signal);
 }
 
 /** beginPasskey steps up with password and starts adding a passkey. */

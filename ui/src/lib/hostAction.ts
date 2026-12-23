@@ -1,8 +1,7 @@
 import { ConnectError } from '@connectrpc/connect';
-import { responseToApiError, toApiError } from '@mustardseednetworks/auth-ui/errors';
 import { startedAtFrom, waitForRestart } from '@mustardseednetworks/auth-ui/restart';
 import { isStepUpGrant } from '@mustardseednetworks/auth-ui/stepup';
-import { AuthError, currentCsrfToken, DaemonUnreachableError } from '@/lib/auth';
+import { AuthError, DaemonUnreachableError, sendSigned } from '@/lib/auth';
 import { daemonClient } from '@/lib/client';
 
 /**
@@ -10,8 +9,10 @@ import { daemonClient } from '@/lib/client';
  * (msn-owner-decisions §29). Each needs the operator's password again: it is
  * traded at /api/v1/auth/step-up for one token, good for one action within five
  * minutes, which the action carries in this header. Neither request is
- * retried: a retried password check counts as another failure toward the
- * sign-in lock, and a retried action presents a token already spent.
+ * retried once it reached its handler: a retried password check counts as
+ * another failure toward the sign-in lock, and a retried action presents a
+ * token already spent. A request refused for want of a live session never got
+ * there, so it is sent again on the renewed one.
  */
 export const STEP_UP_HEADER = 'X-Trellis-Step-Up';
 
@@ -20,24 +21,7 @@ const VERSION_URL = '/__version';
 
 /** stepUp trades the password for a token for one host action. */
 export async function stepUp(password: string, signal?: AbortSignal): Promise<string> {
-  let response: Response;
-  try {
-    response = await fetch(STEP_UP_URL, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': currentCsrfToken() },
-      body: JSON.stringify({ password }),
-      signal,
-    });
-  } catch (error) {
-    if (signal?.aborted) {
-      throw new AuthError(toApiError(error));
-    }
-    throw new DaemonUnreachableError();
-  }
-  if (!response.ok) {
-    throw new AuthError(await responseToApiError(response));
-  }
+  const response = await sendSigned(STEP_UP_URL, { password }, signal);
   const body: unknown = await response.json();
   if (!isStepUpGrant(body)) {
     throw new AuthError({

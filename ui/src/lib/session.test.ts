@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SurveyService } from '@/gen/trellis/survey/v1/survey_pb';
 import { currentCsrfToken, fetchSession, logout, onSessionLost, resetCsrfToken } from './auth';
 import { sessionInterceptor } from './client';
+import { stepUp } from './hostAction';
 
 /**
  * These drive a real Connect transport rather than a hand-built `next`, so the
@@ -13,12 +14,19 @@ import { sessionInterceptor } from './client';
  * own instead of going through the module's singleton.
  */
 
-function json(status: number, body: unknown): Response {
+function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
   });
 }
+
+/** What trellisd answers a request that carries another session's CSRF token. */
+const STALE_TOKEN = {
+  code: 'permission_denied',
+  message: "The request did not carry this session's security token.",
+  field: 'X-CSRF-Token',
+};
 
 const LAPSED = 'lapsed';
 
@@ -35,6 +43,8 @@ class FakeDaemon {
   /** The status each refresh is refused with; 0 renews. */
   refuseRefresh = 0;
   denyEveryRpc = false;
+  /** The X-CSRF-Token each step-up carried, in order. */
+  stepUpTokens: (string | null)[] = [];
   /** When set, each refresh waits for release() so callers are truly concurrent. */
   hold = false;
   /** When set, the next refused RPC's answer waits for releaseRefusal(). */
@@ -76,6 +86,15 @@ class FakeDaemon {
     if (url.endsWith('/api/v1/auth/logout')) {
       return new Response(null, { status: 204 });
     }
+    if (url.endsWith('/api/v1/auth/step-up')) {
+      this.stepUpTokens.push(token);
+      if (this.live === LAPSED) {
+        return json(401, { code: 'unauthenticated', message: 'Your session has ended.' });
+      }
+      return token === this.live
+        ? json(200, { token: 'grant', expiresAt: '2026-01-01T00:00:00Z' })
+        : json(403, STALE_TOKEN);
+    }
     if (url.endsWith('/trellis.survey.v1.SurveyService/ListSurveys')) {
       this.rpcTokens.push(token);
       if (this.denyEveryRpc) {
@@ -83,6 +102,11 @@ class FakeDaemon {
       }
       if (token === this.live) {
         return json(200, {});
+      }
+      if (this.renewedElsewhere) {
+        return json(403, STALE_TOKEN, {
+          'Msn-Error': encodeURIComponent(JSON.stringify(STALE_TOKEN)),
+        });
       }
       if (this.holdNextRefusal) {
         this.holdNextRefusal = false;
@@ -99,6 +123,15 @@ class FakeDaemon {
 
   releaseRefusal() {
     this.openRefusals();
+  }
+
+  renewedElsewhere = false;
+
+  /** Another tab renews the session: this one's cookies are live, its CSRF token is not. */
+  renewInAnotherTab() {
+    this.issued++;
+    this.live = `tok-${this.issued}`;
+    this.renewedElsewhere = true;
   }
 
   /** The access token lapses: the browser still holds a token nothing honours. */
@@ -229,6 +262,27 @@ describe('sessionInterceptor', () => {
     expect(ConnectError.from(err).code).toBe(Code.PermissionDenied);
     expect(daemon.refreshes).toBe(0);
     expect(daemon.rpcTokens).toHaveLength(1);
+  });
+
+  it('goes on with the session another tab renewed, without renewing it again', async () => {
+    const daemon = new FakeDaemon();
+    const client = await signIn(daemon);
+    daemon.renewInAnotherTab();
+
+    await expect(client.listSurveys({})).resolves.toBeDefined();
+    await expect(stepUp('pw')).resolves.toBe('grant');
+    expect(daemon.rpcTokens).toEqual(['tok-1', 'tok-2']);
+    expect(daemon.refreshes).toBe(0);
+  });
+
+  it('renews a lapsed session before an account action', async () => {
+    const daemon = new FakeDaemon();
+    await signIn(daemon);
+    daemon.expire();
+
+    await expect(stepUp('pw')).resolves.toBe('grant');
+    expect(daemon.stepUpTokens).toEqual(['tok-1', 'tok-2']);
+    expect(daemon.refreshes).toBe(1);
   });
 
   // D-TRL-8: logout must still end the server session, which after a refresh
