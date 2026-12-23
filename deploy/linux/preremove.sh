@@ -27,6 +27,10 @@ if [ -x /usr/bin/trellisd ]; then
             systemctl start "$unit" || true
         done
         echo "Trellis was not removed." >&2
+        # dnf takes iperf3 along as an unused dependency even so.
+        if [ "$1" = 0 ]; then
+            echo "dnf may still remove iperf3, which Trellis needs. If it does, run: sudo dnf install iperf3" >&2
+        fi
         exit 1
     fi
 fi
