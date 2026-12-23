@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
@@ -112,7 +113,8 @@ func TestDescribeUpdateSettings(t *testing.T) {
 }
 
 // The package scripts refuse a removal on statuses 3 and 4 alone, so nothing else
-// may end with either.
+// `update` ends with may be either. `setup` has a 3 and a 4 of its own, which must
+// not come out here.
 func TestUpdateStatusTellsAnUnfinishedUpdate(t *testing.T) {
 	for _, tc := range []struct {
 		err  error
@@ -122,10 +124,29 @@ func TestUpdateStatusTellsAnUnfinishedUpdate(t *testing.T) {
 		{fmt.Errorf("%w: damaged", update.ErrCannotTell), 4},
 		{update.ErrNotPrivileged, exitNotPrivileged},
 		{errors.New("no space left"), exitFailure},
+		{setupcode.ErrAlreadySetUp, exitFailure},
+		{setupcode.ErrNoFreshCode, exitFailure},
 		{nil, exitOK},
 	} {
 		if got := updateStatus(tc.err); got != tc.want {
 			t.Errorf("%v ends with status %d, want %d", tc.err, got, tc.want)
+		}
+	}
+	for _, code := range []int{exitFailure, exitUsage, exitNotPrivileged, exitNeedsOperator} {
+		if code == update.ExitUnfinished || code == update.ExitCannotTell {
+			t.Errorf("status %d is taken by --unfinished", code)
+		}
+	}
+}
+
+// Where Trellis does not update itself, the question is still answered.
+func TestUnfinishedIsAskedOnEverySystem(t *testing.T) {
+	t.Setenv(envDataDir, t.TempDir())
+	for _, goos := range []string{"darwin", "linux", "windows"} {
+		var stdout, stderr bytes.Buffer
+		code := updateCommand(t.Context(), goos, []string{"--unfinished"}, &stdout, &stderr)
+		if code == exitFailure || strings.Contains(stderr.String(), updatepolicy.DownloadInstead) {
+			t.Errorf("%s: status %d, %q", goos, code, stderr.String())
 		}
 	}
 }

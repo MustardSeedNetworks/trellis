@@ -37,7 +37,7 @@ if [ -x /usr/bin/trellisd ]; then
     3 | 4)
         echo "Trellis was not removed." >&2
         if [ "$unfinished" -eq 4 ]; then
-            echo "If what it says above does not help, this removes Trellis without asking: sudo chmod a-x /usr/bin/trellisd, then remove it again." >&2
+            echo "If what it says above does not help, this removes Trellis without asking: sudo chmod a-x /usr/bin/trellisd, then remove it again. To keep Trellis after all, run: sudo chmod a+x /usr/bin/trellisd" >&2
         fi
         # dnf takes iperf3 along as an unused dependency even so.
         if [ "$1" = 0 ]; then

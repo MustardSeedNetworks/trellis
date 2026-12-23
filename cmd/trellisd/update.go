@@ -98,7 +98,7 @@ func updateCommand(ctx context.Context, goos string, args []string, stdout, stde
 		_, _ = fmt.Fprintf(stderr, "trellisd update: unexpected argument %q\n", fs.Arg(0))
 		return exitUsage
 	}
-	if !updatepolicy.InstallSupported(goos) {
+	if !*unfinished && !updatepolicy.InstallSupported(goos) {
 		_, _ = fmt.Fprintf(stderr, "trellisd update: %s\n", updatepolicy.DownloadInstead)
 		return exitFailure
 	}
