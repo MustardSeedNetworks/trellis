@@ -109,6 +109,12 @@
 - name: "full-ci"
   color: 0E8A16
   description: "Run the race detector and browser E2E on this PR, not only in the merge queue."
+- name: "security"
+  color: B60205
+  description: "Security fix; exempt from the open-PR limit"
+- name: "data-loss"
+  color: B60205
+  description: "Deletes or could delete user data; exempt from the open-PR limit"
 - name: "stop-updating"
   color: B60205
   description: "Renovate does not rebase or re-arm this PR"
