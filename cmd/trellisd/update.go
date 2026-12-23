@@ -81,7 +81,7 @@ func updateCommand(ctx context.Context, goos string, args []string, stdout, stde
 	settle := fs.Bool("settle", false,
 		"run as the boot trigger does: finish an update that was cut off, and nothing else")
 	unfinished := fs.Bool("unfinished", false,
-		"only say whether an update or a rollback was cut off: exit 3 when one has to be finished, 0 when none has")
+		"only say whether an update or a rollback was cut off: exit 3 when one has to be finished, 4 when that cannot be told, 0 when none has")
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(fs.Output(), updateUsage)
 		fs.PrintDefaults()
@@ -116,6 +116,9 @@ func updateCommand(ctx context.Context, goos string, args []string, stdout, stde
 	})
 
 	cli, err := newUpdateCLI(stdout)
+	if err != nil && parsed.Unfinished {
+		err = fmt.Errorf("%w: %w", update.ErrCannotTell, err)
+	}
 	if err == nil {
 		err = cli.Run(ctx, parsed)
 	}
@@ -126,7 +129,8 @@ func updateCommand(ctx context.Context, goos string, args []string, stdout, stde
 }
 
 // updateStatus is the exit status for what the update verb answered. The
-// package scripts refuse a removal on an unfinished update.
+// package scripts refuse a removal on an unfinished update, and when that cannot be
+// told.
 func updateStatus(err error) int {
 	switch {
 	case err == nil:
@@ -135,6 +139,8 @@ func updateStatus(err error) int {
 		return exitNotPrivileged
 	case errors.Is(err, update.ErrUnfinished):
 		return update.ExitUnfinished
+	case errors.Is(err, update.ErrCannotTell):
+		return update.ExitCannotTell
 	default:
 		return exitFailure
 	}
