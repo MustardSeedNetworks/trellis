@@ -80,6 +80,8 @@ func updateCommand(ctx context.Context, goos string, args []string, stdout, stde
 	scheduled := fs.Bool("scheduled", false, "run as the update triggers do: install only what is due")
 	settle := fs.Bool("settle", false,
 		"run as the boot trigger does: finish an update that was cut off, and nothing else")
+	unfinished := fs.Bool("unfinished", false,
+		"only say whether an update or a rollback was cut off: exit 3 when one has to be finished, 0 when none has")
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(fs.Output(), updateUsage)
 		fs.PrintDefaults()
@@ -100,7 +102,10 @@ func updateCommand(ctx context.Context, goos string, args []string, stdout, stde
 		_, _ = fmt.Fprintf(stderr, "trellisd update: %s\n", updatepolicy.DownloadInstead)
 		return exitFailure
 	}
-	parsed := update.Args{Mode: update.Mode(*mode), Source: *source, Scheduled: *scheduled, Settle: *settle}
+	parsed := update.Args{
+		Mode: update.Mode(*mode), Source: *source,
+		Scheduled: *scheduled, Settle: *settle, Unfinished: *unfinished,
+	}
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
 		case "mode":
@@ -114,15 +119,25 @@ func updateCommand(ctx context.Context, goos string, args []string, stdout, stde
 	if err == nil {
 		err = cli.Run(ctx, parsed)
 	}
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "trellisd update: %v\n", err)
+	}
+	return updateStatus(err)
+}
+
+// updateStatus is the exit status for what the update verb answered. The
+// package scripts refuse a removal on an unfinished update.
+func updateStatus(err error) int {
 	switch {
+	case err == nil:
+		return exitOK
 	case errors.Is(err, update.ErrNotPrivileged):
-		_, _ = fmt.Fprintf(stderr, "trellisd update: %v\n", err)
 		return exitNotPrivileged
-	case err != nil:
-		_, _ = fmt.Fprintf(stderr, "trellisd update: %v\n", err)
+	case errors.Is(err, update.ErrUnfinished):
+		return update.ExitUnfinished
+	default:
 		return exitFailure
 	}
-	return exitOK
 }
 
 // newUpdateCLI is roots' update verb over the service's data directory.
