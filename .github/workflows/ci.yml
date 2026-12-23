@@ -64,7 +64,7 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
     with:
       filters: |
         # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
@@ -169,8 +169,8 @@ jobs:
           # clone has no tags and would silently stamp "dev".
           fetch-depth: 0
 
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
 
       - name: Build (make build — UI, ldflags and all)
         run: make build
@@ -237,7 +237,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
     with:
       setup-node: true
       ui-install: true
@@ -311,7 +311,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -328,7 +328,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
     with:
       timeout-minutes: 15
       test-command: npm run test:coverage
@@ -344,7 +344,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
 
@@ -355,7 +355,7 @@ jobs:
   ui-visual:
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       snapshot-dir: e2e-visual/__screenshots__
@@ -388,7 +388,7 @@ jobs:
       (needs.frontend.result == 'success' || needs.frontend.result == 'skipped')
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
     with:
       skip-drafts: false
       backend-result: ${{ needs.backend.result }}
@@ -443,7 +443,7 @@ jobs:
       # copy for the fleet. The secret scan covers only the commits this run
       # tests, so an unmerged branch with a finding cannot fail every other PR.
       - name: Fleet checks
-        uses: MustardSeedNetworks/.github/.github/actions/short-checks@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/short-checks@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           workflow-lint: ${{ needs.changes.outputs.ci_infra }}
 
@@ -463,7 +463,7 @@ jobs:
 
       # package-reachability runs `go list -deps`, so it needs the go.mod
       # toolchain rather than whatever the runner image carries.
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         if: ${{ !cancelled() }}
 
       # The fleet's shared gates, one copy in .github (G-21): the vocabulary
@@ -479,7 +479,7 @@ jobs:
       # locally.
       - name: Shared repo checks
         if: ${{ !cancelled() }}
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           checks: >-
             banned-vocabulary component-variants file-size filename-policy
@@ -553,7 +553,7 @@ jobs:
       # unsquashed commits and stay red after the release ships.
       - name: An untagged release must list every commit it would ship
         if: ${{ !cancelled() && github.event_name == 'merge_group' }}
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           checks: release-notes
 
@@ -569,7 +569,7 @@ jobs:
 
       - name: Validate i18n (parity, glossary, banned vocab, etc.)
         if: ${{ !cancelled() && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true') }}
-        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
 
 
   # ===========================================================================
@@ -583,7 +583,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-security.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-security.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
 
   # Refuses a PR that INTRODUCES a Go dependency carrying a High advisory,
   # whether or not the vulnerable symbol is ever called.
@@ -606,7 +606,7 @@ jobs:
   # ci-complete still needs: [dependency-review].
   dependency-review:
     if: github.event_name == 'pull_request'
-    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
     permissions:
       contents: read
       # Only to post the findings comment when it fails.
@@ -626,7 +626,7 @@ jobs:
     # Against the running daemon, signed in: every page sits behind a session
     # since ADR-0012, so the static build alone renders only the probe's
     # failure. Same pin and shape as seed and stem.
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
     with:
       base-url: https://127.0.0.1:18446
       prepare-command: make build-e2e
@@ -661,7 +661,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
 
       - name: Download the UI bundle
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -704,7 +704,7 @@ jobs:
       # nobody else can put a socket where helpers look. The socket inherits
       # read and write for interactive users, which connecting takes.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           product-name: Trellis
           version: 0.0.0-ci
@@ -719,6 +719,8 @@ jobs:
           port: '8446'
           update-task-name: Trellis Update
           update-task-args: update --scheduled
+          boot-task-name: Trellis Update after start
+          boot-task-args: update --settle
           extra-binaries: dist/trellis-scanhelper.exe=trellis-scanhelper.exe
           run-key-name: TrellisScanHelper
           run-key-target: trellis-scanhelper.exe
@@ -728,7 +730,7 @@ jobs:
           output: dist/trellisd-ci.msi
 
       - name: Install, check and uninstall the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           msi: dist/trellisd-ci.msi
           product-name: Trellis
@@ -738,6 +740,7 @@ jobs:
           service-name: Trellis
           port: '8446'
           update-task-name: Trellis Update
+          boot-task-name: Trellis Update after start
           extra-binaries: dist/trellis-scanhelper.exe=trellis-scanhelper.exe
           run-key-name: TrellisScanHelper
           run-key-target: trellis-scanhelper.exe
@@ -765,7 +768,7 @@ jobs:
             -o dist/newer/trellisd.exe ./cmd/trellisd
 
       - name: Build the MSI to update to
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           product-name: Trellis
           version: 99.0.0
@@ -780,6 +783,8 @@ jobs:
           port: '8446'
           update-task-name: Trellis Update
           update-task-args: update --scheduled
+          boot-task-name: Trellis Update after start
+          boot-task-args: update --settle
           extra-binaries: dist/trellis-scanhelper.exe=trellis-scanhelper.exe
           run-key-name: TrellisScanHelper
           run-key-target: trellis-scanhelper.exe
@@ -824,7 +829,7 @@ jobs:
   # severity, several of which encode deliberate decisions.
   codeql-alert-gate:
     name: CodeQL Alert Gate
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
     permissions:
       security-events: read
 
@@ -835,7 +840,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: MustardSeedNetworks/.github/.github/workflows/release-pr-freshness.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+    uses: MustardSeedNetworks/.github/.github/workflows/release-pr-freshness.yml@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
     secrets:
       APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
       APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
