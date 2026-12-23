@@ -14,7 +14,7 @@ esac
 if [ -x /usr/bin/trellisd ]; then
     # No update may start between the answer and the removal.
     waiting=
-    for unit in trellisd-update.timer trellisd-update.path; do
+    for unit in trellisd-update.timer trellisd-update.path trellisd-update-boot.timer; do
         if systemctl is-active --quiet "$unit" 2>/dev/null; then
             waiting="$waiting $unit"
             systemctl stop "$unit" || true
