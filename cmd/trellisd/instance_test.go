@@ -205,8 +205,8 @@ func TestNothingOpensHalfReplacedData(t *testing.T) {
 	t.Setenv(envDataDir, dataDir)
 
 	out, exitCode := runDaemon(t, dataDir, buildDaemon(t))
-	if exitCode != 1 || !strings.Contains(out, "sudo trellisd update") {
-		t.Errorf("start: exit code %d, output:\n%s\nwant 1 and the command that finishes the update", exitCode, out)
+	if exitCode != exitNeedsOperator || !strings.Contains(out, "sudo trellisd update") {
+		t.Errorf("start: exit code %d, output:\n%s\nwant 78 and the command that finishes the update", exitCode, out)
 	}
 	if _, err := writeBackup(t.Context(), filepath.Join(t.TempDir(), "b.tar.gz")); !errors.Is(err, update.ErrStateMixed) {
 		t.Errorf("backup = %v, want ErrStateMixed", err)
@@ -263,5 +263,16 @@ func TestUndoingAnUpdateKeepsWhatWasTakenAway(t *testing.T) {
 		if name := filepath.Base(path); !slices.Contains(updatepolicy.Product().KeepOnRollback, name) {
 			t.Errorf("%s goes back to an older state when an update is undone", name)
 		}
+	}
+}
+
+// systemd must not start a daemon again and again that refuses to start.
+func TestTheUnitDoesNotRestartARefusedStart(t *testing.T) {
+	unit, err := os.ReadFile("../../deploy/linux/trellisd.service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "RestartPreventExitStatus=" + strconv.Itoa(exitNeedsOperator) + "\n"; !strings.Contains(string(unit), want) {
+		t.Errorf("trellisd.service has no %q", want)
 	}
 }

@@ -18,6 +18,9 @@ ExecStart=/usr/bin/trellisd
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=5
+# trellisd exits 78 when only an operator, or the update that is finished after a
+# boot, can put it right. Starting again would end the same way.
+RestartPreventExitStatus=78
 
 # CAP_NET_ADMIN triggers a scan and drives a monitor interface; CAP_NET_RAW
 # opens monitor mode's packet socket. Ambient, so only this process holds

@@ -97,8 +97,21 @@ func main() {
 
 	if err := serveMain(context.Background()); err != nil {
 		reportExit(err, os.Stderr)
-		os.Exit(1)
+		os.Exit(exitCode(err))
 	}
+}
+
+// exitNeedsOperator is sysexits' EX_CONFIG: starting again would end the same way
+// until something else has happened. trellisd.service does not restart after it.
+const exitNeedsOperator = 78
+
+// exitCode is what a failed daemon exits with. Data that an update left half
+// replaced is refused until the update is finished, which starts the service.
+func exitCode(err error) int {
+	if errors.Is(err, update.ErrStateMixed) {
+		return exitNeedsOperator
+	}
+	return exitFailure
 }
 
 // serveMain runs the daemon the way it was started: as Trellis.app from the

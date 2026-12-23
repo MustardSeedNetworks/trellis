@@ -411,6 +411,11 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 		return nil, err
 	}
 	defer func() { _ = lock.Release() }()
+	// Again, for what the service account can see: readBackup asked for all of it
+	// before the process became that account.
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return nil, err
+	}
 
 	trust, err := keyTrust(dataDir)
 	if err != nil {
