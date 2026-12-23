@@ -246,7 +246,7 @@ func TestCommandsRefuseAnUnfinishedUpdate(t *testing.T) {
 		t.Errorf("restore = %v, want ErrUnfinished", err)
 	}
 	code, _, stderr := runSetup(t, "", "--generate-password", "--updates", "off")
-	if code != exitFailure || !strings.Contains(stderr, "sudo trellisd update") {
+	if code != exitFailure || !strings.Contains(stderr, "trellisd update`") {
 		t.Errorf("setup: exit code %d, %q; want the refusal", code, stderr)
 	}
 }
