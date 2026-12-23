@@ -38,9 +38,17 @@ this so the certificate exists.
 
 Trellis generates two certificates: the one it serves, and the authority that
 signed it. install-ca trusts the authority, which can only vouch for this
-host's own names, and its private key was discarded once it had signed. To
-replace both, use --new-certificate and restart Trellis; every computer that
-trusted the old one then has to trust the new one.
+host's own names, and its private key was discarded once it had signed.
+
+To replace both, for example when the service's private key may have been copied,
+use --new-certificate. It deletes the certificate, and nothing else changes until
+you restart Trellis: the restart makes a new key, certificate and authority. The
+old authority stays trusted where it was, and whoever has the old key can still
+pose as this host there. So, after the restart:
+  - on this host, run install-ca again, which trusts the new authority; on Linux
+    it also removes the old one, on macOS and Windows you remove that by hand
+  - on every other computer that trusted the old one, remove it from the trust
+    store, then trust the new one
 
 Flags:
 `

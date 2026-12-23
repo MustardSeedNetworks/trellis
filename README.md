@@ -168,9 +168,14 @@ which command-line clients such as curl read; `trellisd install-ca
 
 Trellis generates two certificates: the one it serves, and the authority that
 signed it. The authority is what you trust. It can only vouch for this host's own
-names, and its private key was discarded once it had signed. To replace both, run
-`trellisd install-ca --new-certificate` and restart Trellis; every computer that
-trusted the old one then has to trust the new one.
+names, and its private key was discarded once it had signed.
+
+To replace both, for example when the service's private key may have been copied,
+run `trellisd install-ca --new-certificate` and restart Trellis. The restart makes a
+new key, certificate and authority. The old authority stays trusted where it was,
+and whoever has the old key can still pose as this host there. So run `trellisd
+install-ca` again on this host, and remove the old authority from every trust store
+that holds it; on Linux, install-ca does that for this host.
 
 A renewed certificate is served without a restart: trellisd notices the files
 changing within a few seconds, and on Linux and macOS a SIGHUP (`sudo systemctl
