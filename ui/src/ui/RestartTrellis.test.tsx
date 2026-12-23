@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetCsrfToken } from '@/lib/auth';
@@ -56,7 +56,8 @@ describe('RestartTrellis', () => {
     try {
       render(<RestartTrellis onRestarted={onRestarted} />);
       await openAndConfirm('right-password');
-      await vi.waitFor(() => expect(onRestarted).toHaveBeenCalledTimes(1), { timeout: 10_000 });
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(onRestarted).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }
