@@ -147,7 +147,7 @@ func newUpdateCLI(stdout io.Writer) (update.CLI, error) {
 		SetupComplete: func() (bool, error) {
 			return credstore.ClaimedAt(store, credstore.Options{Trust: trust})
 		},
-		DaemonHealth: daemonHealth(dataDir),
+		DaemonHealth: update.ServiceHealth(dataDir, servedPin(dataDir)),
 		Out:          stdout,
 		Messages: update.Messages{
 			RunActive: "a survey walk is recording; stop it (Stop walking on the survey) " +
