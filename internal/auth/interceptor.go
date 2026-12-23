@@ -80,12 +80,14 @@ func Username(ctx context.Context) string {
 // A session that is present but not proven to be the caller's is
 // permission_denied, not unauthenticated: the difference is what stops the UI
 // answering a missing CSRF token by sending the operator back to the login
-// page, which would never fix it.
+// page, which would never fix it. Its field names the header, so the page can
+// tell it from "you may not do this": another tab that renewed the session left
+// this one with the old token, and reading the session gives it the new one.
 func refusal(err error) error {
 	if errors.Is(err, ErrCSRF) {
 		return apierr.Wrap(err, apierr.PermissionDenied,
 			"The request did not carry this session's security token.",
-			"Reload the page, then retry.")
+			"Reload the page, then retry.").WithField(HeaderCSRFToken)
 	}
 	return apierr.Wrap(err, apierr.Unauthenticated,
 		"You are not signed in, or your session has ended.",

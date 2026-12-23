@@ -60,7 +60,7 @@ func TestPasswordChangeRefusals(t *testing.T) {
 		{
 			name: "no CSRF token", session: func(s session) session { return session{cookies: s.cookies} },
 			current: testPassword, next: otherPassword,
-			wantStatus: http.StatusForbidden, wantCode: "permission_denied",
+			wantStatus: http.StatusForbidden, wantCode: "permission_denied", wantField: "X-CSRF-Token",
 		},
 		{
 			name: "no session", session: func(session) session { return session{} },

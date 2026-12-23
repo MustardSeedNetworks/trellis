@@ -52,6 +52,9 @@ export type Session =
   | { state: 'anonymous'; renewable: boolean }
   | { state: 'authenticated'; username: string };
 
+/** The header that carries the CSRF token, and the field the daemon names when it refuses it. */
+export const CSRF_HEADER = 'X-CSRF-Token';
+
 let csrfToken = '';
 
 /** currentCsrfToken returns the token the transport must echo, '' if none. */
@@ -236,19 +239,42 @@ export const withSession = createSessionRefresh({
   },
 });
 
+function lapsed(outcome: PromiseSettledResult<unknown>): boolean {
+  return (
+    outcome.status === 'rejected' &&
+    outcome.reason instanceof AuthError &&
+    outcome.reason.status === 401
+  );
+}
+
 /** getSigned is getJSON for a route that takes the session cookie. */
 export function getSigned<T>(
   url: string,
   valid: (value: unknown) => value is T,
   signal?: AbortSignal,
 ): Promise<T> {
-  return withSession(
-    () => getJSON(url, valid, signal),
-    (outcome) =>
-      outcome.status === 'rejected' &&
-      outcome.reason instanceof AuthError &&
-      outcome.reason.status === 401,
-  );
+  return withSession(() => getJSON(url, valid, signal), lapsed);
+}
+
+/**
+ * withCurrentToken sends a request that carries the CSRF token, and sends it
+ * once more when the token was another session's. Tabs share the session
+ * cookies: when one renews the session, the others still hold the token of the
+ * session it replaced. The daemon refuses before any handler runs.
+ */
+export async function withCurrentToken<T>(send: () => Promise<T>): Promise<T> {
+  const sent = csrfToken;
+  try {
+    return await send();
+  } catch (error) {
+    if (toApiError(error).field !== CSRF_HEADER) {
+      throw error;
+    }
+    if (csrfToken === sent) {
+      await fetchSession();
+    }
+    return send();
+  }
 }
 
 /**
@@ -282,7 +308,8 @@ async function send(
 
 /**
  * sendSigned sends for the signed-in session, carrying its CSRF token and any
- * headers the route asks for besides (a step-up token).
+ * headers the route asks for besides (a step-up token). A session that lapsed
+ * is renewed first.
  */
 export function sendSigned(
   url: string,
@@ -291,7 +318,13 @@ export function sendSigned(
   headers: Record<string, string> = {},
   method: 'POST' | 'PATCH' | 'DELETE' = 'POST',
 ): Promise<Response> {
-  return send(url, body, signal, { 'X-CSRF-Token': csrfToken, ...headers }, method);
+  return withSession(
+    () =>
+      withCurrentToken(() =>
+        send(url, body, signal, { [CSRF_HEADER]: csrfToken, ...headers }, method),
+      ),
+    lapsed,
+  );
 }
 
 /**
@@ -398,7 +431,7 @@ async function postLogout(): Promise<boolean> {
   const response = await fetch(LOGOUT_URL, {
     method: 'POST',
     credentials: 'same-origin',
-    headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {},
+    headers: csrfToken ? { [CSRF_HEADER]: csrfToken } : {},
   }).catch((error: unknown) => toApiError(error));
   // No response is an unconfirmed sign-out, which logout reports.
   return response instanceof Response && response.ok;

@@ -3,7 +3,7 @@ import { createConnectTransport } from '@connectrpc/connect-web';
 import { SessionUndecidedError } from '@mustardseednetworks/auth-ui/refresh';
 import { DaemonService } from '@/gen/trellis/daemon/v1/daemon_pb';
 import { SurveyService } from '@/gen/trellis/survey/v1/survey_pb';
-import { currentCsrfToken, withSession } from '@/lib/auth';
+import { CSRF_HEADER, currentCsrfToken, withCurrentToken, withSession } from '@/lib/auth';
 
 /**
  * resolveApiBaseUrl decides which host the UI talks to.
@@ -31,9 +31,9 @@ export function resolveApiBaseUrl(override: string | undefined, origin: string):
  * An RPC refused as unauthenticated has outlived its fifteen-minute access
  * token, so it goes through withSession, which renews the session once and
  * sends it again with the new token. Sending it again is safe for a mutation
- * too: the daemon refuses before any handler runs. permission_denied (a CSRF
- * miss) is left alone, as a new session would not fix it. Every RPC is unary; a
- * stream could not be replayed.
+ * too: the daemon refuses before any handler runs. An RPC that carried the token
+ * of a session another tab has since renewed is sent again with the current one.
+ * Every RPC is unary; a stream could not be replayed.
  */
 export const sessionInterceptor: Interceptor = (next) => async (req) => {
   const send = () => {
@@ -43,7 +43,7 @@ export const sessionInterceptor: Interceptor = (next) => async (req) => {
   if (req.stream) return send();
   try {
     return await withSession(
-      send,
+      () => withCurrentToken(send),
       (outcome) =>
         outcome.status === 'rejected' &&
         ConnectError.from(outcome.reason).code === Code.Unauthenticated,
@@ -67,9 +67,9 @@ function asRpcError({ message, code, hint, requestId, retryAfter }: SessionUndec
 function withCsrfToken(header: Headers): void {
   const token = currentCsrfToken();
   if (token) {
-    header.set('X-CSRF-Token', token);
+    header.set(CSRF_HEADER, token);
   } else {
-    header.delete('X-CSRF-Token');
+    header.delete(CSRF_HEADER);
   }
 }
 

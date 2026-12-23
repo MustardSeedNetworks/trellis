@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { E2E_PASSWORD } from './daemons';
 import { expect, signInByApi, test } from './fixtures';
 import { createSurvey, surveyIdOf, surveyRow, uniqueName } from './helpers';
 
@@ -91,6 +92,46 @@ test('two tabs that renew one session at the same moment both stay signed in', a
   // The session itself survived, not only what the tabs show.
   await page.reload();
   await expect(page.getByTestId('sidebar')).toBeVisible();
+});
+
+test('a tab goes on after another tab renewed the session', async ({ page, context }) => {
+  await openSurveys(page);
+  const other = await context.newPage();
+  await openSurveys(other);
+
+  // The other tab acts first once the access token lapsed, and renews it for both.
+  await context.clearCookies({ name: ACCESS });
+  const renewed = other.waitForResponse((r) => r.url().endsWith('/api/v1/auth/refresh') && r.ok());
+  await other.getByTestId('new-survey-name').fill(uniqueName('Other'));
+  await other.getByTestId('create-survey').click();
+  await renewed;
+  await expect(other.getByTestId('survey-detail')).toContainText('Created');
+
+  const name = uniqueName('This');
+  await page.getByTestId('new-survey-name').fill(name);
+  await page.getByTestId('create-survey').click();
+  await expect(page.getByTestId('survey-detail')).toContainText('Created');
+  await expect(await surveyRow(page, name)).toHaveCount(1);
+});
+
+test('an account action renews a lapsed session first', async ({ page, context }) => {
+  await openSurveys(page);
+  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  const settings = page.getByTestId('settings-drawer');
+  await settings.getByRole('tab', { name: /account/i }).click();
+  await settings.getByTestId('account-password-change').click();
+  await settings.getByTestId('account-current-password').fill(E2E_PASSWORD);
+  await settings.getByTestId('account-new-password').fill('too-short');
+
+  await context.clearCookies({ name: ACCESS });
+  const answers: number[] = [];
+  page.on('response', (r) => {
+    if (r.url().endsWith('/api/v1/auth/password')) answers.push(r.status());
+  });
+  await settings.getByTestId('account-confirm').click();
+  // The second answer is about the password the operator chose, not the session.
+  await expect.poll(() => answers).toEqual([401, 400]);
+  await expect(page.getByTestId('login-form')).toHaveCount(0);
 });
 
 test('a renewal the daemon is too busy for says so and keeps the session', async ({

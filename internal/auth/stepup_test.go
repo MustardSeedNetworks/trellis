@@ -64,7 +64,7 @@ func TestStepUpGrant(t *testing.T) {
 		},
 		{
 			name: "session without its CSRF token", session: func(s session) session { return session{cookies: s.cookies} },
-			password: testPassword, wantStatus: http.StatusForbidden, wantCode: "permission_denied",
+			password: testPassword, wantStatus: http.StatusForbidden, wantCode: "permission_denied", wantField: "X-CSRF-Token",
 		},
 	}
 	for _, tc := range tests {

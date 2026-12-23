@@ -1,5 +1,5 @@
 import type { TotpEnrolment } from '@mustardseednetworks/auth-ui/setup';
-import { AuthError, getJSON, sendSigned } from '@/lib/auth';
+import { AuthError, getSigned, sendSigned } from '@/lib/auth';
 import { STEP_UP_HEADER, stepUp } from '@/lib/hostAction';
 
 /**
@@ -27,7 +27,7 @@ function isTotpEnrolment(value: unknown): value is TotpEnrolment {
 
 /** totpEnabled reports whether an authenticator app is enrolled. */
 export async function totpEnabled(signal?: AbortSignal): Promise<boolean> {
-  return (await getJSON(TOTP_URL, isTotpStatus, signal)).enabled;
+  return (await getSigned(TOTP_URL, isTotpStatus, signal)).enabled;
 }
 
 /** beginTotp steps up with password and stages a new secret for this session. */
