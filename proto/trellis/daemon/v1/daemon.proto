@@ -71,7 +71,8 @@ service DaemonService {
   rpc RequestUpdateInstall(RequestUpdateInstallRequest) returns (RequestUpdateInstallResponse);
 
   // RequestUpdateRollback asks the update trigger to restore the release,
-  // and the state, from before the last update. Needs a password step-up.
+  // and the state, from before the last update. It is refused during a walk,
+  // since it never waits for one. Needs a password step-up.
   rpc RequestUpdateRollback(RequestUpdateRollbackRequest) returns (RequestUpdateRollbackResponse);
 }
 
@@ -102,7 +103,11 @@ message RequestUpdateInstallResponse {
   UpdateStatus status = 1;
 }
 
-message RequestUpdateRollbackRequest {}
+message RequestUpdateRollbackRequest {
+  // version is the release the administrator was shown. The request is refused
+  // when that is not the one kept by now.
+  string version = 1;
+}
 
 message RequestUpdateRollbackResponse {
   UpdateStatus status = 1;
@@ -140,7 +145,8 @@ message UpdateStatus {
   // (macOS): a newer release is downloaded from its notes page instead.
   bool install_supported = 8;
 
-  // run_active reports a walk in progress, which an install waits for.
+  // run_active reports a walk in progress, which an install waits for and which
+  // refuses a rollback.
   bool run_active = 9;
 }
 
@@ -190,7 +196,7 @@ message UpdateAttempt {
   string at = 1;
 
   // outcome is "installed", "up_to_date", "rolled_back", "failed",
-  // "run_active", "reverted", "held", or "unsettled" for one that is under way
+  // "run_active", "reverted", "rollback_refused", "held", or "unsettled" for one that is under way
   // or was cut off.
   string outcome = 2;
 

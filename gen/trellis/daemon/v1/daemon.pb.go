@@ -358,7 +358,10 @@ func (x *RequestUpdateInstallResponse) GetStatus() *UpdateStatus {
 }
 
 type RequestUpdateRollbackRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// version is the release the administrator was shown. The request is refused
+	// when that is not the one kept by now.
+	Version       string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -391,6 +394,13 @@ func (x *RequestUpdateRollbackRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RequestUpdateRollbackRequest.ProtoReflect.Descriptor instead.
 func (*RequestUpdateRollbackRequest) Descriptor() ([]byte, []int) {
 	return file_trellis_daemon_v1_daemon_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *RequestUpdateRollbackRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
 }
 
 type RequestUpdateRollbackResponse struct {
@@ -462,7 +472,8 @@ type UpdateStatus struct {
 	// install_supported is false where this install cannot update in place
 	// (macOS): a newer release is downloaded from its notes page instead.
 	InstallSupported bool `protobuf:"varint,8,opt,name=install_supported,json=installSupported,proto3" json:"install_supported,omitempty"`
-	// run_active reports a walk in progress, which an install waits for.
+	// run_active reports a walk in progress, which an install waits for and which
+	// refuses a rollback.
 	RunActive     bool `protobuf:"varint,9,opt,name=run_active,json=runActive,proto3" json:"run_active,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -741,7 +752,7 @@ type UpdateAttempt struct {
 	// at is RFC 3339.
 	At string `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
 	// outcome is "installed", "up_to_date", "rolled_back", "failed",
-	// "run_active", "reverted", "held", or "unsettled" for one that is under way
+	// "run_active", "reverted", "rollback_refused", "held", or "unsettled" for one that is under way
 	// or was cut off.
 	Outcome     string `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
 	FromVersion string `protobuf:"bytes,3,opt,name=from_version,json=fromVersion,proto3" json:"from_version,omitempty"`
@@ -1733,8 +1744,9 @@ const file_trellis_daemon_v1_daemon_proto_rawDesc = "" +
 	"\x06status\x18\x01 \x01(\v2\x1f.trellis.daemon.v1.UpdateStatusR\x06status\"\x1d\n" +
 	"\x1bRequestUpdateInstallRequest\"W\n" +
 	"\x1cRequestUpdateInstallResponse\x127\n" +
-	"\x06status\x18\x01 \x01(\v2\x1f.trellis.daemon.v1.UpdateStatusR\x06status\"\x1e\n" +
-	"\x1cRequestUpdateRollbackRequest\"X\n" +
+	"\x06status\x18\x01 \x01(\v2\x1f.trellis.daemon.v1.UpdateStatusR\x06status\"8\n" +
+	"\x1cRequestUpdateRollbackRequest\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\"X\n" +
 	"\x1dRequestUpdateRollbackResponse\x127\n" +
 	"\x06status\x18\x01 \x01(\v2\x1f.trellis.daemon.v1.UpdateStatusR\x06status\"\xaa\x03\n" +
 	"\fUpdateStatus\x12\x12\n" +
