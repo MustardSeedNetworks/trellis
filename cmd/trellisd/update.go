@@ -141,6 +141,7 @@ func newUpdateCLI(stdout io.Writer) (update.CLI, error) {
 		Running:      version.Build().Version,
 		DataDir:      dataDir,
 		DataDirTrust: trust,
+		ServiceDirs:  []string{dataDir}, // what verifyDataDir is given on Windows
 		// Read on every call and never created: root asks the service's store
 		// whether it is claimed, and a claim the service makes after the verb
 		// starts opens the update gate.
