@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.31.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.30.0...v0.31.0) (2026-12-23)
+
+
+### Features
+
+* **ui:** move to ui-shared 0.12.1 and tighten the screenshot check ([#1468](https://github.com/MustardSeedNetworks/trellis/issues/1468)) ([2111d93](https://github.com/MustardSeedNetworks/trellis/commit/2111d93367c63f18001d99088f35c05e7cf553f0))
+
+
+### Bug Fixes
+
+* **auth:** keep the session when tabs renew it together or the daemon is busy ([#1465](https://github.com/MustardSeedNetworks/trellis/issues/1465)) ([4dd6d33](https://github.com/MustardSeedNetworks/trellis/commit/4dd6d3347701ffc4f6138d5b0eed47de18a33dc0))
+* **auth:** renew the session before account actions, and follow another tab's renewal ([#1473](https://github.com/MustardSeedNetworks/trellis/issues/1473)) ([f136209](https://github.com/MustardSeedNetworks/trellis/commit/f136209822996e0dc839995f7b33a493ba4aa9f4))
+* **install:** check who controls the certificate install-ca trusts ([#1466](https://github.com/MustardSeedNetworks/trellis/issues/1466)) ([1398a85](https://github.com/MustardSeedNetworks/trellis/commit/1398a853575359f99de12c27df62848d5560d6fd))
+* **tls:** make the certificate firefox accepts, and finish cut-off updates ([#1469](https://github.com/MustardSeedNetworks/trellis/issues/1469)) ([5cd7930](https://github.com/MustardSeedNetworks/trellis/commit/5cd79304948c90184cd70a236a68b153128fdcc7))
+
+
+### Tests
+
+* **e2e:** wait for the surveys before the keyboard check ([#1471](https://github.com/MustardSeedNetworks/trellis/issues/1471)) ([38c86f2](https://github.com/MustardSeedNetworks/trellis/commit/38c86f20d1be7d01a1ce605d37738d2335e49b9e)), closes [#1470](https://github.com/MustardSeedNetworks/trellis/issues/1470)
+
+
+### Continuous Integration
+
+* run the short Linux checks in one job ([#1463](https://github.com/MustardSeedNetworks/trellis/issues/1463)) ([1a5f0cc](https://github.com/MustardSeedNetworks/trellis/commit/1a5f0cc8b4a257db89d52a54c5db6d85477d61bc))
+
 ## [0.30.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.29.1...v0.30.0) (2026-12-22)
 
 
