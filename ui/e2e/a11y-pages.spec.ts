@@ -25,11 +25,17 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function gotoRoute(page: Page, route: (typeof ROUTES)[number]): Promise<void> {
+  // The pages without a `ready` row draw their controls once the surveys are
+  // listed; checked before that, a control can arrive behind the Tab walk.
+  const listed = route.ready
+    ? null
+    : page.waitForResponse((response) => response.url().endsWith('/ListSurveys'));
   await page.goto(route.path);
   await expect(page.getByTestId('page-header-title')).toBeVisible();
   if (route.ready) {
     await expect(page.getByTestId(route.ready).first()).toBeVisible();
   }
+  await (await listed)?.finished();
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
