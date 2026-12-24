@@ -5,6 +5,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"errors"
 	"io"
 	"os"
@@ -131,18 +132,20 @@ func TestRefusedDataDirNeverRepairsThePlantedOne(t *testing.T) {
 		dirOwner          *windows.SID
 		repair            bool
 	}{
-		"a file open to others":        {dirDACL: private, fileDACL: open, repair: true},
-		"the directory open to others": {dirDACL: open, fileDACL: private},
-		"the directory of another":     {dirDACL: private, fileDACL: private, dirOwner: user.User.Sid},
+		"a file open to others":            {dirDACL: private, fileDACL: open},
+		"a file open to the administrator": {dirDACL: private, fileDACL: "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;" + user.User.Sid.String() + ")", repair: true},
+		"the directory open to others":     {dirDACL: open, fileDACL: private},
+		"the directory of another":         {dirDACL: private, fileDACL: private, dirOwner: user.User.Sid},
 	} {
 		t.Run(name, func(t *testing.T) {
 			// Not under the profile, which the service's trust refuses.
-			parent, err := os.MkdirTemp(os.Getenv("ProgramData"), "trellis-test-")
+			root, err := os.OpenRoot(os.Getenv("ProgramData"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(func() { _ = os.RemoveAll(parent) })
-			dir := filepath.Join(parent, "data")
+			name := "trellis-test-" + rand.Text()
+			t.Cleanup(func() { _ = root.RemoveAll(name); _ = root.Close() })
+			dir := filepath.Join(root.Name(), name, "data")
 			if err = securedir.Ensure(dir, serviceTrust); err != nil {
 				t.Fatal(err)
 			}
@@ -165,7 +168,7 @@ func TestRefusedDataDirNeverRepairsThePlantedOne(t *testing.T) {
 			if repairs != tc.repair || !strings.Contains(err.Error(), dir) {
 				t.Errorf("%v; want the path named and a repair command: %v", err, tc.repair)
 			}
-			if !tc.repair && !strings.Contains(err.Error(), "inspect it") {
+			if !tc.repair && !strings.Contains(err.Error(), "Inspect it") {
 				t.Errorf("%v; want it to ask for an inspection", err)
 			}
 		})

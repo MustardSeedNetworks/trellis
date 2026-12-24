@@ -21,12 +21,15 @@ import (
 
 // The service trusts SYSTEM and Administrators alone, so what a console writes in
 // its data directory must not add the console's account.
+//
+// On a computer without Trellis it makes the real default directory under
+// %ProgramData%, and removes it again: only what is there is found under every name.
 func TestTrustAddsNoAccountInTheServiceDirectory(t *testing.T) {
 	service, err := apppaths.DataDir()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = os.Stat(service); err != nil { // so that it is found under any name
+	if _, err = os.Stat(service); err != nil {
 		made := service
 		for parent := filepath.Dir(made); ; parent = filepath.Dir(made) {
 			if _, statErr := os.Stat(parent); statErr == nil {
