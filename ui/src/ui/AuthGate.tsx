@@ -24,6 +24,7 @@ import {
   createPasskeyRecoveryAdapter,
   createRecoveryAdapter,
   createSignInAdapter,
+  rateLimitedCopy,
   type SignInNotice,
 } from '@/pages/signInAdapter';
 import { DaemonUnreachable } from '@/ui/DaemonUnreachable';
@@ -142,6 +143,7 @@ export function AuthGate({
       copy: {
         checking: t('login.checking'),
         unreachable: tc('connection.unreachableTitle'),
+        rateLimited: rateLimitedCopy(t),
         retry: tc('actionError.retry'),
       },
       testIds: {
@@ -205,7 +207,7 @@ function ProbeFailureView({ failure }: { failure: ProbeFailure }) {
       data-testid="daemon-fault"
     >
       <div className="panel w-full max-w-md p-6">
-        <h1 className="text-lg font-semibold">{t('login.daemonFault')}</h1>
+        <h1 className="heading-1">{t('login.daemonFault')}</h1>
         <ActionFailure className="mt-4" error={failure.error} />
       </div>
     </div>

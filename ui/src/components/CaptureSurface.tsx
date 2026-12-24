@@ -340,7 +340,7 @@ export function CaptureSurface({
             : t('pages:surveys.captureHint')}
       </p>
 
-      {/* One button, not a clickable picture: the whole surface is a single
+      {/* raw-control: one button, not a clickable picture: the whole surface is a single
           control whose activation samples at a position — where the pointer
           landed, or at the cursor for a keyboard activation. It is not
           disabled while a scan runs: a disabled button drops focus, and the
