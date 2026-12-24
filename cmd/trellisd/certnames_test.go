@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -151,6 +152,9 @@ func TestEarlierHostNameAdvice(t *testing.T) {
 	if after := listenOnce(t, "127.0.0.1:0", dataDir); after != before {
 		t.Fatal("a restart alone replaced the certificate")
 	}
+	if runtime.GOOS == "windows" {
+		t.Skip("--new-certificate finds the certificate by itself, only where SYSTEM and Administrators alone can write; the temp directory is in a user's profile")
+	}
 	stderr.Reset()
 	if code := installCACommand(t.Context(), []string{"--new-certificate"}, &stdout, &stderr); code != exitOK {
 		t.Fatalf("%s = %d: %s", command, code, &stderr)
@@ -193,7 +197,13 @@ func TestTrustableCertificates(t *testing.T) {
 			if _, err := checkTrustable(certPath); (err == nil) != tc.want {
 				t.Errorf("checkTrustable = %v, want accepted %v", err, tc.want)
 			}
-			for _, file := range []string{"", certPath} {
+			files := []string{certPath}
+			if runtime.GOOS != "windows" {
+				// There install-ca finds a certificate by itself only where SYSTEM and
+				// Administrators alone can write, which the temp directory is not.
+				files = append(files, "")
+			}
+			for _, file := range files {
 				opts, err := caOptions(file)
 				if err != nil {
 					t.Fatal(err)

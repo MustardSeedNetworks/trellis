@@ -172,9 +172,8 @@ func trustOptions(cert *x509.Certificate) httpserver.CertOptions {
 
 // namesEarlierHost reports whether cert is one Trellis generates in everything
 // but the host name: this computer's name has changed since, or it never was
-// this computer's. Trellis cannot tell which, so it is never newly trusted. A
-// daemon that only this computer reaches still serves it, so a restart does not
-// replace it.
+// this computer's. Trellis cannot tell which, so it is never newly trusted. For
+// a loopback bind a restart does not replace it either.
 func namesEarlierHost(cert *x509.Certificate) bool {
 	if httpserver.CheckTrustAnchor(cert, trustOptions(cert)) == nil {
 		return false
