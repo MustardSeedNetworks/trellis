@@ -225,6 +225,15 @@ When it names one specific IP address, the generated certificate covers that
 address; run `trellisd install-ca` with the same `TRELLIS_ADDR`, or it refuses
 the certificate as naming an address this host did not ask for.
 
+On Linux the service keeps its data in `/var/lib/trellis` and starts with no
+other directory, because its updates copy and restore that one. To keep the data
+on another disk, mount the disk at `/var/lib/trellis`, or bind a directory
+there. An update also needs free space in `/var/lib`, for up to three copies of
+the data: check `sudo du -sh /var/lib/trellis` against `df -h /var/lib`. A
+`trellisd` that you run by hand takes any `TRELLIS_DATA_DIR`. One in a container
+that does not show the service's control group, or under a copy of the unit with
+another name, counts as run by hand.
+
 ### Updating
 
 Settings > Updates chooses how Trellis updates: Off (no update request at

@@ -12,13 +12,11 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/registry"
 )
 
 const (
@@ -141,7 +139,7 @@ func checkDataDir() error {
 // service the MSI registered its settings: a setting the shell does not name
 // keeps the value the service had.
 func installService(out io.Writer) error {
-	existing, err := registeredEnvironment()
+	existing, err := winservice.InstalledEnvironment(serviceName)
 	if err != nil {
 		return err
 	}
@@ -179,42 +177,12 @@ func installService(out io.Writer) error {
 	return nil
 }
 
-// registeredEnvironment is the environment an installed service already has,
-// or nil when none is installed.
-func registeredEnvironment() ([]string, error) {
-	key, err := registry.OpenKey(registry.LOCAL_MACHINE,
-		`SYSTEM\CurrentControlSet\Services\`+serviceName, registry.QUERY_VALUE)
-	if errors.Is(err, registry.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read the installed service (run from an elevated prompt): %w", err)
-	}
-	defer func() { _ = key.Close() }()
-	env, _, err := key.GetStringsValue("Environment")
-	if errors.Is(err, registry.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read the installed service's environment: %w", err)
-	}
-	return env, nil
-}
-
 // serviceDataDir is the TRELLIS_DATA_DIR the installed service was registered
 // with, or "" when it has none. The update task runs without the service's
 // environment, so it reads the service's choice here.
 func serviceDataDir() (string, error) {
-	env, err := registeredEnvironment()
-	if err != nil {
-		return "", err
-	}
-	for _, kv := range env {
-		if dir, ok := strings.CutPrefix(kv, envDataDir+"="); ok {
-			return dir, nil
-		}
-	}
-	return "", nil
+	env, err := winservice.InstalledEnvironment(serviceName)
+	return winservice.Setting(env, envDataDir), err
 }
 
 // controlService runs start, stop, status and uninstall.
