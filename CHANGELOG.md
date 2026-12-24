@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.32.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.31.0...v0.32.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **update:** require the version in a rollback request, and never let one wait for a run ([#1476](https://github.com/MustardSeedNetworks/trellis/issues/1476))
+
+### Bug Fixes
+
+* **ui:** put the last headings and the menu button on the shared scale ([#1478](https://github.com/MustardSeedNetworks/trellis/issues/1478)) ([2d95a62](https://github.com/MustardSeedNetworks/trellis/commit/2d95a62ef625040dcfe6298a46c5843a996c0de0))
+* **update:** require the version in a rollback request, and never let one wait for a run ([#1476](https://github.com/MustardSeedNetworks/trellis/issues/1476)) ([64011e1](https://github.com/MustardSeedNetworks/trellis/commit/64011e10d4cc89e4f144051ca082522ed76a970d))
+
+
+### Continuous Integration
+
+* **release:** publish only what passed the acceptance run ([#1475](https://github.com/MustardSeedNetworks/trellis/issues/1475)) ([27717f2](https://github.com/MustardSeedNetworks/trellis/commit/27717f23c8f05eeab3f26f28071c64e2ffe44b4b))
+
 ## [0.31.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.30.0...v0.31.0) (2026-12-23)
 
 
