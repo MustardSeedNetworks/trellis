@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"flag"
 	"fmt"
@@ -180,12 +181,60 @@ func caOptions(certFile string) (truststore.CAOptions, error) {
 	if err != nil {
 		return truststore.CAOptions{}, err
 	}
+	names := certOptions()
+	if cert := locatedCert(locator); cert != nil {
+		names = trustOptions(cert)
+	}
 	return truststore.CAOptions{
 		Product: "trellis", Locator: locator, StartHint: startHint, Port: port,
 		// Only exactly the certificate listen generates for this host is ever
 		// trusted (roots' CheckTrustAnchor).
-		Cert: certOptions(),
+		Cert: names,
 	}, nil
+}
+
+// locatedCert is the certificate install-ca will act on, read as roots reads
+// it: the bytes the Locator judged, or the file the operator named. It only
+// decides which names are asked for; roots judges the certificate itself. nil
+// when there is none yet.
+func locatedCert(locator httpserver.Locator) *x509.Certificate {
+	loc, err := locator.Find()
+	if err != nil {
+		return nil
+	}
+	if loc.Cert == nil {
+		cert, err := truststore.ValidateCertFile(loc.CertPath)
+		if err != nil {
+			return nil
+		}
+		return cert
+	}
+	chain, err := parseChain(loc.Cert)
+	if err != nil {
+		return nil
+	}
+	return httpserver.Anchor(chain)
+}
+
+// parseChain reads a certificate file Trellis generated: the server certificate
+// and the authority that signed it, or one that is its own authority.
+func parseChain(data []byte) ([]*x509.Certificate, error) {
+	var chain []*x509.Certificate
+	for len(chain) < 2 && len(data) > 0 {
+		block, rest := pem.Decode(data)
+		if block == nil || block.Type != "CERTIFICATE" {
+			break
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return nil, err
+		}
+		chain, data = append(chain, cert), rest
+	}
+	if len(chain) == 0 || len(data) > 0 {
+		return nil, errors.New("it is not a certificate and its authority")
+	}
+	return chain, nil
 }
 
 // checkTrustable returns the certificate in certPath that installing trusts:
@@ -198,7 +247,7 @@ func checkTrustable(certPath string) (*x509.Certificate, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := httpserver.CheckTrustAnchor(cert, certOptions()); err != nil {
+	if err := httpserver.CheckTrustAnchor(cert, trustOptions(cert)); err != nil {
 		return nil, fmt.Errorf("refusing to trust %s: %w.\nNext step: restart Trellis so it replaces the "+
 			"certificate with one limited to this host's names, then run install-ca again", certPath, err)
 	}

@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"log/slog"
 	"net"
@@ -16,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/runas"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 )
 
 // An operator with a real certificate names it; otherwise the daemon generates
@@ -75,6 +77,7 @@ func listen(ctx context.Context, cfg listenConfig) (*httpserver.Listener, error)
 		}
 	}
 
+	before := generatedAnchor(cfg.dataDir)
 	ln, err := httpserver.Listen(ctx, httpserver.Config{
 		Addr:     cfg.addr,
 		Explicit: cfg.explicit,
@@ -91,7 +94,21 @@ func listen(ctx context.Context, cfg listenConfig) (*httpserver.Listener, error)
 	if err != nil {
 		return nil, bindError(err, cfg)
 	}
+	if certFile == "" && before != "" && before != ln.Fingerprint() {
+		logger.Warn("Trellis replaced its certificate (reason above), so browsers warn until the new one is trusted",
+			"next_step", "run `trellisd install-ca` on this computer; on others, use Trust this certificate in the web UI")
+	}
 	return ln, nil
+}
+
+// generatedAnchor is the fingerprint a person trusts for the pair already in
+// the data directory, or "" when there is none to compare with.
+func generatedAnchor(dataDir string) string {
+	cert, err := truststore.ValidateCertFile(certLocator(dataDir).Resolve().CertPath)
+	if err != nil {
+		return ""
+	}
+	return truststore.Fingerprint(cert)
 }
 
 // bindError names the port an operator has to free. An explicit address that
@@ -110,10 +127,9 @@ func bindError(err error, cfg listenConfig) error {
 	return err
 }
 
-// certOptions describes the certificate trellisd generates. listen and
-// install-ca --for-user share it: a pair generated with anything else would be
-// replaced on the daemon's next start, leaving a trusted certificate it no
-// longer serves.
+// certOptions describes the certificate trellisd needs. A pair that covers less
+// is replaced on the daemon's next start, which leaves a trusted certificate it
+// no longer serves; one that covers more is kept.
 //
 // Both read TRELLIS_ADDR from their own environment, so install-ca run for a
 // daemon bound to a specific address needs the same TRELLIS_ADDR, or it
@@ -124,11 +140,29 @@ func certOptions() httpserver.CertOptions {
 		CommonName: "trellisd",
 		// The surveyor reaches the daemon by whatever address their tablet
 		// can route to. When TRELLIS_ADDR names one, the certificate covers
-		// it; otherwise it names the host alongside the loopback SANs
-		// roots always adds, and is expected to be trusted out of band.
-		DNSNames:    certDNSNames(),
+		// it and the host's name, alongside the loopback SANs roots always
+		// adds, and is expected to be trusted out of band.
+		DNSNames:    certDNSNames(os.Getenv(envAddr)),
 		IPAddresses: certIPAddresses(os.Getenv(envAddr)),
 	}
+}
+
+// hostCertOptions is certOptions with this host's name, wherever trellisd
+// listens: what every release up to 0.31.0 generated.
+func hostCertOptions() httpserver.CertOptions {
+	opts := certOptions()
+	opts.DNSNames = hostNames()
+	return opts
+}
+
+// trustOptions is which of the two forms Trellis generates cert is checked
+// against before it is trusted. Any other certificate gets certOptions, which
+// refuses it.
+func trustOptions(cert *x509.Certificate) httpserver.CertOptions {
+	if host := hostCertOptions(); httpserver.CheckTrustAnchor(cert, host) == nil {
+		return host
+	}
+	return certOptions()
 }
 
 // certIPAddresses is the address the certificate must cover beyond loopback:
@@ -147,10 +181,30 @@ func certIPAddresses(addr string) []net.IP {
 	return []net.IP{ip}
 }
 
-// certDNSNames returns the names the generated certificate must cover. A host
-// with no resolvable name yields just "localhost" rather than an empty SAN,
-// which no certificate can be verified against.
-func certDNSNames() []string {
+// certDNSNames returns the names the certificate must cover for a daemon bound
+// to addr: "localhost", and this host's name only when other computers can
+// reach the daemon by it. A Mac's host name changes with the network, and each
+// change would replace a certificate that nobody reaches by that name.
+func certDNSNames(addr string) []string {
+	if !reachable(addr) {
+		return []string{"localhost"}
+	}
+	return hostNames()
+}
+
+// reachable reports whether a daemon bound to addr answers other computers.
+// Empty is the default address, which is loopback.
+func reachable(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil || host == "localhost" {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip == nil || !ip.IsLoopback()
+}
+
+// hostNames is "localhost" and this host's name, if it has one.
+func hostNames() []string {
 	names := []string{"localhost"}
 	if host, err := os.Hostname(); err == nil && host != "" && host != "localhost" {
 		names = append(names, host)

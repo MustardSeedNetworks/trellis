@@ -179,7 +179,7 @@ func keepPair(ctx context.Context, stdout io.Writer, record truststore.Record, s
 		_, _ = fmt.Fprintf(stdout, "Kept Trellis's certificate, which this Mac trusts (SHA-256 %s)\n", truststore.Fingerprint(recorded))
 		return true, nil
 	}
-	if err := httpserver.CheckTrustAnchor(recorded, certOptions()); err != nil {
+	if err := httpserver.CheckTrustAnchor(recorded, trustOptions(recorded)); err != nil {
 		return replace("its trust is gone and it cannot be trusted again: " + err.Error())
 	}
 	opts, err := caOptions(certPath)
@@ -246,27 +246,6 @@ func (l *operatorLog) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// parseChain reads what the operator's half printed: the server certificate
-// and the authority that signed it, or one that is its own authority.
-func parseChain(data []byte) ([]*x509.Certificate, error) {
-	var chain []*x509.Certificate
-	for len(chain) < 2 && len(data) > 0 {
-		block, rest := pem.Decode(data)
-		if block == nil || block.Type != "CERTIFICATE" {
-			break
-		}
-		cert, err := x509.ParseCertificate(block.Bytes)
-		if err != nil {
-			return nil, err
-		}
-		chain, data = append(chain, cert), rest
-	}
-	if len(chain) == 0 || len(data) > 0 {
-		return nil, errors.New("it is not a certificate and its authority")
-	}
-	return chain, nil
-}
-
 // trustedBySystem asks macOS what a browser asks: whether the certificate
 // Trellis serves is good for https://localhost. -l lets a certificate that is
 // its own authority count as the server's, which earlier releases made; -L and
@@ -280,7 +259,7 @@ func trustedBySystem(ctx context.Context, serverPath, authorityPath string) bool
 
 // printServed is the operator's half of keepPair: it writes the certificates
 // their daemon would serve. A pair the daemon would not accept (its key does
-// not match, others can write it, it lacks this host's name, it expired) is
+// not match, others can write it, it lacks a name it needs, it expired) is
 // replaced here as at the daemon's next start, with the reason in log, and the
 // new one is not what root recorded.
 func printServed(w, log io.Writer, dataDir string) error {

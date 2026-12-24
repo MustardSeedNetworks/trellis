@@ -205,7 +205,7 @@ func TestListenReplacesAnUnconstrainedCertificate(t *testing.T) {
 	old := &x509.Certificate{
 		SerialNumber:          big.NewInt(1),
 		Subject:               pkix.Name{CommonName: "trellisd"},
-		DNSNames:              certDNSNames(),
+		DNSNames:              hostNames(),
 		IPAddresses:           []net.IP{net.IPv4(127, 0, 0, 1), net.IPv6loopback},
 		NotBefore:             time.Now().Add(-time.Hour),
 		NotAfter:              time.Now().Add(24 * time.Hour),

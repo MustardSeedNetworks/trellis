@@ -27,13 +27,22 @@ const certificatePath = "/certificate"
 // it is trusted through the authority that issued it, and making its leaf a
 // root would trust the wrong thing.
 func certificateHandler(certPath string) http.Handler {
-	return truststore.DownloadHandler(truststore.DownloadRoute{
+	route := truststore.DownloadRoute{
 		Product:  "Trellis",
 		CertPath: func() string { return certPath },
-		Options:  certOptions(),
 		WriteError: func(w http.ResponseWriter, r *http.Request, err error) {
 			apierr.Write(w, r, slog.Default(), err)
 		},
 		LogHint: "Check the trellisd log for the line with this request ID.",
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		route := route
+		route.Options = certOptions()
+		// Read on every request, like the certificate itself. One that cannot be
+		// read is reported by the download.
+		if cert, err := truststore.ValidateCertFile(certPath); err == nil {
+			route.Options = trustOptions(cert)
+		}
+		truststore.DownloadHandler(route).ServeHTTP(w, r)
 	})
 }
