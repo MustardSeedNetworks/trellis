@@ -6,6 +6,7 @@ package main
 
 import (
 	"errors"
+	"io"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -113,5 +114,19 @@ func TestRefusedDataDirNamesTheFix(t *testing.T) {
 		if !errors.Is(err, cause) || !strings.Contains(err.Error(), "trellisd setup reset") {
 			t.Errorf("refusedDataDir(%v) = %v, want it to keep the cause and name the fix", cause, err)
 		}
+	}
+}
+
+// An update is refused where the service would not start afterwards, so both
+// have to look at the same directory.
+func TestAnUpdateChecksTheServicesDirectory(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(envDataDir, dir)
+	cli, err := newUpdateCLI(io.Discard)
+	if err != nil {
+		t.Fatalf("newUpdateCLI: %v", err)
+	}
+	if !slices.Equal(cli.ServiceDirs, []string{dir}) {
+		t.Fatalf("the update looks at %v, the service at %s", cli.ServiceDirs, dir)
 	}
 }
