@@ -670,7 +670,7 @@ jobs:
           path: internal/api/ui/
 
       - name: Run every Windows-tagged test
-        run: go test -count=1 ./internal/capture/... ./internal/scanhelper/... ./cmd/trellisd/... ./internal/apppaths/...
+        run: go test -count=1 -v ./internal/capture/... ./internal/scanhelper/... ./cmd/trellisd/... ./internal/apppaths/...
 
       - name: Lint the installer test
         shell: pwsh
