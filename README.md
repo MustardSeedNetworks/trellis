@@ -81,7 +81,11 @@ above. One optional choice under Customize,
 selected by default, is "Trust Trellis's certificate", which lets your browser
 open Trellis without a security warning: the installer generates the
 certificate, trusts it in the System keychain and hands it to your data
-directory. Untick it to trust nothing; Trust this certificate in the web UI does it later. Start it
+directory. A package installed over an earlier one keeps that certificate, so
+nothing has to be trusted again, and makes a new one only when it no longer
+fits or has less than 30 days left. If you took the trust away by hand, the
+next package adds it again unless you untick the choice. Untick it to trust
+nothing; Trust this certificate in the web UI does it later. Start it
 with `open -a Trellis`; it opens <https://127.0.0.1:8446> itself. To have it start at
 login, add Trellis under System Settings > General > Login Items. Always launch
 it as the app: macOS gives Wi-Fi network names only to the signed bundle, and

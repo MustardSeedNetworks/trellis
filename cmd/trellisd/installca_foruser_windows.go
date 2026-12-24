@@ -19,6 +19,10 @@ func receivePair(io.Reader, string) error {
 	return errors.New("--receive-pair is not used on Windows")
 }
 
+func printServed(io.Writer, io.Writer, string) error {
+	return errors.New("--print-served is not used on Windows")
+}
+
 func receiveDataDir() (string, error) {
 	return "", errors.New("--receive-pair is not used on Windows")
 }

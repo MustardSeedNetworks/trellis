@@ -6,12 +6,17 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/x509"
+	"errors"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/truststore"
@@ -117,8 +122,8 @@ func TestReceivePairRefusesGarbage(t *testing.T) {
 
 // The operator's half runs as the operator, with their home and nothing else
 // of root's environment.
-func TestReceivePairCommandDropsToTheOperator(t *testing.T) {
-	cmd := receivePairCommand(t.Context(), "/Users/op", 501, 20)
+func TestOperatorCommandDropsToTheOperator(t *testing.T) {
+	cmd := operatorCommand(t.Context(), "/Users/op", 501, 20, "--receive-pair")
 	cred := cmd.SysProcAttr.Credential
 	if cred == nil || cred.Uid != 501 || cred.Gid != 20 {
 		t.Fatalf("credential = %+v, want uid 501 gid 20", cred)
@@ -236,5 +241,343 @@ func TestReceivePairRefusesRoot(t *testing.T) {
 	}
 	if err := receivePair(strings.NewReader(""), t.TempDir()); err == nil {
 		t.Error("receivePair ran as root")
+	}
+}
+
+// installedPair is what an earlier package install left: the pair in the
+// operator's data directory and root's record of its authority.
+func installedPair(t *testing.T) (dataDir string, record truststore.Record) {
+	t.Helper()
+	// securedir follows no link; macOS's temp directory sits under one.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair, err := readPair(generatedPair(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dataDir = filepath.Join(dir, "Trellis")
+	if err := receivePair(bytes.NewReader(pair), dataDir); err != nil {
+		t.Fatal(err)
+	}
+	record = truststore.Record{Dir: filepath.Join(dir, "trust")}
+	if err := record.Write(anchorOf(t, dataDir)); err != nil {
+		t.Fatal(err)
+	}
+	return dataDir, record
+}
+
+func servedBy(t *testing.T, dataDir string) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	if err := printServed(&out, io.Discard, dataDir); err != nil {
+		t.Fatalf("printServed: %v", err)
+	}
+	return out.Bytes()
+}
+
+func anchorOf(t *testing.T, dataDir string) []byte {
+	t.Helper()
+	chain, err := parseChain(servedBy(t, dataDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return truststore.PEM(httpserver.Anchor(chain))
+}
+
+func chmod(t *testing.T, path string, mode os.FileMode) {
+	t.Helper()
+	if err := os.Chmod(path, mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An upgrade over a pair that is recorded, still valid and trusted changes no
+// byte of the pair or the record.
+func TestKeepPairOnUpgrade(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("the operator's half refuses root")
+	}
+	dataDir, record := installedPair(t)
+	read := func() string {
+		var all []byte
+		for _, f := range []string{
+			filepath.Join(dataDir, certDirName, httpserver.DefaultCertFileName),
+			filepath.Join(dataDir, certDirName, httpserver.DefaultKeyFileName),
+			filepath.Join(record.Dir, "trusted-root.crt"),
+		} {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			all = append(all, b...)
+		}
+		return string(all)
+	}
+	before := read()
+	served := func() ([]byte, error) { return servedBy(t, dataDir), nil }
+	trusted := func(context.Context, string, string) bool { return true }
+
+	var out bytes.Buffer
+	kept, err := keepPair(t.Context(), &out, record, t.TempDir(), served, trusted)
+	if err != nil || !kept {
+		t.Fatalf("keepPair = %v, %v, want the pair kept", kept, err)
+	}
+	if read() != before {
+		t.Error("keeping the pair changed it or its record")
+	}
+	if !strings.Contains(out.String(), "Kept Trellis's certificate") {
+		t.Errorf("output = %q", out.String())
+	}
+}
+
+// Every pair that would not serve is replaced instead: none of these reaches
+// the trust store.
+func TestKeepPairReplacesWhatWouldNotServe(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("the operator's half refuses root")
+	}
+	served := func(dataDir string) func() ([]byte, error) {
+		return func() ([]byte, error) {
+			var out bytes.Buffer
+			err := printServed(&out, io.Discard, dataDir)
+			return out.Bytes(), err
+		}
+	}
+	keyIn := func(dataDir string) string {
+		return filepath.Join(dataDir, certDirName, httpserver.DefaultKeyFileName)
+	}
+	keyMode := func(mode os.FileMode) func(*testing.T, string, truststore.Record) {
+		return func(t *testing.T, dataDir string, _ truststore.Record) { chmod(t, keyIn(dataDir), mode) }
+	}
+	cases := map[string]func(t *testing.T, dataDir string, record truststore.Record){
+		"nothing recorded": func(t *testing.T, _ string, record truststore.Record) {
+			if err := record.Remove(); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"another pair recorded": func(t *testing.T, _ string, record truststore.Record) {
+			other, _ := installedPair(t)
+			if err := record.Write(anchorOf(t, other)); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"for an earlier hostname": func(t *testing.T, _ string, record truststore.Record) {
+			opts := certOptions()
+			opts.DNSNames = []string{"localhost", "old-name.local"}
+			old, err := httpserver.SelfSignedCertificate(opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			authority, err := x509.ParseCertificate(old.Certificate[1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := record.Write(truststore.PEM(authority)); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"no key": func(t *testing.T, dataDir string, _ truststore.Record) {
+			if err := os.Remove(keyIn(dataDir)); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a key of another pair": func(t *testing.T, dataDir string, _ truststore.Record) {
+			other, _ := installedPair(t)
+			if err := os.Rename(keyIn(other), keyIn(dataDir)); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a key others can read":  keyMode(0o644),
+		"a key others can write": keyMode(0o666),
+		"a folder others can write": func(t *testing.T, dataDir string, _ truststore.Record) {
+			chmod(t, filepath.Join(dataDir, certDirName), 0o777)
+		},
+	}
+	for name, spoil := range cases {
+		t.Run(name, func(t *testing.T) {
+			dataDir, record := installedPair(t)
+			spoil(t, dataDir, record)
+			trusted := func(context.Context, string, string) bool {
+				t.Error("asked whether a pair that is not kept is trusted")
+				return true
+			}
+			var log bytes.Buffer
+			kept, err := keepPair(t.Context(), &log, record, t.TempDir(), served(dataDir), trusted)
+			if err != nil || kept {
+				t.Errorf("keepPair = %v, %v, want a new pair", kept, err)
+			}
+			if !strings.Contains(log.String(), "Making a new certificate for Trellis: ") {
+				t.Errorf("the log gives no reason: %q", log.String())
+			}
+		})
+	}
+}
+
+// An operator's process that fails or never answers costs the pair, and the
+// installer's log says so.
+func TestKeepPairWithoutAnAnswer(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("the operator's half refuses root")
+	}
+	_, record := installedPair(t)
+	served := func() ([]byte, error) { return nil, errors.New("no answer within 20s") }
+	var log bytes.Buffer
+	kept, err := keepPair(t.Context(), &log, record, t.TempDir(), served, nil)
+	if err != nil || kept || !strings.Contains(log.String(), "no answer within 20s") {
+		t.Errorf("keepPair = %v, %v, log %q", kept, err, log.String())
+	}
+}
+
+// Trellis goes on serving a pair that covers more than this host needs, so it
+// is kept while it is trusted; it cannot be trusted anew.
+func TestKeepPairThatCoversMore(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("the operator's half refuses root")
+	}
+	t.Setenv(envAddr, "192.0.2.10:8446")
+	dataDir, record := installedPair(t)
+	t.Setenv(envAddr, "")
+	served := func() ([]byte, error) { return servedBy(t, dataDir), nil }
+	for _, trusted := range []bool{true, false} {
+		kept, err := keepPair(t.Context(), &bytes.Buffer{}, record, t.TempDir(), served,
+			func(context.Context, string, string) bool { return trusted })
+		if err != nil || kept != trusted {
+			t.Errorf("trusted %v: keepPair = %v, %v", trusted, kept, err)
+		}
+	}
+}
+
+func TestKeepPairNearExpiry(t *testing.T) {
+	now := time.Now()
+	for _, tc := range []struct {
+		left time.Duration
+		want bool
+	}{
+		{-time.Hour, true},
+		{29 * 24 * time.Hour, true},
+		{31 * 24 * time.Hour, false},
+	} {
+		if got := dueForRenewal(&x509.Certificate{NotAfter: now.Add(tc.left)}, now); got != tc.want {
+			t.Errorf("dueForRenewal with %v left = %v, want %v", tc.left, got, tc.want)
+		}
+	}
+}
+
+// Whoever can write root's record folder could choose what root trusts, so the
+// install stops there.
+func TestKeepPairStopsAtARecordOthersCanWrite(t *testing.T) {
+	_, record := installedPair(t)
+	chmod(t, record.Dir, 0o777)
+	kept, err := keepPair(t.Context(), &bytes.Buffer{}, record, t.TempDir(), nil, nil)
+	if err == nil || kept || !strings.Contains(err.Error(), "nothing was changed") {
+		t.Errorf("keepPair = %v, %v, want it to stop", kept, err)
+	}
+}
+
+func TestReadServed(t *testing.T) {
+	for name, tc := range map[string]struct{ script, want, err string }{
+		"prints":    {script: "echo served; echo reason >&2", want: "served\n"},
+		"fails":     {script: "exit 3", err: "exit status 3"},
+		"never end": {script: "exec sleep 60", err: "no answer within 20s"},
+		"floods":    {script: "exec yes", err: "larger than a certificate"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+			defer cancel()
+			var log bytes.Buffer
+			cmd := exec.CommandContext(ctx, "/bin/sh")
+			cmd.Stdin = strings.NewReader(tc.script)
+			got, err := readServed(ctx, cmd, &log)
+			if tc.err != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.err) {
+					t.Errorf("err = %v, want %q", err, tc.err)
+				}
+				return
+			}
+			if err != nil || string(got) != tc.want || log.String() != "reason\n" {
+				t.Errorf("got %q, log %q, %v", got, log.String(), err)
+			}
+		})
+	}
+}
+
+// An operator's process cannot flood root's installer log or send it a
+// terminal escape.
+func TestOperatorLog(t *testing.T) {
+	var out bytes.Buffer
+	log := &operatorLog{w: &out, left: 20}
+	for _, p := range []string{"one\x1b[2J\r\n", "two\u009b\x00\n", strings.Repeat("x", 100), "more"} {
+		if n, err := log.Write([]byte(p)); n != len(p) || err != nil {
+			t.Fatalf("Write(%q) = %d, %v", p, n, err)
+		}
+	}
+	if want := "one[2J\ntwo\nxxxx"; out.String() != want {
+		t.Errorf("log = %q, want %q", out.String(), want)
+	}
+}
+
+// macOS itself judges the certificate Trellis serves. Trusting one changes the
+// computer, so that half runs only where CI asks for it, on a runner.
+func TestTrustedBySystem(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS only")
+	}
+	dir := generatedPair(t)
+	chainFile, err := readFileIn(dir, httpserver.DefaultCertFileName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain, err := parseChain(chainFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := writeScratchCert(dir, "server", truststore.PEM(chain[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	authority, err := writeScratchCert(dir, "authority", truststore.PEM(httpserver.Anchor(chain)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if trustedBySystem(t.Context(), server, authority) {
+		t.Fatal("a certificate nobody trusted counts as trusted")
+	}
+	if os.Getenv("TRELLIS_TEST_TRUST_STORE") == "" {
+		t.Skip("TRELLIS_TEST_TRUST_STORE is not set, so nothing is trusted here")
+	}
+	if out, err := exec.CommandContext(t.Context(), "sudo", "-n", "security", "add-trusted-cert", "-d", "-r", "trustRoot",
+		"-k", "/Library/Keychains/System.keychain", authority).CombinedOutput(); err != nil {
+		t.Fatalf("trust the authority: %v %s", err, out)
+	}
+	t.Cleanup(func() {
+		// t.Context() is already done here.
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if out, err := exec.CommandContext(ctx, "sudo", "-n", "security", "remove-trusted-cert", "-d", authority).CombinedOutput(); err != nil {
+			t.Errorf("the trust this test added stays: %v %s", err, out)
+		}
+		if trustedBySystem(ctx, server, authority) {
+			t.Error("the certificate is still trusted after its trust was removed")
+		}
+	})
+	if !trustedBySystem(t.Context(), server, authority) {
+		t.Error("the certificate is not trusted after its authority was")
+	}
+}
+
+func TestKeepPairStopsAtAForeignRecord(t *testing.T) {
+	_, record := installedPair(t)
+	foreign, err := httpserver.SelfSignedCertificate(httpserver.CertOptions{CommonName: "seed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := record.Write(chainPEM(foreign)); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := keepPair(t.Context(), &bytes.Buffer{}, record, t.TempDir(), nil, nil)
+	if err == nil || kept || !strings.Contains(err.Error(), "nothing was changed") {
+		t.Errorf("keepPair over a foreign record = %v, %v, want it to stop", kept, err)
 	}
 }
