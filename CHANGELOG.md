@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.2](https://github.com/MustardSeedNetworks/trellis/compare/v0.32.1...v0.32.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **macos:** a package over Trellis keeps its certificate ([#1483](https://github.com/MustardSeedNetworks/trellis/issues/1483)) ([5a85fe9](https://github.com/MustardSeedNetworks/trellis/commit/5a85fe9edeead55e9cfa683b87379f3120c4f7ff))
+
 ## [0.32.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.32.0...v0.32.1) (2026-12-24)
 
 
