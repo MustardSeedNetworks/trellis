@@ -39,6 +39,9 @@ func installerSetupCLI(dataDir string) setupcode.CLI {
 		// `trellisd setup` of an earlier release left the store open to the
 		// administrator who ran it, and the service refuses that.
 		RestoreAccess: func() ([]string, error) {
+			if ours, err := isServiceDataDir(dataDir); err != nil || !ours {
+				return nil, err // a user's own directory keeps the user's access
+			}
 			return securedir.RestoreAccess(paths.Store, credstore.Files(), securedir.Options{})
 		},
 	}

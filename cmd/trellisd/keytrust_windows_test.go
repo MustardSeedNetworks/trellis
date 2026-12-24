@@ -3,53 +3,115 @@
 package main
 
 import (
+	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"golang.org/x/sys/windows"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
+	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
 
 // The service trusts SYSTEM and Administrators alone, so what a console writes in
 // its data directory must not add the console's account.
 func TestTrustAddsNoAccountInTheServiceDirectory(t *testing.T) {
-	if !windows.GetCurrentProcessToken().IsElevated() {
-		t.Skip("the test process is not elevated")
-	}
 	service, err := apppaths.DataDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(service); err != nil { // so that it is found under any name
+		made := service
+		for parent := filepath.Dir(made); ; parent = filepath.Dir(made) {
+			if _, statErr := os.Stat(parent); statErr == nil {
+				break
+			}
+			made = parent
+		}
+		if err = securedir.Ensure(service, serviceTrust); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.RemoveAll(made) })
+	}
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
 		name, dir string
-		wantOwn   bool
+		want      []string
 	}{
 		{name: "the service's directory", dir: service},
 		{name: "another case", dir: strings.ToUpper(service)},
-		{name: "a user's directory", dir: t.TempDir(), wantOwn: true},
+		{name: "a junction to it", dir: junctionTo(t, service)},
+		{name: "a user's directory", dir: t.TempDir(), want: []string{user.User.Sid.String()}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			trust, err := readerTrust(tc.dir)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := len(trust.ExtraTrustedSIDs) == 1; got != tc.wantOwn {
-				t.Errorf("readerTrust(%q) adds the running account: %v, want %v", tc.dir, got, tc.wantOwn)
+			if !slices.Equal(trust.ExtraTrustedSIDs, tc.want) {
+				t.Errorf("readerTrust(%q) adds %q, want %q", tc.dir, trust.ExtraTrustedSIDs, tc.want)
 			}
 		})
 	}
 }
 
-func TestSameFolderSeesThroughOtherNames(t *testing.T) {
-	folder, other := t.TempDir(), t.TempDir()
+// No service runs over a user's own directory, so setup reset leaves the sign-in
+// files there as they are.
+func TestSetupResetKeepsAUsersOwnAccess(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(envDataDir, dir)
+	trust, err := auth.Trust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := auth.PathsFor(dir).Store
+	if err = securedir.Ensure(store, trust); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range credstore.Files() {
+		if err = securedir.WriteFile(filepath.Join(store, name), nil, trust); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := access(t, store)
+	if status := setupInstallerCommand(t.Context(), setupResetVerb, nil, io.Discard, os.Stderr); status != 0 {
+		t.Fatalf("setup reset ended with %d", status)
+	}
+	if after := access(t, store); after != before {
+		t.Errorf("setup reset changed the access from\n%s\nto\n%s", before, after)
+	}
+}
+
+func access(t *testing.T, dir string) string {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), "icacls", dir, "/t").CombinedOutput()
+	if err != nil {
+		t.Fatalf("icacls: %v: %s", err, out)
+	}
+	return string(out)
+}
+
+func junctionTo(t *testing.T, folder string) string {
+	t.Helper()
 	junction := filepath.Join(t.TempDir(), "junction")
 	if out, err := exec.CommandContext(t.Context(), "cmd", "/c", "mklink", "/J", junction, folder).CombinedOutput(); err != nil {
 		t.Fatalf("mklink: %v: %s", err, out)
 	}
-	for _, name := range []string{strings.ToUpper(folder), `\\?\` + folder, junction, filepath.Join(other, "what?")} {
+	return junction
+}
+
+func TestSameFolderSeesThroughOtherNames(t *testing.T) {
+	folder, other := t.TempDir(), t.TempDir()
+	for _, name := range []string{strings.ToUpper(folder), `\\?\` + folder, junctionTo(t, folder), filepath.Join(other, "what?")} {
 		if !sameFolder(name, folder) {
 			t.Errorf("%q is not seen as %q", name, folder)
 		}

@@ -7,6 +7,7 @@ package main
 import (
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -114,6 +115,60 @@ func TestRefusedDataDirNamesTheFix(t *testing.T) {
 		if !errors.Is(err, cause) || !strings.Contains(err.Error(), "trellisd setup reset") {
 			t.Errorf("refusedDataDir(%v) = %v, want it to keep the cause and name the fix", cause, err)
 		}
+	}
+}
+
+// The repair command is only for a file in a directory that is the service's: one
+// that somebody else may have planted is to be inspected.
+func TestRefusedDataDirNeverRepairsThePlantedOne(t *testing.T) {
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const private, open = "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;BU)"
+	for name, tc := range map[string]struct {
+		dirDACL, fileDACL string
+		dirOwner          *windows.SID
+		repair            bool
+	}{
+		"a file open to others":        {dirDACL: private, fileDACL: open, repair: true},
+		"the directory open to others": {dirDACL: open, fileDACL: private},
+		"the directory of another":     {dirDACL: private, fileDACL: private, dirOwner: user.User.Sid},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Not under the profile, which the service's trust refuses.
+			parent, err := os.MkdirTemp(os.Getenv("ProgramData"), "trellis-test-")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.RemoveAll(parent) })
+			dir := filepath.Join(parent, "data")
+			if err = securedir.Ensure(dir, serviceTrust); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(dir, "server.key")
+			if err = securedir.WriteFile(file, nil, serviceTrust); err != nil {
+				t.Fatal(err)
+			}
+			setDACL(t, file, tc.fileDACL)
+			setDACL(t, dir, tc.dirDACL)
+			if tc.dirOwner != nil {
+				if err = windows.SetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION, tc.dirOwner, nil, nil, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err = verifyDataDir(dir, serviceTrust)
+			if err == nil {
+				t.Fatal("the directory was accepted")
+			}
+			repairs := strings.Contains(err.Error(), "icacls") || strings.Contains(err.Error(), "takeown")
+			if repairs != tc.repair || !strings.Contains(err.Error(), dir) {
+				t.Errorf("%v; want the path named and a repair command: %v", err, tc.repair)
+			}
+			if !tc.repair && !strings.Contains(err.Error(), "inspect it") {
+				t.Errorf("%v; want it to ask for an inspection", err)
+			}
+		})
 	}
 }
 
