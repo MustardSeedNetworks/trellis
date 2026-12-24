@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.32.0...v0.32.1) (2026-12-24)
+
+
+### Tests
+
+* **ui:** load one jsdom per worker ([#1479](https://github.com/MustardSeedNetworks/trellis/issues/1479)) ([c36ae98](https://github.com/MustardSeedNetworks/trellis/commit/c36ae9827da364e5905571e3f119b1a2fa89228a))
+
 ## [0.32.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.31.0...v0.32.0) (2026-12-24)
 
 
