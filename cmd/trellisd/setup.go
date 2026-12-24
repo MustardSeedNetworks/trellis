@@ -126,7 +126,7 @@ func claimAccount(ctx context.Context, username, password string, updates setupc
 		return err
 	}
 
-	trust, err := auth.Trust()
+	trust, err := keyTrust(dataDir)
 	if err != nil {
 		return err
 	}
