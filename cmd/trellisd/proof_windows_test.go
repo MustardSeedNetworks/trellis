@@ -25,10 +25,12 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/release"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
-	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
 
 type proofRelease struct{ tag, msi string }
@@ -77,11 +79,13 @@ func proofSecure(t *testing.T, dir string) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	proofRun(t, "icacls.exe", dir, "/inheritance:r", "/grant", "*S-1-5-18:(OI)(CI)F", "/grant", "*S-1-5-32-544:(OI)(CI)F")
+	proofRun(t, "icacls.exe", dir, "/inheritance:r",
+		"/grant", "*S-1-5-18:(OI)(CI)F", "/grant", "*S-1-5-32-544:(OI)(CI)F")
 	proofRun(t, "icacls.exe", dir, "/setowner", "*S-1-5-32-544", "/T")
 }
 
-func proofCertificate(t *testing.T, dir string) (cert, key string) {
+// proofCertificate writes c.pem and k.pem into dir.
+func proofCertificate(t *testing.T, dir string) {
 	t.Helper()
 	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -99,15 +103,13 @@ func proofCertificate(t *testing.T, dir string) (cert, key string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cert, key = filepath.Join(dir, "c.pem"), filepath.Join(dir, "k.pem")
-	for path, block := range map[string]*pem.Block{
-		cert: {Type: "CERTIFICATE", Bytes: der}, key: {Type: "PRIVATE KEY", Bytes: keyDER},
+	for name, block := range map[string]*pem.Block{
+		"c.pem": {Type: "CERTIFICATE", Bytes: der}, "k.pem": {Type: "PRIVATE KEY", Bytes: keyDER},
 	} {
-		if err = os.WriteFile(path, pem.EncodeToMemory(block), 0o600); err != nil {
+		if err = os.WriteFile(filepath.Join(dir, name), pem.EncodeToMemory(block), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return cert, key
 }
 
 // proofTree names every file below dir, with its content's size and time.
@@ -142,122 +144,169 @@ func TestProofServiceSettings(t *testing.T) {
 	if _, err := os.Stat(newer); err != nil {
 		t.Skip("no packages")
 	}
+	if err := securedir.OwnFilesAsAdministrators(); err != nil { // as main does
+		t.Fatal(err)
+	}
 	p := proofProduct(t)
-	exe := filepath.Join(proofFolder(t, windows.FOLDERID_ProgramFiles), p.product.WindowsPackage.InstallDir, p.product.Name+".exe")
-	service := p.product.WindowsService
+	p.newer = newer
+	p.exe = filepath.Join(
+		proofFolder(t, windows.FOLDERID_ProgramFiles), p.product.WindowsPackage.InstallDir, p.product.Name+".exe",
+	)
 	proofRun(t, "msiexec.exe", "/i", older, "/qn", "/norestart", "FIREWALL=0", "TRUSTCERT=0")
-	t.Cleanup(func() {
-		proofRun(t, "powershell.exe", "-NoProfile", "-Command",
-			"Get-Package -Name '"+p.name+"' -ProviderName msi | Uninstall-Package -Force | Out-Null")
-	})
-	proofRun(t, "powershell.exe", "-NoProfile", "-Command", "Stop-Service "+service)
-
-	root := filepath.Join(proofFolder(t, windows.FOLDERID_ProgramData), "OwnPlace")
-	data, certs := filepath.Join(root, "data"), filepath.Join(root, "certs")
-	proofSecure(t, root)
-	proofSecure(t, data)
-	proofSecure(t, certs)
-	cert, key := proofCertificate(t, certs)
-	marker := filepath.Join(data, "marker.txt")
-	if err := os.WriteFile(marker, []byte("kept"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	proofRun(t, "icacls.exe", root, "/setowner", "*S-1-5-32-544", "/T")
-	registered, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\`+service, registry.SET_VALUE)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer registered.Close()
-	if err = registered.SetStringsValue("Environment", p.environment(data, cert, key)); err != nil {
-		t.Fatal(err)
-	}
-	start := func() { t.Helper(); proofRun(t, "powershell.exe", "-NoProfile", "-Command", "Start-Service "+service) }
-	start()
-
-	// at checks which version runs, and that it runs on the service's own directory.
-	at := func(when, version string) {
-		t.Helper()
-		var says error
-		for end := time.Now().Add(90 * time.Second); time.Now().Before(end); time.Sleep(time.Second) {
-			// The pin fails: only what the service recorded counts.
-			says = update.ServiceHealth(p.lockDir(data), func() (string, error) { return "", errors.New("no certificate recorded") })(t.Context(), version)
-			if says == nil {
-				break
-			}
-		}
-		holder, _, _ := instance.Probe(p.lockDir(data))
-		kept, readErr := os.ReadFile(marker)
-		t.Logf("%s: %s runs in %s (%v), certificate %.23s..., marker %q", when, version, data, says, holder.Certificate, kept)
-		if says != nil || readErr != nil || !strings.Contains(proofRun(t, exe, "version"), version) {
-			t.Errorf("%s: %v, %v", when, says, readErr)
-		}
-	}
-	at("before", "98.0.0")
+	p.waitForFirstStart(t)
+	p.control(t, "Stop-Service")
+	p.giveItsOwnPlace(t)
+	p.control(t, "Start-Service")
+	p.runs(t, "before", "98.0.0")
 	packaged := proofTree(t, p.packaged)
 
-	install := func(tag string) error {
-		var out bytes.Buffer
-		cli, cliErr := p.cli(&out, "98.0.0")
-		if cliErr != nil {
-			t.Fatal(cliErr)
-		}
-		if !strings.EqualFold(cli.DataDir, data) || cli.Blocked != nil {
-			t.Fatalf("the update works on %s (%v), want %s", cli.DataDir, cli.Blocked, data)
-		}
-		cli.SetupComplete = func() (bool, error) { return true, nil }
-		cli.Extend = func(ctx context.Context, u *update.Updater) func() error {
-			method, detectErr := update.Detect(ctx, update.ExecRunner, p.product, "windows", exe)
-			if detectErr != nil {
-				t.Fatal(detectErr)
-			}
-			u.Method, u.Health = method, cli.DaemonHealth
-			u.Source, u.Verifier = proofRelease{tag, newer}, proofRelease{tag, newer}
-			return func() error { return nil }
-		}
-		runErr := cli.Run(t.Context(), update.Args{})
-		status, _ := os.ReadFile(filepath.Join(data, "update-status.json"))
-		t.Logf("update to %s with method msi: %v\n%s\n%s", tag, runErr, out.String(), status)
-		return runErr
-	}
-
 	// The package says 99.0.0, so an update that wants 99.0.1 is undone.
-	if err = install("v99.0.1"); !errors.Is(err, update.ErrRolledBack) {
+	if err := p.install(t, "v99.0.1"); !errors.Is(err, update.ErrRolledBack) {
 		t.Errorf("an update that has to be undone = %v", err)
 	}
-	at("undone, service was running", "98.0.0")
+	p.runs(t, "undone, service was running", "98.0.0")
 
-	proofRun(t, "powershell.exe", "-NoProfile", "-Command", "Stop-Service "+service)
-	if err = install("v99.0.1"); !errors.Is(err, update.ErrRolledBack) {
+	p.control(t, "Stop-Service")
+	if err := p.install(t, "v99.0.1"); !errors.Is(err, update.ErrRolledBack) {
 		t.Errorf("an update that has to be undone, with the service stopped = %v", err)
 	}
-	start()
-	at("undone, service was stopped", "98.0.0")
+	p.control(t, "Start-Service")
+	p.runs(t, "undone, service was stopped", "98.0.0")
 
-	proofRun(t, "powershell.exe", "-NoProfile", "-Command", "Stop-Service "+service)
-	if err = install("v99.0.0"); err != nil {
+	p.control(t, "Stop-Service")
+	if err := p.install(t, "v99.0.0"); err != nil {
 		t.Errorf("the update with the service stopped: %v", err)
 	}
-	start()
-	at("updated, service was stopped", "99.0.0")
-	if after := proofTree(t, p.packaged); !slices.Equal(packaged, after) {
+	p.control(t, "Start-Service")
+	p.runs(t, "updated, service was stopped", "99.0.0")
+	after := proofTree(t, p.packaged)
+	if p.moved != p.packaged && !slices.Equal(packaged, after) {
 		t.Errorf("the package's own directory changed:\nbefore %q\nafter  %q", packaged, after)
 	}
 	t.Logf("the package's own directory holds %q", packaged)
 }
 
-type proofed struct {
-	product        update.Product
-	name, packaged string
-	environment    func(data, cert, key string) []string
-	lockDir        func(data string) string
-	cli            func(out io.Writer, running string) (update.CLI, error)
+func (p *proofed) control(t *testing.T, verb string) {
+	t.Helper()
+	proofRun(t, "powershell.exe", "-NoProfile", "-Command", verb+" "+p.product.WindowsService)
 }
 
-func proofProduct(t *testing.T) proofed {
+func (p *proofed) marker() string { return filepath.Join(p.moved, "marker.txt") }
+
+// giveItsOwnPlace sets a certificate and a data directory for the service alone.
+func (p *proofed) giveItsOwnPlace(t *testing.T) {
 	t.Helper()
-	return proofed{
-		product: updatepolicy.Product(), name: "Trellis",
+	root := filepath.Join(proofFolder(t, windows.FOLDERID_ProgramData), "OwnPlace")
+	certs := filepath.Join(root, "certs")
+	proofSecure(t, root)
+	proofSecure(t, certs)
+	p.moved = p.data(root)
+	if p.moved != p.packaged {
+		proofSecure(t, p.moved)
+	}
+	proofCertificate(t, certs)
+	if err := os.WriteFile(p.marker(), []byte("kept"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p.prepare != nil {
+		p.prepare(t, p.moved)
+	}
+	proofRun(t, "icacls.exe", root, "/setowner", "*S-1-5-32-544", "/T")
+	registered, err := registry.OpenKey(
+		registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\`+p.product.WindowsService, registry.SET_VALUE,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer registered.Close()
+	own := p.environment(p.moved, filepath.Join(certs, "c.pem"), filepath.Join(certs, "k.pem"))
+	if err = registered.SetStringsValue("Environment", own); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// runs checks which version runs, and that it runs on the service's own directory.
+func (p *proofed) runs(t *testing.T, when, version string) {
+	t.Helper()
+	dir := p.lockDir(p.moved)
+	// The pin fails: only what the service recorded counts.
+	health := update.ServiceHealth(dir, func() (string, error) { return "", errors.New("no certificate recorded") })
+	says := health(t.Context(), version)
+	for end := time.Now().Add(90 * time.Second); says != nil && time.Now().Before(end); time.Sleep(time.Second) {
+		says = health(t.Context(), version)
+	}
+	holder, _, _ := instance.Probe(dir)
+	kept, readErr := os.ReadFile(p.marker())
+	t.Logf("%s: %s runs in %s (%v), certificate %.23s..., marker %q",
+		when, version, p.moved, says, holder.Certificate, kept)
+	if says != nil || readErr != nil || !strings.Contains(proofRun(t, p.exe, "version"), version) {
+		t.Errorf("%s: %v, %v", when, says, readErr)
+	}
+}
+
+// install runs the product's own update command on the package newer, which it is
+// told is the release tag.
+func (p *proofed) install(t *testing.T, tag string) error {
+	t.Helper()
+	var out bytes.Buffer
+	cli, err := p.cli(&out, "98.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.EqualFold(cli.DataDir, p.moved) || cli.Blocked != nil {
+		t.Fatalf("the update works on %s (%v), want %s", cli.DataDir, cli.Blocked, p.moved)
+	}
+	cli.SetupComplete = func() (bool, error) { return true, nil }
+	extend := cli.Extend
+	cli.Extend = func(ctx context.Context, u *update.Updater) func() error {
+		method, detectErr := update.Detect(ctx, update.ExecRunner, p.product, "windows", p.exe)
+		if detectErr != nil {
+			t.Fatal(detectErr)
+		}
+		u.Method, u.Health = method, cli.DaemonHealth
+		u.Source, u.Verifier = proofRelease{tag, p.newer}, proofRelease{tag, p.newer}
+		if extend != nil {
+			return extend(ctx, u)
+		}
+		return func() error { return nil }
+	}
+	err = cli.Run(t.Context(), update.Args{})
+	status, _ := os.ReadFile(filepath.Join(p.moved, "update-status.json"))
+	t.Logf("update to %s with method msi: %v\n%s\n%s", tag, err, out.String(), status)
+	return err
+}
+
+// waitForFirstStart waits until the service that the package started has made
+// its files.
+func (p *proofed) waitForFirstStart(t *testing.T) {
+	t.Helper()
+	for end := time.Now().Add(90 * time.Second); time.Now().Before(end); time.Sleep(time.Second) {
+		holder, held, err := instance.Probe(p.lockDir(p.packaged))
+		if err == nil && held && holder.Certificate != "" {
+			return
+		}
+	}
+	t.Error("the installed service recorded no certificate")
+}
+
+type proofed struct {
+	newer, exe  string
+	moved       string // the service's own data directory
+	product     update.Product
+	packaged    string // the data directory of a plain install
+	data        func(root string) string
+	prepare     func(t *testing.T, data string)
+	environment func(data, cert, key string) []string
+	lockDir     func(data string) string
+	cli         func(out io.Writer, running string) (update.CLI, error)
+}
+
+func proofProduct(t *testing.T) *proofed {
+	t.Helper()
+	return &proofed{
+		product:  updatepolicy.Product(),
 		packaged: filepath.Join(proofFolder(t, windows.FOLDERID_ProgramData), "Trellis", "data"),
+		data:     func(root string) string { return filepath.Join(root, "data") },
 		environment: func(data, cert, key string) []string {
 			return []string{"TRELLIS_DATA_DIR=" + data, "TRELLIS_TLS_CERT=" + cert, "TRELLIS_TLS_KEY=" + key}
 		},

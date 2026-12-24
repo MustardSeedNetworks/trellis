@@ -84,6 +84,8 @@ jobs:
       # As SYSTEM, from a task, like the package's update task.
       - name: Update the installed service
         shell: pwsh
+        env:
+          CGO_ENABLED: '0'
         run: |
           go test -c -o dist/proof.test.exe ./cmd/trellisd
           $dir = (Resolve-Path cmd/trellisd).Path
@@ -93,9 +95,14 @@ jobs:
             'echo %errorlevel% > ..\..\dist\proof.exit')
           schtasks.exe /Create /F /TN Proof /SC ONCE /ST 00:00 /RU SYSTEM /RL HIGHEST /TR (Resolve-Path dist/proof.cmd).Path
           schtasks.exe /Run /TN Proof
-          for ($i = 0; $i -lt 180 -and -not (Test-Path dist/proof.exit); $i++) { Start-Sleep -Seconds 10 }
+          $code = $null
+          for ($i = 0; $i -lt 180 -and $code -notmatch '\d'; $i++) {
+            Start-Sleep -Seconds 10
+            $code = Get-Content dist/proof.exit -ErrorAction SilentlyContinue
+          }
           Get-Content dist/proof.log
-          exit [int](Get-Content dist/proof.exit)
+          if ($code -notmatch '\d') { throw 'the task did not finish' }
+          exit [int]$code.Trim()
 
       - name: Show the service log on failure
         if: failure()
