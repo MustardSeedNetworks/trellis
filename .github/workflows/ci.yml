@@ -217,8 +217,9 @@ jobs:
   # is the race caller: this test command is the coverage run, and the two
   # cannot share one `go test` once they are different workflows.
   #
-  # macOS builds and vets the tree, race-tests internal/capture, checks that
-  # cgo stays in that package, and builds again with CGO_ENABLED=0. Windows
+  # macOS builds and vets the tree, race-tests internal/capture, asks macOS
+  # whether it trusts Trellis's certificate, checks that cgo stays in
+  # internal/capture, and builds again with CGO_ENABLED=0. Windows
   # race-tests the capture backend and the daemon against the real ABI.
   # Both stay off pull_request (skip-native-on-pull-request defaults true).
   # The merge queue still runs them, because changes forces every filter true
@@ -251,6 +252,7 @@ jobs:
       build-command: go build ./...
       darwin-test-command: |
         go test -race ./internal/capture/...
+        TRELLIS_TEST_TRUST_STORE=1 go test -race -run TestTrustedBySystem ./cmd/trellisd
         python3 scripts/check-cgo-confinement.py
         CGO_ENABLED=0 go build ./...
       windows-test-command: go test -race ./internal/capture/... ./cmd/trellisd/... ./internal/apppaths/...

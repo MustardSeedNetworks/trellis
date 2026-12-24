@@ -64,6 +64,7 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	f.Register(fs)
 	forUser := fs.String("for-user", "", "for an installer running as root: generate the certificate, trust it, and install it for this user")
 	receive := fs.Bool("receive-pair", false, "internal to --for-user: store the pair read on stdin in your data directory")
+	served := fs.Bool("print-served", false, "internal to --for-user: print the certificates in your data directory")
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(fs.Output(), installCAUsage)
 		fs.PrintDefaults()
@@ -80,10 +81,14 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		_, _ = fmt.Fprintf(stderr, "trellisd install-ca: unexpected argument %q\n", fs.Arg(0))
 		return exitUsage
 	}
-	if *receive {
+	if *receive || *served {
 		dataDir, err := receiveDataDir()
-		if err == nil {
+		switch {
+		case err != nil:
+		case *receive:
 			err = receivePair(os.Stdin, dataDir)
+		default:
+			err = printServed(stdout, stderr, dataDir)
 		}
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
