@@ -41,8 +41,6 @@ describe('ErrorBoundary', () => {
   });
 
   it('offers a reload and a way home that needs no router', () => {
-    const reload = vi.fn();
-    vi.stubGlobal('location', { ...window.location, reload });
     render(
       <ErrorBoundary>
         <Boom />
@@ -50,9 +48,8 @@ describe('ErrorBoundary', () => {
     );
 
     expect(screen.getByTestId('error-boundary-home')).toHaveAttribute('href', '/');
-    fireEvent.click(screen.getByTestId('error-boundary-reload'));
-    expect(reload).toHaveBeenCalledTimes(1);
-    vi.unstubAllGlobals();
+    // What a click does is the shared boundary's, and tested there.
+    expect(screen.getByTestId('error-boundary-reload')).toBeEnabled();
   });
 
   it('logs the error with its component stack for whoever reports it', () => {

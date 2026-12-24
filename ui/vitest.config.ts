@@ -35,6 +35,9 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // One jsdom per worker instead of one per file; each file still gets a
+    // context of its own.
+    pool: 'vmThreads',
     setupFiles: ['./src/test-setup.ts'],
     globals: false,
     // Scoped to src/. Vitest's default include is **/*.{test,spec}.* , which
