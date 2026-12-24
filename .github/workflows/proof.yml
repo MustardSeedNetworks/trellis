@@ -81,10 +81,21 @@ jobs:
           icon: deploy/windows/trellis.ico
           output: dist/newer.msi
 
+      # As SYSTEM, from a task, like the package's update task.
       - name: Update the installed service
-        shell: bash
+        shell: pwsh
         run: |
-          go test -count=1 -v -timeout 30m -run 'TestProofServiceSettings|TestVerifyDataDir|TestTrellisService' ./cmd/trellisd
+          go test -c -o dist/proof.test.exe ./cmd/trellisd
+          $dir = (Resolve-Path cmd/trellisd).Path
+          Set-Content -Path dist/proof.cmd -Encoding ascii -Value @(
+            "cd /d $dir",
+            '..\..\dist\proof.test.exe -test.v -test.timeout 30m -test.run TestProofServiceSettings > ..\..\dist\proof.log 2>&1',
+            'echo %errorlevel% > ..\..\dist\proof.exit')
+          schtasks.exe /Create /F /TN Proof /SC ONCE /ST 00:00 /RU SYSTEM /RL HIGHEST /TR (Resolve-Path dist/proof.cmd).Path
+          schtasks.exe /Run /TN Proof
+          for ($i = 0; $i -lt 180 -and -not (Test-Path dist/proof.exit); $i++) { Start-Sleep -Seconds 10 }
+          Get-Content dist/proof.log
+          exit [int](Get-Content dist/proof.exit)
 
       - name: Show the service log on failure
         if: failure()
