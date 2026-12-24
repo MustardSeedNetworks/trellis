@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"golang.org/x/sys/windows"
+
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
@@ -31,7 +33,7 @@ func keyTrust(dataDir string) (securedir.Options, error) {
 // or would use once it is installed.
 func isServiceDataDir(dataDir string) (bool, error) {
 	service, err := serviceDataDir()
-	if err == nil && service == "" {
+	if err == nil && service == "" || outOfSight(err) {
 		service, err = apppaths.DataDir()
 	}
 	return err == nil && sameFolder(dataDir, service), err
@@ -39,9 +41,9 @@ func isServiceDataDir(dataDir string) (bool, error) {
 
 // sameFolder reports whether a and b name one folder: a short name, a \\?\ prefix
 // or a junction is another name for it. While either is not there, as with a
-// junction to a folder still to be made, they are compared by name only. When it
-// cannot tell, they count as one: the other mistake would keep the service from
-// starting.
+// junction to a folder still to be made, or is out of sight, they are compared by name
+// only. When it cannot tell otherwise, they count as one: the other mistake would
+// keep the service from starting.
 func sameFolder(a, b string) bool {
 	first, firstErr := os.Stat(a)
 	second, secondErr := os.Stat(b)
@@ -49,9 +51,16 @@ func sameFolder(a, b string) bool {
 		return os.SameFile(first, second)
 	}
 	for _, err := range []error{firstErr, secondErr} {
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) && !outOfSight(err) {
 			return true
 		}
 	}
 	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+}
+
+// outOfSight reports that err keeps a user who is no administrator from looking at the
+// service or its folder. Such a user runs trellisd over a folder of their own, and
+// could not write to the service's.
+func outOfSight(err error) bool {
+	return errors.Is(err, fs.ErrPermission) && !windows.GetCurrentProcessToken().IsElevated()
 }

@@ -3,7 +3,9 @@
 package main
 
 import (
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -121,5 +123,32 @@ func TestSameFolderSeesThroughOtherNames(t *testing.T) {
 	}
 	if sameFolder(other, folder) {
 		t.Errorf("%q is seen as %q", other, folder)
+	}
+}
+
+// Access denied says nothing about whose folder it is when an administrator or the
+// service gets it. An ordinary user's side needs one, and runs in the proof of the
+// package.
+func TestAFolderKeptFromAnAdministratorMayBeTheServices(t *testing.T) {
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		t.Skip("needs an elevated administrator")
+	}
+	const forSystem, forAll = "D:P(A;OICI;FA;;;SY)", "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+	parent := t.TempDir()
+	closed := filepath.Join(parent, "closed")
+	if err := os.Mkdir(closed, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	setDACL(t, closed, forSystem)
+	setDACL(t, parent, forSystem)
+	t.Cleanup(func() { setDACL(t, parent, forAll); setDACL(t, closed, forAll) })
+	if _, err := os.Stat(closed); !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("Stat = %v; want access denied, or the test shows nothing", err)
+	}
+	if !sameFolder(closed, t.TempDir()) {
+		t.Error("a folder that cannot be looked at is taken for another one")
+	}
+	if outOfSight(windows.ERROR_ACCESS_DENIED) {
+		t.Error("access denied counts as an ordinary user's")
 	}
 }
