@@ -8,12 +8,17 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/sys/windows"
+
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 )
 
 // The service trusts SYSTEM and Administrators alone, so what a console writes in
 // its data directory must not add the console's account.
 func TestTrustAddsNoAccountInTheServiceDirectory(t *testing.T) {
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		t.Skip("the test process is not elevated")
+	}
 	service, err := apppaths.DataDir()
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +49,7 @@ func TestSameFolderSeesThroughOtherNames(t *testing.T) {
 	if out, err := exec.CommandContext(t.Context(), "cmd", "/c", "mklink", "/J", junction, folder).CombinedOutput(); err != nil {
 		t.Fatalf("mklink: %v: %s", err, out)
 	}
-	for _, name := range []string{strings.ToUpper(folder), `\\?\` + folder, junction} {
+	for _, name := range []string{strings.ToUpper(folder), `\\?\` + folder, junction, filepath.Join(other, "what?")} {
 		if !sameFolder(name, folder) {
 			t.Errorf("%q is not seen as %q", name, folder)
 		}
