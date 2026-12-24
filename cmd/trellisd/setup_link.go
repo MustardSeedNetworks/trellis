@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
@@ -34,6 +35,11 @@ func installerSetupCLI(dataDir string) setupcode.CLI {
 				return false, err
 			}
 			return credstore.ClaimedAt(paths.Store, credstore.Options{Trust: trust})
+		},
+		// `trellisd setup` of an earlier release left the store open to the
+		// administrator who ran it, and the service refuses that.
+		RestoreAccess: func() ([]string, error) {
+			return securedir.RestoreAccess(paths.Store, credstore.Files(), securedir.Options{})
 		},
 	}
 }
