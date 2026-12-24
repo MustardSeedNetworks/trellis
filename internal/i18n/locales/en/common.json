@@ -296,6 +296,21 @@
     "source": "Release source",
     "statusFailed": "Update status is not arriving: {{error}}",
     "truncated": "These notes were cut short; the release page has the rest.",
+    "undone": {
+      "title": "The update to {{version}} was undone on {{time}}",
+      "cause": {
+        "start_limit": "{{version}} was still updating its database after 30 minutes, so Trellis went back to the release from before, with its data. Nothing was wrong with {{version}}: the database is large. Install it by hand, where nothing limits the time: stop the service, install the package, start Trellis and let it finish.",
+        "start_silent": "{{version}} stopped getting on while it updated its database, so Trellis went back to the release from before, with its data.",
+        "cut_short": "The update was cut off before {{version}} was running, by a power failure for example, so Trellis went back to the release from before, with its data.",
+        "failed": "{{version}} did not start as it should, so Trellis went back to the release from before, with its data."
+      },
+      "waitsForNewer": "Automatic updates leave {{version}} alone until a newer release is out, even if it fixes a security problem. Install tries it at once.",
+      "waitsUntil": "Automatic updates leave {{version}} alone until {{until}}, even if it fixes a security problem. Install tries it at once.",
+      "triedAgain": "The next automatic update tries {{version}} again. Install tries it at once.",
+      "onRequestOnly": "Trellis does not try {{version}} again by itself. Install does.",
+      "log": "The last lines {{version}} wrote to its log",
+      "logFailed": "Those log lines could not be loaded: {{reason}}"
+    },
     "upToDate": "Trellis is up to date.",
     "waitingForWalk": "It runs when the walk in progress ends."
   },
