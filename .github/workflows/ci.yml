@@ -219,7 +219,9 @@ jobs:
   #
   # macOS builds and vets the tree, race-tests internal/capture, asks macOS
   # whether it trusts Trellis's certificate, checks that cgo stays in
-  # internal/capture, and builds again with CGO_ENABLED=0. Windows
+  # internal/capture, and builds again with CGO_ENABLED=0. The runner trusts
+  # a certificate of its own first: macOS asks for a password before the last
+  # trusted one is removed, and nobody could answer. Windows
   # race-tests the capture backend and the daemon against the real ABI.
   # Both stay off pull_request (skip-native-on-pull-request defaults true).
   # The merge queue still runs them, because changes forces every filter true
@@ -252,6 +254,8 @@ jobs:
       build-command: go build ./...
       darwin-test-command: |
         go test -race ./internal/capture/...
+        openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out "$RUNNER_TEMP/stand-in.pem" -days 1 -subj "/CN=CI stand-in"
+        sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$RUNNER_TEMP/stand-in.pem"
         TRELLIS_TEST_TRUST_STORE=1 go test -race -run TestTrustedBySystem ./cmd/trellisd
         python3 scripts/check-cgo-confinement.py
         CGO_ENABLED=0 go build ./...

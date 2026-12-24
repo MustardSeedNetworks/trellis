@@ -480,7 +480,7 @@ func TestReadServed(t *testing.T) {
 	for name, tc := range map[string]struct{ script, want, err string }{
 		"prints":    {script: "echo served; echo reason >&2", want: "served\n"},
 		"fails":     {script: "exit 3", err: "exit status 3"},
-		"never end": {script: "exec sleep 60", err: "signal: killed"},
+		"never end": {script: "exec sleep 60", err: "no answer within 20s"},
 		"floods":    {script: "exec yes", err: "larger than a certificate"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -489,7 +489,7 @@ func TestReadServed(t *testing.T) {
 			var log bytes.Buffer
 			cmd := exec.CommandContext(ctx, "/bin/sh")
 			cmd.Stdin = strings.NewReader(tc.script)
-			got, err := readServed(cmd, &log)
+			got, err := readServed(ctx, cmd, &log)
 			if tc.err != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.err) {
 					t.Errorf("err = %v, want %q", err, tc.err)
@@ -500,6 +500,21 @@ func TestReadServed(t *testing.T) {
 				t.Errorf("got %q, log %q, %v", got, log.String(), err)
 			}
 		})
+	}
+}
+
+// An operator's process cannot flood root's installer log or send it a
+// terminal escape.
+func TestOperatorLog(t *testing.T) {
+	var out bytes.Buffer
+	log := &operatorLog{w: &out, left: 20}
+	for _, p := range []string{"one\x1b[2J\r\n", "two\u009b\x00\n", strings.Repeat("x", 100), "more"} {
+		if n, err := log.Write([]byte(p)); n != len(p) || err != nil {
+			t.Fatalf("Write(%q) = %d, %v", p, n, err)
+		}
+	}
+	if want := "one[2J\ntwo\nxxxx"; out.String() != want {
+		t.Errorf("log = %q, want %q", out.String(), want)
 	}
 }
 
@@ -536,6 +551,17 @@ func TestTrustedBySystem(t *testing.T) {
 		"-k", "/Library/Keychains/System.keychain", authority).CombinedOutput(); err != nil {
 		t.Fatalf("trust the authority: %v %s", err, out)
 	}
+	t.Cleanup(func() {
+		// t.Context() is already done here.
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if out, err := exec.CommandContext(ctx, "sudo", "-n", "security", "remove-trusted-cert", "-d", authority).CombinedOutput(); err != nil {
+			t.Errorf("the trust this test added stays: %v %s", err, out)
+		}
+		if trustedBySystem(ctx, server, authority) {
+			t.Error("the certificate is still trusted after its trust was removed")
+		}
+	})
 	if !trustedBySystem(t.Context(), server, authority) {
 		t.Error("the certificate is not trusted after its authority was")
 	}

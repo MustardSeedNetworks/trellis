@@ -20,8 +20,10 @@ import (
 	"regexp"
 	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/truststore"
@@ -44,6 +46,9 @@ const checkTimeout = 20 * time.Second
 // maxServedBytes is more than a certificate and its authority take. Root reads
 // no more than this from the operator's process.
 const maxServedBytes = 64 << 10
+
+// maxLogBytes is how much of the installer's log one operator process may fill.
+const maxLogBytes = 4 << 10
 
 // installForUser is what an installer runs as root to offer trust before the
 // operator has ever started Trellis: generate the pair, trust it, and hand it
@@ -91,7 +96,7 @@ func installForUser(ctx context.Context, stdout io.Writer, name string) error {
 	served := func() ([]byte, error) {
 		limited, cancel := context.WithTimeout(ctx, checkTimeout)
 		defer cancel()
-		return readServed(operatorCommand(limited, account.HomeDir, userID, groupID, "--print-served"), stdout)
+		return readServed(limited, operatorCommand(limited, account.HomeDir, userID, groupID, "--print-served"), stdout)
 	}
 	kept, err := keepPair(ctx, stdout, userRecord(name), scratch, served, trustedBySystem)
 	if err != nil || kept {
@@ -117,7 +122,8 @@ func installForUser(ctx context.Context, stdout io.Writer, name string) error {
 	}
 	cmd := operatorCommand(ctx, account.HomeDir, userID, groupID, "--receive-pair")
 	cmd.Stdin = bytes.NewReader(pair)
-	cmd.Stdout, cmd.Stderr = stdout, stdout
+	log := &operatorLog{w: stdout, left: maxLogBytes}
+	cmd.Stdout, cmd.Stderr = log, log
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("hand the certificate to %s: %w", name, err)
 	}
@@ -190,9 +196,9 @@ func dueForRenewal(cert *x509.Certificate, now time.Time) bool {
 }
 
 // readServed runs the operator's half and returns what it prints, up to
-// maxServedBytes. What it logs goes to log.
-func readServed(cmd *exec.Cmd, log io.Writer) ([]byte, error) {
-	cmd.Stderr = log
+// maxServedBytes. What it logs goes to log. ctx is the one cmd was made with.
+func readServed(ctx context.Context, cmd *exec.Cmd, log io.Writer) ([]byte, error) {
+	cmd.Stderr = &operatorLog{w: log, left: maxLogBytes}
 	cmd.WaitDelay = time.Second
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -206,10 +212,38 @@ func readServed(cmd *exec.Cmd, log io.Writer) ([]byte, error) {
 		readErr = errors.New("it is larger than a certificate")
 		_ = cmd.Process.Kill()
 	}
-	if err := cmd.Wait(); err != nil && readErr == nil {
+	err = cmd.Wait()
+	switch {
+	case readErr != nil:
+		return nil, readErr
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return nil, fmt.Errorf("no answer within %s", checkTimeout)
+	case err != nil:
 		return nil, err
 	}
-	return out, readErr
+	return out, nil
+}
+
+// operatorLog passes on what an operator's process logs, up to left bytes and
+// without control characters: root's installer log takes neither a flood nor a
+// terminal escape from it.
+type operatorLog struct {
+	w    io.Writer
+	left int
+}
+
+func (l *operatorLog) Write(p []byte) (int, error) {
+	text := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(string(p[:min(len(p), l.left)]), ""))
+	l.left -= min(len(p), l.left)
+	if _, err := io.WriteString(l.w, text); err != nil {
+		return 0, err
+	}
+	return len(p), nil
 }
 
 // parseChain reads what the operator's half printed: the server certificate
@@ -234,7 +268,9 @@ func parseChain(data []byte) ([]*x509.Certificate, error) {
 }
 
 // trustedBySystem asks macOS what a browser asks: whether the certificate
-// Trellis serves is good for https://localhost. It uses no network.
+// Trellis serves is good for https://localhost. -l lets a certificate that is
+// its own authority count as the server's, which earlier releases made; -L and
+// -R offline keep the check off the network.
 func trustedBySystem(ctx context.Context, serverPath, authorityPath string) bool {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
