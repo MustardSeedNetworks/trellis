@@ -3,12 +3,15 @@
 package auth
 
 import (
+	"bytes"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 	"github.com/MustardSeedNetworks/roots/pkg/totp"
@@ -136,8 +139,31 @@ func (g *Gate) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// sessionFor authenticates a TOTP management request, answering the refusal
-// itself when there is no usable session.
+// signedIn serves h to a signed-in caller. The session is checked before the
+// body is read, so nobody without one makes the daemon hold it, and again once
+// it has been read, so h acts for a caller who is signed in now.
+func (g *Gate) signedIn(h func(http.ResponseWriter, *http.Request, session.Claims)) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		client := clientAddr(r)
+		if _, ok := g.sessionFor(w, r, client); !ok {
+			return
+		}
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPasskeyBody))
+		if err != nil {
+			writeError(w, r, errBadBody.WithCause(err))
+			return
+		}
+		claims, ok := g.sessionFor(w, r, client)
+		if !ok {
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		h(w, r, claims)
+	})
+}
+
+// sessionFor authenticates a request, answering the refusal itself when there
+// is no usable session.
 func (g *Gate) sessionFor(w http.ResponseWriter, r *http.Request, client string) (session.Claims, bool) {
 	claims, err := g.Authenticate(r.Header)
 	if err != nil {
@@ -146,6 +172,13 @@ func (g *Gate) sessionFor(w http.ResponseWriter, r *http.Request, client string)
 		return session.Claims{}, false
 	}
 	return claims, true
+}
+
+// refuseEndedSession answers a change the account store refused with cause,
+// because the session that asked for it has ended.
+func (g *Gate) refuseEndedSession(w http.ResponseWriter, r *http.Request, client string, cause error) {
+	authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
+	writeError(w, r, refusal(cause))
 }
 
 // handleTOTPStatus serves behind RequireSession: a read needs no CSRF token.
@@ -161,12 +194,8 @@ func (g *Gate) handleTOTPStatus(w http.ResponseWriter, r *http.Request) {
 // handleTOTPBegin stages a new secret for this session. It spends a step-up
 // token, so a stolen session cookie alone cannot add a factor, and only the
 // same session can confirm what it began.
-func (g *Gate) handleTOTPBegin(w http.ResponseWriter, r *http.Request) {
+func (g *Gate) handleTOTPBegin(w http.ResponseWriter, r *http.Request, claims session.Claims) {
 	client := clientAddr(r)
-	claims, ok := g.sessionFor(w, r, client)
-	if !ok {
-		return
-	}
 	if err := g.redeemStepUp(r.Header, claims); err != nil {
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonScope, client, claims.Username)
 		writeError(w, r, err)
@@ -185,24 +214,19 @@ func (g *Gate) handleTOTPBegin(w http.ResponseWriter, r *http.Request) {
 
 // handleTOTPConfirm saves the staged secret once its first code verifies. It
 // carries no password: it is bound to the begin this same session made.
-func (g *Gate) handleTOTPConfirm(w http.ResponseWriter, r *http.Request) {
+func (g *Gate) handleTOTPConfirm(w http.ResponseWriter, r *http.Request, claims session.Claims) {
 	client := clientAddr(r)
-	if !g.allowAttempt(w, r, client) {
-		return
-	}
-	claims, ok := g.sessionFor(w, r, client)
-	if !ok {
-		return
-	}
 	var body codeBody
 	if !decode(w, r, &body) {
 		return
 	}
-	switch err := g.totp.ConfirmEnrolment(claims.SessionID, body.Code); {
+	switch err := g.totp.ConfirmEnrolment(claims.SessionID, claims.Epoch, body.Code); {
 	case err == nil:
 		g.limiter.Reset(client)
 		authlog.FactorChanged(r.Context(), slog.Default(), r, authlog.EventFactorEnrolled, authlog.FactorTOTP, client, claims.Username)
 		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, credstore.ErrSessionEnded):
+		g.refuseEndedSession(w, r, client, err)
 	case errors.Is(err, totp.ErrNoEnrolment):
 		writeError(w, r, errTOTPNoEnrolment)
 	case errors.Is(err, totp.ErrAlreadyEnrolled):
@@ -217,15 +241,8 @@ func (g *Gate) handleTOTPConfirm(w http.ResponseWriter, r *http.Request) {
 // handleTOTPRemove drops the factor. It takes a step-up token (the password)
 // and a current code, so neither a stolen session nor a stolen password alone
 // removes it.
-func (g *Gate) handleTOTPRemove(w http.ResponseWriter, r *http.Request) {
+func (g *Gate) handleTOTPRemove(w http.ResponseWriter, r *http.Request, claims session.Claims) {
 	client := clientAddr(r)
-	if !g.allowAttempt(w, r, client) {
-		return
-	}
-	claims, ok := g.sessionFor(w, r, client)
-	if !ok {
-		return
-	}
 	var body codeBody
 	if !decode(w, r, &body) {
 		return
@@ -239,7 +256,11 @@ func (g *Gate) handleTOTPRemove(w http.ResponseWriter, r *http.Request) {
 		g.codeRefusal(w, r, err, errTOTPConfirmCode, client, claims.Username)
 		return
 	}
-	if err := g.totp.Disable(); err != nil {
+	switch err := g.totp.Disable(claims.Epoch); {
+	case errors.Is(err, credstore.ErrSessionEnded):
+		g.refuseEndedSession(w, r, client, err)
+		return
+	case err != nil:
 		writeError(w, r, g.fault(err, "The daemon could not remove the authenticator app."))
 		return
 	}

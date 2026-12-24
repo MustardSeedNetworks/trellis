@@ -10,6 +10,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 	"github.com/MustardSeedNetworks/roots/pkg/passwordchange"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
 )
 
 var (
@@ -32,15 +33,8 @@ type passwordChangeBody struct {
 // cookies and a new CSRF token. When that new session cannot be opened the
 // change still stands, and the answer is a 204 that clears the cookies, which
 // sends the operator to sign in with the new password.
-func (g *Gate) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
+func (g *Gate) handlePasswordChange(w http.ResponseWriter, r *http.Request, claims session.Claims) {
 	client := clientAddr(r)
-	if !g.allowAttempt(w, r, client) {
-		return
-	}
-	claims, ok := g.sessionFor(w, r, client)
-	if !ok {
-		return
-	}
 	var body passwordChangeBody
 	if !decode(w, r, &body) {
 		return

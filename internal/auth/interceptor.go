@@ -26,10 +26,9 @@ import (
 // and no reason to leave the read path as the exception.
 // It is a connect.ServerInterceptor, which wraps every RPC the server
 // dispatches whatever its stream type, so a streaming RPC cannot reach its
-// handler unauthenticated (#521). A stream is authenticated once, from the
-// headers of the request that opened it, before any message is read: its
-// credentials cannot change mid-stream, and a session that expires while it is
-// open is a lifetime question this gate does not answer for unary calls either.
+// handler unauthenticated (#521). The session is checked from the headers of the
+// request before any message is read, and again after each message, so a handler
+// acts for a caller who is signed in when the message is complete.
 //
 // hostActions are the procedures that change the computer the daemon runs on
 // rather than survey data. Each also needs a step-up token (HeaderStepUp)
@@ -59,9 +58,29 @@ func (g *Gate) Interceptor(hostActions ...string) connect.ServerInterceptor {
 					return err
 				}
 			}
-			return next(context.WithValue(ctx, usernameKey{}, claims.Username), spec, stream)
+			return next(context.WithValue(ctx, usernameKey{}, claims.Username), spec,
+				checkedStream{ServerStream: stream, gate: g, header: header})
 		}
 	}
+}
+
+// checkedStream hands the handler a message only while the caller's session is
+// in force.
+type checkedStream struct {
+	connect.ServerStream
+
+	gate   *Gate
+	header http.Header
+}
+
+func (s checkedStream) Receive(msg any) error {
+	if err := s.ServerStream.Receive(msg); err != nil {
+		return err
+	}
+	if _, err := s.gate.Authenticate(s.header); err != nil {
+		return refusal(err)
+	}
+	return nil
 }
 
 type usernameKey struct{}

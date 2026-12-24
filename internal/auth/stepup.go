@@ -54,17 +54,8 @@ type stepUpResponse struct {
 // lock as a failed sign-in. A correct one does not clear that count (the next
 // completed sign-in does), so a step-up never forgives someone else's wrong
 // guesses at the sign-in page.
-func (g *Gate) handleStepUp(w http.ResponseWriter, r *http.Request) {
+func (g *Gate) handleStepUp(w http.ResponseWriter, r *http.Request, claims session.Claims) {
 	client := clientAddr(r)
-	if !g.allowAttempt(w, r, client) {
-		return
-	}
-	claims, err := g.Authenticate(r.Header)
-	if err != nil {
-		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
-		writeError(w, r, refusal(err))
-		return
-	}
 	var body struct {
 		Password string `json:"password"`
 	}

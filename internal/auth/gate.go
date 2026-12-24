@@ -195,31 +195,44 @@ func (g *Gate) Close() { g.csrf.Stop() }
 // /__version: the operator has to be able to load the setup and login pages,
 // and a deployment check has to be able to read the version.
 func (g *Gate) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/setup/status", g.handleSetupStatus)
-	mux.HandleFunc("POST /api/v1/setup/complete", g.handleSetup)
-	mux.HandleFunc("GET /api/v1/recovery/status", g.handleRecoveryStatus)
-	mux.HandleFunc("POST /api/v1/recovery/complete", g.handleRecover)
-	mux.HandleFunc("POST /api/v1/recovery/passkey/begin", g.handleRecoveryPasskeyBegin)
-	mux.HandleFunc("POST /api/v1/recovery/passkey/finish", g.handleRecoveryPasskeyFinish)
-	mux.HandleFunc("POST /api/v1/recovery/passkey/complete", g.handleRecoveryPasskeyComplete)
-	mux.HandleFunc("GET /api/v1/auth/session", g.handleSession)
-	mux.HandleFunc("POST /api/v1/auth/login", g.handleLogin)
-	mux.HandleFunc("POST /api/v1/auth/logout", g.handleLogout)
-	mux.HandleFunc("POST /api/v1/auth/refresh", g.handleRefresh)
-	mux.HandleFunc("POST /api/v1/auth/step-up", g.handleStepUp)
-	mux.HandleFunc("POST /api/v1/auth/login/totp", g.handleLoginTOTP)
-	mux.Handle("GET /api/v1/auth/totp", g.RequireSession(http.HandlerFunc(g.handleTOTPStatus)))
-	mux.HandleFunc("POST /api/v1/auth/totp/begin", g.handleTOTPBegin)
-	mux.HandleFunc("POST /api/v1/auth/totp/confirm", g.handleTOTPConfirm)
-	mux.HandleFunc("POST /api/v1/auth/totp/remove", g.handleTOTPRemove)
-	mux.HandleFunc("POST /api/v1/auth/password", g.handlePasswordChange)
-	mux.HandleFunc("POST /api/v1/auth/login/passkey/begin", g.handleLoginPasskeyBegin)
-	mux.HandleFunc("POST /api/v1/auth/login/passkey/finish", g.handleLoginPasskeyFinish)
-	mux.Handle("GET /api/v1/auth/passkeys", g.RequireSession(http.HandlerFunc(g.handlePasskeyList)))
-	mux.HandleFunc("POST /api/v1/auth/passkeys/begin", g.handlePasskeyBegin)
-	mux.HandleFunc("POST /api/v1/auth/passkeys/finish", g.handlePasskeyFinish)
-	mux.HandleFunc("PATCH /api/v1/auth/passkeys/{id}", g.handlePasskeyRename)
-	mux.HandleFunc("DELETE /api/v1/auth/passkeys/{id}", g.handlePasskeyRemove)
+	for _, rt := range g.routes() {
+		mux.Handle(rt.pattern, rt.handler)
+	}
+}
+
+type authRoute struct {
+	pattern string
+	handler http.Handler
+}
+
+func (g *Gate) routes() []authRoute {
+	return []authRoute{
+		{"GET /api/v1/setup/status", http.HandlerFunc(g.handleSetupStatus)},
+		{"POST /api/v1/setup/complete", http.HandlerFunc(g.handleSetup)},
+		{"GET /api/v1/recovery/status", http.HandlerFunc(g.handleRecoveryStatus)},
+		{"POST /api/v1/recovery/complete", http.HandlerFunc(g.handleRecover)},
+		{"POST /api/v1/recovery/passkey/begin", http.HandlerFunc(g.handleRecoveryPasskeyBegin)},
+		{"POST /api/v1/recovery/passkey/finish", http.HandlerFunc(g.handleRecoveryPasskeyFinish)},
+		{"POST /api/v1/recovery/passkey/complete", http.HandlerFunc(g.handleRecoveryPasskeyComplete)},
+		{"GET /api/v1/auth/session", http.HandlerFunc(g.handleSession)},
+		{"POST /api/v1/auth/login", http.HandlerFunc(g.handleLogin)},
+		{"POST /api/v1/auth/logout", http.HandlerFunc(g.handleLogout)},
+		{"POST /api/v1/auth/refresh", http.HandlerFunc(g.handleRefresh)},
+		{"POST /api/v1/auth/step-up", g.limited(g.signedIn(g.handleStepUp))},
+		{"POST /api/v1/auth/login/totp", http.HandlerFunc(g.handleLoginTOTP)},
+		{"GET /api/v1/auth/totp", g.RequireSession(http.HandlerFunc(g.handleTOTPStatus))},
+		{"POST /api/v1/auth/totp/begin", g.signedIn(g.handleTOTPBegin)},
+		{"POST /api/v1/auth/totp/confirm", g.limited(g.signedIn(g.handleTOTPConfirm))},
+		{"POST /api/v1/auth/totp/remove", g.limited(g.signedIn(g.handleTOTPRemove))},
+		{"POST /api/v1/auth/password", g.limited(g.signedIn(g.handlePasswordChange))},
+		{"POST /api/v1/auth/login/passkey/begin", http.HandlerFunc(g.handleLoginPasskeyBegin)},
+		{"POST /api/v1/auth/login/passkey/finish", http.HandlerFunc(g.handleLoginPasskeyFinish)},
+		{"GET /api/v1/auth/passkeys", g.RequireSession(http.HandlerFunc(g.handlePasskeyList))},
+		{"POST /api/v1/auth/passkeys/begin", g.signedIn(g.handlePasskeyBegin)},
+		{"POST /api/v1/auth/passkeys/finish", g.signedIn(g.handlePasskeyFinish)},
+		{"PATCH /api/v1/auth/passkeys/{id}", g.signedIn(g.handlePasskeyRename)},
+		{"DELETE /api/v1/auth/passkeys/{id}", g.signedIn(g.handlePasskeyRemove)},
+	}
 }
 
 // Authenticate checks the session a request carries and returns its claims.
@@ -368,6 +381,15 @@ func (g *Gate) allowAttempt(w http.ResponseWriter, r *http.Request, client strin
 		writeError(w, r, errRateLimited.WithRetryAfter(d.RetryAfter))
 	}
 	return d.Allowed
+}
+
+// limited serves next within the attempt budget of the caller's address.
+func (g *Gate) limited(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if g.allowAttempt(w, r, clientAddr(r)) {
+			next.ServeHTTP(w, r)
+		}
+	})
 }
 
 func (g *Gate) handleSetup(w http.ResponseWriter, r *http.Request) {
