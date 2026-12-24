@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.3](https://github.com/MustardSeedNetworks/trellis/compare/v0.32.2...v0.32.3) (2026-12-24)
+
+
+### Continuous Integration
+
+* **release:** declare the files a release publishes ([#1489](https://github.com/MustardSeedNetworks/trellis/issues/1489)) ([d8b4685](https://github.com/MustardSeedNetworks/trellis/commit/d8b46851ec1ec02c5c0cb0d2dee18eed9e8cdff0))
+
 ## [0.32.2](https://github.com/MustardSeedNetworks/trellis/compare/v0.32.1...v0.32.2) (2026-12-24)
 
 
