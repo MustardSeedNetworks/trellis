@@ -5,12 +5,13 @@
 # provenance are required without being listed. Change this file in the same
 # PR that changes what .goreleaser.yml publishes.
 
-trellis-{version}-darwin-arm64.tar.gz
-trellis-{version}-darwin-arm64.pkg
-trellis-{version}-linux-amd64.tar.gz
-trellis-{version}-linux-arm64.tar.gz
-trellis-{version}-windows-amd64.zip
-trellis-{version}-windows-arm64.zip
+trellisd-{version}-darwin-arm64.tar.gz
+trellisd-{version}-darwin-arm64.pkg
+trellisd-{version}-linux-amd64.tar.gz
+trellisd-{version}-linux-arm64.tar.gz
+trellisd-{version}-windows-amd64.zip
+trellisd-{version}-windows-amd64.msi
+trellisd-{version}-windows-arm64.zip
 trellisd_{version}_amd64.deb
 trellisd_{version}_arm64.deb
 trellisd-{version}-1.x86_64.rpm
