@@ -5,6 +5,7 @@ package auth_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -251,5 +252,63 @@ func TestInterceptorChecksTheSessionForEachMessage(t *testing.T) {
 				t.Errorf("status %d, received %v; want 401 before the handler's work: %s", rec.Code, received, rec.Body)
 			}
 		})
+	}
+}
+
+// TestInterceptorChecksTheSessionBetweenMessages: a client stream whose session
+// ends after its first message delivers no second one.
+func TestInterceptorChecksTheSessionBetweenMessages(t *testing.T) {
+	t.Parallel()
+	const message = "\x00\x00\x00\x00\x02{}" // no flags, two bytes long
+	for how, end := range sessionEnds {
+		for _, ended := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/ended=%v", how, ended), func(t *testing.T) {
+				t.Parallel()
+				f := newClaimedFixture(t)
+				_, s := login(t, f.mux, testUsername, testPassword)
+				received := 0
+				rpc := connect.NewServer(rpcerr.Interceptor(slog.New(slog.DiscardHandler)), f.gate.Interceptor())
+				rpc.Register(connect.Method{
+					Spec: connect.Spec{StreamType: connect.StreamTypeClient, Procedure: testProcedure},
+					Handler: func(_ context.Context, _ connect.Spec, stream connect.ServerStream) error {
+						for {
+							err := stream.Receive(&emptypb.Empty{})
+							if errors.Is(err, io.EOF) {
+								return stream.Send(&emptypb.Empty{})
+							}
+							if err != nil {
+								return err
+							}
+							received++
+						}
+					},
+				})
+				mux := http.NewServeMux()
+				connecthttp.Mount(mux, rpc)
+				second := &bodyAfter{Reader: strings.NewReader(message), before: func() {
+					if received != 1 {
+						t.Errorf("%d messages received before the second was sent, want 1", received)
+					}
+					if ended {
+						if err := end(f.store); err != nil {
+							t.Errorf("end the session: %v", err)
+						}
+					}
+				}}
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, testProcedure,
+					io.MultiReader(strings.NewReader(message), second))
+				req.Header = s.header()
+				req.Header.Set("Content-Type", "application/connect+json")
+				rec := httptest.NewRecorder()
+				mux.ServeHTTP(rec, req)
+				want := 2
+				if ended {
+					want = 1
+				}
+				if refused := strings.Contains(rec.Body.String(), `"unauthenticated"`); refused != ended || received != want {
+					t.Errorf("received %d, refused %v; want %d, %v: %q", received, refused, want, ended, rec.Body)
+				}
+			})
+		}
 	}
 }

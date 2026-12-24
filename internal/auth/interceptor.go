@@ -29,6 +29,9 @@ import (
 // handler unauthenticated (#521). The session is checked from the headers of the
 // request before any message is read, and again after each message, so a handler
 // acts for a caller who is signed in when the message is complete.
+// What a handler sends is not checked: by then it has acted, and a refusal would
+// hide that from the caller. So a stream that only sends would outlive its
+// session; Trellis serves none.
 //
 // hostActions are the procedures that change the computer the daemon runs on
 // rather than survey data. Each also needs a step-up token (HeaderStepUp)

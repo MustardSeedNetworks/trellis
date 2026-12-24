@@ -14,16 +14,16 @@ import (
 	"testing"
 )
 
-// withoutSessionEpoch are the functions that change the administrator's account
-// without naming a session, each with why. The credential store's other writes
+// withoutSessionEpoch are the calls that change the administrator's account
+// without naming a session, by file, function and write, each with why. The credential store's other writes
 // take a session's epoch.
 func withoutSessionEpoch() map[string]string {
 	return map[string]string{
-		"account.go:Claim":                                "is setup",
-		"gate.go:handleRecover":                           "is the recovery",
-		"recovery_passkey.go:applyPasskeyRecovery":        "is the recovery with a passkey",
-		"recovery_passkey.go:handleRecoveryPasskeyFinish": "records the passkey's use",
-		"passkey.go:handleLoginPasskeyFinish":             "records a sign-in",
+		"account.go:Claim Claim":                                     "is setup",
+		"gate.go:handleRecover ResetPassword":                        "is the recovery",
+		"recovery_passkey.go:applyPasskeyRecovery Update":            "is the recovery with a passkey",
+		"recovery_passkey.go:handleRecoveryPasskeyFinish UsePasskey": "records the passkey's use",
+		"passkey.go:handleLoginPasskeyFinish UsePasskey":             "records a sign-in",
 	}
 }
 
@@ -35,8 +35,8 @@ func TestAccountWritesCheckTheSession(t *testing.T) {
 		`(^|\.)(s|store|accounts?|cs)\.(Update|Claim|ResetPassword|UsePasskey|ClearSecondFactors)$`)
 	listed, found := withoutSessionEpoch(), accountWriters(t, storeWrite)
 	for name, at := range found {
-		if _, ok := listed[name]; !ok {
-			t.Errorf("%s: %s changes the account without a session's epoch", at, name)
+		if _, ok := listed[name]; !ok || len(at) > 1 {
+			t.Errorf("%s changes the account without a session's epoch at %v", name, at)
 		}
 	}
 	for name := range listed {
@@ -46,11 +46,11 @@ func TestAccountWritesCheckTheSession(t *testing.T) {
 	}
 }
 
-// accountWriters returns where each function calls a write that storeWrite matches,
-// by its file and name.
-func accountWriters(t *testing.T, storeWrite *regexp.Regexp) map[string]token.Position {
+// accountWriters returns every call of a write that storeWrite matches, by file,
+// function and write.
+func accountWriters(t *testing.T, storeWrite *regexp.Regexp) map[string][]token.Position {
 	t.Helper()
-	found := map[string]token.Position{}
+	found := map[string][]token.Position{}
 	fset := token.NewFileSet()
 	visit := func(path string, _ fs.DirEntry, err error) error {
 		if err != nil || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
@@ -65,9 +65,15 @@ func accountWriters(t *testing.T, storeWrite *regexp.Regexp) map[string]token.Po
 			if fn, ok := decl.(*ast.FuncDecl); ok {
 				name += ":" + fn.Name.Name
 			}
-			if at := firstCall(decl, storeWrite); at.IsValid() {
-				found[name] = fset.Position(at)
-			}
+			ast.Inspect(decl, func(n ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok {
+					if write := storeWrite.FindStringSubmatch(types.ExprString(call.Fun)); write != nil {
+						key := name + " " + write[len(write)-1]
+						found[key] = append(found[key], fset.Position(call.Pos()))
+					}
+				}
+				return true
+			})
 		}
 		return nil
 	}
@@ -77,16 +83,4 @@ func accountWriters(t *testing.T, storeWrite *regexp.Regexp) map[string]token.Po
 		}
 	}
 	return found
-}
-
-// firstCall is the first call in decl of a function that name matches.
-func firstCall(decl ast.Decl, name *regexp.Regexp) token.Pos {
-	at := token.NoPos
-	ast.Inspect(decl, func(n ast.Node) bool {
-		if call, ok := n.(*ast.CallExpr); ok && !at.IsValid() && name.MatchString(types.ExprString(call.Fun)) {
-			at = call.Pos()
-		}
-		return true
-	})
-	return at
 }
