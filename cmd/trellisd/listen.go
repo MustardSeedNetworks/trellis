@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -88,7 +89,7 @@ func listen(ctx context.Context, cfg listenConfig) (*httpserver.Listener, error)
 		CertFile: certFile,
 		KeyFile:  keyFile,
 		CertDir:  certLocator(cfg.dataDir).Resolve().Dir,
-		Cert:     certOptions(),
+		Cert:     certOptionsFor(cfg.addr),
 		Logger:   logger,
 	})
 	if err != nil {
@@ -127,23 +128,27 @@ func bindError(err error, cfg listenConfig) error {
 	return err
 }
 
-// certOptions describes the certificate trellisd needs. A pair that covers less
-// is replaced on the daemon's next start, which leaves a trusted certificate it
-// no longer serves; one that covers more is kept.
+// certOptions is certOptionsFor the daemon TRELLIS_ADDR describes, for the verbs
+// and routes that judge its certificate.
+func certOptions() httpserver.CertOptions { return certOptionsFor(os.Getenv(envAddr)) }
+
+// certOptionsFor describes the certificate a daemon bound to addr needs. A pair
+// that covers less is replaced on the daemon's next start, which leaves a
+// trusted certificate it no longer serves; one that covers more is kept.
 //
-// Both read TRELLIS_ADDR from their own environment, so install-ca run for a
+// certOptions reads TRELLIS_ADDR from its own environment, so install-ca run for a
 // daemon bound to a specific address needs the same TRELLIS_ADDR, or it
 // refuses the daemon's certificate as naming an address this host never asked
 // for.
-func certOptions() httpserver.CertOptions {
+func certOptionsFor(addr string) httpserver.CertOptions {
 	return httpserver.CertOptions{
 		CommonName: "trellisd",
 		// The surveyor reaches the daemon by whatever address their tablet
 		// can route to. When TRELLIS_ADDR names one, the certificate covers
 		// it and the host's name, alongside the loopback SANs roots always
 		// adds, and is expected to be trusted out of band.
-		DNSNames:    certDNSNames(os.Getenv(envAddr)),
-		IPAddresses: certIPAddresses(os.Getenv(envAddr)),
+		DNSNames:    certDNSNames(addr),
+		IPAddresses: certIPAddresses(addr),
 	}
 }
 
@@ -163,6 +168,21 @@ func trustOptions(cert *x509.Certificate) httpserver.CertOptions {
 		return host
 	}
 	return certOptions()
+}
+
+// namesEarlierHost reports whether cert is one Trellis generates in everything
+// but the host name: this computer's name has changed since, or it never was
+// this computer's. Trellis cannot tell which, so it is never newly trusted. A
+// daemon that only this computer reaches still serves it, so a restart does not
+// replace it.
+func namesEarlierHost(cert *x509.Certificate) bool {
+	if httpserver.CheckTrustAnchor(cert, trustOptions(cert)) == nil {
+		return false
+	}
+	opts := certOptions()
+	opts.DNSNames = cert.PermittedDNSDomains
+	return len(opts.DNSNames) == 2 && slices.Contains(opts.DNSNames, "localhost") &&
+		httpserver.CheckTrustAnchor(cert, opts) == nil
 }
 
 // certIPAddresses is the address the certificate must cover beyond loopback:

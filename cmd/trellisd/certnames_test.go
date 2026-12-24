@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -73,26 +74,26 @@ func TestListenAfterTheHostNameChanged(t *testing.T) {
 	if host, err := os.Hostname(); err != nil || host == "" || host == "localhost" {
 		t.Skip("this computer has no name of its own")
 	}
-	for _, tt := range bindAddresses {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv(envAddr, tt.addr)
-			earlier := certOptions()
-			earlier.DNSNames = []string{"localhost", "earlier-name.example"}
-			dataDir, before := plantPair(t, earlier)
+	for _, tt := range []struct {
+		addr      string
+		reachable bool
+	}{
+		{"127.0.0.1:0", false},
+		{"[::1]:0", false},
+		{"localhost:0", false},
+		{"0.0.0.0:0", true},
+		{"[::]:0", true},
+		{":0", true},
+	} {
+		t.Run(tt.addr, func(t *testing.T) {
+			dataDir, before := plantPair(t, earlierHost())
 
 			var log bytes.Buffer
 			previous := slog.Default()
 			slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
 			t.Cleanup(func() { slog.SetDefault(previous) })
-			ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", dataDir: dataDir})
-			if err != nil {
-				t.Fatal(err)
-			}
-			after := ln.Fingerprint()
-			_ = ln.Close()
-
-			if kept := after == before; kept == tt.reachable {
-				t.Errorf("certificate kept = %v, want %v", kept, !tt.reachable)
+			if after := listenOnce(t, tt.addr, dataDir); (after == before) == tt.reachable {
+				t.Errorf("certificate kept = %v, want %v", after == before, !tt.reachable)
 			}
 			for _, want := range []string{"does not cover", "trellisd install-ca"} {
 				if strings.Contains(log.String(), want) != tt.reachable {
@@ -100,6 +101,68 @@ func TestListenAfterTheHostNameChanged(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// earlierHost is what Trellis generated under an earlier host name.
+func earlierHost() httpserver.CertOptions {
+	return httpserver.CertOptions{CommonName: "trellisd", DNSNames: []string{"localhost", "earlier-name.example"}}
+}
+
+// listenOnce starts the listener on addr and returns the fingerprint it serves.
+func listenOnce(t *testing.T, addr, dataDir string) string {
+	t.Helper()
+	ln, err := listen(t.Context(), listenConfig{addr: addr, explicit: true, dataDir: dataDir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	return ln.Fingerprint()
+}
+
+// download asks the Trust this certificate route for certPath.
+func download(t *testing.T, certPath string) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	certificateHandler(certPath).ServeHTTP(rec,
+		httptest.NewRequestWithContext(t.Context(), http.MethodGet, certificatePath+"?format=crt", nil))
+	return rec
+}
+
+// A certificate that names an earlier host name, and that nobody trusts yet, is
+// refused with a next step that works. A restart alone would not.
+func TestEarlierHostNameAdvice(t *testing.T) {
+	dataDir, before := plantPair(t, earlierHost())
+	t.Setenv(envDataDir, dataDir)
+	certPath := certLocator(dataDir).Resolve().CertPath
+	const command = "trellisd install-ca --new-certificate"
+
+	var stdout, stderr bytes.Buffer
+	if code := installCACommand(t.Context(), []string{"--cert", certPath}, &stdout, &stderr); code != exitFailure {
+		t.Fatalf("install-ca = %d, want a refusal: %s%s", code, &stdout, &stderr)
+	}
+	if got := stderr.String(); !strings.Contains(got, command) || strings.Contains(got, "so it replaces the certificate") {
+		t.Errorf("install-ca's refusal does not name %q as the next step:\n%s", command, got)
+	}
+	if rec := download(t, certPath); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), command) {
+		t.Errorf("download = %d %s, want a refusal that names %q", rec.Code, rec.Body, command)
+	}
+
+	if after := listenOnce(t, "127.0.0.1:0", dataDir); after != before {
+		t.Fatal("a restart alone replaced the certificate")
+	}
+	stderr.Reset()
+	if code := installCACommand(t.Context(), []string{"--new-certificate"}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("%s = %d: %s", command, code, &stderr)
+	}
+	if after := listenOnce(t, "127.0.0.1:0", dataDir); after == before {
+		t.Fatal("the restart after --new-certificate kept the certificate")
+	}
+	if _, err := checkTrustable(certPath); err != nil {
+		t.Errorf("the new certificate cannot be trusted: %v", err)
+	}
+	if rec := download(t, certPath); rec.Code != http.StatusOK {
+		t.Errorf("download of the new certificate = %d %s", rec.Code, rec.Body)
 	}
 }
 
@@ -143,9 +206,8 @@ func TestTrustableCertificates(t *testing.T) {
 					t.Errorf("caOptions(%q): %v, want accepted %v", file, err, tc.want)
 				}
 			}
-			rec := httptest.NewRecorder()
-			certificateHandler(certPath).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), "GET", certificatePath+"?format=crt", nil))
-			if (rec.Code == 200) != tc.want {
+			rec := download(t, certPath)
+			if (rec.Code == http.StatusOK) != tc.want {
 				t.Errorf("download = %d %s, want offered %v", rec.Code, rec.Body, tc.want)
 			}
 		})

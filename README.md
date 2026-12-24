@@ -255,7 +255,10 @@ one once: run `trellisd install-ca` on this computer, with the same
 naming an address this host did not ask for. On other computers, use Trust this
 certificate in the web UI. The same goes for a computer that is given a new name
 while other computers can reach Trellis. Without `TRELLIS_ADDR`, a new name
-changes nothing.
+changes nothing where the certificate is already trusted. A certificate that
+names the earlier host name cannot be newly trusted, though: Trellis refuses it
+and names the command that replaces it, `trellisd install-ca --new-certificate`,
+followed by a restart. The macOS package replaces such a certificate by itself.
 
 ### Updating
 

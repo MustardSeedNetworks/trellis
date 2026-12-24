@@ -113,7 +113,7 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		return exitOK
 	}
 
-	err := installCACLI.Exec(ctx, stdout, f)
+	err := adviseOnEarlierHost(installCACLI.Exec(ctx, stdout, f), f.Cert)
 	switch {
 	case errors.Is(err, truststore.ErrUsage):
 		_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", err)
@@ -123,6 +123,39 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		return exitFailure
 	}
 	return exitOK
+}
+
+// replaceCertificate is how to replace a certificate that names an earlier host
+// name, which a restart alone keeps (namesEarlierHost).
+func replaceCertificate() string {
+	how := "run `sudo trellisd install-ca --new-certificate`"
+	switch runtime.GOOS {
+	case "darwin":
+		// The certificate is in the operator's own data directory.
+		how = "run `trellisd install-ca --new-certificate` without sudo"
+	case "windows":
+		how = "run `trellisd install-ca --new-certificate` as administrator"
+	}
+	return how + ", restart Trellis, then trust the new certificate"
+}
+
+// adviseOnEarlierHost replaces roots' next step, a restart, in install-ca's
+// refusal of a certificate that names an earlier host name.
+func adviseOnEarlierHost(err error, certFile string) error {
+	var refusal *truststore.Error
+	if !errors.As(err, &refusal) || !errors.Is(refusal.Err, httpserver.ErrNotTrustable) {
+		return err
+	}
+	opts, optsErr := caOptions(certFile)
+	if optsErr != nil {
+		return err
+	}
+	if cert := locatedCert(opts.Locator); cert == nil || !namesEarlierHost(cert) {
+		return err
+	}
+	advised := *refusal
+	advised.Next = replaceCertificate()
+	return &advised
 }
 
 // installCACLI runs install-ca's own actions (fingerprint, administrator

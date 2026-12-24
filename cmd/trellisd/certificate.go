@@ -3,10 +3,12 @@
 package main
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 )
 
@@ -42,7 +44,21 @@ func certificateHandler(certPath string) http.Handler {
 		// read is reported by the download.
 		if cert, err := truststore.ValidateCertFile(certPath); err == nil {
 			route.Options = trustOptions(cert)
+			if namesEarlierHost(cert) {
+				route.WriteError = writeEarlierHost
+			}
 		}
 		truststore.DownloadHandler(route).ServeHTTP(w, r)
 	})
+}
+
+// writeEarlierHost is certificateHandler's refusal of a certificate that names
+// an earlier host name: Trellis did generate it, and a restart keeps it.
+func writeEarlierHost(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, httpserver.ErrNotTrustable) {
+		err = apierr.Wrap(err, apierr.Precondition,
+			"Trellis's certificate names another host name than this computer has now, so it cannot be newly trusted.",
+			"On the computer Trellis runs on, "+replaceCertificate()+".")
+	}
+	apierr.Write(w, r, slog.Default(), err)
 }
