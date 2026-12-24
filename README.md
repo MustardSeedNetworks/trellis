@@ -241,8 +241,9 @@ the "Trellis Update" scheduled task on Windows), which runs `trellisd update
 provenance), copies the data directory, installs it, and goes back to the
 previous release if the new one does not start. An install never interrupts a
 survey walk: it runs once the walk ends. After an update on Linux, Roll back
-restores the previous release and the surveys as they were before it. From a
-terminal, `sudo trellisd update` installs now and `sudo trellisd update --mode
+restores the previous release and the surveys as they were before it. A
+rollback never waits for a walk: end the walk first. From a terminal,
+`sudo trellisd update` installs now and `sudo trellisd update --mode
 off|check|automatic [--source SOURCE]` sets the mode; `--source` takes an
 https mirror or an absolute directory for an air-gapped install. Without root
 the verb exits 77.

@@ -196,7 +196,8 @@ type DaemonServiceClient interface {
 	// in-place update and refuses it. Needs a password step-up.
 	RequestUpdateInstall(context.Context, *v1.RequestUpdateInstallRequest) (*v1.RequestUpdateInstallResponse, error)
 	// RequestUpdateRollback asks the update trigger to restore the release,
-	// and the state, from before the last update. Needs a password step-up.
+	// and the state, from before the last update. It is refused during a walk,
+	// since it never waits for one. Needs a password step-up.
 	RequestUpdateRollback(context.Context, *v1.RequestUpdateRollbackRequest) (*v1.RequestUpdateRollbackResponse, error)
 }
 
@@ -257,7 +258,8 @@ type DaemonServiceHandler interface {
 	// in-place update and refuses it. Needs a password step-up.
 	RequestUpdateInstall(context.Context, *v1.RequestUpdateInstallRequest) (*v1.RequestUpdateInstallResponse, error)
 	// RequestUpdateRollback asks the update trigger to restore the release,
-	// and the state, from before the last update. Needs a password step-up.
+	// and the state, from before the last update. It is refused during a walk,
+	// since it never waits for one. Needs a password step-up.
 	RequestUpdateRollback(context.Context, *v1.RequestUpdateRollbackRequest) (*v1.RequestUpdateRollbackResponse, error)
 }
 

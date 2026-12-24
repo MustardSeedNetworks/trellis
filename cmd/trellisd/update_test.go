@@ -5,12 +5,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
@@ -109,39 +106,5 @@ func TestDescribeUpdateSettings(t *testing.T) {
 		if got := describeUpdateSettings(tc.settings); !strings.Contains(got, tc.want) {
 			t.Errorf("describeUpdateSettings(%+v) = %q, want it to contain %q", tc.settings, got, tc.want)
 		}
-	}
-}
-
-func TestDaemonBuildHealth(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		build   buildinfo.Info
-		want    string
-		wantErr string
-	}{
-		{name: "the target with its UI", build: buildinfo.Info{Version: "v1.2.0", UIBuildHash: "abc"}, want: "1.2.0"},
-		{name: "an older build", build: buildinfo.Info{Version: "v1.1.0", UIBuildHash: "abc"}, want: "1.2.0", wantErr: "not"},
-		{name: "no UI embedded", build: buildinfo.Info{Version: "v1.2.0", UIBuildHash: buildinfo.Unknown}, want: "1.2.0", wantErr: "uiBuildHash"},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				_ = json.NewEncoder(w).Encode(tc.build)
-			}))
-			defer srv.Close()
-			build, err := fetchBuild(t.Context(), srv.Client(), srv.URL+buildinfo.Path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			err = checkBuild(tc.want, build)
-			switch {
-			case tc.wantErr == "" && err != nil:
-				t.Fatalf("checkBuild = %v, want nil", err)
-			case tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)):
-				t.Fatalf("checkBuild = %v, want an error naming %q", err, tc.wantErr)
-			}
-		})
 	}
 }

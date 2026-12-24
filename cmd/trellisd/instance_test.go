@@ -23,6 +23,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -56,7 +57,7 @@ func TestSecondDaemonRefusesAHeldDataDir(t *testing.T) {
 		t.Fatalf("acquire the lock the daemon must lose: %v", err)
 	}
 	t.Cleanup(func() { _ = lock.Release() })
-	if err := lock.SetPort(heldPort); err != nil {
+	if err := lock.SetAddr(netip.AddrPortFrom(netip.IPv6Unspecified(), heldPort)); err != nil {
 		t.Fatalf("publish the holder's port: %v", err)
 	}
 
@@ -76,7 +77,7 @@ func TestSecondDaemonRefusesAHeldDataDir(t *testing.T) {
 // TestSecondDaemonNamesTheFirstDaemonsPort is the row's acceptance with a real
 // first daemon, which is what makes it the acceptance: the test above holds the
 // lock itself and so publishes the port itself, and passes on a trellisd that
-// takes the lock and never calls SetPort. Only a first daemon can prove the
+// takes the lock and never calls SetAddr. Only a first daemon can prove the
 // port a second one reads was published by the first.
 //
 // The cost is a race the test above does not have -- the port only reaches the
@@ -203,16 +204,20 @@ func TestNothingOpensHalfReplacedData(t *testing.T) {
 	dataDir := t.TempDir()
 	writeFile(t, dataDir, update.MixedName, "{}")
 	t.Setenv(envDataDir, dataDir)
+	finish := "`sudo trellisd update`"
+	if runtime.GOOS == "windows" {
+		finish = "`trellisd update` in an elevated PowerShell"
+	}
 
 	out, exitCode := runDaemon(t, dataDir, buildDaemon(t))
-	if exitCode != exitNeedsOperator || !strings.Contains(out, "sudo trellisd update") {
+	if exitCode != exitNeedsOperator || !strings.Contains(out, finish) {
 		t.Errorf("start: exit code %d, output:\n%s\nwant 78 and the command that finishes the update", exitCode, out)
 	}
 	if _, err := writeBackup(t.Context(), filepath.Join(t.TempDir(), "b.tar.gz")); !errors.Is(err, update.ErrStateMixed) {
 		t.Errorf("backup = %v, want ErrStateMixed", err)
 	}
 	code, _, stderr := runSetup(t, "", "--generate-password", "--updates", "off")
-	if code != exitFailure || !strings.Contains(stderr, "sudo trellisd update") {
+	if code != exitFailure || !strings.Contains(stderr, finish) {
 		t.Errorf("setup: exit code %d, %q; want the refusal", code, stderr)
 	}
 	entries, err := os.ReadDir(dataDir)

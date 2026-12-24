@@ -102,7 +102,7 @@ export function requestUpdateInstall(token: string) {
   return daemonClient.requestUpdateInstall({}, { headers: { [STEP_UP_HEADER]: token } });
 }
 
-/** requestUpdateRollback asks the update trigger to undo the last update. */
-export function requestUpdateRollback(token: string) {
-  return daemonClient.requestUpdateRollback({}, { headers: { [STEP_UP_HEADER]: token } });
+/** requestUpdateRollback asks the update trigger to go back to `version`, the one shown. */
+export function requestUpdateRollback(token: string, version: string) {
+  return daemonClient.requestUpdateRollback({ version }, { headers: { [STEP_UP_HEADER]: token } });
 }

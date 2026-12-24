@@ -41,7 +41,10 @@ export function localTime(iso: string, locale: string): string {
 }
 
 /** A host action waiting for the operator's password. */
-type Pending = { kind: 'mode'; mode: Mode } | { kind: 'install' } | { kind: 'rollback' };
+type Pending =
+  | { kind: 'mode'; mode: Mode }
+  | { kind: 'install' }
+  | { kind: 'rollback'; version: string };
 
 /**
  * Settings > Updates: whether Trellis looks for new releases, what it found
@@ -103,7 +106,7 @@ export function UpdateSettings() {
           ? await setUpdateMode(token, pending.mode)
           : pending.kind === 'install'
             ? await requestUpdateInstall(token)
-            : await requestUpdateRollback(token);
+            : await requestUpdateRollback(token, pending.version);
       show(result.status);
       close();
     } catch (error) {
@@ -129,9 +132,7 @@ export function UpdateSettings() {
     pending?.kind === 'mode'
       ? t('updates.confirmMode', { mode: modeLabel(pending.mode) })
       : pending?.kind === 'rollback'
-        ? t('updates.confirmRollback', {
-            version: status?.rollback?.version ?? '',
-          })
+        ? t('updates.confirmRollback', { version: pending.version })
         : t('updates.confirmInstall', {
             version: status?.availability?.latestVersion ?? '',
           });
@@ -224,13 +225,20 @@ export function UpdateSettings() {
                 <Button
                   type="button"
                   variant="destructive"
-                  onClick={() => setPending({ kind: 'rollback' })}
-                  disabled={busy || status.pendingAction !== ''}
+                  onClick={() =>
+                    setPending({ kind: 'rollback', version: status.rollback?.version ?? '' })
+                  }
+                  disabled={busy || status.pendingAction !== '' || status.runActive}
                   data-testid="updates-rollback-open"
                 >
                   {t('updates.rollback', { version: status.rollback.version })}
                 </Button>
               </div>
+              {status.runActive ? (
+                <p className="text-sm text-text-muted" data-testid="updates-rollback-walk">
+                  {t('updates.rollbackDuringWalk')}
+                </p>
+              ) : null}
             </section>
           ) : null}
         </>
@@ -394,6 +402,8 @@ function Progress({ status }: { status: UpdateStatus }) {
         return t('updates.outcomes.rolledBack', { from, to });
       case 'reverted':
         return t('updates.outcomes.reverted', { to });
+      case 'rollback_refused':
+        return t('updates.outcomes.rollbackRefused');
       case 'run_active':
         return t('updates.outcomes.runActive');
       case 'held':
@@ -411,7 +421,9 @@ function Progress({ status }: { status: UpdateStatus }) {
           {status.pendingAction === 'rollback'
             ? t('updates.pendingRollback')
             : t('updates.pendingInstall')}
-          {status.runActive ? ` ${t('updates.waitingForWalk')}` : ''}
+          {status.runActive && status.pendingAction === 'install'
+            ? ` ${t('updates.waitingForWalk')}`
+            : ''}
         </Alert>
       ) : null}
       {attempt?.cutShort ? (

@@ -81,8 +81,8 @@ func NewUpdates(cfg UpdatesConfig) *Updates {
 
 // HoldRun takes one hold on the run lock for a survey walk. It fails with
 // update.ErrRunLockHeld while an update is installing. Releasing the last
-// hold raises a waiting install or rollback request again, so one pressed
-// during the walk runs once it ends.
+// hold raises a waiting install request again, so one pressed during the walk
+// runs once it ends.
 func (u *Updates) HoldRun() (func(), error) {
 	release, err := u.guard.Acquire()
 	if err != nil {
@@ -109,24 +109,22 @@ func (u *Updates) runActive() bool {
 	return u.holds > 0
 }
 
-// reraiseRequest rewrites a request that waited for the last walk to end, so
-// the trigger that watches the file runs it now. The verb leaves a request in
-// place while a walk holds the run lock. Only the time changes: who asked, and
-// whether it was automatic, decide what the request may do.
+// reraiseRequest raises an install that waited for the last walk to end, so the
+// trigger that watches the file runs it now. The verb leaves it in place while a
+// walk holds the run lock. A rollback never waits: roots drops it and records
+// that as the last attempt.
 func (u *Updates) reraiseRequest() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	waiting, pending, err := update.PendingRequest(u.cfg.DataDir)
-	if err != nil {
-		slog.Warn("read the waiting update request", "event", "update.reraise_failed", "error", err)
+	waiting, raised, err := update.RaiseRequest(u.cfg.DataDir, u.cfg.Running)
+	switch {
+	case errors.Is(err, update.ErrRollbackRefused):
+		slog.Warn("a rollback was refused and does not wait", "event", "update.rollback_refused", "reason", err)
 		return
-	}
-	if !pending {
-		return
-	}
-	waiting.RequestedAt = time.Now().UTC()
-	if err = update.SaveRequest(u.cfg.DataDir, waiting); err != nil {
+	case err != nil:
 		slog.Warn("raise the waiting update request again", "event", "update.reraise_failed", "error", err)
+		return
+	case !raised:
 		return
 	}
 	slog.Info("the walk ended; the waiting update request runs now",
@@ -237,7 +235,7 @@ func (h *DaemonServiceHandler) RequestUpdateInstall(
 		return nil, errNoNewerRelease
 	}
 	user := auth.Username(ctx)
-	if err := u.saveRequest(ctx, update.ActionInstall, user); err != nil {
+	if err := u.saveRequest(ctx, update.Request{Action: update.ActionInstall, By: user}); err != nil {
 		return nil, err
 	}
 	slog.Info("update requested",
@@ -252,30 +250,37 @@ func (h *DaemonServiceHandler) RequestUpdateInstall(
 
 // RequestUpdateRollback asks the root-owned trigger to restore the release,
 // and the state, from before the last update. The verb restores only the
-// rollback point it kept itself; the request names nothing. It calls out
-// nowhere, so it does not need updates on.
+// rollback point it kept itself, and only if that is the version the
+// administrator was shown. It calls out nowhere, so it does not need updates on.
+// It never waits for a walk, which would discard what the walk saved.
 func (h *DaemonServiceHandler) RequestUpdateRollback(
 	ctx context.Context,
-	_ *daemonv1.RequestUpdateRollbackRequest,
+	req *daemonv1.RequestUpdateRollbackRequest,
 ) (*daemonv1.RequestUpdateRollbackResponse, error) {
 	u := h.updates
 	if !u.cfg.InstallSupported {
 		return nil, errDownloadInstead
 	}
 	point, found, err := update.LoadRollbackPoint(u.cfg.DataDir)
-	if err != nil {
+	switch {
+	case err != nil:
 		return nil, updateFileUnreadable(err)
-	}
-	if !found {
+	case !found:
 		return nil, errNoRollbackPoint
+	case point.Version != req.GetVersion():
+		return nil, errRollbackPointChanged
+	case u.runActive():
+		return nil, errRollbackWalkActive
 	}
 	user := auth.Username(ctx)
-	if err = u.saveRequest(ctx, update.ActionRollback, user); err != nil {
+	if err = u.saveRequest(ctx, update.Request{
+		Action: update.ActionRollback, By: user, Version: point.Version,
+	}); err != nil {
 		return nil, err
 	}
 	slog.Info("update rollback requested",
 		"event", "update.rollback_requested", "user", user,
-		"running", point.ReplacedBy, "restores", point.Version, "since", point.At, "run_active", u.runActive())
+		"running", point.ReplacedBy, "restores", point.Version, "since", point.At)
 	status, err := u.status(ctx)
 	if err != nil {
 		return nil, err
@@ -283,14 +288,21 @@ func (h *DaemonServiceHandler) RequestUpdateRollback(
 	return &daemonv1.RequestUpdateRollbackResponse{Status: status}, nil
 }
 
-func (u *Updates) saveRequest(ctx context.Context, action update.Action, user string) error {
+// saveRequest leaves req for the trigger, unless one waits already, which it
+// would replace.
+func (u *Updates) saveRequest(ctx context.Context, req update.Request) error {
+	req.Trigger, req.RequestedAt = update.TriggerRequest, time.Now().UTC()
 	u.mu.Lock()
-	err := update.SaveRequest(u.cfg.DataDir, update.Request{
-		Action: action, Trigger: update.TriggerRequest, RequestedAt: time.Now().UTC(), By: user,
-	})
+	_, waiting, err := update.PendingRequest(u.cfg.DataDir)
+	if err == nil && !waiting {
+		err = update.SaveRequest(u.cfg.DataDir, req)
+	}
 	u.mu.Unlock()
 	if err != nil {
 		return updateFileUnreadable(err)
+	}
+	if waiting {
+		return errUpdateRequested
 	}
 	u.startTrigger(ctx)
 	return nil
@@ -428,6 +440,15 @@ var errUpdatesOff = apierr.New(apierr.Conflict, "Updates are off.",
 
 var errNoNewerRelease = apierr.New(apierr.Conflict, "No newer release is available.",
 	"Check for updates first; Install appears once a newer release is found.")
+
+var errUpdateRequested = apierr.New(apierr.Conflict, "An update or roll back is already waiting.",
+	"Settings > Updates shows how it went once it has run. Then ask again.")
+
+var errRollbackPointChanged = apierr.New(apierr.Conflict, "Another update has run since this page was loaded.",
+	"Reload the page to see which version Trellis can roll back to now.")
+
+var errRollbackWalkActive = apierr.New(apierr.Conflict, "A survey walk is in progress.",
+	"End the walk, then roll back.")
 
 var errNoRollbackPoint = apierr.New(apierr.Conflict, "There is no update to roll back.",
 	"Roll back is offered after an update this computer installed; Windows keeps no rollback point yet.")

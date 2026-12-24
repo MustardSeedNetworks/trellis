@@ -201,9 +201,32 @@ describe('UpdateSettings', () => {
     expect(screen.getByTestId('updates-dialog')).toHaveTextContent('Everything saved since then');
     await confirmWith('right-password');
 
-    expect(requestUpdateRollback).toHaveBeenCalledWith({}, STEP_UP);
+    expect(requestUpdateRollback).toHaveBeenCalledWith({ version: '0.9.0' }, STEP_UP);
     expect(await screen.findByTestId('updates-pending')).toHaveTextContent(
       'A rollback is waiting to run.',
+    );
+  });
+
+  it('offers no Roll back during a walk, and says that one did not run', async () => {
+    getUpdateStatus.mockResolvedValue({
+      status: status({
+        rollback: { version: '0.9.0', replacedBy: '1.0.0', at: '2026-12-01T00:00:00Z' },
+        runActive: true,
+        lastAttempt: {
+          at: '2026-12-02T03:10:00Z',
+          outcome: 'rollback_refused',
+          fromVersion: '1.0.0',
+          toVersion: '',
+          error: 'a run started first; ask again',
+        },
+      }),
+    });
+    renderUpdates();
+
+    expect(await screen.findByTestId('updates-rollback-open')).toBeDisabled();
+    expect(screen.getByTestId('updates-rollback-walk')).toBeVisible();
+    expect(screen.getByTestId('updates-last-attempt')).toHaveTextContent(
+      /the rollback did not run.*a run started first; ask again/,
     );
   });
 

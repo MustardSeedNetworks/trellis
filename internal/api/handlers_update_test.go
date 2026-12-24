@@ -295,17 +295,39 @@ func TestRequestUpdateRollback(t *testing.T) {
 		if err := update.SaveSettings(f.dir, update.Settings{Mode: update.ModeOff}); err != nil {
 			t.Fatal(err)
 		}
-		point := `{"version":"0.9.0","replacedBy":"1.0.0","at":"2026-12-01T00:00:00Z"}`
-		if err := os.WriteFile(filepath.Join(f.dir, update.RollbackName), []byte(point), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		resp, err := f.handler.RequestUpdateRollback(t.Context(), &daemonv1.RequestUpdateRollbackRequest{})
+		f.keepRollbackPoint(t)
+		resp, err := f.handler.RequestUpdateRollback(t.Context(), rollbackTo("0.9.0"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		st := resp.GetStatus()
 		if st.GetPendingAction() != "rollback" || st.GetRollback().GetVersion() != "0.9.0" {
 			t.Fatalf("status = %v, want a pending rollback to 0.9.0", st)
+		}
+		if req, _, err := update.PendingRequest(f.dir); err != nil || req.Version != "0.9.0" {
+			t.Fatalf("request = %+v (%v), want it to name 0.9.0", req, err)
+		}
+	})
+	t.Run("another version kept since the page was loaded", func(t *testing.T) {
+		t.Parallel()
+		f := newUpdateFixture(t, true)
+		f.keepRollbackPoint(t)
+		_, err := f.handler.RequestUpdateRollback(t.Context(), rollbackTo("0.8.0"))
+		f.assertConflict(t, err, false)
+	})
+	t.Run("during a walk", func(t *testing.T) {
+		t.Parallel()
+		f := newUpdateFixture(t, true)
+		f.keepRollbackPoint(t)
+		end, err := f.updates.HoldRun()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = f.handler.RequestUpdateRollback(t.Context(), rollbackTo("0.9.0"))
+		f.assertConflict(t, err, false)
+		end()
+		if *f.triggers != 0 {
+			t.Fatalf("%d triggers after the walk, want none", *f.triggers)
 		}
 	})
 	t.Run("macOS", func(t *testing.T) {
@@ -318,7 +340,85 @@ func TestRequestUpdateRollback(t *testing.T) {
 	})
 }
 
-// A request made during a walk waits for it; when the last walk ends the
+func rollbackTo(version string) *daemonv1.RequestUpdateRollbackRequest {
+	return &daemonv1.RequestUpdateRollbackRequest{Version: version}
+}
+
+func (f updateFixture) keepRollbackPoint(t *testing.T) {
+	t.Helper()
+	point := `{"version":"0.9.0","replacedBy":"1.0.0","at":"2026-12-01T00:00:00Z"}`
+	if err := os.WriteFile(filepath.Join(f.dir, update.RollbackName), []byte(point), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f updateFixture) assertConflict(t *testing.T, err error, wantPending bool) {
+	t.Helper()
+	_, pending, readErr := update.PendingRequest(f.dir)
+	if code := apiCode(t, err); code != apierr.Conflict || pending != wantPending || readErr != nil {
+		t.Fatalf("code %q, request waiting %v (%v); want conflict and %v", code, pending, readErr, wantPending)
+	}
+}
+
+// Install and Roll back share one request file, so the second would replace the
+// first.
+func TestAWaitingRequestIsNotReplaced(t *testing.T) {
+	t.Parallel()
+	asks := map[string]func(f updateFixture) error{
+		"install": func(f updateFixture) error {
+			_, err := f.handler.RequestUpdateInstall(context.Background(), &daemonv1.RequestUpdateInstallRequest{})
+			return err
+		},
+		"rollback": func(f updateFixture) error {
+			_, err := f.handler.RequestUpdateRollback(context.Background(), rollbackTo("0.9.0"))
+			return err
+		},
+	}
+	for first, ask := range asks {
+		for second, askAgain := range asks {
+			t.Run(first+" then "+second, func(t *testing.T) {
+				t.Parallel()
+				f := newUpdateFixture(t, true)
+				f.checker.last, f.checker.checked = newer, true
+				f.keepRollbackPoint(t)
+				if err := ask(f); err != nil {
+					t.Fatal(err)
+				}
+				f.assertConflict(t, askAgain(f), true)
+				if req, _, _ := update.PendingRequest(f.dir); string(req.Action) != first || *f.triggers != 1 {
+					t.Fatalf("waiting: %+v after %d triggers, want the %s after one", req, *f.triggers, first)
+				}
+			})
+		}
+	}
+}
+
+// A walk that starts before the trigger takes a rollback refuses it for good:
+// run later, it would discard what the walk saved.
+func TestAWalkDropsAWaitingRollback(t *testing.T) {
+	t.Parallel()
+	f := newUpdateFixture(t, true)
+	f.keepRollbackPoint(t)
+	if _, err := f.handler.RequestUpdateRollback(t.Context(), rollbackTo("0.9.0")); err != nil {
+		t.Fatal(err)
+	}
+	end, err := f.updates.HoldRun()
+	if err != nil {
+		t.Fatal(err)
+	}
+	end()
+	resp, err := f.handler.GetUpdateStatus(t.Context(), &daemonv1.GetUpdateStatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := resp.GetStatus()
+	if st.GetPendingAction() != "" || st.GetLastAttempt().GetOutcome() != string(update.OutcomeRollbackRefused) ||
+		st.GetLastAttempt().GetError() == "" || *f.triggers != 1 {
+		t.Fatalf("status after the walk = %v, %d triggers; want the refusal and its reason", st, *f.triggers)
+	}
+}
+
+// An install asked for during a walk waits for it; when the last walk ends the
 // daemon raises it again so the trigger runs it then.
 func TestRunHoldRaisesAWaitingRequestWhenTheLastWalkEnds(t *testing.T) {
 	t.Parallel()

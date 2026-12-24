@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/runas"
 )
 
 // An operator with a real certificate names it; otherwise the daemon generates
@@ -172,4 +173,19 @@ func servedCertPath(dataDir string) string {
 		return path
 	}
 	return certLocator(dataDir).Resolve().CertPath
+}
+
+// maxCertBytes is more than a certificate with its chain takes.
+const maxCertBytes = 1 << 20
+
+// servedPin is the fingerprint of the certificate listen serves. The update verb
+// asks for it as root, and the file may be in the service's own directory.
+func servedPin(dataDir string) func() (string, error) {
+	return func() (string, error) {
+		cert, err := runas.ReadFile(servedCertPath(dataDir), maxCertBytes)
+		if err != nil {
+			return "", err
+		}
+		return httpserver.FingerprintPEM(cert)
+	}
 }

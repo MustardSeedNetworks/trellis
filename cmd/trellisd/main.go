@@ -323,8 +323,8 @@ func run(parent context.Context) error {
 	// Published now rather than at Acquire: the port is not known until the
 	// fallback has settled, and a second daemon can only name it once it is.
 	if tcp, ok := ln.Addr().(*net.TCPAddr); ok {
-		if err := lock.SetPort(tcp.Port); err != nil {
-			return err
+		if err := lock.SetAddr(tcp.AddrPort()); err != nil {
+			slog.Warn("could not record the listen address in the instance lock", "error", err)
 		}
 	}
 
