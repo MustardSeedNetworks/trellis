@@ -132,7 +132,7 @@ export function CaptureAdapters() {
           {adapters.map((adapter) => (
             <li
               key={adapter.name}
-              className="flex flex-col gap-1 rounded-md border border-border p-2"
+              className="flex flex-col gap-1 rounded-md border border-hairline p-2"
               data-testid={`capture-adapter-${adapter.name}`}
             >
               <div className="flex flex-wrap items-center gap-2">
