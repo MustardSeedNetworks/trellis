@@ -174,6 +174,9 @@ Event Viewer under Windows Logs > Application, source `Trellis`.
 Set the service up in the browser: its setup code is in
 `%ProgramData%\Trellis\data\setup\setup-code`.
 
+On Windows, a link (symbolic link or junction) inside the data folder isn't
+supported: the service doesn't start with one, and an update is refused.
+
 ### First run
 
 Every install starts with no account and no default password. On first start
@@ -265,7 +268,21 @@ followed by a restart. The macOS package replaces such a certificate by itself.
 On Linux the service keeps its data in `/var/lib/trellis` and starts with no
 other directory, because its updates copy and restore that one. To keep the data
 on another disk, mount the disk at `/var/lib/trellis`, or bind a directory
-there. An update also needs free space in `/var/lib`, for up to three copies of
+there with `sudo mount --bind /your/directory /var/lib/trellis` and this line in
+`/etc/fstab`:
+
+```text
+/your/directory /var/lib/trellis none bind,nofail,x-systemd.requires-mounts-for=/your/directory 0 0
+```
+
+The disk needs a line of its own in `/etc/fstab`.
+The last option lets the bind wait for the disk: without the disk Trellis does not start,
+instead of starting on an empty directory. `nofail`, here and in the disk's own line,
+lets the rest of the system start without it. Once the disk is back, run
+`sudo systemctl start trellisd`. A symbolic link in
+place of the directory is not supported.
+
+An update also needs free space in `/var/lib`, for up to three copies of
 the data: check `sudo du -sh /var/lib/trellis` against `df -h /var/lib`. A
 `trellisd` that you run by hand takes any `TRELLIS_DATA_DIR`, on Windows any but
 the installed service's. One in a container
