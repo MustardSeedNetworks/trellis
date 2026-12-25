@@ -116,6 +116,7 @@ jobs:
           - 'cmd/trellisd/backup*'
           - 'cmd/trellisd/keytrust*'
           - 'cmd/trellisd/datadir*'
+          - 'cmd/trellisd/log*'
           - 'cmd/trellisd/capture_backend*'
           - 'cmd/trellis-scanhelper/**'
           - 'internal/scanhelper/**'

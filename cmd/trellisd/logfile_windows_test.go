@@ -92,3 +92,41 @@ func TestCreateLogFileRefusesWhatSecuredirRefuses(t *testing.T) {
 		})
 	}
 }
+
+func TestEnsureLogDir(t *testing.T) {
+	t.Parallel()
+	trust := currentUserTrust(t)
+	newRoot := func(t *testing.T) string {
+		t.Helper()
+		root := filepath.Join(t.TempDir(), "Trellis")
+		if err := os.Mkdir(root, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		protect(t, root, trust)
+		return root
+	}
+
+	t.Run("a missing one is made private", func(t *testing.T) {
+		t.Parallel()
+		dir := filepath.Join(newRoot(t), "logs")
+		if err := ensureLogDir(dir, trust); err != nil {
+			t.Fatalf("ensureLogDir() = %v", err)
+		}
+		if err := securedir.Verify(dir, trust); err != nil {
+			t.Errorf("Verify() = %v", err)
+		}
+	})
+
+	t.Run("none is made in a directory others can change", func(t *testing.T) {
+		t.Parallel()
+		root := newRoot(t)
+		setDACL(t, root, "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;"+trust.ExtraTrustedSIDs[0]+")(A;OICI;FA;;;BU)")
+		dir := filepath.Join(root, "logs")
+		if err := ensureLogDir(dir, trust); !errors.Is(err, securedir.ErrUnsafeAccess) {
+			t.Errorf("ensureLogDir() = %v, want ErrUnsafeAccess", err)
+		}
+		if _, err := os.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("the directory was made (%v)", err)
+		}
+	})
+}

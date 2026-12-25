@@ -305,6 +305,39 @@ Wait-Session "after setup reset recreated the data dir" | Out-Null
 & $Daemon service stop
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
 
+# --- 5b. The log directory: a missing one is made, a link in its place is refused -----
+$LogDir = Split-Path -Parent $LogFile
+& cmd.exe /c rmdir /s /q $LogDir
+Assert-That (-not (Test-Path -LiteralPath $LogDir)) "precondition: the log dir is missing"
+& $Daemon service start
+Assert-That ($LASTEXITCODE -eq 0) "the service starts without a log dir (exit $LASTEXITCODE)"
+Wait-Session "without a log dir" | Out-Null
+Assert-That (Test-Path -LiteralPath $LogFile) "the service made its log dir and logs there"
+Assert-TwoAce $LogDir
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
+
+$Elsewhere = Join-Path $env:RUNNER_TEMP "elsewhere"
+New-Item -ItemType Directory -Path $Elsewhere | Out-Null
+& cmd.exe /c rmdir /s /q $LogDir
+& cmd.exe /c mklink /J $LogDir $Elsewhere | Out-Host
+$Since = Get-Date
+& $Daemon service start
+Assert-That ($LASTEXITCODE -ne 0) "service start fails when the log dir is a link (exit $LASTEXITCODE)"
+# The MSI registers no event source, so the text is in the event's properties.
+$Refusals = @(Get-WinEvent -LogName Application -MaxEvents 300 |
+    Where-Object { $_.ProviderName -eq "Trellis" -and $_.TimeCreated -ge $Since } |
+    ForEach-Object { $_.Properties.Value -join " " })
+$Refusals | Select-Object -First 1 | Out-Host
+Assert-That (@($Refusals | Where-Object { $_.Contains("refused to start") -and $_.Contains($LogDir) }).Count -gt 0) "the event log says why, and names $LogDir"
+Assert-That (@(Get-ChildItem -LiteralPath $Elsewhere -Force).Count -eq 0) "nothing was written behind the link"
+& cmd.exe /c rmdir $LogDir
+& $Daemon service start
+Assert-That ($LASTEXITCODE -eq 0) "the service starts once the link is gone (exit $LASTEXITCODE)"
+Wait-Session "once the link is gone" | Out-Null
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
+
 # --- 6. Uninstall ---------------------------------------------------------------------
 Assert-Msi "/x" "the MSI uninstalls"
 Assert-That ($null -eq (Get-Service Trellis -ErrorAction SilentlyContinue)) "service removed"
