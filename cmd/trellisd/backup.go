@@ -183,7 +183,7 @@ func writeBackup(ctx context.Context, output string) (dataDir string, err error)
 		held := &instance.HeldError{Dir: dataDir, PID: holder.PID, Port: holder.Port}
 		return "", fmt.Errorf("%w; stop the trellisd service first", held)
 	}
-	file, err := securedir.CreateFile(output)
+	file, err := securedir.CreateFile(output, serviceDirs())
 	if err != nil {
 		return "", fmt.Errorf("create the archive: %w", err)
 	}

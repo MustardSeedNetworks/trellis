@@ -267,7 +267,8 @@ other directory, because its updates copy and restore that one. To keep the data
 on another disk, mount the disk at `/var/lib/trellis`, or bind a directory
 there. An update also needs free space in `/var/lib`, for up to three copies of
 the data: check `sudo du -sh /var/lib/trellis` against `df -h /var/lib`. A
-`trellisd` that you run by hand takes any `TRELLIS_DATA_DIR`. One in a container
+`trellisd` that you run by hand takes any `TRELLIS_DATA_DIR`, on Windows any but
+the installed service's. One in a container
 that does not show the service's control group, or under a copy of the unit with
 another name, counts as run by hand.
 

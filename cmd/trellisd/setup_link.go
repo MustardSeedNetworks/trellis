@@ -4,10 +4,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
@@ -36,15 +39,33 @@ func installerSetupCLI(dataDir string) setupcode.CLI {
 			}
 			return credstore.ClaimedAt(paths.Store, credstore.Options{Trust: trust})
 		},
-		// `trellisd setup` of an earlier release left the store open to the
-		// administrator who ran it, and the service refuses that.
-		RestoreAccess: func() ([]string, error) {
-			if ours, err := isServiceDataDir(dataDir); err != nil || !ours {
-				return nil, err // a user's own directory keeps the user's access
-			}
-			return securedir.RestoreAccess(paths.Store, credstore.Files(), securedir.Options{})
-		},
+		// Commands of an earlier release, and a trellisd run by hand, left these open
+		// to the administrator who ran them, and the service refuses that.
+		Repairs: serviceRepairs(dataDir,
+			func() ([]string, error) {
+				return securedir.RestoreAccess(paths.Store, credstore.Files(), securedir.Options{})
+			},
+			func() ([]string, error) { return securedir.RestoreArchives(dataDir, securedir.Options{}) },
+			func() ([]string, error) {
+				return httpserver.RestoreCertAccess(filepath.Join(dataDir, certDirName), securedir.Options{})
+			},
+		),
 	}
+}
+
+// serviceRepairs are repairs that leave a user's own directory alone, which keeps
+// the user's access.
+func serviceRepairs(dataDir string, repairs ...func() ([]string, error)) []func() ([]string, error) {
+	return []func() ([]string, error){func() (restored []string, err error) {
+		if ours, whoseErr := isServiceDataDir(dataDir); whoseErr != nil || !ours {
+			return nil, whoseErr
+		}
+		for _, repair := range repairs {
+			names, refused := repair()
+			restored, err = append(restored, names...), errors.Join(err, refused)
+		}
+		return restored, err
+	}}
 }
 
 // setupInstallerCommand runs `trellisd setup link` or `trellisd setup reset`

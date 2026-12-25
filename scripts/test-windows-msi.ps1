@@ -249,6 +249,58 @@ $Login = Invoke-WebRequest -Uri "$Url/api/v1/auth/login" -Method Post -ContentTy
     -Body (@{ username = "ci-operator"; password = $Password } | ConvertTo-Json)
 Assert-That ($Login.StatusCode -eq 200) "the operator signs in after a restore (got $($Login.StatusCode))"
 
+# --- 4b3. trellisd run by hand beside the service --------------------------------------
+# It would leave files in the service's directory that the service then refuses, so it
+# stops before it opens or writes anything there, whether the service runs or not.
+function Get-DataTree {
+    (Get-ChildItem -LiteralPath $DataRoot -Recurse -Force | Sort-Object FullName | ForEach-Object {
+        $Item = if ($_.PSIsContainer) { [IO.DirectoryInfo]::new($_.FullName) } else { [IO.FileInfo]::new($_.FullName) }
+        $Access = [IO.FileSystemAclExtensions]::GetAccessControl($Item, "Access, Owner").GetSecurityDescriptorSddlForm("Access, Owner")
+        "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks) $Access"
+    }) -join "`n"
+}
+# Runs trellisd by hand and returns what it says once it has ended, or fails when
+# it is still running after 30 seconds.
+function Invoke-ByHand([string]$Dir) {
+    $Said = Join-Path $env:RUNNER_TEMP "by-hand.txt"
+    $Run = Start-Process -FilePath $Daemon -PassThru -NoNewWindow -RedirectStandardError $Said -Environment @{ TRELLIS_DATA_DIR = $Dir }
+    $null = $Run.Handle # or the exit code is lost
+    if (-not $Run.WaitForExit(30000)) { $Run.Kill(); throw "trellisd serves $Dir by hand beside the service" }
+    Assert-That ($Run.ExitCode -ne 0) "trellisd does not start by hand on '$Dir' (exit $($Run.ExitCode))"
+    return Get-Content -LiteralPath $Said -Raw
+}
+$Junction = Join-Path $env:RUNNER_TEMP "trellis-junction"
+New-Item -ItemType Junction -Path $Junction -Target $DataDir | Out-Null
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
+$Before = Get-DataTree
+foreach ($Dir in "", $DataDir, $Junction) {
+    $Said = Invoke-ByHand $Dir
+    Assert-That ($Said -like "*belongs to the installed service Trellis*Start-Service Trellis*") "it names the service and how to start it ($Said)"
+}
+Assert-That ((Get-DataTree) -ceq $Before) "the service's directory is as it was"
+[IO.Directory]::Delete($Junction)
+
+# What an earlier release left when it was run by hand. setup reset puts it right,
+# with the certificate that people trust.
+$Me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+$CertDir = Split-Path $CertFile
+foreach ($Path in $CertDir, $CertFile) {
+    & icacls.exe $Path /grant "*$($Me):F" | Out-Null
+    Assert-That ($LASTEXITCODE -eq 0) "precondition: $Path is open to this account"
+}
+& $Daemon service start
+Assert-That ($LASTEXITCODE -ne 0) "the service refuses a certificate that somebody else can change (exit $LASTEXITCODE)"
+& $Daemon setup reset | Out-Host
+Assert-That ($LASTEXITCODE -eq 0) "setup reset repairs it (exit $LASTEXITCODE)"
+& $Daemon service start
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start exited $LASTEXITCODE after the repair" }
+Assert-That (Wait-Session "after the repaired access").claimed "the account survives it"
+$Version = Invoke-RestMethod -Uri "$Url/__version" -TimeoutSec 5 -SkipCertificateCheck
+Assert-That ($Version.tlsFingerprint -eq $TrustedSha256) "the service still serves the same certificate"
+$Said = Invoke-ByHand $DataDir
+Assert-That ($Said -like "*belongs to the installed service Trellis*") "it does not start by hand beside the running service either"
+
 # --- 4c. Repair after an in-place update -----------------------------------------------
 # Up to 0.29.0 `trellisd update` replaced trellisd.exe behind Windows Installer's
 # back, and the updater still moves it aside before it installs the MSI: it

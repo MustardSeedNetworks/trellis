@@ -154,6 +154,9 @@ func run(parent context.Context) error {
 	if err := checkServiceDataDir(); err != nil {
 		return err
 	}
+	if err := checkStartedByHand(); err != nil {
+		return err
+	}
 	dataDir, err := resolveDataDir()
 	if err != nil {
 		return err
@@ -425,6 +428,36 @@ func checkServiceDataDir() error {
 			"Remove "+envDataDir+" from the service with: sudo systemctl edit trellisd")
 	}
 	return nil
+}
+
+// checkStartedByHand refuses a data directory of the installed Windows service to a
+// trellisd that is not that service: it would leave files there that the service
+// then refuses.
+func checkStartedByHand() error {
+	dir, _, err := dataDirPath()
+	if err != nil {
+		return err
+	}
+	err = packagedService().CheckByHand(hostservice.ByHand{
+		Service: serviceDirs(), Used: []string{dir}, Own: `$env:` + envDataDir + ` = "C:\folder"; trellisd`,
+	})
+	if err != nil {
+		return apierr.Wrap(err, apierr.ConfigInvalid, "Trellis could not start: "+err.Error(), "")
+	}
+	return nil
+}
+
+// serviceDirs are the directories the installed Windows service verifies when it
+// starts: its data directory, with its certificate in it.
+func serviceDirs() []string {
+	dir, err := serviceDataDir()
+	if err != nil || dir == "" {
+		// Its settings are for administrators to read. Its package gives it the default.
+		if dir, err = apppaths.DataDir(); err != nil {
+			return nil
+		}
+	}
+	return []string{dir}
 }
 
 func packagedService() hostservice.Service {
