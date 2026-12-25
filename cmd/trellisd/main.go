@@ -181,7 +181,7 @@ func run(parent context.Context) error {
 	// the survey store, the radio or the listener is opened, so an
 	// unclaimed routable bind fails with none of them touched. An unreadable
 	// store is fatal, never "unclaimed".
-	trust, err := auth.Trust()
+	trust, err := keyTrust(dataDir)
 	if err != nil {
 		return err
 	}

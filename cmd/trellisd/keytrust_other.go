@@ -12,3 +12,7 @@ import (
 // keyTrust is the process's own trust off Windows, where a restore already
 // runs as the account the daemon does.
 func keyTrust(string) (securedir.Options, error) { return auth.Trust() }
+
+// isServiceDataDir is true off Windows, where nothing asks for the difference:
+// securedir.RestoreAccess does nothing there.
+func isServiceDataDir(string) (bool, error) { return true, nil }

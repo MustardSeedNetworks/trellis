@@ -64,6 +64,24 @@ The install prints the setup link, with its one-time code, to open in a browser
 on that computer; [first run](#first-run) explains the page. Run
 `sudo trellisd setup link` to print it again while Trellis is not set up.
 
+Removing the package keeps the surveys in `/var/lib/trellis`. To delete them too:
+
+```bash
+sudo apt purge trellisd        # Debian, Ubuntu
+# RHEL, Fedora: rpm has no purge, so after `sudo dnf remove trellisd`
+sudo rm -rf /var/lib/trellis
+sudo env LC_ALL=C find /var/lib -regextype posix-extended -mindepth 1 -maxdepth 1 -user 0 \
+  \( -type d -regex '.*/\.trellisd-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10}|replaced-data(\.new)?)|taken-[0-9a-f]{16}-old)' \
+  -o -type f -regex '.*/\.(trellisd-taken-[0-9a-f]{16}|\.trellisd-taken-[0-9a-f]{16}\.tmp-[A-Z2-7]{26})' \) \
+  -exec grep -q / /proc/self/mountinfo \; ! -exec grep -q ' {}[/ ]' /proc/self/mountinfo \; \
+  -exec rm -rf --one-file-system --preserve-root=all {} +
+sudo userdel trellis
+```
+
+Trellis refuses to be removed while an update or a rollback is unfinished, because
+only the installed version can finish it. It names the command that does, and says
+how to remove Trellis anyway.
+
 ### macOS (Apple silicon only)
 
 Trellis for macOS runs on Apple silicon (arm64) only; there is no Intel build.
@@ -115,6 +133,10 @@ msiexec /i trellisd-<version>-windows-amd64.msi /qn                # silent; add
 trellisd service status                                            # also: start, stop
 msiexec /x trellisd-<version>-windows-amd64.msi                    # or Settings > Apps; surveys are kept, PURGE=1 deletes them
 ```
+
+While an update is unfinished, uninstalling fails: run `trellisd update` as
+administrator first, or uninstall with `PURGE=1` to delete everything without
+finishing it.
 
 The package is not signed yet, so SmartScreen warns about it: choose More info,
 then Run anyway, once you have checked it against the release's

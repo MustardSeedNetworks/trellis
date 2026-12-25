@@ -91,6 +91,9 @@ func verifyDataDir(dir string, trust securedir.Options) (string, error) {
 // Administrators' alone. Trellis never takes one over: it may hold files
 // someone else planted.
 func refusedDataDir(err error) error {
+	if advice := securedir.RepairAdvice(err); advice != "" {
+		return fmt.Errorf("%w\n%s", err, advice)
+	}
 	if errors.Is(err, securedir.ErrUntrustedOwner) || errors.Is(err, securedir.ErrUnsafeAccess) ||
 		errors.Is(err, securedir.ErrReparsePoint) {
 		return fmt.Errorf("%w; inspect it and remove it, then run `trellisd setup reset` as Administrator", err)

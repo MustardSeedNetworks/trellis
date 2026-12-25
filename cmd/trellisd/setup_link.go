@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
@@ -35,6 +36,14 @@ func installerSetupCLI(dataDir string) setupcode.CLI {
 			}
 			return credstore.ClaimedAt(paths.Store, credstore.Options{Trust: trust})
 		},
+		// `trellisd setup` of an earlier release left the store open to the
+		// administrator who ran it, and the service refuses that.
+		RestoreAccess: func() ([]string, error) {
+			if ours, err := isServiceDataDir(dataDir); err != nil || !ours {
+				return nil, err // a user's own directory keeps the user's access
+			}
+			return securedir.RestoreAccess(paths.Store, credstore.Files(), securedir.Options{})
+		},
 	}
 }
 
@@ -43,7 +52,15 @@ func installerSetupCLI(dataDir string) setupcode.CLI {
 // contract, which the packages key on: 0 done, 2 bad command line, 3 already
 // set up, 4 no current code, 5 nobody at the console.
 func setupInstallerCommand(ctx context.Context, verb string, args []string, stdout, stderr io.Writer) int {
-	dataDir, err := resolveDataDir()
+	resolve := resolveDataDir
+	if verb == setupResetVerb {
+		// The check refuses the files whose access Reset is there to restore.
+		resolve = func() (string, error) {
+			dir, _, err := dataDirPath()
+			return dir, err
+		}
+	}
+	dataDir, err := resolve()
 	if err == nil {
 		err = runSetupInstaller(ctx, verb, dataDir, args, stdout)
 	}
@@ -56,6 +73,10 @@ func setupInstallerCommand(ctx context.Context, verb string, args []string, stdo
 func runSetupInstaller(ctx context.Context, verb, dataDir string, args []string, stdout io.Writer) error {
 	cli := installerSetupCLI(dataDir)
 	if verb == setupResetVerb {
+		cli.Dir = func() (string, error) { // checked, after Reset has restored
+			dir, err := resolveDataDir()
+			return auth.PathsFor(dir).Setup, err
+		}
 		return cli.Reset(ctx, stdout, args)
 	}
 	return cli.Link(ctx, stdout, args)
