@@ -3,9 +3,12 @@
 package survey
 
 import (
+	"bytes"
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -367,7 +370,7 @@ func TestALongStepGetsOnOnlyWhileItWrites(t *testing.T) {
 	progress := &heard{}
 	c := upgradeCopier{progress: progress}
 
-	if err := c.during("hanging", []string{part}, func() error { time.Sleep(20 * watchEvery); return nil }); err != nil {
+	if err := c.during("hanging", written(part), func() error { time.Sleep(20 * watchEvery); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if got := progress.advances.Load(); got != 0 {
@@ -378,7 +381,7 @@ func TestALongStepGetsOnOnlyWhileItWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = file.Close() }()
-	err = c.during("copying", []string{part}, func() error {
+	err = c.during("copying", written(part), func() error {
 		for size := 1; progress.advances.Load() < 3; size++ {
 			if size > 1000 {
 				return errors.New("a step that keeps writing never got on")
@@ -393,5 +396,66 @@ func TestALongStepGetsOnOnlyWhileItWrites(t *testing.T) {
 	})
 	if err != nil {
 		t.Error(err)
+	}
+}
+
+// The check of the copy writes nothing. What it reads is what shows that it
+// gets on. SQLite asks for every page, some twice; one read for each would take
+// minutes a gigabyte from a slow disk.
+func TestTheCheckOfTheCopyCountsWhatItReads(t *testing.T) {
+	path := oneSurvey(t)
+	execute(t, path, "CREATE TABLE ballast AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) SELECT randomblob(4000) AS b FROM n")
+	migrations, err := embeddedMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reads atomic.Int64
+	if err = verify(t.Context(), path, migrations, &reads); err != nil {
+		t.Fatal(err)
+	}
+	pieces := info.Size() / pieceSize
+	if got := reads.Load(); got < pieces || got > 3*pieces {
+		t.Errorf("the check of %d pieces took %d reads", pieces, got)
+	}
+}
+
+func TestAPieceFileReadsWhatTheFileHolds(t *testing.T) {
+	const size = (piecesKept+2)*pieceSize + 1000
+	content := make([]byte, size)
+	if _, err := rand.Read(content); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "file"), content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := pieceFiles{FS: os.DirFS(dir), reads: new(atomic.Int64)}.Open("file")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = opened.Close() }()
+	file, ok := opened.(io.ReadSeeker)
+	if !ok {
+		t.Fatal("the driver cannot seek in it")
+	}
+	for i := range 500 {
+		// Prime steps: back and forth over every piece, past the end too.
+		at, length := i*999_983%(size+5000), 1+i*7919%9000
+		if _, err = file.Seek(int64(at), io.SeekStart); err != nil {
+			t.Fatal(err)
+		}
+		got := make([]byte, length)
+		n, err := io.ReadFull(file, got)
+		want := content[min(at, size):min(at+length, size)]
+		if !bytes.Equal(got[:n], want) {
+			t.Fatalf("%d bytes at %d are not the file's", length, at)
+		}
+		if n < length && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Fatalf("a read past the end = %v", err)
+		}
 	}
 }

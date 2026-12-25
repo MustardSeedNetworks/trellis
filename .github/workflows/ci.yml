@@ -257,13 +257,13 @@ jobs:
         openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out "$RUNNER_TEMP/stand-in.pem" -days 1 -subj "/CN=CI stand-in"
         sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$RUNNER_TEMP/stand-in.pem"
         TRELLIS_TEST_TRUST_STORE=1 go test -race -run TestTrustedBySystem ./cmd/trellisd
-        go test -race -run 'Test(AnOlderTrellis|TheCopyBefore|AnUpgrade|NoRoomForTheCopy|ACopyOf|AReleaseOf|ALongStep)' ./core/survey
+        go test -race -run 'Test(AnOlderTrellis|TheCopyBefore|AnUpgrade|NoRoomForTheCopy|ACopyOf|AReleaseOf|ALongStep|TheCheckOf|APieceFile)' ./core/survey
         go test -race -run 'Test(GoingBack|RestoreRefuses)' ./cmd/trellisd
         python3 scripts/check-cgo-confinement.py
         CGO_ENABLED=0 go build ./...
       windows-test-command: |
         go test -race ./internal/capture/... ./cmd/trellisd/... ./internal/apppaths/...
-        go test -race -run 'Test(AnOlderTrellis|TheCopyBefore|AnUpgrade|NoRoomForTheCopy|ACopyOf|AReleaseOf|ALongStep)' ./core/survey
+        go test -race -run 'Test(AnOlderTrellis|TheCopyBefore|AnUpgrade|NoRoomForTheCopy|ACopyOf|AReleaseOf|ALongStep|TheCheckOf|APieceFile)' ./core/survey
       extra-command: |
         go mod tidy -diff
         make fmt-check

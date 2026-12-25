@@ -103,7 +103,7 @@ func migrate(ctx context.Context, conn *sql.DB, migrations fs.FS, copier upgrade
 			return err
 		}
 	}
-	err = copier.during("updating the surveys", []string{copier.path, copier.path + "-journal"}, func() error {
+	err = copier.during("updating the surveys", written(copier.path, copier.path+"-journal"), func() error {
 		_, upErr := provider.Up(ctx)
 		return upErr
 	})

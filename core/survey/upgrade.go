@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -97,8 +98,8 @@ func newUpgradeCopier(path string) upgradeCopier {
 	return upgradeCopier{path: path, free: freeSpace, now: time.Now}
 }
 
-// during runs work as a step that gets on while the files it writes change.
-func (c upgradeCopier) during(step string, files []string, work func() error) error {
+// during runs work as a step that gets on while what state returns changes.
+func (c upgradeCopier) during(step string, state func() []int64, work func() error) error {
 	if c.progress == nil {
 		return work()
 	}
@@ -110,13 +111,13 @@ func (c upgradeCopier) during(step string, files []string, work func() error) er
 	watching.Go(func() {
 		tick := time.NewTicker(watchEvery)
 		defer tick.Stop()
-		for seen := written(files); ; {
+		for seen := state(); ; {
 			select {
 			case <-done:
 				return
 			case <-tick.C:
 			}
-			if now := written(files); !slices.Equal(now, seen) {
+			if now := state(); !slices.Equal(now, seen) {
 				seen = now
 				c.progress.Advance()
 			}
@@ -127,15 +128,18 @@ func (c upgradeCopier) during(step string, files []string, work func() error) er
 	return work()
 }
 
-// written is the size and the time of the last write of each file.
-func written(files []string) []int64 {
-	var state []int64
-	for _, name := range files {
-		if size, at, err := lastWrite(name); err == nil {
-			state = append(state, size, at)
+// written is the size and the time of the last write of each file, for a step
+// that writes them.
+func written(files ...string) func() []int64 {
+	return func() []int64 {
+		var state []int64
+		for _, name := range files {
+			if size, at, err := lastWrite(name); err == nil {
+				state = append(state, size, at)
+			}
 		}
+		return state
 	}
-	return state
 }
 
 // copyBefore keeps the database as it is at schema from and returns the copy's
@@ -159,10 +163,14 @@ func (c upgradeCopier) copyBefore(ctx context.Context, migrations fs.FS, from, t
 	if err = os.Remove(part); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", fmt.Errorf("remove an unfinished copy: %w", err)
 	}
-	if err = c.during("copying the surveys", []string{part}, func() error { return copyTo(ctx, c.path, part) }); err != nil {
+	if err = c.during("copying the surveys", written(part), func() error { return copyTo(ctx, c.path, part) }); err != nil {
 		return "", err
 	}
-	if err = c.during("checking the copy of the surveys", nil, func() error { return verify(ctx, part, migrations) }); err != nil {
+	// It writes nothing, and from a busy disk it can outlast the updater's wait.
+	var reads atomic.Int64
+	err = c.during("checking the copy of the surveys", func() []int64 { return []int64{reads.Load()} },
+		func() error { return verify(ctx, part, migrations, &reads) })
+	if err != nil {
 		_ = os.Remove(part)
 		return "", err
 	}
