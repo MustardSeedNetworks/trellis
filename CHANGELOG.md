@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.33.0...v0.33.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **packaging:** refuse removal while an update is unfinished ([#1496](https://github.com/MustardSeedNetworks/trellis/issues/1496)) ([49a8dfe](https://github.com/MustardSeedNetworks/trellis/commit/49a8dfef669927cd31a4692bc0f1dd8015339738))
+
 ## [0.33.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.32.3...v0.33.0) (2026-12-25)
 
 
