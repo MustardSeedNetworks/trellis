@@ -119,6 +119,17 @@ func (h *SurveyServiceHandler) DeleteCombinedMap(
 	return &surveyv1.DeleteCombinedMapResponse{}, nil
 }
 
+// oneSubject refuses a request that names both a survey and a combined map:
+// answering about one of them would hide that the other was asked for.
+func oneSubject(surveyID, combinedMapID string) error {
+	if surveyID == "" || combinedMapID == "" {
+		return nil
+	}
+	return apierr.Invalid("combined_map_id",
+		"The request names both a survey and a combined map.",
+		"Name one of them.")
+}
+
 // combinedHeatmap draws one layer of a combined map.
 func (h *SurveyServiceHandler) combinedHeatmap(
 	id string, config survey.HeatmapConfig, bssid string,

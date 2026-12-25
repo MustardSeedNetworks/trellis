@@ -262,6 +262,9 @@ func (h *SurveyServiceHandler) GetHeatmap(
 			fmt.Sprintf("The %s layer has no per-access-point reading.", config.Type),
 			fmt.Sprintf("Pick the %s or %s layer to view one access point.", survey.HeatmapRSSI, survey.HeatmapSNR))
 	}
+	if err := oneSubject(req.GetSurveyId(), req.GetCombinedMapId()); err != nil {
+		return nil, err
+	}
 	if id := req.GetCombinedMapId(); id != "" {
 		return h.combinedHeatmap(id, config, req.GetBssid())
 	}
@@ -441,6 +444,9 @@ func (h *SurveyServiceHandler) GetCoverage(
 	threshold := survey.DefaultThresholdFor(metric)
 	if req.Threshold != nil {
 		threshold = int(req.GetThreshold())
+	}
+	if err := oneSubject(req.GetSurveyId(), req.GetCombinedMapId()); err != nil {
+		return nil, err
 	}
 	if id := req.GetCombinedMapId(); id != "" {
 		return h.combinedCoverage(id, metric, threshold, req.GetBssid())

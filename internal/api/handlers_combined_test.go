@@ -296,3 +296,21 @@ func TestAFloorIsWalkedAgain(t *testing.T) {
 		t.Errorf("a floor without a plan: %v", err)
 	}
 }
+
+func TestARequestIsAboutASurveyOrAMap(t *testing.T) {
+	t.Parallel()
+	f := newCombinedFixture(t)
+	first := f.walk(t, "First", "01", 0, 100, -50)
+	made := f.combine(t, first, f.walk(t, "Second", "02", 0, 100, -57))
+	_, heatmap := f.handler.GetHeatmap(t.Context(), &surveyv1.GetHeatmapRequest{
+		SurveyId: first.GetSurveyId(), CombinedMapId: made.GetId(),
+	})
+	_, coverage := f.handler.GetCoverage(t.Context(), &surveyv1.GetCoverageRequest{
+		SurveyId: first.GetSurveyId(), CombinedMapId: made.GetId(),
+	})
+	for name, err := range map[string]error{"heatmap": heatmap, "coverage": coverage} {
+		if err == nil || wireCode(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s of both at once: %v", name, err)
+		}
+	}
+}
