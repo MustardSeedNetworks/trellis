@@ -148,7 +148,8 @@ Assert-That ($null -ne $Task) "the update task is registered"
 Assert-That ($Task.Principal.UserId -in @("SYSTEM", "S-1-5-18")) "the update task runs as SYSTEM"
 # schtasks keeps the quotes the path is registered with.
 $TaskRuns = "$($Task.Actions[0].Execute.Trim('"')) $($Task.Actions[0].Arguments)"
-Assert-That ($TaskRuns -eq "$Daemon update --scheduled") "the update task runs trellisd update --scheduled (got $TaskRuns)"
+# The task first looks for a program that an unfinished update moved aside.
+Assert-That ($TaskRuns.EndsWith("else `"$Daemon`" update --scheduled")) "the update task runs trellisd update --scheduled (got $TaskRuns)"
 
 # The verb itself, elevated as the task runs it: the mode is saved, and with no
 # Install pressed the scheduled run exits before any network call.
