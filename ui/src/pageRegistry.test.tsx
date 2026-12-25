@@ -158,17 +158,12 @@ describe('pageRegistry lazy component mapping', () => {
         </QueryClientProvider>,
       );
 
-      await waitFor(
-        () => {
-          expect(screen.queryByText('pending')).not.toBeInTheDocument();
-        },
-        { timeout: 5000 },
-      );
+      await waitFor(() => {
+        expect(screen.queryByText('pending')).not.toBeInTheDocument();
+      });
       expect(container, `${page.path} rendered nothing`).not.toBeEmptyDOMElement();
 
       unmount();
     }
-    // Four sequential mounts, each waiting out its own lazy import and
-    // data fetch; the default 5s test timeout is tight for that under load.
-  }, 15000);
+  });
 });
