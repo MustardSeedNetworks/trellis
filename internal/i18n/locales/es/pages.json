@@ -90,6 +90,7 @@
     "mainHint": "Su adaptador decide en todos los lugares por donde pasó. Los demás completan los lugares a los que no llegó.",
     "mainPart": "Adaptador principal: decide en todos los lugares por donde pasó.",
     "mapOption": "{{name}} · mapa combinado",
+    "mapsNotLoaded": "Los mapas combinados no se cargaron: {{error}}",
     "name": "Nombre del mapa",
     "onlyOneWalk": "No hay otro recorrido de esta planta. En Estudios, elija Recorrer de nuevo junto a la planta para hacer uno sobre el mismo plano.",
     "onlyOtherScales": "Los demás recorridos de este plano tienen otra escala. Corríjala en Estudios y luego combínelos.",
@@ -104,6 +105,7 @@
     "readingFrom": "{{reading}} · {{adapter}}",
     "readingsFrom_one": "{{count}} medición: {{surveys}}",
     "readingsFrom_other": "{{count}} mediciones: {{surveys}}",
+    "report": "Crear informe",
     "save": "Guardar mapa",
     "tooFewPlaces": "Muy pocos lugares en común para compararlo con el adaptador principal.",
     "unitUnknown": "El sistema no indica qué unidad de este modelo era.",
@@ -221,7 +223,7 @@
   "help": {
     "coverage": "RSSI mide la intensidad de la señal; SNR mide cuánto supera la señal al ruido. El umbral marca las regiones medidas que están por debajo del nivel de señal o margen sobre el ruido seleccionado. Combinar recorridos reúne varios recorridos de una planta en un mapa y raya los lugares a los que solo llegó otro adaptador.",
     "live": "Escaneo en vivo muestra el enlace que tiene ahora la radio de este equipo: la red a la que está unida, su señal y su margen sobre el ruido, y lo ocupado que está el canal. Debajo, todas las redes oídas en el último barrido, con canal, seguridad y utilización cuando el punto de acceso la informa. No se guarda nada; para conservar mediciones, recorra una planta en Estudios.",
-    "reports": "Elija un estudio y las secciones que incluir, y genere el PDF. Las zonas muertas se juzgan con la capa y el umbral elegidos aquí, como en Cobertura, de modo que el informe coincide con lo que comprobó en pantalla. El nombre de la empresa se imprime en la portada. El apéndice de datos sin procesar enumera cada muestra y está desactivado de forma predeterminada.",
+    "reports": "Elija un estudio y las secciones que incluir, y genere el PDF. Las zonas muertas se juzgan con la capa y el umbral elegidos aquí, como en Cobertura, de modo que el informe coincide con lo que comprobó en pantalla. El nombre de la empresa se imprime en la portada. El apéndice de datos brutos enumera cada muestra y está desactivado de forma predeterminada. Un mapa combinado se puede elegir igual que un estudio.",
     "surveys": "Un estudio contiene una o más plantas. Recorra una planta y marque su posición en el plano para capturar muestras de Wi-Fi. Cobertura e Informes usan esas muestras para mostrar lo que midió. Para partir de la captura de otra herramienta, use Importar estudio con un archivo .amp de AirMapper o una exportación .svd de AirMagnet. Recorrer de nuevo hace un segundo recorrido sobre el mismo plano, que Cobertura puede combinar con el primero."
   },
   "import": {

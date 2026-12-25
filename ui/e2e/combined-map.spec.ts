@@ -1,4 +1,7 @@
+import { axeViolations } from '@mustardseednetworks/ui-shared/e2e/a11y';
+import { disableAnimations } from '@mustardseednetworks/ui-shared/e2e/auth';
 import type { Page } from '@playwright/test';
+import axe from 'axe-core';
 import { expect, test } from './fixtures';
 import { createSurvey, surveyRow, uniqueName, uploadScaledPlan, walkThreePoints } from './helpers';
 
@@ -71,6 +74,13 @@ test('walks a floor again and puts both walks on one map', async ({ page }) => {
   await expect(page.getByTestId('combined-map')).toContainText(map);
   await expect(page.getByTestId('heatmap-image')).toBeVisible();
 
+  // The map has a report of its own.
+  await page.getByTestId('combined-report').click();
+  await expect(page.getByTestId('report-survey')).toHaveValue(/^map:/);
+  const report = page.waitForEvent('download');
+  await page.getByTestId('generate-report').click();
+  await (await report).delete();
+
   // Deleting a walk names the map it is on, and the map outlives it.
   await page.goto('/');
   await (await surveyRow(page, `${name}, walked again`)).click();
@@ -107,4 +117,43 @@ test('combines walks at phone width', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeHidden();
   await inView(page.getByTestId('combined-change'));
   await inView(page.getByTestId('combined-delete'));
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`${colorScheme} theme`, () => {
+    test.use({ colorScheme });
+
+    test('a combined map and its form have no axe violations', async ({ page }) => {
+      await disableAnimations(page);
+      await page.addInitScript({ content: axe.source });
+      await combine(page, await walkTwice(page));
+      await expect(page.getByTestId('combined-adapter')).toHaveCount(2);
+      expect(await axeViolations(page)).toEqual([]);
+      await page.getByTestId('combined-change').click();
+      await expect(page.getByTestId('combine-name')).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+  });
+}
+
+test('every action of a floor is inside a 390px screen', async ({ page }) => {
+  await createSurvey(page, uniqueName('Two floors'));
+  await uploadScaledPlan(page);
+  await page.getByTestId('floor-name-input').fill('Upstairs');
+  await page.getByTestId('floor-level-input').fill('2');
+  await page.getByTestId('create-floor').click();
+  await page.getByTestId(/^walk-floor-/).click();
+  await expect(page.getByTestId(/^walk-floor-/)).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // The floor with a plan that is not being walked has every action there is.
+  const row = page.getByRole('row', { name: /Floor 1/ });
+  for (const action of ['Rename', 'Walk this floor', 'Walk again', 'Delete floor']) {
+    const button = row.getByRole('button', { name: action });
+    await button.scrollIntoViewIfNeeded();
+    const box = await button.boundingBox();
+    expect(box, action).not.toBeNull();
+    expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= 390, action).toBe(true);
+  }
+  await page.screenshot({ path: test.info().outputPath('floor-actions.png') });
 });

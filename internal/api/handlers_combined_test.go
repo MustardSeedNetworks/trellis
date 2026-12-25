@@ -308,9 +308,37 @@ func TestARequestIsAboutASurveyOrAMap(t *testing.T) {
 	_, coverage := f.handler.GetCoverage(t.Context(), &surveyv1.GetCoverageRequest{
 		SurveyId: first.GetSurveyId(), CombinedMapId: made.GetId(),
 	})
-	for name, err := range map[string]error{"heatmap": heatmap, "coverage": coverage} {
+	_, report := f.handler.GenerateReport(t.Context(), &surveyv1.GenerateReportRequest{
+		SurveyId: first.GetSurveyId(), CombinedMapId: made.GetId(),
+	})
+	for name, err := range map[string]error{"heatmap": heatmap, "coverage": coverage, "report": report} {
 		if err == nil || wireCode(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s of both at once: %v", name, err)
 		}
+	}
+}
+
+func TestTheReportOfACombinedMapIsAsked(t *testing.T) {
+	t.Parallel()
+	f := newCombinedFixture(t)
+	made := f.combine(t, f.walk(t, "First", "01", 0, 200, -50), f.walk(t, "Second", "02", 0, 380, -57))
+	reply, err := f.handler.GenerateReport(t.Context(), &surveyv1.GenerateReportRequest{CombinedMapId: made.GetId(), Language: "en"})
+	if err != nil || !strings.HasPrefix(string(reply.GetPdf()), "%PDF") {
+		t.Errorf("no report: %v", err)
+	}
+	_, err = f.handler.GenerateReport(t.Context(), &surveyv1.GenerateReportRequest{CombinedMapId: "gone", Language: "en"})
+	if err == nil || wireCode(err) != connect.CodeNotFound {
+		t.Errorf("the report of a map that is gone: %v", err)
+	}
+
+	// Its walks have been deleted since: a plain answer, not a failure.
+	for _, walk := range made.GetWalks() {
+		if err = f.manager.DeleteSurvey(walk.GetSurveyId()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = f.handler.GenerateReport(t.Context(), &surveyv1.GenerateReportRequest{CombinedMapId: made.GetId(), Language: "en"})
+	if err == nil || wireCode(err) != connect.CodeFailedPrecondition {
+		t.Errorf("the report of a map without walks: %v", err)
 	}
 }

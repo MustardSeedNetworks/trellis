@@ -1,5 +1,5 @@
 import { Alert } from '@mustardseednetworks/ui-shared/Alert';
-import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Button, ButtonLink } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { ActionFailure } from '@/components/ActionFailure';
 import { CombineWalksDialog } from '@/components/CombineWalksDialog';
 import type {
@@ -104,6 +105,17 @@ export function CombinedMapPanel({ map, parts, onSaved, onDeleted }: CombinedMap
       </div>
 
       <div className="flex flex-wrap gap-3">
+        <ButtonLink
+          renderLink={(link) => (
+            <Link
+              to={{ pathname: '/reports', search: `?map=${encodeURIComponent(map.id)}` }}
+              data-testid="combined-report"
+              {...link}
+            />
+          )}
+        >
+          {t('pages:combined.report')}
+        </ButtonLink>
         {reference ? (
           <Button onClick={() => setChanging(true)} data-testid="combined-change">
             {t('pages:combined.change')}

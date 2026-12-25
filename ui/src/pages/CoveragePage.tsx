@@ -19,7 +19,7 @@ import { CoverageSurface } from '@/components/CoverageSurface';
 import { HeatmapLegend } from '@/components/HeatmapLegend';
 import { PredictionView } from '@/components/PredictionView';
 import { surveyClient } from '@/lib/client';
-import { useCombinedMaps } from '@/lib/combinedMap';
+import { MAP_OPTION, useCombinedMaps } from '@/lib/combinedMap';
 import {
   apField,
   type CoverageSubject,
@@ -39,9 +39,6 @@ import {
 import { describeCoverage } from '@/lib/coverageVerdict';
 import { formatSignal } from '@/lib/format';
 import { BANDS, type Band, isBand } from '@/lib/placement';
-
-/** Marks a combined map among the surveys of the selector. */
-const MAP_OPTION = 'map:';
 
 /**
  * Coverage — Canvas.
@@ -275,7 +272,9 @@ export function CoveragePage() {
                   ? [
                       {
                         value: `${MAP_OPTION}${mapId}`,
-                        label: t('pages:coverage.notInList', { id: mapId }),
+                        label: mapsQuery.isSuccess
+                          ? t('pages:coverage.notInList', { id: mapId })
+                          : mapId,
                       },
                     ]
                   : []),
@@ -415,6 +414,12 @@ export function CoveragePage() {
           </span>
         ) : null}
       </Card>
+      <ActionFailure
+        error={mapsQuery.error}
+        phrase={(message) => t('pages:combined.mapsNotLoaded', { error: message })}
+        onRetry={() => mapsQuery.refetch()}
+        data-testid="maps-error"
+      />
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1fr_320px]">
         {predicted && surveyId !== undefined ? (

@@ -316,4 +316,7 @@ func TestAMapWhoseWalksLostTheirReadings(t *testing.T) {
 	if _, _, err := mgr.OpenCombinedMap(id); !errors.Is(err, ErrNoReadings) {
 		t.Errorf("a map without a reading: %v", err)
 	}
+	if _, err := mgr.GenerateCombinedReport(id, DefaultReportOptions()); !errors.Is(err, ErrNoReadings) {
+		t.Errorf("the report of a map without a reading: %v", err)
+	}
 }

@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { ActionFailure } from '@/components/ActionFailure';
 import { surveyClient } from '@/lib/client';
+import { MAP_OPTION, useCombinedMaps } from '@/lib/combinedMap';
 import {
   COVERAGE_METRIC_COPY,
   COVERAGE_METRICS,
@@ -101,15 +102,19 @@ export function ReportsPage() {
   const surveys = surveysQuery.data?.surveys ?? [];
   const requestedId = searchParams.get('survey') ?? undefined;
   const surveyId = requestedId ?? surveys[0]?.id;
-  const selected = surveys.find((survey) => survey.id === surveyId);
+  /* A combined map stands in the survey's place, as on Coverage. */
+  const mapsQuery = useCombinedMaps();
+  const maps = mapsQuery.data?.maps ?? [];
+  const mapId = searchParams.get('map') ?? '';
+  const selected =
+    mapId === ''
+      ? surveys.find((survey) => survey.id === surveyId)
+      : maps.find((map) => map.id === mapId);
 
   const generate = useMutation({
     mutationFn: async () => {
-      if (surveyId === undefined) {
-        throw new Error('no survey selected');
-      }
       const reply = await surveyClient.generateReport({
-        surveyId,
+        ...(mapId === '' ? { surveyId: surveyId ?? '' } : { combinedMapId: mapId }),
         language: i18n.resolvedLanguage,
         options: {
           ...sections,
@@ -127,7 +132,17 @@ export function ReportsPage() {
     },
   });
 
-  if (surveys.length === 0 && !surveysQuery.isLoading) {
+  if (surveysQuery.isError) {
+    return (
+      <ActionFailure
+        error={surveysQuery.error}
+        phrase={(message) => t('pages:coverage.surveyServiceSilent', { error: message })}
+        onRetry={() => surveysQuery.refetch()}
+        data-testid="surveys-error"
+      />
+    );
+  }
+  if (surveys.length === 0 && mapId === '' && !surveysQuery.isLoading) {
     return (
       <Card>
         <EmptyState
@@ -150,14 +165,42 @@ export function ReportsPage() {
         {(control) => (
           <Select
             {...control}
-            value={surveyId ?? ''}
+            value={mapId === '' ? (surveyId ?? '') : `${MAP_OPTION}${mapId}`}
             disabled={surveys.length === 0}
-            onValueChange={(value) => setSearchParams({ survey: value })}
+            onValueChange={(value) =>
+              setSearchParams(
+                value.startsWith(MAP_OPTION)
+                  ? { map: value.slice(MAP_OPTION.length) }
+                  : { survey: value },
+              )
+            }
             data-testid="report-survey"
-            options={surveys.map((survey) => ({ value: survey.id, label: survey.name }))}
+            options={[
+              ...(mapId !== '' && selected === undefined
+                ? [
+                    {
+                      value: `${MAP_OPTION}${mapId}`,
+                      label: mapsQuery.isSuccess
+                        ? t('pages:coverage.notInList', { id: mapId })
+                        : mapId,
+                    },
+                  ]
+                : []),
+              ...surveys.map((survey) => ({ value: survey.id, label: survey.name })),
+              ...maps.map((map) => ({
+                value: `${MAP_OPTION}${map.id}`,
+                label: t('pages:combined.mapOption', { name: map.name }),
+              })),
+            ]}
           />
         )}
       </FormField>
+      <ActionFailure
+        error={mapsQuery.error}
+        phrase={(message) => t('pages:combined.mapsNotLoaded', { error: message })}
+        onRetry={() => mapsQuery.refetch()}
+        data-testid="maps-error"
+      />
 
       <fieldset className="flex flex-col gap-3 border-t border-hairline pt-6">
         <legend className="kicker">{t('common:labels.sections')}</legend>
@@ -239,7 +282,7 @@ export function ReportsPage() {
           variant="primary"
           onClick={() => generate.mutate()}
           loading={generate.isPending}
-          disabled={surveyId === undefined}
+          disabled={surveyId === undefined && mapId === ''}
           data-testid="generate-report"
         >
           {generate.isPending ? t('common:buttons.generating') : t('pages:reports.generate')}
