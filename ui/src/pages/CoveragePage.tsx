@@ -20,7 +20,7 @@ import { CoverageFindings } from '@/components/CoverageFindings';
 import { HeatmapLegend } from '@/components/HeatmapLegend';
 import { HeatmapSurface } from '@/components/HeatmapSurface';
 import { PredictionView } from '@/components/PredictionView';
-import type { CombinedMapParts } from '@/gen/trellis/survey/v1/survey_pb';
+import type { CombinedMap, CombinedMapParts } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
 import { numberedAdapter, useCombinedMaps } from '@/lib/combinedMap';
 import {
@@ -434,7 +434,7 @@ export function CoveragePage() {
                   metric,
                   metricLabel,
                   unit,
-                  emptyMap: combined && unwalked,
+                  emptyMap: combined && unwalked ? emptyReason(openMap) : undefined,
                 },
                 t,
               )}
@@ -469,7 +469,7 @@ export function CoveragePage() {
                 <CombinedMapPanel
                   key={openMap.id}
                   map={openMap}
-                  parts={heatmap?.combined}
+                  parts={heatmap?.combined ?? heardQuery.data?.combined}
                   onSaved={(id) => setSearchParams({ map: id })}
                   onDeleted={() => setSearchParams({})}
                 />
@@ -493,6 +493,10 @@ export function CoveragePage() {
   );
 }
 
+function emptyReason(map: CombinedMap | undefined) {
+  return map?.walks.length === 0 ? 'deleted' : 'unread';
+}
+
 interface SurfaceState {
   unwalked: boolean;
   heatmapLoading: boolean;
@@ -512,8 +516,8 @@ interface SurfaceState {
   metric: Metric;
   metricLabel: string;
   unit: string;
-  /** A combined map none of whose walks has readings. */
-  emptyMap: boolean;
+  /** Why a combined map shows nothing: its walks were deleted, or hold no readings. */
+  emptyMap: 'deleted' | 'unread' | undefined;
 }
 
 /**
@@ -539,7 +543,11 @@ function renderSurface(
         <EmptyState
           icon={<Signal className="h-6 w-6" />}
           title={t('pages:combined.empty')}
-          hint={t('pages:combined.emptyBody')}
+          hint={
+            emptyMap === 'deleted'
+              ? t('pages:combined.emptyDeleted')
+              : t('pages:combined.emptyBody')
+          }
         />
       </div>
     );

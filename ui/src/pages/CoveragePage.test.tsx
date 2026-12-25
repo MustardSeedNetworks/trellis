@@ -679,6 +679,39 @@ describe('CoveragePage with a combined map', () => {
     );
   });
 
+  it('changes the walks from one that is on the map, not from a main walk that left it', async () => {
+    const third = walkOf('3', 'Third walk', 9);
+    listCombinedMaps.mockResolvedValue({
+      maps: [{ ...map, walks: [first, second, third], mainFloorId: 'flr-1' }],
+    });
+    getHeatmap.mockResolvedValue({
+      ...heatmapReply,
+      combined: {
+        adapters: [{ ...mainPart, floorIds: ['flr-2', 'flr-3'] }],
+        owner: [0, 0, 0, 0],
+        leftOut: [{ walk: first, mismatch: 'plan' }],
+      },
+    });
+    listWalksOnPlan.mockImplementation(async ({ floorId }: { floorId: string }) => ({
+      walks: (floorId === 'flr-1' ? [first] : [second, third]).map((walk) => ({
+        walk,
+        sameScale: true,
+      })),
+    }));
+    renderPage('/coverage?map=map-1');
+    await screen.findByTestId('combined-adapter');
+    fireEvent.click(screen.getByTestId('combined-change'));
+
+    const boxes = await screen.findAllByRole('checkbox', { checked: true });
+    expect(boxes).toHaveLength(2);
+    expect(screen.getByTestId('combine-gone')).toHaveTextContent('“Head office · Ground”');
+    expect(
+      within(screen.getByTestId('combine-main')).getByRole('option', {
+        name: 'Second walk · Ground',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('asks for no map when none of its walks has readings', async () => {
     listCombinedMaps.mockResolvedValue({
       maps: [{ ...map, walks: [{ ...first, readings: 0 }] }],
@@ -687,7 +720,16 @@ describe('CoveragePage with a combined map', () => {
 
     expect(await screen.findByText('This map has no walk with readings left')).toBeInTheDocument();
     expect(screen.getByTestId('combined-delete')).toBeInTheDocument();
+    expect(screen.getByText(/^Its walks have no readings/)).toBeInTheDocument();
     expect(getHeatmap).not.toHaveBeenCalled();
+  });
+
+  it('does not offer to change a map whose walks were all deleted', async () => {
+    listCombinedMaps.mockResolvedValue({ maps: [{ ...map, walks: [] }] });
+    renderPage('/coverage?map=map-1');
+
+    expect(await screen.findByText(/^Every walk on it was deleted/)).toBeInTheDocument();
+    expect(screen.queryByTestId('combined-change')).not.toBeInTheDocument();
   });
 
   it('makes a map from the walks chosen, and opens it', async () => {
@@ -749,5 +791,82 @@ describe('CoveragePage with a combined map', () => {
     expect(updateCombinedMap).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'map-1', revision: 'rev-1', name: 'New' }),
     );
+  });
+
+  it('names a walk deleted while its map is changed, and then saves without it', async () => {
+    const third = walkOf('3', 'Third walk', 9);
+    const three = { ...map, walks: [first, second, third] };
+    const usable = (...walks: (typeof first)[]) => ({
+      walks: walks.map((walk) => ({ walk, sameScale: true })),
+    });
+    listCombinedMaps.mockResolvedValue({ maps: [three] });
+    listWalksOnPlan.mockResolvedValue(usable(first, second, third));
+    updateCombinedMap.mockImplementationOnce(async () => {
+      /* The first walk is the one the list was asked with. */
+      listCombinedMaps.mockResolvedValue({
+        maps: [{ ...map, walks: [second, third], revision: 'rev-2' }],
+      });
+      listWalksOnPlan.mockResolvedValue(usable(second, third));
+      throw connectFailure('This was changed', Code.AlreadyExists, { code: 'conflict' });
+    });
+    updateCombinedMap.mockResolvedValue({ map });
+    renderPage('/coverage?map=map-1');
+    fireEvent.click(await screen.findByTestId('combined-change'));
+    fireEvent.change(await screen.findByTestId('combine-name'), { target: { value: 'New' } });
+    expect(screen.queryByTestId('combine-gone')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('combine-save'));
+
+    expect(await screen.findByTestId('combine-gone')).toHaveTextContent(
+      '“Head office · Ground” can no longer be on this map',
+    );
+    expect(screen.getByTestId('combine-name')).toHaveValue('New');
+    await waitFor(() => expect(screen.getByTestId('combine-save')).not.toBeDisabled());
+    fireEvent.click(screen.getByTestId('combine-save'));
+    await waitFor(() => expect(updateCombinedMap).toHaveBeenCalledTimes(2));
+    expect(updateCombinedMap).toHaveBeenLastCalledWith({
+      id: 'map-1',
+      revision: 'rev-2',
+      name: 'New',
+      walks: [
+        { surveyId: 'svy-2', floorId: 'flr-2' },
+        { surveyId: 'svy-3', floorId: 'flr-3' },
+      ],
+      mainFloorId: '',
+    });
+  });
+
+  it('does not write over a change made in another window', async () => {
+    listWalksOnPlan.mockResolvedValue({
+      walks: [first, second].map((walk) => ({ walk, sameScale: true })),
+    });
+    updateCombinedMap.mockImplementation(async () => {
+      listCombinedMaps.mockResolvedValue({
+        maps: [{ ...map, name: 'Renamed there', revision: 'rev-2' }],
+      });
+      throw connectFailure('This was changed', Code.AlreadyExists, { code: 'conflict' });
+    });
+    renderPage('/coverage?map=map-1');
+    fireEvent.click(await screen.findByTestId('combined-change'));
+    fireEvent.click(await screen.findByTestId('combine-save'));
+    await screen.findByTestId('combine-error');
+    await screen.findByText('Renamed there');
+    fireEvent.click(screen.getByTestId('combine-save'));
+
+    await waitFor(() => expect(updateCombinedMap).toHaveBeenCalledTimes(2));
+    expect(updateCombinedMap.mock.lastCall?.[0]).toMatchObject({ revision: 'rev-1' });
+  });
+
+  it('says when a walk of the map no longer fits before the map is saved', async () => {
+    listWalksOnPlan.mockResolvedValue({
+      walks: [
+        { walk: first, sameScale: true },
+        { walk: second, sameScale: false },
+      ],
+    });
+    renderPage('/coverage?map=map-1');
+    fireEvent.click(await screen.findByTestId('combined-change'));
+
+    expect(await screen.findByTestId('combine-gone')).toHaveTextContent('“Second walk · Ground”');
+    expect(screen.getByTestId('combine-save')).toBeDisabled();
   });
 });

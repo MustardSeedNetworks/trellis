@@ -50,7 +50,10 @@ export function CombinedMapPanel({ map, parts, onSaved, onDeleted }: CombinedMap
     },
     onSettled: () => setConfirmingDelete(false),
   });
-  const reference = map.walks.find((walk) => walk.floorId === map.mainFloorId) ?? map.walks[0];
+  /* The walks to choose from are those on the plan of a walk that is on the map.
+     The main walk may not be, once its plan was replaced. */
+  const shownFloorId = parts?.adapters[0]?.floorIds[0] ?? map.mainFloorId;
+  const reference = map.walks.find((walk) => walk.floorId === shownFloorId) ?? map.walks[0];
   const surveyOf = (floorId: string) =>
     map.walks.find((walk) => walk.floorId === floorId)?.surveyName ?? '';
 

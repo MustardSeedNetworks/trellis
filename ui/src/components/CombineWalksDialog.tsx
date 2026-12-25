@@ -1,3 +1,4 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
@@ -10,7 +11,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
-import type { CombinedMap, SurveyWalk, WalkOnPlan } from '@/gen/trellis/survey/v1/survey_pb';
+import type {
+  CombinedMap,
+  ListCombinedMapsResponse,
+  SurveyWalk,
+  WalkOnPlan,
+} from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
 import { adapterName, COMBINED_MAPS_KEY, walkDate } from '@/lib/combinedMap';
 
@@ -41,6 +47,9 @@ export function CombineWalksDialog({ floor, map, onClose, onSaved }: CombineWalk
     /* The form keeps what is ticked, so the list must not change under it. */
     refetchOnWindowFocus: false,
     gcTime: 0,
+    /* The floor asked about can itself be deleted, and another walk of the map
+       takes its place. What was typed must outlast that. */
+    placeholderData: (previous) => previous,
   });
 
   return (
@@ -83,26 +92,41 @@ function CombineForm({
   const usable = walks.flatMap(({ walk, sameScale }) => (walk && sameScale ? [walk] : []));
   const [name, setName] = useState(map?.name ?? '');
   /* The walk on screen is the one being added to, so it starts ticked. */
-  const [chosen, setChosen] = useState<string[]>(() => {
-    const start = map
+  const [chosen, setChosen] = useState<string[]>(() =>
+    map
       ? map.walks.map((walk) => walk.floorId)
-      : usable.slice(0, 1).flatMap((w) => (w.surveyId === floor.surveyId ? [w.floorId] : []));
-    return usable.map((walk) => walk.floorId).filter((id) => start.includes(id));
-  });
+      : usable.slice(0, 1).flatMap((w) => (w.surveyId === floor.surveyId ? [w.floorId] : [])),
+  );
+  /* The names outlast the walks, to say which one is gone. */
+  const [names] = useState(
+    () =>
+      new Map(
+        [...usable, ...(map?.walks ?? [])].map(
+          (walk) =>
+            [
+              walk.floorId,
+              t('pages:combined.walkOf', { survey: walk.surveyName, floor: walk.floorName }),
+            ] as const,
+        ),
+      ),
+  );
   const [main, setMain] = useState(map?.mainFloorId ?? '');
-  const mainFloorId = chosen.includes(main) ? main : '';
+  /* What this form changes. It moves on only when a deleted walk is the whole
+     difference; any other change was somebody's, and is refused as such. */
+  const [base, setBase] = useState(map);
+  const ticked = usable.filter((walk) => chosen.includes(walk.floorId));
+  const gone = chosen.filter((id) => !ticked.some((walk) => walk.floorId === id));
+  const mainFloorId = ticked.some((walk) => walk.floorId === main) ? main : '';
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       const fields = {
         name: name.trim(),
-        walks: usable
-          .filter((walk) => chosen.includes(walk.floorId))
-          .map(({ surveyId, floorId }) => ({ surveyId, floorId })),
+        walks: ticked.map(({ surveyId, floorId }) => ({ surveyId, floorId })),
         mainFloorId,
       };
-      const reply = map
-        ? await surveyClient.updateCombinedMap({ id: map.id, revision: map.revision, ...fields })
+      const reply = base
+        ? await surveyClient.updateCombinedMap({ id: base.id, revision: base.revision, ...fields })
         : await surveyClient.createCombinedMap(fields);
       return reply.map?.id ?? '';
     },
@@ -114,11 +138,22 @@ function CombineForm({
       ]);
       onSaved(id);
     },
+    /* A walk deleted in the meantime is one reason for a refusal. */
+    onError: async () => {
+      await queryClient.invalidateQueries({ queryKey: COMBINED_MAPS_KEY });
+      await queryClient.invalidateQueries({ queryKey: ['walksOnPlan'] });
+      const stored = queryClient
+        .getQueryData<ListCombinedMapsResponse>(COMBINED_MAPS_KEY)
+        ?.maps.find((candidate) => candidate.id === base?.id);
+      if (base && stored && onlyLostWalks(base, stored)) {
+        setBase(stored);
+      }
+    },
   });
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (name.trim() !== '' && chosen.length >= MIN_WALKS && !saveMutation.isPending) {
+    if (name.trim() !== '' && ticked.length >= MIN_WALKS && !saveMutation.isPending) {
       saveMutation.mutate();
     }
   }
@@ -136,6 +171,14 @@ function CombineForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <p className="text-sm text-text-secondary">{t('pages:combined.explain')}</p>
+      {gone.length > 0 ? (
+        <Alert tone="warning" data-testid="combine-gone">
+          {t('pages:combined.gone', {
+            count: gone.length,
+            surveys: gone.map((id) => names.get(id) ?? id).join(', '),
+          })}
+        </Alert>
+      ) : null}
       <FormField label={t('pages:combined.name')}>
         {(control) => (
           <Input
@@ -176,9 +219,13 @@ function CombineForm({
             onValueChange={setMain}
             options={[
               { value: '', label: t('pages:combined.mainAuto') },
-              ...usable
-                .filter((walk) => chosen.includes(walk.floorId))
-                .map((walk) => ({ value: walk.floorId, label: walk.surveyName })),
+              ...ticked.map((walk) => ({
+                value: walk.floorId,
+                label: t('pages:combined.walkOf', {
+                  survey: walk.surveyName,
+                  floor: walk.floorName,
+                }),
+              })),
             ]}
             data-testid="combine-main"
           />
@@ -198,7 +245,7 @@ function CombineForm({
           type="submit"
           variant="primary"
           loading={saveMutation.isPending}
-          disabled={name.trim() === '' || chosen.length < MIN_WALKS}
+          disabled={name.trim() === '' || ticked.length < MIN_WALKS}
           aria-describedby={saveMutation.isError ? errorId : undefined}
           data-testid="combine-save"
         >
@@ -206,6 +253,19 @@ function CombineForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Whether stored is base after nothing but the deletion of some of its walks. */
+function onlyLostWalks(base: CombinedMap, stored: CombinedMap): boolean {
+  const left = stored.walks.map((walk) => walk.floorId);
+  const before = base.walks.map((walk) => walk.floorId);
+  const mainKept = stored.mainFloorId === (left.includes(base.mainFloorId) ? base.mainFloorId : '');
+  return (
+    stored.name === base.name &&
+    mainKept &&
+    left.length < before.length &&
+    left.every((id) => before.includes(id))
   );
 }
 
