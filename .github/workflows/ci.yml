@@ -276,7 +276,7 @@ jobs:
         go test -race ./internal/capture/...
         openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out "$RUNNER_TEMP/stand-in.pem" -days 1 -subj "/CN=CI stand-in"
         sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$RUNNER_TEMP/stand-in.pem"
-        TRELLIS_TEST_TRUST_STORE=1 go test -race -run TestTrustedBySystem ./cmd/trellisd
+        TRELLIS_TEST_TRUST_STORE=1 go test -race -run 'TestTrustedBySystem|TestTrustRecordedTrustsBeforeItRemoves|TestUninstallRecorded' ./cmd/trellisd
         go test -race -run 'Test(AnOlderTrellis|TheCopyBefore|AnUpgrade|NoRoomForTheCopy|ACopyOf|AReleaseOf|ALongStep|TheCheckOf|APieceFile)' ./core/survey
         go test -race -run 'Test(GoingBack|RestoreRefuses)' ./cmd/trellisd
         python3 scripts/check-cgo-confinement.py
