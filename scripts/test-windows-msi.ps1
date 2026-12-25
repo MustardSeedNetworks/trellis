@@ -252,11 +252,12 @@ Assert-That ($Login.StatusCode -eq 200) "the operator signs in after a restore (
 # --- 4b3. trellisd run by hand beside the service --------------------------------------
 # It would leave files in the service's directory that the service then refuses, so it
 # stops before it opens or writes anything there, whether the service runs or not.
+# The listing of a folder can show an old time for a folder in it, so each is asked itself.
 function Get-DataTree {
     (Get-ChildItem -LiteralPath $DataRoot -Recurse -Force | Sort-Object FullName | ForEach-Object {
         $Item = if ($_.PSIsContainer) { [IO.DirectoryInfo]::new($_.FullName) } else { [IO.FileInfo]::new($_.FullName) }
         $Access = [IO.FileSystemAclExtensions]::GetAccessControl($Item, "Access, Owner").GetSecurityDescriptorSddlForm("Access, Owner")
-        "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks) $Access"
+        "$($_.FullName) $($_.Length) $([IO.File]::GetLastWriteTimeUtc($_.FullName).Ticks) $Access"
     }) -join "`n"
 }
 # Runs trellisd by hand and returns what it says once it has ended, or fails when
@@ -278,7 +279,9 @@ foreach ($Dir in "", $DataDir, $Junction) {
     $Said = Invoke-ByHand $Dir
     Assert-That ($Said -like "*belongs to the installed service Trellis*Start-Service Trellis*") "it names the service and how to start it ($Said)"
 }
-Assert-That ((Get-DataTree) -ceq $Before) "the service's directory is as it was"
+$After = Get-DataTree
+if ($After -cne $Before) { Compare-Object ($Before -split "`n") ($After -split "`n") -CaseSensitive | Format-Table -Wrap | Out-Host }
+Assert-That ($After -ceq $Before) "the service's directory is as it was"
 [IO.Directory]::Delete($Junction)
 
 # What an earlier release left when it was run by hand. setup reset puts it right,
