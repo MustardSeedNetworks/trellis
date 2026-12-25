@@ -66,8 +66,7 @@ func TestCertLocatorResolvesUnderTheDataDir(t *testing.T) {
 // A port an operator named that something else holds is reported with the
 // address, so they know which program to quit.
 func TestListenNamesAnExplicitPortInUse(t *testing.T) {
-	port := freeRange(t, 1)
-	hold(t, port)
+	port := holdRange(t, 1)
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 
 	_, err := listen(t.Context(), listenConfig{addr: addr, explicit: true, dataDir: t.TempDir()})
@@ -83,10 +82,7 @@ func TestListenNamesAnExplicitPortInUse(t *testing.T) {
 // The default address walks ten ports; when all ten are taken the operator is
 // told which range and how to pick another.
 func TestListenNamesTheDefaultPortRangeInUse(t *testing.T) {
-	port := freeRange(t, httpserver.MaxPortOffset+1)
-	for offset := range httpserver.MaxPortOffset + 1 {
-		hold(t, port+offset)
-	}
+	port := holdRange(t, httpserver.MaxPortOffset+1)
 
 	_, err := listen(t.Context(), listenConfig{addr: net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), dataDir: t.TempDir()})
 	e, ok := apierr.As(err)
