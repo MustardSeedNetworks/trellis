@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	rootspassword "github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
@@ -141,6 +142,11 @@ func claimAccount(ctx context.Context, username, password string, updates setupc
 		return err
 	}
 	if !claimed {
+		// Before the claim too, so a failure here leaves no account whose generated
+		// password was never shown. The lock keeps a daemon from writing a new code.
+		if err := clearSetupCode(dataDir, trust); err != nil {
+			return fmt.Errorf("clear the setup code: %w", err)
+		}
 		if err := update.SaveSetupChoice(dataDir, updates); err != nil {
 			return fmt.Errorf("save the update choice: %w", err)
 		}
@@ -152,4 +158,14 @@ func claimAccount(ctx context.Context, username, password string, updates setupc
 		return err
 	}
 	return nil
+}
+
+// clearSetupCode removes the code a daemon left for the setup page. That daemon
+// is gone, so the code can no longer claim anything.
+func clearSetupCode(dataDir string, trust securedir.Options) error {
+	codes, err := setupcode.New(auth.PathsFor(dataDir).Setup, setupcode.DefaultTTL, setupcode.Options{Trust: trust})
+	if err != nil {
+		return err
+	}
+	return codes.Prepare()
 }
