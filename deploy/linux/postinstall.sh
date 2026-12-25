@@ -17,9 +17,9 @@ fi
 /usr/bin/trellisd migrate-data ||
     echo "Trellis could not migrate surveys from a home directory; see the message above." >&2
 
-echo "Trellis is installed as the trellisd service, which starts with the computer."
+echo "Trellis is installed as the trellisd service."
 case "$1" in
 [0-9]*) ;;
-*) /usr/share/trellis/start-service.sh ;;
+*) /usr/share/trellis/start-service.sh "${2:-}" ;;
 esac
 exit 0

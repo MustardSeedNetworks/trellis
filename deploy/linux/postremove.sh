@@ -1,4 +1,10 @@
 #!/bin/sh
+# dpkg takes back an upgrade that failed after preinstall.sh. The next one notes afresh
+# how the operator has the units.
+if [ "$1" = abort-upgrade ]; then
+    rm -f /run/trellisd.before-install
+fi
+
 # A plain removal keeps the surveys in /var/lib/trellis. dpkg's purge deletes
 # them and the trellis account (ADR-0015). rpm has no purge, so an rpm
 # removal always keeps them.
