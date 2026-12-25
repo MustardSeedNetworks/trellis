@@ -64,6 +64,26 @@ service SurveyService {
   // floor of a survey cannot be deleted: a survey collects onto a floor.
   rpc DeleteFloor(DeleteFloorRequest) returns (DeleteFloorResponse);
 
+  // ListWalksOnPlan returns the walks that can go on one map with a floor:
+  // those with readings on the same plan image, that floor's own first and then
+  // the newest first.
+  rpc ListWalksOnPlan(ListWalksOnPlanRequest) returns (ListWalksOnPlanResponse);
+
+  // ListCombinedMaps returns every combined map, by name. It is also how a
+  // client tells which maps use a survey before that survey is deleted.
+  rpc ListCombinedMaps(ListCombinedMapsRequest) returns (ListCombinedMapsResponse);
+
+  // CreateCombinedMap stores a choice of walks as one map. The walks must be on
+  // the same plan image in the same scale, and each must have readings. They
+  // stay as they are: the map holds no reading of its own.
+  rpc CreateCombinedMap(CreateCombinedMapRequest) returns (CreateCombinedMapResponse);
+
+  // UpdateCombinedMap replaces a map's name and its walks.
+  rpc UpdateCombinedMap(UpdateCombinedMapRequest) returns (UpdateCombinedMapResponse);
+
+  // DeleteCombinedMap removes a map and leaves its walks.
+  rpc DeleteCombinedMap(DeleteCombinedMapRequest) returns (DeleteCombinedMapResponse);
+
   // GenerateReport renders a PDF report for a survey.
   rpc GenerateReport(GenerateReportRequest) returns (GenerateReportResponse);
 
@@ -375,6 +395,9 @@ message GetHeatmapRequest {
   // "5 GHz" or "6 GHz", as a placement states its band. Required for those
   // metrics, ignored by the others. A placement that states no band is drawn on every band.
   string band = 6;
+  // Combined map to draw in place of a survey's floor; survey_id and floor_id
+  // are then ignored. It has no predicted layers.
+  string combined_map_id = 7;
 }
 
 message GetHeatmapResponse {
@@ -412,7 +435,158 @@ message GetHeatmapResponse {
   // For the predicted metrics, one entry per placed AP drawn: whether its model was
   // fitted to the floor's own walk, and if not, why. Empty for measured maps.
   repeated APCalibration calibrations = 14;
+  // Set for a combined map: whose readings it is made of.
+  CombinedMapParts combined = 15;
 }
+
+// CombinedMapParts says whose readings a combined map shows. Two adapters do not
+// read a signal alike, so their readings are never averaged or corrected.
+message CombinedMapParts {
+  // The first one is the main adapter: it decides wherever its walk went. The
+  // others fill the places it did not reach, which the image shows hatched: the
+  // second one's lines rise to the right, the third one's fall, and any further
+  // one has both.
+  repeated CombinedMapAdapter adapters = 1;
+  // For each cell of GetHeatmapResponse.grid, the place in `adapters` of the
+  // one its value comes from.
+  repeated int32 owner = 2;
+  // The map's walks that are not on it.
+  repeated LeftOutWalk left_out = 3;
+}
+
+// CombinedMapAdapter is one adapter's part in a combined map.
+message CombinedMapAdapter {
+  // Absent when its walk did not record the adapter.
+  SurveyAdapter adapter = 1;
+  // Whether it is known which unit of the model it was. If not, it is taken to
+  // be the same one within its walk only.
+  bool unit_known = 2;
+  // The walks its readings come from.
+  repeated string floor_ids = 3;
+  int32 readings = 4;
+  // More than one means its driver or firmware changed between its readings,
+  // which can shift them.
+  repeated AdapterVersion versions = 5;
+  // How many places both it and the main adapter measured, comparing only access
+  // points that both heard. Zero for the main adapter.
+  int32 common_places = 6;
+  // The middle value of its reading minus the main adapter's at those places.
+  // Absent when there are too few of them to compare.
+  optional double median_difference_db = 7;
+}
+
+// SurveyAdapter is a Wi-Fi adapter that took readings.
+message SurveyAdapter {
+  string name = 1;
+  string model = 2;
+  // "scan" or "monitor".
+  string mode = 3;
+}
+
+message AdapterVersion {
+  string driver = 1;
+  string driver_version = 2;
+  string firmware = 3;
+}
+
+message LeftOutWalk {
+  SurveyWalk walk = 1;
+  WalkMismatch mismatch = 2;
+}
+
+// WalkMismatch is why a walk does not fit on a map.
+enum WalkMismatch {
+  WALK_MISMATCH_UNSPECIFIED = 0;
+  // Its floor has another plan image.
+  WALK_MISMATCH_PLAN = 1;
+  // Its floor has the same plan image in another scale.
+  WALK_MISMATCH_SCALE = 2;
+}
+
+// SurveyWalk is one survey's walk of one floor.
+message SurveyWalk {
+  string survey_id = 1;
+  string floor_id = 2;
+  string survey_name = 3;
+  string floor_name = 4;
+  int32 readings = 5;
+  // When its last reading was taken. Absent without any.
+  google.protobuf.Timestamp walked_at = 6;
+  // The adapters it recorded. Empty when it recorded none.
+  repeated SurveyAdapter adapters = 7;
+}
+
+message ListWalksOnPlanRequest {
+  string survey_id = 1;
+  string floor_id = 2;
+}
+
+message ListWalksOnPlanResponse {
+  repeated WalkOnPlan walks = 1;
+}
+
+message WalkOnPlan {
+  SurveyWalk walk = 1;
+  // Whether its floor has the scale of the one asked about. A walk with another
+  // scale cannot be combined with it until one of them is corrected.
+  bool same_scale = 2;
+}
+
+// CombinedMap is several walks of one floor as one map.
+message CombinedMap {
+  string id = 1;
+  string name = 2;
+  repeated SurveyWalk walks = 3;
+  // The walk whose adapter decides wherever it went. Empty means the adapter
+  // with the most readings does.
+  string main_floor_id = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+  // Identifies this name and these walks; UpdateCombinedMap needs it back.
+  string revision = 7;
+}
+
+// WalkChoice names a walk to put on a combined map.
+message WalkChoice {
+  string survey_id = 1;
+  string floor_id = 2;
+}
+
+message ListCombinedMapsRequest {}
+
+message ListCombinedMapsResponse {
+  repeated CombinedMap maps = 1;
+}
+
+message CreateCombinedMapRequest {
+  string name = 1;
+  repeated WalkChoice walks = 2;
+  // One of the floors in `walks`, or empty; see CombinedMap.main_floor_id.
+  string main_floor_id = 3;
+}
+
+message CreateCombinedMapResponse {
+  CombinedMap map = 1;
+}
+
+message UpdateCombinedMapRequest {
+  string id = 1;
+  // CombinedMap.revision as the caller read it. A map changed since is refused.
+  string revision = 2;
+  string name = 3;
+  repeated WalkChoice walks = 4;
+  string main_floor_id = 5;
+}
+
+message UpdateCombinedMapResponse {
+  CombinedMap map = 1;
+}
+
+message DeleteCombinedMapRequest {
+  string id = 1;
+}
+
+message DeleteCombinedMapResponse {}
 
 // APCalibration is how one placed AP's prediction was fitted to the readings
 // of its BSSID on the floor's walk. An AP is drawn calibrated whenever a fit
@@ -478,6 +652,10 @@ message GetCoverageRequest {
   // the dead zones are this AP's. A BSSID no point on the floor heard is
   // refused.
   optional string bssid = 5;
+  // Combined map to analyse in place of a survey's floor; survey_id and
+  // floor_id are then ignored. Each place counts once, by the adapter it
+  // belongs to.
+  string combined_map_id = 6;
 }
 
 // CoverageAdvice is one thing the analysis found. It names the finding rather

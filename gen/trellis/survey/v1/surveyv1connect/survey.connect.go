@@ -61,6 +61,21 @@ const (
 	SurveyServiceUpdateFloorProcedure = "/trellis.survey.v1.SurveyService/UpdateFloor"
 	// SurveyServiceDeleteFloorProcedure is the procedure name of the SurveyService's DeleteFloor RPC.
 	SurveyServiceDeleteFloorProcedure = "/trellis.survey.v1.SurveyService/DeleteFloor"
+	// SurveyServiceListWalksOnPlanProcedure is the procedure name of the SurveyService's
+	// ListWalksOnPlan RPC.
+	SurveyServiceListWalksOnPlanProcedure = "/trellis.survey.v1.SurveyService/ListWalksOnPlan"
+	// SurveyServiceListCombinedMapsProcedure is the procedure name of the SurveyService's
+	// ListCombinedMaps RPC.
+	SurveyServiceListCombinedMapsProcedure = "/trellis.survey.v1.SurveyService/ListCombinedMaps"
+	// SurveyServiceCreateCombinedMapProcedure is the procedure name of the SurveyService's
+	// CreateCombinedMap RPC.
+	SurveyServiceCreateCombinedMapProcedure = "/trellis.survey.v1.SurveyService/CreateCombinedMap"
+	// SurveyServiceUpdateCombinedMapProcedure is the procedure name of the SurveyService's
+	// UpdateCombinedMap RPC.
+	SurveyServiceUpdateCombinedMapProcedure = "/trellis.survey.v1.SurveyService/UpdateCombinedMap"
+	// SurveyServiceDeleteCombinedMapProcedure is the procedure name of the SurveyService's
+	// DeleteCombinedMap RPC.
+	SurveyServiceDeleteCombinedMapProcedure = "/trellis.survey.v1.SurveyService/DeleteCombinedMap"
 	// SurveyServiceGenerateReportProcedure is the procedure name of the SurveyService's GenerateReport
 	// RPC.
 	SurveyServiceGenerateReportProcedure = "/trellis.survey.v1.SurveyService/GenerateReport"
@@ -206,6 +221,41 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_trellis_survey_v1_survey_proto.Services().ByName("SurveyService").Methods().ByName("DeleteFloor"),
 			Procedure:  SurveyServiceDeleteFloorProcedure,
+		}
+	})
+	surveyServiceListWalksOnPlanSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_survey_v1_survey_proto.Services().ByName("SurveyService").Methods().ByName("ListWalksOnPlan"),
+			Procedure:  SurveyServiceListWalksOnPlanProcedure,
+		}
+	})
+	surveyServiceListCombinedMapsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_survey_v1_survey_proto.Services().ByName("SurveyService").Methods().ByName("ListCombinedMaps"),
+			Procedure:  SurveyServiceListCombinedMapsProcedure,
+		}
+	})
+	surveyServiceCreateCombinedMapSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_survey_v1_survey_proto.Services().ByName("SurveyService").Methods().ByName("CreateCombinedMap"),
+			Procedure:  SurveyServiceCreateCombinedMapProcedure,
+		}
+	})
+	surveyServiceUpdateCombinedMapSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_survey_v1_survey_proto.Services().ByName("SurveyService").Methods().ByName("UpdateCombinedMap"),
+			Procedure:  SurveyServiceUpdateCombinedMapProcedure,
+		}
+	})
+	surveyServiceDeleteCombinedMapSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_survey_v1_survey_proto.Services().ByName("SurveyService").Methods().ByName("DeleteCombinedMap"),
+			Procedure:  SurveyServiceDeleteCombinedMapProcedure,
 		}
 	})
 	surveyServiceGenerateReportSpec = sync.OnceValue(func() connect.Spec {
@@ -388,6 +438,21 @@ type SurveyServiceClient interface {
 	// DeleteFloor removes a storey and everything measured on it. The last
 	// floor of a survey cannot be deleted: a survey collects onto a floor.
 	DeleteFloor(context.Context, *v1.DeleteFloorRequest) (*v1.DeleteFloorResponse, error)
+	// ListWalksOnPlan returns the walks that can go on one map with a floor:
+	// those with readings on the same plan image, that floor's own first and then
+	// the newest first.
+	ListWalksOnPlan(context.Context, *v1.ListWalksOnPlanRequest) (*v1.ListWalksOnPlanResponse, error)
+	// ListCombinedMaps returns every combined map, by name. It is also how a
+	// client tells which maps use a survey before that survey is deleted.
+	ListCombinedMaps(context.Context, *v1.ListCombinedMapsRequest) (*v1.ListCombinedMapsResponse, error)
+	// CreateCombinedMap stores a choice of walks as one map. The walks must be on
+	// the same plan image in the same scale, and each must have readings. They
+	// stay as they are: the map holds no reading of its own.
+	CreateCombinedMap(context.Context, *v1.CreateCombinedMapRequest) (*v1.CreateCombinedMapResponse, error)
+	// UpdateCombinedMap replaces a map's name and its walks.
+	UpdateCombinedMap(context.Context, *v1.UpdateCombinedMapRequest) (*v1.UpdateCombinedMapResponse, error)
+	// DeleteCombinedMap removes a map and leaves its walks.
+	DeleteCombinedMap(context.Context, *v1.DeleteCombinedMapRequest) (*v1.DeleteCombinedMapResponse, error)
 	// GenerateReport renders a PDF report for a survey.
 	GenerateReport(context.Context, *v1.GenerateReportRequest) (*v1.GenerateReportResponse, error)
 	// CreateSurvey opens a new, empty survey to walk. The measured counterpart
@@ -522,6 +587,21 @@ type SurveyServiceHandler interface {
 	// DeleteFloor removes a storey and everything measured on it. The last
 	// floor of a survey cannot be deleted: a survey collects onto a floor.
 	DeleteFloor(context.Context, *v1.DeleteFloorRequest) (*v1.DeleteFloorResponse, error)
+	// ListWalksOnPlan returns the walks that can go on one map with a floor:
+	// those with readings on the same plan image, that floor's own first and then
+	// the newest first.
+	ListWalksOnPlan(context.Context, *v1.ListWalksOnPlanRequest) (*v1.ListWalksOnPlanResponse, error)
+	// ListCombinedMaps returns every combined map, by name. It is also how a
+	// client tells which maps use a survey before that survey is deleted.
+	ListCombinedMaps(context.Context, *v1.ListCombinedMapsRequest) (*v1.ListCombinedMapsResponse, error)
+	// CreateCombinedMap stores a choice of walks as one map. The walks must be on
+	// the same plan image in the same scale, and each must have readings. They
+	// stay as they are: the map holds no reading of its own.
+	CreateCombinedMap(context.Context, *v1.CreateCombinedMapRequest) (*v1.CreateCombinedMapResponse, error)
+	// UpdateCombinedMap replaces a map's name and its walks.
+	UpdateCombinedMap(context.Context, *v1.UpdateCombinedMapRequest) (*v1.UpdateCombinedMapResponse, error)
+	// DeleteCombinedMap removes a map and leaves its walks.
+	DeleteCombinedMap(context.Context, *v1.DeleteCombinedMapRequest) (*v1.DeleteCombinedMapResponse, error)
 	// GenerateReport renders a PDF report for a survey.
 	GenerateReport(context.Context, *v1.GenerateReportRequest) (*v1.GenerateReportResponse, error)
 	// CreateSurvey opens a new, empty survey to walk. The measured counterpart
@@ -630,6 +710,11 @@ func RegisterSurveyServiceHandler(server *connect.Server, svc SurveyServiceHandl
 		connect.Method{Spec: surveyServiceSetActiveFloorSpec(), Handler: adapter.setActiveFloor},
 		connect.Method{Spec: surveyServiceUpdateFloorSpec(), Handler: adapter.updateFloor},
 		connect.Method{Spec: surveyServiceDeleteFloorSpec(), Handler: adapter.deleteFloor},
+		connect.Method{Spec: surveyServiceListWalksOnPlanSpec(), Handler: adapter.listWalksOnPlan},
+		connect.Method{Spec: surveyServiceListCombinedMapsSpec(), Handler: adapter.listCombinedMaps},
+		connect.Method{Spec: surveyServiceCreateCombinedMapSpec(), Handler: adapter.createCombinedMap},
+		connect.Method{Spec: surveyServiceUpdateCombinedMapSpec(), Handler: adapter.updateCombinedMap},
+		connect.Method{Spec: surveyServiceDeleteCombinedMapSpec(), Handler: adapter.deleteCombinedMap},
 		connect.Method{Spec: surveyServiceGenerateReportSpec(), Handler: adapter.generateReport},
 		connect.Method{Spec: surveyServiceCreateSurveySpec(), Handler: adapter.createSurvey},
 		connect.Method{Spec: surveyServiceStartSurveySpec(), Handler: adapter.startSurvey},
@@ -706,6 +791,26 @@ func (UnimplementedSurveyServiceHandler) UpdateFloor(context.Context, *v1.Update
 
 func (UnimplementedSurveyServiceHandler) DeleteFloor(context.Context, *v1.DeleteFloorRequest) (*v1.DeleteFloorResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.survey.v1.SurveyService.DeleteFloor is not implemented")
+}
+
+func (UnimplementedSurveyServiceHandler) ListWalksOnPlan(context.Context, *v1.ListWalksOnPlanRequest) (*v1.ListWalksOnPlanResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.survey.v1.SurveyService.ListWalksOnPlan is not implemented")
+}
+
+func (UnimplementedSurveyServiceHandler) ListCombinedMaps(context.Context, *v1.ListCombinedMapsRequest) (*v1.ListCombinedMapsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.survey.v1.SurveyService.ListCombinedMaps is not implemented")
+}
+
+func (UnimplementedSurveyServiceHandler) CreateCombinedMap(context.Context, *v1.CreateCombinedMapRequest) (*v1.CreateCombinedMapResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.survey.v1.SurveyService.CreateCombinedMap is not implemented")
+}
+
+func (UnimplementedSurveyServiceHandler) UpdateCombinedMap(context.Context, *v1.UpdateCombinedMapRequest) (*v1.UpdateCombinedMapResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.survey.v1.SurveyService.UpdateCombinedMap is not implemented")
+}
+
+func (UnimplementedSurveyServiceHandler) DeleteCombinedMap(context.Context, *v1.DeleteCombinedMapRequest) (*v1.DeleteCombinedMapResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.survey.v1.SurveyService.DeleteCombinedMap is not implemented")
 }
 
 func (UnimplementedSurveyServiceHandler) GenerateReport(context.Context, *v1.GenerateReportRequest) (*v1.GenerateReportResponse, error) {
@@ -891,6 +996,46 @@ func (c *surveyServiceClient) UpdateFloor(ctx context.Context, req *v1.UpdateFlo
 func (c *surveyServiceClient) DeleteFloor(ctx context.Context, req *v1.DeleteFloorRequest) (*v1.DeleteFloorResponse, error) {
 	var res v1.DeleteFloorResponse
 	if err := c.client.CallUnary(ctx, surveyServiceDeleteFloorSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *surveyServiceClient) ListWalksOnPlan(ctx context.Context, req *v1.ListWalksOnPlanRequest) (*v1.ListWalksOnPlanResponse, error) {
+	var res v1.ListWalksOnPlanResponse
+	if err := c.client.CallUnary(ctx, surveyServiceListWalksOnPlanSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *surveyServiceClient) ListCombinedMaps(ctx context.Context, req *v1.ListCombinedMapsRequest) (*v1.ListCombinedMapsResponse, error) {
+	var res v1.ListCombinedMapsResponse
+	if err := c.client.CallUnary(ctx, surveyServiceListCombinedMapsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *surveyServiceClient) CreateCombinedMap(ctx context.Context, req *v1.CreateCombinedMapRequest) (*v1.CreateCombinedMapResponse, error) {
+	var res v1.CreateCombinedMapResponse
+	if err := c.client.CallUnary(ctx, surveyServiceCreateCombinedMapSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *surveyServiceClient) UpdateCombinedMap(ctx context.Context, req *v1.UpdateCombinedMapRequest) (*v1.UpdateCombinedMapResponse, error) {
+	var res v1.UpdateCombinedMapResponse
+	if err := c.client.CallUnary(ctx, surveyServiceUpdateCombinedMapSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *surveyServiceClient) DeleteCombinedMap(ctx context.Context, req *v1.DeleteCombinedMapRequest) (*v1.DeleteCombinedMapResponse, error) {
+	var res v1.DeleteCombinedMapResponse
+	if err := c.client.CallUnary(ctx, surveyServiceDeleteCombinedMapSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1208,6 +1353,66 @@ func (h surveyServiceHandler) deleteFloor(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.DeleteFloor(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h surveyServiceHandler) listWalksOnPlan(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListWalksOnPlanRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListWalksOnPlan(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h surveyServiceHandler) listCombinedMaps(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListCombinedMapsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListCombinedMaps(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h surveyServiceHandler) createCombinedMap(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateCombinedMapRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateCombinedMap(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h surveyServiceHandler) updateCombinedMap(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateCombinedMapRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateCombinedMap(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h surveyServiceHandler) deleteCombinedMap(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteCombinedMapRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteCombinedMap(ctx, &req)
 	if err != nil {
 		return err
 	}
