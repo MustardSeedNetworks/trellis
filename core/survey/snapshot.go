@@ -7,10 +7,15 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"slices"
+	"sync/atomic"
 
 	"github.com/pressly/goose/v3"
+	"modernc.org/sqlite/vfs"
 )
 
 var errNoSurveys = errors.New("the file is not a Trellis survey database")
@@ -56,18 +61,116 @@ func copyTo(ctx context.Context, src, dst string) error {
 
 // Verify reports whether the file at path is an undamaged survey database that
 // this build can open: SQLite finds no fault in it, it has the tables of one,
-// and no later Trellis has moved its schema past the migrations this build knows. It reads the file as
-// immutable, so it writes nothing, not even SQLite's side files.
+// and no later Trellis has moved its schema past the migrations this build
+// knows. It reads the file as immutable, so it writes nothing, not even
+// SQLite's side files.
 func Verify(ctx context.Context, path string) error {
 	embedded, err := embeddedMigrations()
 	if err != nil {
 		return err
 	}
-	return verify(ctx, path, embedded)
+	return verify(ctx, path, embedded, new(atomic.Int64))
 }
 
-func verify(ctx context.Context, path string, migrations fs.FS) error {
-	conn, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=ro&immutable=1", path))
+// SQLite's check reads a page at a time, much of it from the back of the file
+// to the front, which no system reads ahead for. It goes back and forth between
+// a few places, so a few pieces are kept.
+const (
+	pieceSize  = 256 << 10
+	piecesKept = 4
+)
+
+// pieceFiles reads the files in it in large pieces, and counts those.
+type pieceFiles struct {
+	fs.FS
+
+	reads *atomic.Int64
+}
+
+func (p pieceFiles) Open(name string) (fs.File, error) {
+	file, err := p.FS.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	content, ok := file.(io.ReaderAt)
+	if !ok {
+		return nil, errors.Join(&fs.PathError{Op: "read", Path: name, Err: errors.ErrUnsupported}, file.Close())
+	}
+	return &pieceFile{File: file, content: content, reads: p.reads}, nil
+}
+
+type pieceFile struct {
+	fs.File
+
+	content io.ReaderAt
+	reads   *atomic.Int64
+	at      int64
+	// pieces has the one used last at its end.
+	pieces []piece
+}
+
+type piece struct {
+	start int64
+	data  []byte
+}
+
+// Seek goes to an offset from the start, the only kind the driver asks for.
+func (f *pieceFile) Seek(offset int64, whence int) (int64, error) {
+	if whence != io.SeekStart || offset < 0 {
+		return 0, errors.ErrUnsupported
+	}
+	f.at = offset
+	return offset, nil
+}
+
+func (f *pieceFile) Read(p []byte) (int, error) {
+	from, err := f.piece(f.at - f.at%pieceSize)
+	if err != nil {
+		return 0, err
+	}
+	within := f.at - from.start
+	if within >= int64(len(from.data)) {
+		return 0, io.EOF
+	}
+	n := copy(p, from.data[within:])
+	f.at += int64(n)
+	return n, nil
+}
+
+func (f *pieceFile) piece(start int64) (piece, error) {
+	var next piece
+	i := slices.IndexFunc(f.pieces, func(p piece) bool { return p.start == start })
+	switch {
+	case i >= 0:
+		next = f.pieces[i]
+		f.pieces = slices.Delete(f.pieces, i, i+1)
+	case len(f.pieces) == piecesKept:
+		next.data = f.pieces[0].data
+		f.pieces = slices.Delete(f.pieces, 0, 1)
+	default:
+		next.data = make([]byte, pieceSize)
+	}
+	if i < 0 {
+		n, err := f.content.ReadAt(next.data[:pieceSize], start)
+		if err != nil && !errors.Is(err, io.EOF) {
+			return piece{}, err
+		}
+		f.reads.Add(1)
+		next.start, next.data = start, next.data[:n]
+	}
+	f.pieces = append(f.pieces, next)
+	return next, nil
+}
+
+// verify is Verify against migrations. It counts what it reads in reads: SQLite
+// checks a whole table in one statement, and nearly all is in one table.
+func verify(ctx context.Context, path string, migrations fs.FS, reads *atomic.Int64) (err error) {
+	vfsName, files, err := vfs.New(pieceFiles{FS: os.DirFS(filepath.Dir(path)), reads: reads})
+	if err != nil {
+		return fmt.Errorf("open survey db: %w", err)
+	}
+	defer func() { err = errors.Join(err, files.Close()) }()
+	conn, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=ro&immutable=1&vfs=%s", filepath.Base(path), vfsName))
 	if err != nil {
 		return fmt.Errorf("open survey db: %w", err)
 	}
