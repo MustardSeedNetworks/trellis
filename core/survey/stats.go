@@ -163,8 +163,37 @@ const (
 	PriorityHigh
 )
 
-// Recommendation represents an improvement suggestion.
+// Finding names what the coverage analysis found, for a caller that says it in
+// the reader's own language.
+type Finding string
+
+// The findings: how the whole floor does, the weak zones of each severity, a
+// walk with too few points, and a floor with no weak zone.
+const (
+	FindingCritical      Finding = "critical"
+	FindingPoor          Finding = "poor"
+	FindingModerate      Finding = "moderate"
+	FindingGood          Finding = "good"
+	FindingExcellent     Finding = "excellent"
+	FindingSevereZones   Finding = "severeZones"
+	FindingModerateZones Finding = "moderateZones"
+	FindingMinorZones    Finding = "minorZones"
+	FindingFewSamples    Finding = "fewSamples"
+	FindingClean         Finding = "clean"
+)
+
+// Recommendation is one finding with the advice it leads to. The Coverage page
+// writes the advice from the finding and its figures, in the reader's language;
+// Text is the English sentence the report prints.
 type Recommendation struct {
+	Finding Finding
+	// Zones is how many weak zones the finding is about, 0 if it is about none.
+	// Their averages are above Above, which the severe ones do not have, and no
+	// higher than UpTo, in the metric's unit.
+	Zones int
+	Above *int
+	UpTo  int
+
 	Text     string
 	Priority RecommendationPriority
 }

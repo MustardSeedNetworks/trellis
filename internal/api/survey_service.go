@@ -468,10 +468,25 @@ func (h *SurveyServiceHandler) GetCoverage(
 	return &surveyv1.GetCoverageResponse{
 		CoverageScore:   analysis.CoverageScore,
 		DeadZoneCount:   int32(len(analysis.DeadZones)),
-		Recommendations: analysis.Recommendations,
+		Recommendations: coverageAdvice(analysis.Recommendations),
 		Metric:          analysis.Metric,
 		Threshold:       int32(analysis.Threshold),
 	}, nil
+}
+
+// coverageAdvice is recs without the report's English sentences.
+func coverageAdvice(recs []survey.Recommendation) []*surveyv1.CoverageAdvice {
+	advice := make([]*surveyv1.CoverageAdvice, 0, len(recs))
+	for _, rec := range recs {
+		entry := &surveyv1.CoverageAdvice{
+			Finding: string(rec.Finding), Zones: int32(rec.Zones), UpTo: int32(rec.UpTo),
+		}
+		if rec.Above != nil {
+			entry.Above = new(int32(*rec.Above))
+		}
+		advice = append(advice, entry)
+	}
+	return advice
 }
 
 // GenerateReport renders a PDF report for a survey.

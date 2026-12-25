@@ -34,10 +34,8 @@ func ExportGenerateRecommendations(
 	coverageScore float64,
 	totalSamples int,
 	threshold int,
-) []string {
-	return recommendationTexts(
-		generateRecommendations(metric, deadZones, coverageScore, totalSamples, edgesFor(threshold)),
-	)
+) []Recommendation {
+	return generateRecommendations(metric, deadZones, coverageScore, totalSamples, edgesFor(threshold))
 }
 
 // SetSurvey sets a survey in the manager for testing.

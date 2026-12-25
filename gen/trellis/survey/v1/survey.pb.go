@@ -1958,11 +1958,87 @@ func (x *GetCoverageRequest) GetBssid() string {
 	return ""
 }
 
+// CoverageAdvice is one thing the analysis found. It names the finding rather
+// than wording it, so the page can say it in the reader's language.
+type CoverageAdvice struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "critical", "poor", "moderate", "good" or "excellent" for the floor as a
+	// whole, "severeZones", "moderateZones" or "minorZones" for its weak zones,
+	// "fewSamples" for a walk with too few points, "clean" for no weak zone.
+	Finding string `protobuf:"bytes,1,opt,name=finding,proto3" json:"finding,omitempty"`
+	// How many zones a zone finding counts, 0 for the others.
+	Zones int32 `protobuf:"varint,2,opt,name=zones,proto3" json:"zones,omitempty"`
+	// The readings those zones average: above this, and up to that, in the unit
+	// of the metric. Severe zones have no lower end.
+	Above         *int32 `protobuf:"varint,3,opt,name=above,proto3,oneof" json:"above,omitempty"`
+	UpTo          int32  `protobuf:"varint,4,opt,name=up_to,json=upTo,proto3" json:"up_to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CoverageAdvice) Reset() {
+	*x = CoverageAdvice{}
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CoverageAdvice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CoverageAdvice) ProtoMessage() {}
+
+func (x *CoverageAdvice) ProtoReflect() protoreflect.Message {
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CoverageAdvice.ProtoReflect.Descriptor instead.
+func (*CoverageAdvice) Descriptor() ([]byte, []int) {
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *CoverageAdvice) GetFinding() string {
+	if x != nil {
+		return x.Finding
+	}
+	return ""
+}
+
+func (x *CoverageAdvice) GetZones() int32 {
+	if x != nil {
+		return x.Zones
+	}
+	return 0
+}
+
+func (x *CoverageAdvice) GetAbove() int32 {
+	if x != nil && x.Above != nil {
+		return *x.Above
+	}
+	return 0
+}
+
+func (x *CoverageAdvice) GetUpTo() int32 {
+	if x != nil {
+		return x.UpTo
+	}
+	return 0
+}
+
 type GetCoverageResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	CoverageScore   float64                `protobuf:"fixed64,1,opt,name=coverage_score,json=coverageScore,proto3" json:"coverage_score,omitempty"`
 	DeadZoneCount   int32                  `protobuf:"varint,2,opt,name=dead_zone_count,json=deadZoneCount,proto3" json:"dead_zone_count,omitempty"`
-	Recommendations []string               `protobuf:"bytes,3,rep,name=recommendations,proto3" json:"recommendations,omitempty"`
+	Recommendations []*CoverageAdvice      `protobuf:"bytes,3,rep,name=recommendations,proto3" json:"recommendations,omitempty"`
 	// The metric analysed and the threshold applied, echoed so a caller that
 	// sent neither can still label the figures with the right unit.
 	Metric        string `protobuf:"bytes,4,opt,name=metric,proto3" json:"metric,omitempty"`
@@ -1973,7 +2049,7 @@ type GetCoverageResponse struct {
 
 func (x *GetCoverageResponse) Reset() {
 	*x = GetCoverageResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[30]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1985,7 +2061,7 @@ func (x *GetCoverageResponse) String() string {
 func (*GetCoverageResponse) ProtoMessage() {}
 
 func (x *GetCoverageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[30]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1998,7 +2074,7 @@ func (x *GetCoverageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCoverageResponse.ProtoReflect.Descriptor instead.
 func (*GetCoverageResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{30}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetCoverageResponse) GetCoverageScore() float64 {
@@ -2015,7 +2091,7 @@ func (x *GetCoverageResponse) GetDeadZoneCount() int32 {
 	return 0
 }
 
-func (x *GetCoverageResponse) GetRecommendations() []string {
+func (x *GetCoverageResponse) GetRecommendations() []*CoverageAdvice {
 	if x != nil {
 		return x.Recommendations
 	}
@@ -2048,7 +2124,7 @@ type GenerateReportRequest struct {
 
 func (x *GenerateReportRequest) Reset() {
 	*x = GenerateReportRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[31]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2060,7 +2136,7 @@ func (x *GenerateReportRequest) String() string {
 func (*GenerateReportRequest) ProtoMessage() {}
 
 func (x *GenerateReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[31]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2073,7 +2149,7 @@ func (x *GenerateReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateReportRequest.ProtoReflect.Descriptor instead.
 func (*GenerateReportRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{31}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GenerateReportRequest) GetSurveyId() string {
@@ -2118,7 +2194,7 @@ type ReportOptions struct {
 
 func (x *ReportOptions) Reset() {
 	*x = ReportOptions{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[32]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2130,7 +2206,7 @@ func (x *ReportOptions) String() string {
 func (*ReportOptions) ProtoMessage() {}
 
 func (x *ReportOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[32]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2143,7 +2219,7 @@ func (x *ReportOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportOptions.ProtoReflect.Descriptor instead.
 func (*ReportOptions) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{32}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ReportOptions) GetIncludeHeatmaps() bool {
@@ -2204,7 +2280,7 @@ type GenerateReportResponse struct {
 
 func (x *GenerateReportResponse) Reset() {
 	*x = GenerateReportResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[33]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2216,7 +2292,7 @@ func (x *GenerateReportResponse) String() string {
 func (*GenerateReportResponse) ProtoMessage() {}
 
 func (x *GenerateReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[33]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2229,7 +2305,7 @@ func (x *GenerateReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateReportResponse.ProtoReflect.Descriptor instead.
 func (*GenerateReportResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{33}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GenerateReportResponse) GetPdf() []byte {
@@ -2251,7 +2327,7 @@ type CreateSurveyRequest struct {
 
 func (x *CreateSurveyRequest) Reset() {
 	*x = CreateSurveyRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[34]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2263,7 +2339,7 @@ func (x *CreateSurveyRequest) String() string {
 func (*CreateSurveyRequest) ProtoMessage() {}
 
 func (x *CreateSurveyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[34]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2276,7 +2352,7 @@ func (x *CreateSurveyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSurveyRequest.ProtoReflect.Descriptor instead.
 func (*CreateSurveyRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{34}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CreateSurveyRequest) GetName() string {
@@ -2309,7 +2385,7 @@ type CreateSurveyResponse struct {
 
 func (x *CreateSurveyResponse) Reset() {
 	*x = CreateSurveyResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[35]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2321,7 +2397,7 @@ func (x *CreateSurveyResponse) String() string {
 func (*CreateSurveyResponse) ProtoMessage() {}
 
 func (x *CreateSurveyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[35]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2334,7 +2410,7 @@ func (x *CreateSurveyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSurveyResponse.ProtoReflect.Descriptor instead.
 func (*CreateSurveyResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{35}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *CreateSurveyResponse) GetSurvey() *SurveySummary {
@@ -2353,7 +2429,7 @@ type StartSurveyRequest struct {
 
 func (x *StartSurveyRequest) Reset() {
 	*x = StartSurveyRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[36]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2365,7 +2441,7 @@ func (x *StartSurveyRequest) String() string {
 func (*StartSurveyRequest) ProtoMessage() {}
 
 func (x *StartSurveyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[36]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2378,7 +2454,7 @@ func (x *StartSurveyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartSurveyRequest.ProtoReflect.Descriptor instead.
 func (*StartSurveyRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{36}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *StartSurveyRequest) GetId() string {
@@ -2397,7 +2473,7 @@ type StartSurveyResponse struct {
 
 func (x *StartSurveyResponse) Reset() {
 	*x = StartSurveyResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[37]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2409,7 +2485,7 @@ func (x *StartSurveyResponse) String() string {
 func (*StartSurveyResponse) ProtoMessage() {}
 
 func (x *StartSurveyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[37]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2422,7 +2498,7 @@ func (x *StartSurveyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartSurveyResponse.ProtoReflect.Descriptor instead.
 func (*StartSurveyResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{37}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *StartSurveyResponse) GetSurvey() *SurveySummary {
@@ -2441,7 +2517,7 @@ type PauseSurveyRequest struct {
 
 func (x *PauseSurveyRequest) Reset() {
 	*x = PauseSurveyRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[38]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2453,7 +2529,7 @@ func (x *PauseSurveyRequest) String() string {
 func (*PauseSurveyRequest) ProtoMessage() {}
 
 func (x *PauseSurveyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[38]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2466,7 +2542,7 @@ func (x *PauseSurveyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseSurveyRequest.ProtoReflect.Descriptor instead.
 func (*PauseSurveyRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{38}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *PauseSurveyRequest) GetId() string {
@@ -2485,7 +2561,7 @@ type PauseSurveyResponse struct {
 
 func (x *PauseSurveyResponse) Reset() {
 	*x = PauseSurveyResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[39]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2497,7 +2573,7 @@ func (x *PauseSurveyResponse) String() string {
 func (*PauseSurveyResponse) ProtoMessage() {}
 
 func (x *PauseSurveyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[39]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2510,7 +2586,7 @@ func (x *PauseSurveyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseSurveyResponse.ProtoReflect.Descriptor instead.
 func (*PauseSurveyResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{39}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *PauseSurveyResponse) GetSurvey() *SurveySummary {
@@ -2529,7 +2605,7 @@ type CompleteSurveyRequest struct {
 
 func (x *CompleteSurveyRequest) Reset() {
 	*x = CompleteSurveyRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[40]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2541,7 +2617,7 @@ func (x *CompleteSurveyRequest) String() string {
 func (*CompleteSurveyRequest) ProtoMessage() {}
 
 func (x *CompleteSurveyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[40]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2554,7 +2630,7 @@ func (x *CompleteSurveyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteSurveyRequest.ProtoReflect.Descriptor instead.
 func (*CompleteSurveyRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{40}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CompleteSurveyRequest) GetId() string {
@@ -2573,7 +2649,7 @@ type CompleteSurveyResponse struct {
 
 func (x *CompleteSurveyResponse) Reset() {
 	*x = CompleteSurveyResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[41]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2585,7 +2661,7 @@ func (x *CompleteSurveyResponse) String() string {
 func (*CompleteSurveyResponse) ProtoMessage() {}
 
 func (x *CompleteSurveyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[41]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2598,7 +2674,7 @@ func (x *CompleteSurveyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteSurveyResponse.ProtoReflect.Descriptor instead.
 func (*CompleteSurveyResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{41}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CompleteSurveyResponse) GetSurvey() *SurveySummary {
@@ -2621,7 +2697,7 @@ type CapturePointRequest struct {
 
 func (x *CapturePointRequest) Reset() {
 	*x = CapturePointRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[42]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2633,7 +2709,7 @@ func (x *CapturePointRequest) String() string {
 func (*CapturePointRequest) ProtoMessage() {}
 
 func (x *CapturePointRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[42]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2646,7 +2722,7 @@ func (x *CapturePointRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapturePointRequest.ProtoReflect.Descriptor instead.
 func (*CapturePointRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{42}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CapturePointRequest) GetSurveyId() string {
@@ -2689,7 +2765,7 @@ type CapturePointResponse struct {
 
 func (x *CapturePointResponse) Reset() {
 	*x = CapturePointResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[43]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2701,7 +2777,7 @@ func (x *CapturePointResponse) String() string {
 func (*CapturePointResponse) ProtoMessage() {}
 
 func (x *CapturePointResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[43]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2714,7 +2790,7 @@ func (x *CapturePointResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapturePointResponse.ProtoReflect.Descriptor instead.
 func (*CapturePointResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{43}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CapturePointResponse) GetNetworks() []*ScannedNetwork {
@@ -2810,7 +2886,7 @@ type ScannedNetwork struct {
 
 func (x *ScannedNetwork) Reset() {
 	*x = ScannedNetwork{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[44]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2822,7 +2898,7 @@ func (x *ScannedNetwork) String() string {
 func (*ScannedNetwork) ProtoMessage() {}
 
 func (x *ScannedNetwork) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[44]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2835,7 +2911,7 @@ func (x *ScannedNetwork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScannedNetwork.ProtoReflect.Descriptor instead.
 func (*ScannedNetwork) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{44}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ScannedNetwork) GetSsid() string {
@@ -2939,7 +3015,7 @@ type GetFloorPlanImageRequest struct {
 
 func (x *GetFloorPlanImageRequest) Reset() {
 	*x = GetFloorPlanImageRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[45]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2951,7 +3027,7 @@ func (x *GetFloorPlanImageRequest) String() string {
 func (*GetFloorPlanImageRequest) ProtoMessage() {}
 
 func (x *GetFloorPlanImageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[45]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2964,7 +3040,7 @@ func (x *GetFloorPlanImageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFloorPlanImageRequest.ProtoReflect.Descriptor instead.
 func (*GetFloorPlanImageRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{45}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GetFloorPlanImageRequest) GetSurveyId() string {
@@ -2993,7 +3069,7 @@ type GetFloorPlanImageResponse struct {
 
 func (x *GetFloorPlanImageResponse) Reset() {
 	*x = GetFloorPlanImageResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[46]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3005,7 +3081,7 @@ func (x *GetFloorPlanImageResponse) String() string {
 func (*GetFloorPlanImageResponse) ProtoMessage() {}
 
 func (x *GetFloorPlanImageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[46]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3018,7 +3094,7 @@ func (x *GetFloorPlanImageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFloorPlanImageResponse.ProtoReflect.Descriptor instead.
 func (*GetFloorPlanImageResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{46}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *GetFloorPlanImageResponse) GetImage() []byte {
@@ -3068,7 +3144,7 @@ type APPlacement struct {
 
 func (x *APPlacement) Reset() {
 	*x = APPlacement{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[47]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3080,7 +3156,7 @@ func (x *APPlacement) String() string {
 func (*APPlacement) ProtoMessage() {}
 
 func (x *APPlacement) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[47]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3093,7 +3169,7 @@ func (x *APPlacement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use APPlacement.ProtoReflect.Descriptor instead.
 func (*APPlacement) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{47}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *APPlacement) GetId() string {
@@ -3176,7 +3252,7 @@ type APPlacementEdit struct {
 
 func (x *APPlacementEdit) Reset() {
 	*x = APPlacementEdit{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[48]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3188,7 +3264,7 @@ func (x *APPlacementEdit) String() string {
 func (*APPlacementEdit) ProtoMessage() {}
 
 func (x *APPlacementEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[48]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3201,7 +3277,7 @@ func (x *APPlacementEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use APPlacementEdit.ProtoReflect.Descriptor instead.
 func (*APPlacementEdit) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{48}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *APPlacementEdit) GetX() int32 {
@@ -3250,7 +3326,7 @@ type ListAPPlacementsRequest struct {
 
 func (x *ListAPPlacementsRequest) Reset() {
 	*x = ListAPPlacementsRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[49]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3262,7 +3338,7 @@ func (x *ListAPPlacementsRequest) String() string {
 func (*ListAPPlacementsRequest) ProtoMessage() {}
 
 func (x *ListAPPlacementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[49]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3275,7 +3351,7 @@ func (x *ListAPPlacementsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAPPlacementsRequest.ProtoReflect.Descriptor instead.
 func (*ListAPPlacementsRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{49}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListAPPlacementsRequest) GetSurveyId() string {
@@ -3301,7 +3377,7 @@ type ListAPPlacementsResponse struct {
 
 func (x *ListAPPlacementsResponse) Reset() {
 	*x = ListAPPlacementsResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[50]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3313,7 +3389,7 @@ func (x *ListAPPlacementsResponse) String() string {
 func (*ListAPPlacementsResponse) ProtoMessage() {}
 
 func (x *ListAPPlacementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[50]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3326,7 +3402,7 @@ func (x *ListAPPlacementsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAPPlacementsResponse.ProtoReflect.Descriptor instead.
 func (*ListAPPlacementsResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{50}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ListAPPlacementsResponse) GetPlacements() []*APPlacement {
@@ -3348,7 +3424,7 @@ type CreateAPPlacementRequest struct {
 
 func (x *CreateAPPlacementRequest) Reset() {
 	*x = CreateAPPlacementRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[51]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3360,7 +3436,7 @@ func (x *CreateAPPlacementRequest) String() string {
 func (*CreateAPPlacementRequest) ProtoMessage() {}
 
 func (x *CreateAPPlacementRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[51]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3373,7 +3449,7 @@ func (x *CreateAPPlacementRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAPPlacementRequest.ProtoReflect.Descriptor instead.
 func (*CreateAPPlacementRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{51}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *CreateAPPlacementRequest) GetSurveyId() string {
@@ -3406,7 +3482,7 @@ type CreateAPPlacementResponse struct {
 
 func (x *CreateAPPlacementResponse) Reset() {
 	*x = CreateAPPlacementResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[52]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3418,7 +3494,7 @@ func (x *CreateAPPlacementResponse) String() string {
 func (*CreateAPPlacementResponse) ProtoMessage() {}
 
 func (x *CreateAPPlacementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[52]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3431,7 +3507,7 @@ func (x *CreateAPPlacementResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAPPlacementResponse.ProtoReflect.Descriptor instead.
 func (*CreateAPPlacementResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{52}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *CreateAPPlacementResponse) GetPlacement() *APPlacement {
@@ -3457,7 +3533,7 @@ type UpdateAPPlacementRequest struct {
 
 func (x *UpdateAPPlacementRequest) Reset() {
 	*x = UpdateAPPlacementRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[53]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3469,7 +3545,7 @@ func (x *UpdateAPPlacementRequest) String() string {
 func (*UpdateAPPlacementRequest) ProtoMessage() {}
 
 func (x *UpdateAPPlacementRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[53]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3482,7 +3558,7 @@ func (x *UpdateAPPlacementRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAPPlacementRequest.ProtoReflect.Descriptor instead.
 func (*UpdateAPPlacementRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{53}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *UpdateAPPlacementRequest) GetSurveyId() string {
@@ -3529,7 +3605,7 @@ type UpdateAPPlacementResponse struct {
 
 func (x *UpdateAPPlacementResponse) Reset() {
 	*x = UpdateAPPlacementResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[54]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3541,7 +3617,7 @@ func (x *UpdateAPPlacementResponse) String() string {
 func (*UpdateAPPlacementResponse) ProtoMessage() {}
 
 func (x *UpdateAPPlacementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[54]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3554,7 +3630,7 @@ func (x *UpdateAPPlacementResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAPPlacementResponse.ProtoReflect.Descriptor instead.
 func (*UpdateAPPlacementResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{54}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *UpdateAPPlacementResponse) GetPlacement() *APPlacement {
@@ -3576,7 +3652,7 @@ type DeleteAPPlacementRequest struct {
 
 func (x *DeleteAPPlacementRequest) Reset() {
 	*x = DeleteAPPlacementRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[55]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3588,7 +3664,7 @@ func (x *DeleteAPPlacementRequest) String() string {
 func (*DeleteAPPlacementRequest) ProtoMessage() {}
 
 func (x *DeleteAPPlacementRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[55]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3601,7 +3677,7 @@ func (x *DeleteAPPlacementRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAPPlacementRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAPPlacementRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{55}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *DeleteAPPlacementRequest) GetSurveyId() string {
@@ -3635,7 +3711,7 @@ type DeleteAPPlacementResponse struct {
 
 func (x *DeleteAPPlacementResponse) Reset() {
 	*x = DeleteAPPlacementResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[56]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3647,7 +3723,7 @@ func (x *DeleteAPPlacementResponse) String() string {
 func (*DeleteAPPlacementResponse) ProtoMessage() {}
 
 func (x *DeleteAPPlacementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[56]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3660,7 +3736,7 @@ func (x *DeleteAPPlacementResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAPPlacementResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAPPlacementResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{56}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *DeleteAPPlacementResponse) GetPlacements() []*APPlacement {
@@ -3685,7 +3761,7 @@ type SetFloorPlanRequest struct {
 
 func (x *SetFloorPlanRequest) Reset() {
 	*x = SetFloorPlanRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[57]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3697,7 +3773,7 @@ func (x *SetFloorPlanRequest) String() string {
 func (*SetFloorPlanRequest) ProtoMessage() {}
 
 func (x *SetFloorPlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[57]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3710,7 +3786,7 @@ func (x *SetFloorPlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFloorPlanRequest.ProtoReflect.Descriptor instead.
 func (*SetFloorPlanRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{57}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *SetFloorPlanRequest) GetSurveyId() string {
@@ -3743,7 +3819,7 @@ type SetFloorPlanResponse struct {
 
 func (x *SetFloorPlanResponse) Reset() {
 	*x = SetFloorPlanResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[58]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3755,7 +3831,7 @@ func (x *SetFloorPlanResponse) String() string {
 func (*SetFloorPlanResponse) ProtoMessage() {}
 
 func (x *SetFloorPlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[58]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3768,7 +3844,7 @@ func (x *SetFloorPlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFloorPlanResponse.ProtoReflect.Descriptor instead.
 func (*SetFloorPlanResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{58}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *SetFloorPlanResponse) GetFloor() *Floor {
@@ -3795,7 +3871,7 @@ type CalibrateFloorPlanRequest struct {
 
 func (x *CalibrateFloorPlanRequest) Reset() {
 	*x = CalibrateFloorPlanRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[59]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3807,7 +3883,7 @@ func (x *CalibrateFloorPlanRequest) String() string {
 func (*CalibrateFloorPlanRequest) ProtoMessage() {}
 
 func (x *CalibrateFloorPlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[59]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3820,7 +3896,7 @@ func (x *CalibrateFloorPlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalibrateFloorPlanRequest.ProtoReflect.Descriptor instead.
 func (*CalibrateFloorPlanRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{59}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *CalibrateFloorPlanRequest) GetSurveyId() string {
@@ -3881,7 +3957,7 @@ type CalibrateFloorPlanResponse struct {
 
 func (x *CalibrateFloorPlanResponse) Reset() {
 	*x = CalibrateFloorPlanResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[60]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3893,7 +3969,7 @@ func (x *CalibrateFloorPlanResponse) String() string {
 func (*CalibrateFloorPlanResponse) ProtoMessage() {}
 
 func (x *CalibrateFloorPlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[60]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3906,7 +3982,7 @@ func (x *CalibrateFloorPlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalibrateFloorPlanResponse.ProtoReflect.Descriptor instead.
 func (*CalibrateFloorPlanResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{60}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *CalibrateFloorPlanResponse) GetFloor() *Floor {
@@ -3928,7 +4004,7 @@ type MeasureThroughputRequest struct {
 
 func (x *MeasureThroughputRequest) Reset() {
 	*x = MeasureThroughputRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[61]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3940,7 +4016,7 @@ func (x *MeasureThroughputRequest) String() string {
 func (*MeasureThroughputRequest) ProtoMessage() {}
 
 func (x *MeasureThroughputRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[61]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3953,7 +4029,7 @@ func (x *MeasureThroughputRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeasureThroughputRequest.ProtoReflect.Descriptor instead.
 func (*MeasureThroughputRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{61}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *MeasureThroughputRequest) GetSurveyId() string {
@@ -3986,7 +4062,7 @@ type MeasureThroughputResponse struct {
 
 func (x *MeasureThroughputResponse) Reset() {
 	*x = MeasureThroughputResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[62]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3998,7 +4074,7 @@ func (x *MeasureThroughputResponse) String() string {
 func (*MeasureThroughputResponse) ProtoMessage() {}
 
 func (x *MeasureThroughputResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[62]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4011,7 +4087,7 @@ func (x *MeasureThroughputResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeasureThroughputResponse.ProtoReflect.Descriptor instead.
 func (*MeasureThroughputResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{62}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *MeasureThroughputResponse) GetReading() *ThroughputReading {
@@ -4038,7 +4114,7 @@ type ThroughputReading struct {
 
 func (x *ThroughputReading) Reset() {
 	*x = ThroughputReading{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[63]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4050,7 +4126,7 @@ func (x *ThroughputReading) String() string {
 func (*ThroughputReading) ProtoMessage() {}
 
 func (x *ThroughputReading) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[63]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4063,7 +4139,7 @@ func (x *ThroughputReading) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThroughputReading.ProtoReflect.Descriptor instead.
 func (*ThroughputReading) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{63}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ThroughputReading) GetDownloadMbps() float64 {
@@ -4115,7 +4191,7 @@ type SetThroughputTargetRequest struct {
 
 func (x *SetThroughputTargetRequest) Reset() {
 	*x = SetThroughputTargetRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[64]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4127,7 +4203,7 @@ func (x *SetThroughputTargetRequest) String() string {
 func (*SetThroughputTargetRequest) ProtoMessage() {}
 
 func (x *SetThroughputTargetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[64]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4140,7 +4216,7 @@ func (x *SetThroughputTargetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetThroughputTargetRequest.ProtoReflect.Descriptor instead.
 func (*SetThroughputTargetRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{64}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *SetThroughputTargetRequest) GetSurveyId() string {
@@ -4173,7 +4249,7 @@ type SetThroughputTargetResponse struct {
 
 func (x *SetThroughputTargetResponse) Reset() {
 	*x = SetThroughputTargetResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[65]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4185,7 +4261,7 @@ func (x *SetThroughputTargetResponse) String() string {
 func (*SetThroughputTargetResponse) ProtoMessage() {}
 
 func (x *SetThroughputTargetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[65]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4198,7 +4274,7 @@ func (x *SetThroughputTargetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetThroughputTargetResponse.ProtoReflect.Descriptor instead.
 func (*SetThroughputTargetResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{65}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *SetThroughputTargetResponse) GetSurvey() *SurveySummary {
@@ -4221,7 +4297,7 @@ type StartContinuousCaptureRequest struct {
 
 func (x *StartContinuousCaptureRequest) Reset() {
 	*x = StartContinuousCaptureRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[66]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4233,7 +4309,7 @@ func (x *StartContinuousCaptureRequest) String() string {
 func (*StartContinuousCaptureRequest) ProtoMessage() {}
 
 func (x *StartContinuousCaptureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[66]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4246,7 +4322,7 @@ func (x *StartContinuousCaptureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartContinuousCaptureRequest.ProtoReflect.Descriptor instead.
 func (*StartContinuousCaptureRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{66}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *StartContinuousCaptureRequest) GetSurveyId() string {
@@ -4279,7 +4355,7 @@ type StartContinuousCaptureResponse struct {
 
 func (x *StartContinuousCaptureResponse) Reset() {
 	*x = StartContinuousCaptureResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[67]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4291,7 +4367,7 @@ func (x *StartContinuousCaptureResponse) String() string {
 func (*StartContinuousCaptureResponse) ProtoMessage() {}
 
 func (x *StartContinuousCaptureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[67]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4304,7 +4380,7 @@ func (x *StartContinuousCaptureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartContinuousCaptureResponse.ProtoReflect.Descriptor instead.
 func (*StartContinuousCaptureResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{67}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *StartContinuousCaptureResponse) GetCapture() *CaptureStatus {
@@ -4323,7 +4399,7 @@ type StopContinuousCaptureRequest struct {
 
 func (x *StopContinuousCaptureRequest) Reset() {
 	*x = StopContinuousCaptureRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[68]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4335,7 +4411,7 @@ func (x *StopContinuousCaptureRequest) String() string {
 func (*StopContinuousCaptureRequest) ProtoMessage() {}
 
 func (x *StopContinuousCaptureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[68]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4348,7 +4424,7 @@ func (x *StopContinuousCaptureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopContinuousCaptureRequest.ProtoReflect.Descriptor instead.
 func (*StopContinuousCaptureRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{68}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *StopContinuousCaptureRequest) GetSurveyId() string {
@@ -4366,7 +4442,7 @@ type StopContinuousCaptureResponse struct {
 
 func (x *StopContinuousCaptureResponse) Reset() {
 	*x = StopContinuousCaptureResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[69]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4378,7 +4454,7 @@ func (x *StopContinuousCaptureResponse) String() string {
 func (*StopContinuousCaptureResponse) ProtoMessage() {}
 
 func (x *StopContinuousCaptureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[69]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4391,7 +4467,7 @@ func (x *StopContinuousCaptureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopContinuousCaptureResponse.ProtoReflect.Descriptor instead.
 func (*StopContinuousCaptureResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{69}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{70}
 }
 
 // CaptureStatus is a survey's continuous capture as it stands, so a client that
@@ -4415,7 +4491,7 @@ type CaptureStatus struct {
 
 func (x *CaptureStatus) Reset() {
 	*x = CaptureStatus{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[70]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4427,7 +4503,7 @@ func (x *CaptureStatus) String() string {
 func (*CaptureStatus) ProtoMessage() {}
 
 func (x *CaptureStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[70]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4440,7 +4516,7 @@ func (x *CaptureStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureStatus.ProtoReflect.Descriptor instead.
 func (*CaptureStatus) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{70}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *CaptureStatus) GetRunning() bool {
@@ -4486,7 +4562,7 @@ type GetCaptureCapabilityRequest struct {
 
 func (x *GetCaptureCapabilityRequest) Reset() {
 	*x = GetCaptureCapabilityRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[71]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4498,7 +4574,7 @@ func (x *GetCaptureCapabilityRequest) String() string {
 func (*GetCaptureCapabilityRequest) ProtoMessage() {}
 
 func (x *GetCaptureCapabilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[71]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4511,7 +4587,7 @@ func (x *GetCaptureCapabilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaptureCapabilityRequest.ProtoReflect.Descriptor instead.
 func (*GetCaptureCapabilityRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{71}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{72}
 }
 
 type GetCaptureCapabilityResponse struct {
@@ -4540,7 +4616,7 @@ type GetCaptureCapabilityResponse struct {
 
 func (x *GetCaptureCapabilityResponse) Reset() {
 	*x = GetCaptureCapabilityResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[72]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4552,7 +4628,7 @@ func (x *GetCaptureCapabilityResponse) String() string {
 func (*GetCaptureCapabilityResponse) ProtoMessage() {}
 
 func (x *GetCaptureCapabilityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[72]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4565,7 +4641,7 @@ func (x *GetCaptureCapabilityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaptureCapabilityResponse.ProtoReflect.Descriptor instead.
 func (*GetCaptureCapabilityResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{72}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *GetCaptureCapabilityResponse) GetAvailable() bool {
@@ -4604,7 +4680,7 @@ type ScanRequest struct {
 
 func (x *ScanRequest) Reset() {
 	*x = ScanRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[73]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4616,7 +4692,7 @@ func (x *ScanRequest) String() string {
 func (*ScanRequest) ProtoMessage() {}
 
 func (x *ScanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[73]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4629,7 +4705,7 @@ func (x *ScanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanRequest.ProtoReflect.Descriptor instead.
 func (*ScanRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{73}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{74}
 }
 
 type ScanResponse struct {
@@ -4645,7 +4721,7 @@ type ScanResponse struct {
 
 func (x *ScanResponse) Reset() {
 	*x = ScanResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[74]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4657,7 +4733,7 @@ func (x *ScanResponse) String() string {
 func (*ScanResponse) ProtoMessage() {}
 
 func (x *ScanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[74]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4670,7 +4746,7 @@ func (x *ScanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanResponse.ProtoReflect.Descriptor instead.
 func (*ScanResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{74}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *ScanResponse) GetNetworks() []*ScannedNetwork {
@@ -4696,7 +4772,7 @@ type ListSamplesRequest struct {
 
 func (x *ListSamplesRequest) Reset() {
 	*x = ListSamplesRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[75]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4708,7 +4784,7 @@ func (x *ListSamplesRequest) String() string {
 func (*ListSamplesRequest) ProtoMessage() {}
 
 func (x *ListSamplesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[75]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4721,7 +4797,7 @@ func (x *ListSamplesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSamplesRequest.ProtoReflect.Descriptor instead.
 func (*ListSamplesRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{75}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *ListSamplesRequest) GetSurveyId() string {
@@ -4740,7 +4816,7 @@ type ListSamplesResponse struct {
 
 func (x *ListSamplesResponse) Reset() {
 	*x = ListSamplesResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[76]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4752,7 +4828,7 @@ func (x *ListSamplesResponse) String() string {
 func (*ListSamplesResponse) ProtoMessage() {}
 
 func (x *ListSamplesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[76]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4765,7 +4841,7 @@ func (x *ListSamplesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSamplesResponse.ProtoReflect.Descriptor instead.
 func (*ListSamplesResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{76}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ListSamplesResponse) GetSamples() []*SurveySample {
@@ -4811,7 +4887,7 @@ type SurveySample struct {
 
 func (x *SurveySample) Reset() {
 	*x = SurveySample{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[77]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4823,7 +4899,7 @@ func (x *SurveySample) String() string {
 func (*SurveySample) ProtoMessage() {}
 
 func (x *SurveySample) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[77]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4836,7 +4912,7 @@ func (x *SurveySample) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurveySample.ProtoReflect.Descriptor instead.
 func (*SurveySample) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{77}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *SurveySample) GetX() int32 {
@@ -5037,11 +5113,17 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\x05bssid\x18\x05 \x01(\tH\x01R\x05bssid\x88\x01\x01B\f\n" +
 	"\n" +
 	"_thresholdB\b\n" +
-	"\x06_bssid\"\xc4\x01\n" +
+	"\x06_bssid\"z\n" +
+	"\x0eCoverageAdvice\x12\x18\n" +
+	"\afinding\x18\x01 \x01(\tR\afinding\x12\x14\n" +
+	"\x05zones\x18\x02 \x01(\x05R\x05zones\x12\x19\n" +
+	"\x05above\x18\x03 \x01(\x05H\x00R\x05above\x88\x01\x01\x12\x13\n" +
+	"\x05up_to\x18\x04 \x01(\x05R\x04upToB\b\n" +
+	"\x06_above\"\xe7\x01\n" +
 	"\x13GetCoverageResponse\x12%\n" +
 	"\x0ecoverage_score\x18\x01 \x01(\x01R\rcoverageScore\x12&\n" +
-	"\x0fdead_zone_count\x18\x02 \x01(\x05R\rdeadZoneCount\x12(\n" +
-	"\x0frecommendations\x18\x03 \x03(\tR\x0frecommendations\x12\x16\n" +
+	"\x0fdead_zone_count\x18\x02 \x01(\x05R\rdeadZoneCount\x12K\n" +
+	"\x0frecommendations\x18\x03 \x03(\v2!.trellis.survey.v1.CoverageAdviceR\x0frecommendations\x12\x16\n" +
 	"\x06metric\x18\x04 \x01(\tR\x06metric\x12\x1c\n" +
 	"\tthreshold\x18\x05 \x01(\x05R\tthreshold\"p\n" +
 	"\x15GenerateReportRequest\x12\x1b\n" +
@@ -5294,7 +5376,7 @@ func file_trellis_survey_v1_survey_proto_rawDescGZIP() []byte {
 	return file_trellis_survey_v1_survey_proto_rawDescData
 }
 
-var file_trellis_survey_v1_survey_proto_msgTypes = make([]protoimpl.MessageInfo, 78)
+var file_trellis_survey_v1_survey_proto_msgTypes = make([]protoimpl.MessageInfo, 79)
 var file_trellis_survey_v1_survey_proto_goTypes = []any{
 	(*SurveySummary)(nil),                  // 0: trellis.survey.v1.SurveySummary
 	(*ImportAirMapperRequest)(nil),         // 1: trellis.survey.v1.ImportAirMapperRequest
@@ -5326,58 +5408,59 @@ var file_trellis_survey_v1_survey_proto_goTypes = []any{
 	(*HeardAccessPoint)(nil),               // 27: trellis.survey.v1.HeardAccessPoint
 	(*LegendStop)(nil),                     // 28: trellis.survey.v1.LegendStop
 	(*GetCoverageRequest)(nil),             // 29: trellis.survey.v1.GetCoverageRequest
-	(*GetCoverageResponse)(nil),            // 30: trellis.survey.v1.GetCoverageResponse
-	(*GenerateReportRequest)(nil),          // 31: trellis.survey.v1.GenerateReportRequest
-	(*ReportOptions)(nil),                  // 32: trellis.survey.v1.ReportOptions
-	(*GenerateReportResponse)(nil),         // 33: trellis.survey.v1.GenerateReportResponse
-	(*CreateSurveyRequest)(nil),            // 34: trellis.survey.v1.CreateSurveyRequest
-	(*CreateSurveyResponse)(nil),           // 35: trellis.survey.v1.CreateSurveyResponse
-	(*StartSurveyRequest)(nil),             // 36: trellis.survey.v1.StartSurveyRequest
-	(*StartSurveyResponse)(nil),            // 37: trellis.survey.v1.StartSurveyResponse
-	(*PauseSurveyRequest)(nil),             // 38: trellis.survey.v1.PauseSurveyRequest
-	(*PauseSurveyResponse)(nil),            // 39: trellis.survey.v1.PauseSurveyResponse
-	(*CompleteSurveyRequest)(nil),          // 40: trellis.survey.v1.CompleteSurveyRequest
-	(*CompleteSurveyResponse)(nil),         // 41: trellis.survey.v1.CompleteSurveyResponse
-	(*CapturePointRequest)(nil),            // 42: trellis.survey.v1.CapturePointRequest
-	(*CapturePointResponse)(nil),           // 43: trellis.survey.v1.CapturePointResponse
-	(*ScannedNetwork)(nil),                 // 44: trellis.survey.v1.ScannedNetwork
-	(*GetFloorPlanImageRequest)(nil),       // 45: trellis.survey.v1.GetFloorPlanImageRequest
-	(*GetFloorPlanImageResponse)(nil),      // 46: trellis.survey.v1.GetFloorPlanImageResponse
-	(*APPlacement)(nil),                    // 47: trellis.survey.v1.APPlacement
-	(*APPlacementEdit)(nil),                // 48: trellis.survey.v1.APPlacementEdit
-	(*ListAPPlacementsRequest)(nil),        // 49: trellis.survey.v1.ListAPPlacementsRequest
-	(*ListAPPlacementsResponse)(nil),       // 50: trellis.survey.v1.ListAPPlacementsResponse
-	(*CreateAPPlacementRequest)(nil),       // 51: trellis.survey.v1.CreateAPPlacementRequest
-	(*CreateAPPlacementResponse)(nil),      // 52: trellis.survey.v1.CreateAPPlacementResponse
-	(*UpdateAPPlacementRequest)(nil),       // 53: trellis.survey.v1.UpdateAPPlacementRequest
-	(*UpdateAPPlacementResponse)(nil),      // 54: trellis.survey.v1.UpdateAPPlacementResponse
-	(*DeleteAPPlacementRequest)(nil),       // 55: trellis.survey.v1.DeleteAPPlacementRequest
-	(*DeleteAPPlacementResponse)(nil),      // 56: trellis.survey.v1.DeleteAPPlacementResponse
-	(*SetFloorPlanRequest)(nil),            // 57: trellis.survey.v1.SetFloorPlanRequest
-	(*SetFloorPlanResponse)(nil),           // 58: trellis.survey.v1.SetFloorPlanResponse
-	(*CalibrateFloorPlanRequest)(nil),      // 59: trellis.survey.v1.CalibrateFloorPlanRequest
-	(*CalibrateFloorPlanResponse)(nil),     // 60: trellis.survey.v1.CalibrateFloorPlanResponse
-	(*MeasureThroughputRequest)(nil),       // 61: trellis.survey.v1.MeasureThroughputRequest
-	(*MeasureThroughputResponse)(nil),      // 62: trellis.survey.v1.MeasureThroughputResponse
-	(*ThroughputReading)(nil),              // 63: trellis.survey.v1.ThroughputReading
-	(*SetThroughputTargetRequest)(nil),     // 64: trellis.survey.v1.SetThroughputTargetRequest
-	(*SetThroughputTargetResponse)(nil),    // 65: trellis.survey.v1.SetThroughputTargetResponse
-	(*StartContinuousCaptureRequest)(nil),  // 66: trellis.survey.v1.StartContinuousCaptureRequest
-	(*StartContinuousCaptureResponse)(nil), // 67: trellis.survey.v1.StartContinuousCaptureResponse
-	(*StopContinuousCaptureRequest)(nil),   // 68: trellis.survey.v1.StopContinuousCaptureRequest
-	(*StopContinuousCaptureResponse)(nil),  // 69: trellis.survey.v1.StopContinuousCaptureResponse
-	(*CaptureStatus)(nil),                  // 70: trellis.survey.v1.CaptureStatus
-	(*GetCaptureCapabilityRequest)(nil),    // 71: trellis.survey.v1.GetCaptureCapabilityRequest
-	(*GetCaptureCapabilityResponse)(nil),   // 72: trellis.survey.v1.GetCaptureCapabilityResponse
-	(*ScanRequest)(nil),                    // 73: trellis.survey.v1.ScanRequest
-	(*ScanResponse)(nil),                   // 74: trellis.survey.v1.ScanResponse
-	(*ListSamplesRequest)(nil),             // 75: trellis.survey.v1.ListSamplesRequest
-	(*ListSamplesResponse)(nil),            // 76: trellis.survey.v1.ListSamplesResponse
-	(*SurveySample)(nil),                   // 77: trellis.survey.v1.SurveySample
-	(*timestamppb.Timestamp)(nil),          // 78: google.protobuf.Timestamp
+	(*CoverageAdvice)(nil),                 // 30: trellis.survey.v1.CoverageAdvice
+	(*GetCoverageResponse)(nil),            // 31: trellis.survey.v1.GetCoverageResponse
+	(*GenerateReportRequest)(nil),          // 32: trellis.survey.v1.GenerateReportRequest
+	(*ReportOptions)(nil),                  // 33: trellis.survey.v1.ReportOptions
+	(*GenerateReportResponse)(nil),         // 34: trellis.survey.v1.GenerateReportResponse
+	(*CreateSurveyRequest)(nil),            // 35: trellis.survey.v1.CreateSurveyRequest
+	(*CreateSurveyResponse)(nil),           // 36: trellis.survey.v1.CreateSurveyResponse
+	(*StartSurveyRequest)(nil),             // 37: trellis.survey.v1.StartSurveyRequest
+	(*StartSurveyResponse)(nil),            // 38: trellis.survey.v1.StartSurveyResponse
+	(*PauseSurveyRequest)(nil),             // 39: trellis.survey.v1.PauseSurveyRequest
+	(*PauseSurveyResponse)(nil),            // 40: trellis.survey.v1.PauseSurveyResponse
+	(*CompleteSurveyRequest)(nil),          // 41: trellis.survey.v1.CompleteSurveyRequest
+	(*CompleteSurveyResponse)(nil),         // 42: trellis.survey.v1.CompleteSurveyResponse
+	(*CapturePointRequest)(nil),            // 43: trellis.survey.v1.CapturePointRequest
+	(*CapturePointResponse)(nil),           // 44: trellis.survey.v1.CapturePointResponse
+	(*ScannedNetwork)(nil),                 // 45: trellis.survey.v1.ScannedNetwork
+	(*GetFloorPlanImageRequest)(nil),       // 46: trellis.survey.v1.GetFloorPlanImageRequest
+	(*GetFloorPlanImageResponse)(nil),      // 47: trellis.survey.v1.GetFloorPlanImageResponse
+	(*APPlacement)(nil),                    // 48: trellis.survey.v1.APPlacement
+	(*APPlacementEdit)(nil),                // 49: trellis.survey.v1.APPlacementEdit
+	(*ListAPPlacementsRequest)(nil),        // 50: trellis.survey.v1.ListAPPlacementsRequest
+	(*ListAPPlacementsResponse)(nil),       // 51: trellis.survey.v1.ListAPPlacementsResponse
+	(*CreateAPPlacementRequest)(nil),       // 52: trellis.survey.v1.CreateAPPlacementRequest
+	(*CreateAPPlacementResponse)(nil),      // 53: trellis.survey.v1.CreateAPPlacementResponse
+	(*UpdateAPPlacementRequest)(nil),       // 54: trellis.survey.v1.UpdateAPPlacementRequest
+	(*UpdateAPPlacementResponse)(nil),      // 55: trellis.survey.v1.UpdateAPPlacementResponse
+	(*DeleteAPPlacementRequest)(nil),       // 56: trellis.survey.v1.DeleteAPPlacementRequest
+	(*DeleteAPPlacementResponse)(nil),      // 57: trellis.survey.v1.DeleteAPPlacementResponse
+	(*SetFloorPlanRequest)(nil),            // 58: trellis.survey.v1.SetFloorPlanRequest
+	(*SetFloorPlanResponse)(nil),           // 59: trellis.survey.v1.SetFloorPlanResponse
+	(*CalibrateFloorPlanRequest)(nil),      // 60: trellis.survey.v1.CalibrateFloorPlanRequest
+	(*CalibrateFloorPlanResponse)(nil),     // 61: trellis.survey.v1.CalibrateFloorPlanResponse
+	(*MeasureThroughputRequest)(nil),       // 62: trellis.survey.v1.MeasureThroughputRequest
+	(*MeasureThroughputResponse)(nil),      // 63: trellis.survey.v1.MeasureThroughputResponse
+	(*ThroughputReading)(nil),              // 64: trellis.survey.v1.ThroughputReading
+	(*SetThroughputTargetRequest)(nil),     // 65: trellis.survey.v1.SetThroughputTargetRequest
+	(*SetThroughputTargetResponse)(nil),    // 66: trellis.survey.v1.SetThroughputTargetResponse
+	(*StartContinuousCaptureRequest)(nil),  // 67: trellis.survey.v1.StartContinuousCaptureRequest
+	(*StartContinuousCaptureResponse)(nil), // 68: trellis.survey.v1.StartContinuousCaptureResponse
+	(*StopContinuousCaptureRequest)(nil),   // 69: trellis.survey.v1.StopContinuousCaptureRequest
+	(*StopContinuousCaptureResponse)(nil),  // 70: trellis.survey.v1.StopContinuousCaptureResponse
+	(*CaptureStatus)(nil),                  // 71: trellis.survey.v1.CaptureStatus
+	(*GetCaptureCapabilityRequest)(nil),    // 72: trellis.survey.v1.GetCaptureCapabilityRequest
+	(*GetCaptureCapabilityResponse)(nil),   // 73: trellis.survey.v1.GetCaptureCapabilityResponse
+	(*ScanRequest)(nil),                    // 74: trellis.survey.v1.ScanRequest
+	(*ScanResponse)(nil),                   // 75: trellis.survey.v1.ScanResponse
+	(*ListSamplesRequest)(nil),             // 76: trellis.survey.v1.ListSamplesRequest
+	(*ListSamplesResponse)(nil),            // 77: trellis.survey.v1.ListSamplesResponse
+	(*SurveySample)(nil),                   // 78: trellis.survey.v1.SurveySample
+	(*timestamppb.Timestamp)(nil),          // 79: google.protobuf.Timestamp
 }
 var file_trellis_survey_v1_survey_proto_depIdxs = []int32{
-	70, // 0: trellis.survey.v1.SurveySummary.capture:type_name -> trellis.survey.v1.CaptureStatus
+	71, // 0: trellis.survey.v1.SurveySummary.capture:type_name -> trellis.survey.v1.CaptureStatus
 	0,  // 1: trellis.survey.v1.ImportAirMapperResponse.survey:type_name -> trellis.survey.v1.SurveySummary
 	0,  // 2: trellis.survey.v1.ImportAirMagnetResponse.survey:type_name -> trellis.survey.v1.SurveySummary
 	0,  // 3: trellis.survey.v1.ListSurveysResponse.surveys:type_name -> trellis.survey.v1.SurveySummary
@@ -5391,98 +5474,99 @@ var file_trellis_survey_v1_survey_proto_depIdxs = []int32{
 	28, // 11: trellis.survey.v1.GetHeatmapResponse.legend:type_name -> trellis.survey.v1.LegendStop
 	27, // 12: trellis.survey.v1.GetHeatmapResponse.access_points:type_name -> trellis.survey.v1.HeardAccessPoint
 	26, // 13: trellis.survey.v1.GetHeatmapResponse.calibrations:type_name -> trellis.survey.v1.APCalibration
-	32, // 14: trellis.survey.v1.GenerateReportRequest.options:type_name -> trellis.survey.v1.ReportOptions
-	0,  // 15: trellis.survey.v1.CreateSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	0,  // 16: trellis.survey.v1.StartSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	0,  // 17: trellis.survey.v1.PauseSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	0,  // 18: trellis.survey.v1.CompleteSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	44, // 19: trellis.survey.v1.CapturePointResponse.networks:type_name -> trellis.survey.v1.ScannedNetwork
-	47, // 20: trellis.survey.v1.ListAPPlacementsResponse.placements:type_name -> trellis.survey.v1.APPlacement
-	48, // 21: trellis.survey.v1.CreateAPPlacementRequest.placement:type_name -> trellis.survey.v1.APPlacementEdit
-	47, // 22: trellis.survey.v1.CreateAPPlacementResponse.placement:type_name -> trellis.survey.v1.APPlacement
-	48, // 23: trellis.survey.v1.UpdateAPPlacementRequest.placement:type_name -> trellis.survey.v1.APPlacementEdit
-	47, // 24: trellis.survey.v1.UpdateAPPlacementResponse.placement:type_name -> trellis.survey.v1.APPlacement
-	47, // 25: trellis.survey.v1.DeleteAPPlacementResponse.placements:type_name -> trellis.survey.v1.APPlacement
-	11, // 26: trellis.survey.v1.SetFloorPlanResponse.floor:type_name -> trellis.survey.v1.Floor
-	11, // 27: trellis.survey.v1.CalibrateFloorPlanResponse.floor:type_name -> trellis.survey.v1.Floor
-	63, // 28: trellis.survey.v1.MeasureThroughputResponse.reading:type_name -> trellis.survey.v1.ThroughputReading
-	0,  // 29: trellis.survey.v1.SetThroughputTargetResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	70, // 30: trellis.survey.v1.StartContinuousCaptureResponse.capture:type_name -> trellis.survey.v1.CaptureStatus
-	44, // 31: trellis.survey.v1.ScanResponse.networks:type_name -> trellis.survey.v1.ScannedNetwork
-	78, // 32: trellis.survey.v1.ScanResponse.scanned_at:type_name -> google.protobuf.Timestamp
-	77, // 33: trellis.survey.v1.ListSamplesResponse.samples:type_name -> trellis.survey.v1.SurveySample
-	78, // 34: trellis.survey.v1.SurveySample.captured_at:type_name -> google.protobuf.Timestamp
-	1,  // 35: trellis.survey.v1.SurveyService.ImportAirMapper:input_type -> trellis.survey.v1.ImportAirMapperRequest
-	3,  // 36: trellis.survey.v1.SurveyService.ImportAirMagnet:input_type -> trellis.survey.v1.ImportAirMagnetRequest
-	5,  // 37: trellis.survey.v1.SurveyService.ListSurveys:input_type -> trellis.survey.v1.ListSurveysRequest
-	7,  // 38: trellis.survey.v1.SurveyService.GetSurvey:input_type -> trellis.survey.v1.GetSurveyRequest
-	9,  // 39: trellis.survey.v1.SurveyService.DeleteSurvey:input_type -> trellis.survey.v1.DeleteSurveyRequest
-	24, // 40: trellis.survey.v1.SurveyService.GetHeatmap:input_type -> trellis.survey.v1.GetHeatmapRequest
-	29, // 41: trellis.survey.v1.SurveyService.GetCoverage:input_type -> trellis.survey.v1.GetCoverageRequest
-	12, // 42: trellis.survey.v1.SurveyService.ListFloors:input_type -> trellis.survey.v1.ListFloorsRequest
-	14, // 43: trellis.survey.v1.SurveyService.GetFloor:input_type -> trellis.survey.v1.GetFloorRequest
-	16, // 44: trellis.survey.v1.SurveyService.CreateFloor:input_type -> trellis.survey.v1.CreateFloorRequest
-	18, // 45: trellis.survey.v1.SurveyService.SetActiveFloor:input_type -> trellis.survey.v1.SetActiveFloorRequest
-	20, // 46: trellis.survey.v1.SurveyService.UpdateFloor:input_type -> trellis.survey.v1.UpdateFloorRequest
-	22, // 47: trellis.survey.v1.SurveyService.DeleteFloor:input_type -> trellis.survey.v1.DeleteFloorRequest
-	31, // 48: trellis.survey.v1.SurveyService.GenerateReport:input_type -> trellis.survey.v1.GenerateReportRequest
-	34, // 49: trellis.survey.v1.SurveyService.CreateSurvey:input_type -> trellis.survey.v1.CreateSurveyRequest
-	36, // 50: trellis.survey.v1.SurveyService.StartSurvey:input_type -> trellis.survey.v1.StartSurveyRequest
-	38, // 51: trellis.survey.v1.SurveyService.PauseSurvey:input_type -> trellis.survey.v1.PauseSurveyRequest
-	40, // 52: trellis.survey.v1.SurveyService.CompleteSurvey:input_type -> trellis.survey.v1.CompleteSurveyRequest
-	42, // 53: trellis.survey.v1.SurveyService.CapturePoint:input_type -> trellis.survey.v1.CapturePointRequest
-	75, // 54: trellis.survey.v1.SurveyService.ListSamples:input_type -> trellis.survey.v1.ListSamplesRequest
-	73, // 55: trellis.survey.v1.SurveyService.Scan:input_type -> trellis.survey.v1.ScanRequest
-	71, // 56: trellis.survey.v1.SurveyService.GetCaptureCapability:input_type -> trellis.survey.v1.GetCaptureCapabilityRequest
-	66, // 57: trellis.survey.v1.SurveyService.StartContinuousCapture:input_type -> trellis.survey.v1.StartContinuousCaptureRequest
-	68, // 58: trellis.survey.v1.SurveyService.StopContinuousCapture:input_type -> trellis.survey.v1.StopContinuousCaptureRequest
-	61, // 59: trellis.survey.v1.SurveyService.MeasureThroughput:input_type -> trellis.survey.v1.MeasureThroughputRequest
-	64, // 60: trellis.survey.v1.SurveyService.SetThroughputTarget:input_type -> trellis.survey.v1.SetThroughputTargetRequest
-	57, // 61: trellis.survey.v1.SurveyService.SetFloorPlan:input_type -> trellis.survey.v1.SetFloorPlanRequest
-	59, // 62: trellis.survey.v1.SurveyService.CalibrateFloorPlan:input_type -> trellis.survey.v1.CalibrateFloorPlanRequest
-	45, // 63: trellis.survey.v1.SurveyService.GetFloorPlanImage:input_type -> trellis.survey.v1.GetFloorPlanImageRequest
-	49, // 64: trellis.survey.v1.SurveyService.ListAPPlacements:input_type -> trellis.survey.v1.ListAPPlacementsRequest
-	51, // 65: trellis.survey.v1.SurveyService.CreateAPPlacement:input_type -> trellis.survey.v1.CreateAPPlacementRequest
-	53, // 66: trellis.survey.v1.SurveyService.UpdateAPPlacement:input_type -> trellis.survey.v1.UpdateAPPlacementRequest
-	55, // 67: trellis.survey.v1.SurveyService.DeleteAPPlacement:input_type -> trellis.survey.v1.DeleteAPPlacementRequest
-	2,  // 68: trellis.survey.v1.SurveyService.ImportAirMapper:output_type -> trellis.survey.v1.ImportAirMapperResponse
-	4,  // 69: trellis.survey.v1.SurveyService.ImportAirMagnet:output_type -> trellis.survey.v1.ImportAirMagnetResponse
-	6,  // 70: trellis.survey.v1.SurveyService.ListSurveys:output_type -> trellis.survey.v1.ListSurveysResponse
-	8,  // 71: trellis.survey.v1.SurveyService.GetSurvey:output_type -> trellis.survey.v1.GetSurveyResponse
-	10, // 72: trellis.survey.v1.SurveyService.DeleteSurvey:output_type -> trellis.survey.v1.DeleteSurveyResponse
-	25, // 73: trellis.survey.v1.SurveyService.GetHeatmap:output_type -> trellis.survey.v1.GetHeatmapResponse
-	30, // 74: trellis.survey.v1.SurveyService.GetCoverage:output_type -> trellis.survey.v1.GetCoverageResponse
-	13, // 75: trellis.survey.v1.SurveyService.ListFloors:output_type -> trellis.survey.v1.ListFloorsResponse
-	15, // 76: trellis.survey.v1.SurveyService.GetFloor:output_type -> trellis.survey.v1.GetFloorResponse
-	17, // 77: trellis.survey.v1.SurveyService.CreateFloor:output_type -> trellis.survey.v1.CreateFloorResponse
-	19, // 78: trellis.survey.v1.SurveyService.SetActiveFloor:output_type -> trellis.survey.v1.SetActiveFloorResponse
-	21, // 79: trellis.survey.v1.SurveyService.UpdateFloor:output_type -> trellis.survey.v1.UpdateFloorResponse
-	23, // 80: trellis.survey.v1.SurveyService.DeleteFloor:output_type -> trellis.survey.v1.DeleteFloorResponse
-	33, // 81: trellis.survey.v1.SurveyService.GenerateReport:output_type -> trellis.survey.v1.GenerateReportResponse
-	35, // 82: trellis.survey.v1.SurveyService.CreateSurvey:output_type -> trellis.survey.v1.CreateSurveyResponse
-	37, // 83: trellis.survey.v1.SurveyService.StartSurvey:output_type -> trellis.survey.v1.StartSurveyResponse
-	39, // 84: trellis.survey.v1.SurveyService.PauseSurvey:output_type -> trellis.survey.v1.PauseSurveyResponse
-	41, // 85: trellis.survey.v1.SurveyService.CompleteSurvey:output_type -> trellis.survey.v1.CompleteSurveyResponse
-	43, // 86: trellis.survey.v1.SurveyService.CapturePoint:output_type -> trellis.survey.v1.CapturePointResponse
-	76, // 87: trellis.survey.v1.SurveyService.ListSamples:output_type -> trellis.survey.v1.ListSamplesResponse
-	74, // 88: trellis.survey.v1.SurveyService.Scan:output_type -> trellis.survey.v1.ScanResponse
-	72, // 89: trellis.survey.v1.SurveyService.GetCaptureCapability:output_type -> trellis.survey.v1.GetCaptureCapabilityResponse
-	67, // 90: trellis.survey.v1.SurveyService.StartContinuousCapture:output_type -> trellis.survey.v1.StartContinuousCaptureResponse
-	69, // 91: trellis.survey.v1.SurveyService.StopContinuousCapture:output_type -> trellis.survey.v1.StopContinuousCaptureResponse
-	62, // 92: trellis.survey.v1.SurveyService.MeasureThroughput:output_type -> trellis.survey.v1.MeasureThroughputResponse
-	65, // 93: trellis.survey.v1.SurveyService.SetThroughputTarget:output_type -> trellis.survey.v1.SetThroughputTargetResponse
-	58, // 94: trellis.survey.v1.SurveyService.SetFloorPlan:output_type -> trellis.survey.v1.SetFloorPlanResponse
-	60, // 95: trellis.survey.v1.SurveyService.CalibrateFloorPlan:output_type -> trellis.survey.v1.CalibrateFloorPlanResponse
-	46, // 96: trellis.survey.v1.SurveyService.GetFloorPlanImage:output_type -> trellis.survey.v1.GetFloorPlanImageResponse
-	50, // 97: trellis.survey.v1.SurveyService.ListAPPlacements:output_type -> trellis.survey.v1.ListAPPlacementsResponse
-	52, // 98: trellis.survey.v1.SurveyService.CreateAPPlacement:output_type -> trellis.survey.v1.CreateAPPlacementResponse
-	54, // 99: trellis.survey.v1.SurveyService.UpdateAPPlacement:output_type -> trellis.survey.v1.UpdateAPPlacementResponse
-	56, // 100: trellis.survey.v1.SurveyService.DeleteAPPlacement:output_type -> trellis.survey.v1.DeleteAPPlacementResponse
-	68, // [68:101] is the sub-list for method output_type
-	35, // [35:68] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	30, // 14: trellis.survey.v1.GetCoverageResponse.recommendations:type_name -> trellis.survey.v1.CoverageAdvice
+	33, // 15: trellis.survey.v1.GenerateReportRequest.options:type_name -> trellis.survey.v1.ReportOptions
+	0,  // 16: trellis.survey.v1.CreateSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	0,  // 17: trellis.survey.v1.StartSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	0,  // 18: trellis.survey.v1.PauseSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	0,  // 19: trellis.survey.v1.CompleteSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	45, // 20: trellis.survey.v1.CapturePointResponse.networks:type_name -> trellis.survey.v1.ScannedNetwork
+	48, // 21: trellis.survey.v1.ListAPPlacementsResponse.placements:type_name -> trellis.survey.v1.APPlacement
+	49, // 22: trellis.survey.v1.CreateAPPlacementRequest.placement:type_name -> trellis.survey.v1.APPlacementEdit
+	48, // 23: trellis.survey.v1.CreateAPPlacementResponse.placement:type_name -> trellis.survey.v1.APPlacement
+	49, // 24: trellis.survey.v1.UpdateAPPlacementRequest.placement:type_name -> trellis.survey.v1.APPlacementEdit
+	48, // 25: trellis.survey.v1.UpdateAPPlacementResponse.placement:type_name -> trellis.survey.v1.APPlacement
+	48, // 26: trellis.survey.v1.DeleteAPPlacementResponse.placements:type_name -> trellis.survey.v1.APPlacement
+	11, // 27: trellis.survey.v1.SetFloorPlanResponse.floor:type_name -> trellis.survey.v1.Floor
+	11, // 28: trellis.survey.v1.CalibrateFloorPlanResponse.floor:type_name -> trellis.survey.v1.Floor
+	64, // 29: trellis.survey.v1.MeasureThroughputResponse.reading:type_name -> trellis.survey.v1.ThroughputReading
+	0,  // 30: trellis.survey.v1.SetThroughputTargetResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	71, // 31: trellis.survey.v1.StartContinuousCaptureResponse.capture:type_name -> trellis.survey.v1.CaptureStatus
+	45, // 32: trellis.survey.v1.ScanResponse.networks:type_name -> trellis.survey.v1.ScannedNetwork
+	79, // 33: trellis.survey.v1.ScanResponse.scanned_at:type_name -> google.protobuf.Timestamp
+	78, // 34: trellis.survey.v1.ListSamplesResponse.samples:type_name -> trellis.survey.v1.SurveySample
+	79, // 35: trellis.survey.v1.SurveySample.captured_at:type_name -> google.protobuf.Timestamp
+	1,  // 36: trellis.survey.v1.SurveyService.ImportAirMapper:input_type -> trellis.survey.v1.ImportAirMapperRequest
+	3,  // 37: trellis.survey.v1.SurveyService.ImportAirMagnet:input_type -> trellis.survey.v1.ImportAirMagnetRequest
+	5,  // 38: trellis.survey.v1.SurveyService.ListSurveys:input_type -> trellis.survey.v1.ListSurveysRequest
+	7,  // 39: trellis.survey.v1.SurveyService.GetSurvey:input_type -> trellis.survey.v1.GetSurveyRequest
+	9,  // 40: trellis.survey.v1.SurveyService.DeleteSurvey:input_type -> trellis.survey.v1.DeleteSurveyRequest
+	24, // 41: trellis.survey.v1.SurveyService.GetHeatmap:input_type -> trellis.survey.v1.GetHeatmapRequest
+	29, // 42: trellis.survey.v1.SurveyService.GetCoverage:input_type -> trellis.survey.v1.GetCoverageRequest
+	12, // 43: trellis.survey.v1.SurveyService.ListFloors:input_type -> trellis.survey.v1.ListFloorsRequest
+	14, // 44: trellis.survey.v1.SurveyService.GetFloor:input_type -> trellis.survey.v1.GetFloorRequest
+	16, // 45: trellis.survey.v1.SurveyService.CreateFloor:input_type -> trellis.survey.v1.CreateFloorRequest
+	18, // 46: trellis.survey.v1.SurveyService.SetActiveFloor:input_type -> trellis.survey.v1.SetActiveFloorRequest
+	20, // 47: trellis.survey.v1.SurveyService.UpdateFloor:input_type -> trellis.survey.v1.UpdateFloorRequest
+	22, // 48: trellis.survey.v1.SurveyService.DeleteFloor:input_type -> trellis.survey.v1.DeleteFloorRequest
+	32, // 49: trellis.survey.v1.SurveyService.GenerateReport:input_type -> trellis.survey.v1.GenerateReportRequest
+	35, // 50: trellis.survey.v1.SurveyService.CreateSurvey:input_type -> trellis.survey.v1.CreateSurveyRequest
+	37, // 51: trellis.survey.v1.SurveyService.StartSurvey:input_type -> trellis.survey.v1.StartSurveyRequest
+	39, // 52: trellis.survey.v1.SurveyService.PauseSurvey:input_type -> trellis.survey.v1.PauseSurveyRequest
+	41, // 53: trellis.survey.v1.SurveyService.CompleteSurvey:input_type -> trellis.survey.v1.CompleteSurveyRequest
+	43, // 54: trellis.survey.v1.SurveyService.CapturePoint:input_type -> trellis.survey.v1.CapturePointRequest
+	76, // 55: trellis.survey.v1.SurveyService.ListSamples:input_type -> trellis.survey.v1.ListSamplesRequest
+	74, // 56: trellis.survey.v1.SurveyService.Scan:input_type -> trellis.survey.v1.ScanRequest
+	72, // 57: trellis.survey.v1.SurveyService.GetCaptureCapability:input_type -> trellis.survey.v1.GetCaptureCapabilityRequest
+	67, // 58: trellis.survey.v1.SurveyService.StartContinuousCapture:input_type -> trellis.survey.v1.StartContinuousCaptureRequest
+	69, // 59: trellis.survey.v1.SurveyService.StopContinuousCapture:input_type -> trellis.survey.v1.StopContinuousCaptureRequest
+	62, // 60: trellis.survey.v1.SurveyService.MeasureThroughput:input_type -> trellis.survey.v1.MeasureThroughputRequest
+	65, // 61: trellis.survey.v1.SurveyService.SetThroughputTarget:input_type -> trellis.survey.v1.SetThroughputTargetRequest
+	58, // 62: trellis.survey.v1.SurveyService.SetFloorPlan:input_type -> trellis.survey.v1.SetFloorPlanRequest
+	60, // 63: trellis.survey.v1.SurveyService.CalibrateFloorPlan:input_type -> trellis.survey.v1.CalibrateFloorPlanRequest
+	46, // 64: trellis.survey.v1.SurveyService.GetFloorPlanImage:input_type -> trellis.survey.v1.GetFloorPlanImageRequest
+	50, // 65: trellis.survey.v1.SurveyService.ListAPPlacements:input_type -> trellis.survey.v1.ListAPPlacementsRequest
+	52, // 66: trellis.survey.v1.SurveyService.CreateAPPlacement:input_type -> trellis.survey.v1.CreateAPPlacementRequest
+	54, // 67: trellis.survey.v1.SurveyService.UpdateAPPlacement:input_type -> trellis.survey.v1.UpdateAPPlacementRequest
+	56, // 68: trellis.survey.v1.SurveyService.DeleteAPPlacement:input_type -> trellis.survey.v1.DeleteAPPlacementRequest
+	2,  // 69: trellis.survey.v1.SurveyService.ImportAirMapper:output_type -> trellis.survey.v1.ImportAirMapperResponse
+	4,  // 70: trellis.survey.v1.SurveyService.ImportAirMagnet:output_type -> trellis.survey.v1.ImportAirMagnetResponse
+	6,  // 71: trellis.survey.v1.SurveyService.ListSurveys:output_type -> trellis.survey.v1.ListSurveysResponse
+	8,  // 72: trellis.survey.v1.SurveyService.GetSurvey:output_type -> trellis.survey.v1.GetSurveyResponse
+	10, // 73: trellis.survey.v1.SurveyService.DeleteSurvey:output_type -> trellis.survey.v1.DeleteSurveyResponse
+	25, // 74: trellis.survey.v1.SurveyService.GetHeatmap:output_type -> trellis.survey.v1.GetHeatmapResponse
+	31, // 75: trellis.survey.v1.SurveyService.GetCoverage:output_type -> trellis.survey.v1.GetCoverageResponse
+	13, // 76: trellis.survey.v1.SurveyService.ListFloors:output_type -> trellis.survey.v1.ListFloorsResponse
+	15, // 77: trellis.survey.v1.SurveyService.GetFloor:output_type -> trellis.survey.v1.GetFloorResponse
+	17, // 78: trellis.survey.v1.SurveyService.CreateFloor:output_type -> trellis.survey.v1.CreateFloorResponse
+	19, // 79: trellis.survey.v1.SurveyService.SetActiveFloor:output_type -> trellis.survey.v1.SetActiveFloorResponse
+	21, // 80: trellis.survey.v1.SurveyService.UpdateFloor:output_type -> trellis.survey.v1.UpdateFloorResponse
+	23, // 81: trellis.survey.v1.SurveyService.DeleteFloor:output_type -> trellis.survey.v1.DeleteFloorResponse
+	34, // 82: trellis.survey.v1.SurveyService.GenerateReport:output_type -> trellis.survey.v1.GenerateReportResponse
+	36, // 83: trellis.survey.v1.SurveyService.CreateSurvey:output_type -> trellis.survey.v1.CreateSurveyResponse
+	38, // 84: trellis.survey.v1.SurveyService.StartSurvey:output_type -> trellis.survey.v1.StartSurveyResponse
+	40, // 85: trellis.survey.v1.SurveyService.PauseSurvey:output_type -> trellis.survey.v1.PauseSurveyResponse
+	42, // 86: trellis.survey.v1.SurveyService.CompleteSurvey:output_type -> trellis.survey.v1.CompleteSurveyResponse
+	44, // 87: trellis.survey.v1.SurveyService.CapturePoint:output_type -> trellis.survey.v1.CapturePointResponse
+	77, // 88: trellis.survey.v1.SurveyService.ListSamples:output_type -> trellis.survey.v1.ListSamplesResponse
+	75, // 89: trellis.survey.v1.SurveyService.Scan:output_type -> trellis.survey.v1.ScanResponse
+	73, // 90: trellis.survey.v1.SurveyService.GetCaptureCapability:output_type -> trellis.survey.v1.GetCaptureCapabilityResponse
+	68, // 91: trellis.survey.v1.SurveyService.StartContinuousCapture:output_type -> trellis.survey.v1.StartContinuousCaptureResponse
+	70, // 92: trellis.survey.v1.SurveyService.StopContinuousCapture:output_type -> trellis.survey.v1.StopContinuousCaptureResponse
+	63, // 93: trellis.survey.v1.SurveyService.MeasureThroughput:output_type -> trellis.survey.v1.MeasureThroughputResponse
+	66, // 94: trellis.survey.v1.SurveyService.SetThroughputTarget:output_type -> trellis.survey.v1.SetThroughputTargetResponse
+	59, // 95: trellis.survey.v1.SurveyService.SetFloorPlan:output_type -> trellis.survey.v1.SetFloorPlanResponse
+	61, // 96: trellis.survey.v1.SurveyService.CalibrateFloorPlan:output_type -> trellis.survey.v1.CalibrateFloorPlanResponse
+	47, // 97: trellis.survey.v1.SurveyService.GetFloorPlanImage:output_type -> trellis.survey.v1.GetFloorPlanImageResponse
+	51, // 98: trellis.survey.v1.SurveyService.ListAPPlacements:output_type -> trellis.survey.v1.ListAPPlacementsResponse
+	53, // 99: trellis.survey.v1.SurveyService.CreateAPPlacement:output_type -> trellis.survey.v1.CreateAPPlacementResponse
+	55, // 100: trellis.survey.v1.SurveyService.UpdateAPPlacement:output_type -> trellis.survey.v1.UpdateAPPlacementResponse
+	57, // 101: trellis.survey.v1.SurveyService.DeleteAPPlacement:output_type -> trellis.survey.v1.DeleteAPPlacementResponse
+	69, // [69:102] is the sub-list for method output_type
+	36, // [36:69] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_trellis_survey_v1_survey_proto_init() }
@@ -5494,18 +5578,19 @@ func file_trellis_survey_v1_survey_proto_init() {
 	file_trellis_survey_v1_survey_proto_msgTypes[24].OneofWrappers = []any{}
 	file_trellis_survey_v1_survey_proto_msgTypes[26].OneofWrappers = []any{}
 	file_trellis_survey_v1_survey_proto_msgTypes[29].OneofWrappers = []any{}
-	file_trellis_survey_v1_survey_proto_msgTypes[44].OneofWrappers = []any{}
-	file_trellis_survey_v1_survey_proto_msgTypes[47].OneofWrappers = []any{}
+	file_trellis_survey_v1_survey_proto_msgTypes[30].OneofWrappers = []any{}
+	file_trellis_survey_v1_survey_proto_msgTypes[45].OneofWrappers = []any{}
 	file_trellis_survey_v1_survey_proto_msgTypes[48].OneofWrappers = []any{}
-	file_trellis_survey_v1_survey_proto_msgTypes[64].OneofWrappers = []any{}
-	file_trellis_survey_v1_survey_proto_msgTypes[77].OneofWrappers = []any{}
+	file_trellis_survey_v1_survey_proto_msgTypes[49].OneofWrappers = []any{}
+	file_trellis_survey_v1_survey_proto_msgTypes[65].OneofWrappers = []any{}
+	file_trellis_survey_v1_survey_proto_msgTypes[78].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_trellis_survey_v1_survey_proto_rawDesc), len(file_trellis_survey_v1_survey_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   78,
+			NumMessages:   79,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

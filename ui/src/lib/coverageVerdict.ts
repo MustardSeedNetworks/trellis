@@ -1,5 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import type { TFunction } from 'i18next';
+import type { GetCoverageResponse } from '@/gen/trellis/survey/v1/survey_pb';
 import type { Metric } from '@/lib/coverageLayers';
 import { failureMessage } from '@/lib/failure';
 import { formatCoverageScore } from '@/lib/format';
@@ -32,6 +33,36 @@ export function unmeasuredCopy(
   };
 }
 
+type Recommendation = Pick<
+  GetCoverageResponse['recommendations'][number],
+  'finding' | 'zones' | 'above' | 'upTo'
+>;
+
+/** What the service can find; `TestEveryFindingHasItsAdvice` holds the texts to its list. */
+type Finding =
+  | 'critical'
+  | 'poor'
+  | 'moderate'
+  | 'good'
+  | 'excellent'
+  | 'severeZones'
+  | 'moderateZones'
+  | 'minorZones'
+  | 'fewSamples'
+  | 'clean';
+
+/** The advice for each finding, in the page's language and the metric's own terms. */
+function adviceFor(
+  metric: Metric,
+  recommendations: Recommendation[],
+  t: TFunction<['common', 'pages']>,
+): string[] {
+  const terms = metric === 'snr' ? 'snr' : 'rssi';
+  return recommendations.map(({ finding, zones, above, upTo }) =>
+    t(`pages:coverage.advice.${terms}.${finding as Finding}`, { count: zones, above, upTo }),
+  );
+}
+
 interface CoverageState {
   metric: Metric;
   metricLabel: string;
@@ -42,7 +73,9 @@ interface CoverageState {
   unwalked: boolean;
   loading: boolean;
   error: unknown;
-  coverage: { coverageScore: number; deadZoneCount: number; recommendations: string[] } | undefined;
+  coverage:
+    | { coverageScore: number; deadZoneCount: number; recommendations: Recommendation[] }
+    | undefined;
   sampleCount: number | undefined;
 }
 
@@ -107,6 +140,7 @@ export function describeCoverage(
     };
   }
 
+  const recommendations = adviceFor(metric, coverage.recommendations, t);
   const figures = [
     { label: t('common:labels.coverageScore'), value: formatCoverageScore(coverage.coverageScore) },
     { label: t('common:labels.deadZones'), value: String(coverage.deadZoneCount) },
@@ -121,7 +155,7 @@ export function describeCoverage(
       state: 'ok',
       headline: t('pages:coverage.noDeadZones', { threshold, unit }),
       figures,
-      recommendations: coverage.recommendations,
+      recommendations,
     };
   }
   return {
@@ -130,6 +164,6 @@ export function describeCoverage(
     body:
       metric === 'snr' ? t('pages:coverage.deadZoneBodySnr') : t('pages:coverage.deadZoneBodyRssi'),
     figures,
-    recommendations: coverage.recommendations,
+    recommendations,
   };
 }

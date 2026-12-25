@@ -223,8 +223,8 @@ func TestAnalysisRunsOnAnImportedSurvey(t *testing.T) {
 	// The advice must be the noise vocabulary, not the coverage one.
 	for _, rec := range snr.Recommendations {
 		for _, other := range analysis.Recommendations {
-			if rec == other {
-				t.Errorf("SNR analysis borrows the RSSI sentence %q", rec)
+			if rec.Text == other.Text {
+				t.Errorf("SNR analysis borrows the RSSI sentence %q", rec.Text)
 			}
 		}
 	}

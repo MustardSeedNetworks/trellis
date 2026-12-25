@@ -1,0 +1,57 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import i18n from '@/i18n';
+import type { Metric } from '@/lib/coverageLayers';
+import { describeCoverage } from '@/lib/coverageVerdict';
+
+afterEach(async () => {
+  await i18n.changeLanguage('en');
+});
+
+function advice(metric: Metric) {
+  return describeCoverage(
+    {
+      metric,
+      metricLabel: metric,
+      threshold: -75,
+      unit: 'dBm',
+      hasSurvey: true,
+      unwalked: false,
+      loading: false,
+      error: null,
+      coverage: {
+        coverageScore: 60,
+        deadZoneCount: 3,
+        recommendations: [
+          { finding: 'poor', zones: 0, upTo: 0 },
+          { finding: 'severeZones', zones: 1, upTo: -85 },
+          { finding: 'minorZones', zones: 2, above: -80, upTo: -75 },
+        ],
+      },
+      sampleCount: 40,
+    },
+    i18n.getFixedT(null, ['common', 'pages']),
+  ).recommendations;
+}
+
+describe('the coverage advice', () => {
+  it('names the zones and their readings', () => {
+    expect(advice('rssi')).toEqual([
+      'Poor overall coverage. Add 2-3 additional access points in strategic locations.',
+      'Found 1 severe dead zone with signal at or below -85 dBm. Prioritize this area for immediate AP placement.',
+      'Found 2 minor weak areas with signal between -80 and -75 dBm. Monitor these areas during peak usage times.',
+    ]);
+  });
+
+  it('is written in the language of the page', async () => {
+    await i18n.changeLanguage('es');
+    expect(advice('rssi')).toEqual([
+      'Cobertura general deficiente. Añada 2 o 3 puntos de acceso en lugares estratégicos.',
+      'Se encontró 1 zona muerta grave con señal de -85 dBm o inferior. Dé prioridad a esta zona para colocar un AP de inmediato.',
+      'Se encontraron 2 zonas débiles leves con señal entre -80 y -75 dBm. Vigile estas zonas en las horas de mayor uso.',
+    ]);
+  });
+
+  it('speaks of noise for the noise margin', () => {
+    expect(advice('snr')[0]).toMatch(/^Poor signal-to-noise/);
+  });
+});

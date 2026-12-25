@@ -97,17 +97,17 @@ func TestDetectDeadZones_SNRAdviceIsAboutNoise(t *testing.T) {
 		t.Fatalf("SNR analysis: %v", err)
 	}
 
-	joined := strings.ToLower(strings.Join(snr.Recommendations, " "))
+	joined := strings.ToLower(adviceText(snr))
 	if !strings.Contains(joined, "noise") && !strings.Contains(joined, "interfer") {
-		t.Errorf("SNR advice says nothing about noise or interference: %q", snr.Recommendations)
+		t.Errorf("SNR advice says nothing about noise or interference: %q", joined)
 	}
 	if strings.Contains(joined, "dbm") {
-		t.Errorf("SNR advice quotes a dBm level, which is the RSSI analysis's unit: %q", snr.Recommendations)
+		t.Errorf("SNR advice quotes a dBm level, which is the RSSI analysis's unit: %q", joined)
 	}
 	for _, rec := range snr.Recommendations {
 		for _, other := range rssi.Recommendations {
-			if rec == other {
-				t.Errorf("SNR advice borrows the RSSI sentence %q", rec)
+			if rec.Text == other.Text {
+				t.Errorf("SNR advice borrows the RSSI sentence %q", rec.Text)
 			}
 		}
 	}
