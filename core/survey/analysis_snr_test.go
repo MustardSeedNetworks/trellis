@@ -38,7 +38,7 @@ func noisySurvey(points int) *survey.Survey {
 		Name:       "Noisy floor",
 		SurveyType: survey.TypePassive,
 		Status:     survey.StatusCompleted,
-		Samples:    samples,
+		Floors:     []*survey.Floor{{Samples: samples}},
 	}
 }
 
@@ -150,7 +150,7 @@ func TestDetectDeadZones_SNRWithoutANoiseFloorIsAbsentNotZero(t *testing.T) {
 			},
 		})
 	}
-	s := &survey.Survey{ID: "no-noise-floor", SurveyType: survey.TypePassive, Samples: samples}
+	s := &survey.Survey{ID: "no-noise-floor", SurveyType: survey.TypePassive, Floors: []*survey.Floor{{Samples: samples}}}
 
 	if _, err := survey.DetectDeadZones(s, survey.HeatmapSNR, survey.DefaultSNRThreshold, nil); err == nil {
 		t.Fatal("SNR analysis of a survey that recorded no noise floor: want an error, got an analysis")

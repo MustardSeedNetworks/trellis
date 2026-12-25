@@ -252,11 +252,6 @@ type Survey struct {
 	Floors        []*Floor `json:"floors"`                  // Multiple floors in the building
 	ActiveFloorID string   `json:"activeFloorId,omitempty"` // Currently active floor for data collection
 
-	// Legacy single-floor fields (deprecated, kept for backwards compatibility)
-	// When loading surveys, these are automatically migrated to the Floors array.
-	FloorPlan *FloorPlan     `json:"floorPlan,omitempty"`
-	Samples   []*SamplePoint `json:"samples,omitempty"`
-
 	// Configuration
 	Interface    string `json:"interface"`              // Wi-Fi interface to use
 	IperfServer  string `json:"iperfServer,omitempty"`  // For throughput surveys
@@ -331,14 +326,12 @@ func (s *Survey) GetFloorByID(floorID string) *Floor {
 	return nil
 }
 
-// GetAllSamples returns all samples across all floors (for backwards compatibility).
+// GetAllSamples returns the samples of every floor.
 func (s *Survey) GetAllSamples() []*SamplePoint {
 	var samples []*SamplePoint
 	for _, floor := range s.Floors {
 		samples = append(samples, floor.Samples...)
 	}
-	// Include legacy samples if present
-	samples = append(samples, s.Samples...)
 	return samples
 }
 
@@ -396,7 +389,6 @@ func (s *Survey) snapshot() *Survey {
 		f.ClientLocations = slices.Clone(floor.ClientLocations)
 		copied.Floors[i] = &f
 	}
-	copied.Samples = slices.Clone(s.Samples)
 	copied.PassFailCriteria = slices.Clone(s.PassFailCriteria)
 	return &copied
 }
@@ -415,5 +407,4 @@ func (s *Survey) placeWalkedSegment(from, to Position, markedAt, now time.Time) 
 		}
 		floor.Samples = placeAlongSegment(floor.Samples, from, to, markedAt, now)
 	}
-	s.Samples = placeAlongSegment(s.Samples, from, to, markedAt, now)
 }
