@@ -13,7 +13,7 @@ import (
 // without a real capture backend.
 type fakeScanner struct{}
 
-func (fakeScanner) Scan(context.Context) ([]wifi.ScannedNetwork, error) { return nil, nil }
+func (fakeScanner) Scan(context.Context) (wifi.Sweep, error) { return wifi.Sweep{}, nil }
 
 // fakeConnMonitor is a no-op survey.ConnectionMonitor.
 

@@ -47,7 +47,7 @@ func (fakeHost) Open(string, capture.Mode) (survey.Scanner, error) { return sile
 
 type silentRadio struct{}
 
-func (silentRadio) Scan(context.Context) ([]wifi.ScannedNetwork, error) { return nil, nil }
+func (silentRadio) Scan(context.Context) (wifi.Sweep, error) { return wifi.Sweep{}, nil }
 
 type noRadio struct{}
 

@@ -32,7 +32,7 @@ type panickingScanner struct {
 	good      countingScanner
 }
 
-func (s *panickingScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s *panickingScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	if s.remaining.Add(-1) >= 0 {
 		panic("radio driver faulted mid-sweep")
 	}

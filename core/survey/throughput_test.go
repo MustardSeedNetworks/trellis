@@ -371,10 +371,10 @@ func TestAMeasurementIsKeptEvenWhenItsAPCannotBeNamed(t *testing.T) {
 // ordinary state of a survey laptop walking someone else's building.
 type unassociatedScanner struct{}
 
-func (unassociatedScanner) Scan(context.Context) ([]wifi.ScannedNetwork, error) {
-	return []wifi.ScannedNetwork{
+func (unassociatedScanner) Scan(context.Context) (wifi.Sweep, error) {
+	return wifi.Sweep{Networks: []wifi.ScannedNetwork{
 		{SSID: "guest", BSSID: "aa:bb:cc:00:00:09", Signal: -66, Channel: 11, Frequency: 2462},
-	}, nil
+	}}, nil
 }
 
 // A duration is how long the handler goroutine runs iperf3 for, twice. An

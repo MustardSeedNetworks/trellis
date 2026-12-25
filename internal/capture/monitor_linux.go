@@ -139,19 +139,19 @@ func dialGenetlink() (*genetlink.Conn, genetlink.Family, error) {
 }
 
 // Scan implements [Scanner] with one full sweep of the 2.4 GHz channel plan.
-func (s monitorScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s monitorScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 
 	managedName, wiphy, err := managedInterface(ctx, s.name)
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 
 	conn, family, err := dialGenetlink()
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	defer func() { _ = conn.Close() }()
 
@@ -165,7 +165,7 @@ func (s monitorScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error)
 	if idx, lookupErr := interfaceIndex(monitorIfName); lookupErr == nil {
 		_ = delInterface(conn, family, idx)
 		if err := writeInterfaceFlag(managedName, true); err != nil {
-			return nil, err
+			return wifi.Sweep{}, err
 		}
 	}
 
@@ -176,42 +176,42 @@ func (s monitorScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error)
 	// tidiness, it is what makes channel hopping work at all.
 	restoreManaged, err := setInterfaceUp(managedName, false)
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	defer func() { _ = restoreManaged() }()
 
 	freqs, err := channelPlan(conn, family, wiphy)
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	if len(freqs) == 0 {
-		return nil, ErrNoInterface
+		return wifi.Sweep{}, ErrNoInterface
 	}
 
 	monIndex, err := addMonitorInterface(conn, family, wiphy)
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	defer func() { _ = delInterface(conn, family, monIndex) }()
 
 	if _, err := setInterfaceUp(monitorIfName, true); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 
 	fd, err := openPacketSocket(monIndex)
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	defer func() { _ = unix.Close(fd) }()
 
 	networks, err := sweep(ctx, conn, family, fd, monIndex, freqs)
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	if err := radioStayed(monitorIfName, monIndex); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
-	return networks, nil
+	return wifi.Sweep{Networks: networks, Receiver: receiverOf(managedName, ModeMonitor)}, nil
 }
 
 // radioStayed fails a sweep whose radio went away while it ran.

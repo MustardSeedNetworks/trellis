@@ -221,6 +221,10 @@ type SamplePoint struct {
 	// floor where the measurement failed are different facts, and dropping the
 	// attempt makes them look alike.
 	Failed *Attempt `json:"failed,omitempty"`
+
+	// Receiver is the adapter the reading was taken with. Nil when it was not
+	// recorded: an imported point, or one from before Trellis kept it.
+	Receiver *wifi.Receiver `json:"receiver,omitempty"`
 }
 
 // Attempt is a measurement that was tried at a position and produced no

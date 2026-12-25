@@ -27,8 +27,8 @@ type fixedScanner struct {
 	err      error
 }
 
-func (s fixedScanner) Scan(context.Context) ([]wifi.ScannedNetwork, error) {
-	return s.networks, s.err
+func (s fixedScanner) Scan(context.Context) (wifi.Sweep, error) {
+	return wifi.Sweep{Networks: s.networks}, s.err
 }
 
 func capabilityOf(t *testing.T, h *api.SurveyServiceHandler) *surveyv1.GetCaptureCapabilityResponse {
@@ -146,14 +146,14 @@ type exclusiveRadio struct {
 	inFlight, overlaps, sweeps atomic.Int32
 }
 
-func (r *exclusiveRadio) Scan(context.Context) ([]wifi.ScannedNetwork, error) {
+func (r *exclusiveRadio) Scan(context.Context) (wifi.Sweep, error) {
 	if r.inFlight.Add(1) > 1 {
 		r.overlaps.Add(1)
 	}
 	defer r.inFlight.Add(-1)
 	r.sweeps.Add(1)
 	time.Sleep(20 * time.Millisecond)
-	return []wifi.ScannedNetwork{{SSID: "lab", BSSID: "aa:bb:cc:00:00:01"}}, nil
+	return wifi.Sweep{Networks: []wifi.ScannedNetwork{{SSID: "lab", BSSID: "aa:bb:cc:00:00:01"}}}, nil
 }
 
 // The readiness scan of a newly chosen adapter waits its turn behind a walk

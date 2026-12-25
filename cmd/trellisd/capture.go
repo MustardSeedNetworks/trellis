@@ -36,7 +36,7 @@ func reportCaptureReadiness(ctx context.Context, scanner survey.Scanner, h *api.
 		slog.Warn("capture permission incomplete", "error", err)
 	}
 
-	networks, err := scanner.Scan(ctx)
+	sweep, err := scanner.Scan(ctx)
 	if ctx.Err() != nil {
 		// Superseded by another adapter, or the daemon is stopping: what
 		// this scan learned is no longer about the radio in use.
@@ -58,7 +58,7 @@ func reportCaptureReadiness(ctx context.Context, scanner survey.Scanner, h *api.
 		slog.Error("capture scan failed", "error", err)
 		h.SetCaptureCapability(api.CaptureCapability{Reason: err.Error()})
 	default:
-		slog.Info("capture ready", "networks", len(networks))
+		slog.Info("capture ready", "networks", len(sweep.Networks))
 		h.SetCaptureCapability(api.CaptureCapability{Available: true})
 	}
 }

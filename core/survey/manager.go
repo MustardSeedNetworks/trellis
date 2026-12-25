@@ -21,7 +21,7 @@ import (
 // the OS Wi-Fi stack; it corresponds to Seed's *wifi.Scanner. The OS-specific
 // code stays there — core only ever sees this interface.
 type Scanner interface {
-	Scan(ctx context.Context) ([]wifi.ScannedNetwork, error)
+	Scan(ctx context.Context) (wifi.Sweep, error)
 }
 
 // ConnectionMonitor reports the survey interface's current Wi-Fi association,
@@ -352,11 +352,23 @@ func newSamplePoint(x, y int, sampleData any) *SamplePoint {
 	}
 }
 
-// AddSample adds a measurement sample to the active floor of a survey.
+// AddSample adds a measurement sample to the active floor of a survey, from a
+// receiver nobody recorded.
 func (m *Manager) AddSample(id string, x, y int, sampleData any) error {
+	return m.addReading(id, x, y, sampleData, nil)
+}
+
+// addReading is AddSample with the receiver the measurement was taken with. A
+// receiver the backend said nothing about is kept as not recorded: as a
+// receiver of its own it would make two unknown adapters look like one.
+func (m *Manager) addReading(id string, x, y int, sampleData any, receiver *wifi.Receiver) error {
+	point := newSamplePoint(x, y, sampleData)
+	if receiver != nil && *receiver != (wifi.Receiver{}) {
+		point.Receiver = receiver
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.appendSamples(id, []*SamplePoint{newSamplePoint(x, y, sampleData)})
+	return m.appendSamples(id, []*SamplePoint{point})
 }
 
 // appendSamples stores points on the active floor of a survey being walked,

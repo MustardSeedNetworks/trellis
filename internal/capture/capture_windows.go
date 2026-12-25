@@ -239,28 +239,29 @@ func Authorize() error { return nil }
 // The interface is resolved on every scan rather than cached at construction,
 // so a USB adapter plugged in after trellisd started is picked up without a
 // restart — which is how survey adapters are actually used.
-func (s nativeWifiScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s nativeWifiScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 
 	handle, err := openHandle()
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	defer closeHandle(handle)
 
-	guid, err := wlanInterface(handle, s.name)
+	info, err := wlanInterface(handle, s.name)
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 
+	guid := info.InterfaceGUID
 	if err := scanAndWait(ctx, handle, guid); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	networks, err := bssList(handle, guid)
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 
 	// Native Wifi reports the association through WlanQueryInterface, not on
@@ -270,7 +271,7 @@ func (s nativeWifiScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, err
 	if bssid, ok := joinedBSSID(handle, guid); ok {
 		markAssociated(networks, bssid)
 	}
-	return networks, nil
+	return wifi.Sweep{Networks: networks, Receiver: receiverOf(info)}, nil
 }
 
 // joinedBSSID returns the BSSID this interface is associated with. Not being
@@ -349,22 +350,22 @@ func wlanInterfaces(handle windows.Handle) ([]wlanInterfaceInfo, error) {
 	return infos, nil
 }
 
-// wlanInterface returns the GUID of the interface named name, or of the first
+// wlanInterface returns the interface named name, or of the first
 // one the WLAN service reports when name is empty.
-func wlanInterface(handle windows.Handle, name string) (windows.GUID, error) {
+func wlanInterface(handle windows.Handle, name string) (wlanInterfaceInfo, error) {
 	infos, err := wlanInterfaces(handle)
 	if err != nil {
-		return windows.GUID{}, err
+		return wlanInterfaceInfo{}, err
 	}
 	for _, info := range infos {
 		if name == "" || info.InterfaceGUID.String() == name {
-			return info.InterfaceGUID, nil
+			return info, nil
 		}
 	}
 	if name != "" {
-		return windows.GUID{}, fmt.Errorf("%w: %s is not a Wi-Fi interface", ErrNoInterface, name)
+		return wlanInterfaceInfo{}, fmt.Errorf("%w: %s is not a Wi-Fi interface", ErrNoInterface, name)
 	}
-	return windows.GUID{}, ErrNoInterface
+	return wlanInterfaceInfo{}, ErrNoInterface
 }
 
 // scanAndWait asks the radio to sweep and waits for the service to say it

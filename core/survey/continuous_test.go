@@ -21,19 +21,19 @@ type countingScanner struct {
 	scans atomic.Int32
 }
 
-func (s *countingScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s *countingScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	n := s.scans.Add(1)
 	// Associated, like a survey laptop joined to the network it is walking:
 	// that is what lets an active measurement name the AP its link ran over.
-	return []wifi.ScannedNetwork{
+	return wifi.Sweep{Networks: []wifi.ScannedNetwork{
 		{
 			SSID: "lab", BSSID: "aa:bb:cc:00:00:01", Signal: -40 - int(n),
 			Channel: 36, Frequency: 5180, Associated: true,
 		},
-	}, nil
+	}}, nil
 }
 
 // waitForSamples blocks until the survey holds at least want points, so a test
@@ -363,17 +363,17 @@ type droppingScanner struct {
 	back         atomic.Bool
 }
 
-func (s *droppingScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s *droppingScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	n := s.calls.Add(1)
 	if n > s.measureFirst && !s.back.Load() {
-		return nil, errors.New("capture: no Wi-Fi interface")
+		return wifi.Sweep{}, errors.New("capture: no Wi-Fi interface")
 	}
-	return []wifi.ScannedNetwork{
+	return wifi.Sweep{Networks: []wifi.ScannedNetwork{
 		{SSID: "lab", BSSID: "aa:bb:cc:00:00:01", Signal: -40 - int(n), Channel: 36, Frequency: 5180},
-	}, nil
+	}}, nil
 }
 
 // failingScanner fails its first failFirst sweeps, or every sweep when
@@ -384,17 +384,17 @@ type failingScanner struct {
 	calls     atomic.Int32
 }
 
-func (s *failingScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s *failingScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	n := s.calls.Add(1)
 	if s.failFirst == 0 || n <= s.failFirst {
-		return nil, s.err
+		return wifi.Sweep{}, s.err
 	}
-	return []wifi.ScannedNetwork{
+	return wifi.Sweep{Networks: []wifi.ScannedNetwork{
 		{SSID: "lab", BSSID: "aa:bb:cc:00:00:01", Signal: -40 - int(n), Channel: 36, Frequency: 5180},
-	}, nil
+	}}, nil
 }
 
 // TestContinuousCaptureStoresOnlyFreshSweeps is the defect a real two-minute
@@ -447,20 +447,20 @@ type cachingScanner struct {
 // callsPerSweep stands in for CoreWLAN's fourteen seconds at the loop's cadence.
 const callsPerSweep = 4
 
-func (s *cachingScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s *cachingScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	if s.polls.Add(1)%callsPerSweep == 1 {
 		s.sweeps.Add(1)
 	}
-	return []wifi.ScannedNetwork{
+	return wifi.Sweep{Networks: []wifi.ScannedNetwork{
 		{
 			SSID: "lab", BSSID: "aa:bb:cc:00:00:01",
 			Signal:  -40 - int(s.sweeps.Load()),
 			Channel: 36, Frequency: 5180,
 		},
-	}, nil
+	}}, nil
 }
 
 // TestMovingTheWalkPlacesTheReadingsBetween is the walking survey's whole

@@ -26,11 +26,11 @@ type scriptedScanner struct {
 	err      error
 }
 
-func (s scriptedScanner) Scan(context.Context) ([]wifi.ScannedNetwork, error) {
+func (s scriptedScanner) Scan(context.Context) (wifi.Sweep, error) {
 	if s.err != nil {
-		return nil, s.err
+		return wifi.Sweep{}, s.err
 	}
-	return s.networks, nil
+	return wifi.Sweep{Networks: s.networks}, nil
 }
 
 // walkedSurvey returns a handler with a survey already in progress, which is

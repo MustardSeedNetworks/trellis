@@ -301,6 +301,27 @@ justified by Tier 2, and arguably by Linux Tier 1 — but not by macOS Tier 1,
 where it costs a working permission model and buys nothing. That is why capture
 is linked into `trellisd` today rather than split out.
 
+## Which adapter took a reading
+
+802.11 leaves the scale of a signal reading to the maker of the radio, so two
+adapters at one spot can differ by several dB. Every stored point therefore
+names its receiver, as far as the system describes it:
+
+| | macOS | Linux | Windows |
+| --- | --- | --- | --- |
+| Model | the Mac's own (`Mac14,2`) | udev's name, or the PCI or USB numbers | the adapter's description |
+| Driver, version | macOS and its version | from ethtool | from the driver's registry key |
+| Firmware | not given | from ethtool | not given |
+| Permanent address | SystemConfiguration | the radio's, from sysfs | `PermanentPhysicalAddress` |
+
+The address tells two units of one model apart. One the system made up for a
+connection carries the locally administered bit and is not stored: then only
+the model is known. The address identifies the operator's device, so no API
+reply or report has it. `trellisd backup` copies the whole database, so its
+owner-only archive does.
+
+A point without a receiver was imported, or is older than this record.
+
 ## What is honest to claim
 
 - Coverage survey (RSSI, SNR, channel, band, width, security per BSS): **yes**,

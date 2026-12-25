@@ -77,23 +77,23 @@ func Adapters() ([]Adapter, error) {
 }
 
 // Scan implements [Scanner].
-func (coreWLANScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (coreWLANScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	// Checked here and not again: CoreWLAN's scan is a blocking cgo call with
 	// no cancellation of its own, so this is the last point at which a
 	// cancelled context can still mean anything.
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 
 	observed, err := corewlan.Scan()
 	if err != nil {
 		switch {
 		case errors.Is(err, corewlan.ErrLocationDenied):
-			return nil, ErrPermission
+			return wifi.Sweep{}, ErrPermission
 		case errors.Is(err, corewlan.ErrNoInterface):
-			return nil, ErrNoInterface
+			return wifi.Sweep{}, ErrNoInterface
 		default:
-			return nil, fmt.Errorf("capture: scan: %w", err)
+			return wifi.Sweep{}, fmt.Errorf("capture: scan: %w", err)
 		}
 	}
 
@@ -106,7 +106,10 @@ func (coreWLANScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) 
 	// rather than with BSSs, and this office's radio reports some of them more
 	// than once. nl80211 and Native Wifi both hand back a BSS list keyed by
 	// BSSID, so neither needs this.
-	return withAssociation(dedupeBSSes(networks), currentNetwork(seen)), nil
+	return wifi.Sweep{
+		Networks: withAssociation(dedupeBSSes(networks), currentNetwork(seen)),
+		Receiver: receiverOf(),
+	}, nil
 }
 
 // currentNetwork reports the BSS this host is joined to, or nil.

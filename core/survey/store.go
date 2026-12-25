@@ -165,10 +165,13 @@ func insertPlacements(ctx context.Context, tx *sql.Tx, f *Floor) error {
 type pointWriter struct {
 	surveyID                           string
 	point, passive, active, throughput *sql.Stmt
+	// tx and receivers save each receiver once.
+	tx        *sql.Tx
+	receivers map[wifi.Receiver]int64
 }
 
 func newPointWriter(ctx context.Context, tx *sql.Tx, surveyID string) (w *pointWriter, err error) {
-	w = &pointWriter{surveyID: surveyID}
+	w = &pointWriter{surveyID: surveyID, tx: tx, receivers: map[wifi.Receiver]int64{}}
 	defer func() {
 		if err != nil {
 			w.close()
@@ -176,8 +179,8 @@ func newPointWriter(ctx context.Context, tx *sql.Tx, surveyID string) (w *pointW
 	}()
 	if w.point, err = tx.PrepareContext(ctx, `
 		INSERT INTO survey_points (floor_id, survey_id, x, y, recorded_at, sample_kind,
-			interpolated, failure)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`); err != nil {
+			interpolated, failure, receiver_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`); err != nil {
 		return nil, fmt.Errorf("prepare point insert: %w", err)
 	}
 	if w.throughput, err = tx.PrepareContext(ctx, `
@@ -219,9 +222,13 @@ func (w *pointWriter) insert(ctx context.Context, floorID string, p *SamplePoint
 		kind, failure = p.Failed.Kind, p.Failed.Reason
 		passive, active, tput = nil, nil, nil
 	}
+	receiver, err := w.receiver(ctx, p.Receiver)
+	if err != nil {
+		return err
+	}
 	res, err := w.point.ExecContext(ctx,
 		floorID, w.surveyID, p.X, p.Y, p.Timestamp.UTC().Format(rfc3339Nano), kind,
-		boolToInt(p.Interpolated), failure,
+		boolToInt(p.Interpolated), failure, receiver,
 	)
 	if err != nil {
 		return fmt.Errorf("insert point: %w", err)
@@ -266,6 +273,29 @@ func (w *pointWriter) insert(ctx context.Context, floorID string, p *SamplePoint
 		}
 	}
 	return nil
+}
+
+// receiver is the row of r in this survey, made if there is none; NULL for nil.
+func (w *pointWriter) receiver(ctx context.Context, r *wifi.Receiver) (id sql.NullInt64, err error) {
+	if r == nil {
+		return id, nil
+	}
+	if known, ok := w.receivers[*r]; ok {
+		return sql.NullInt64{Int64: known, Valid: true}, nil
+	}
+	values := []any{w.surveyID, r.Name, r.Model, r.Mode, r.Driver, r.DriverVersion, r.Firmware, r.HardwareAddr}
+	if _, err = w.tx.ExecContext(ctx, `
+		INSERT INTO receivers (survey_id, name, model, mode, driver, driver_version, firmware, hardware_addr)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, values...); err != nil {
+		return id, fmt.Errorf("insert receiver: %w", err)
+	}
+	if err = w.tx.QueryRowContext(ctx, `
+		SELECT id FROM receivers WHERE survey_id = ? AND name = ? AND model = ? AND mode = ?
+			AND driver = ? AND driver_version = ? AND firmware = ? AND hardware_addr = ?`, values...).Scan(&id); err != nil {
+		return id, fmt.Errorf("find receiver: %w", err)
+	}
+	w.receivers[*r] = id.Int64
+	return id, nil
 }
 
 // classifySample names the sample union arm and returns the passive payload
@@ -393,8 +423,12 @@ func (m *Manager) loadFloors(ctx context.Context, s *Survey) error {
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("iterate floors: %w", err)
 	}
+	receivers, err := m.loadReceivers(ctx, s.ID)
+	if err != nil {
+		return err
+	}
 	for _, f := range s.Floors {
-		if err := m.loadPoints(ctx, f); err != nil {
+		if err := m.loadPoints(ctx, f, receivers); err != nil {
 			return err
 		}
 		if err := m.loadPlacements(ctx, f); err != nil {
@@ -452,9 +486,33 @@ func (m *Manager) loadPlacements(ctx context.Context, f *Floor) error {
 	return nil
 }
 
-func (m *Manager) loadPoints(ctx context.Context, f *Floor) error {
+func (m *Manager) loadReceivers(ctx context.Context, surveyID string) (map[int64]*wifi.Receiver, error) {
 	rows, err := m.db.QueryContext(ctx, `
-		SELECT id, x, y, recorded_at, sample_kind, interpolated, failure
+		SELECT id, name, model, mode, driver, driver_version, firmware, hardware_addr
+		FROM receivers WHERE survey_id = ?`, surveyID)
+	if err != nil {
+		return nil, fmt.Errorf("list receivers: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	receivers := map[int64]*wifi.Receiver{}
+	for rows.Next() {
+		var id int64
+		var r wifi.Receiver
+		if err := rows.Scan(&id, &r.Name, &r.Model, &r.Mode, &r.Driver, &r.DriverVersion,
+			&r.Firmware, &r.HardwareAddr); err != nil {
+			return nil, fmt.Errorf("scan receiver: %w", err)
+		}
+		receivers[id] = &r
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate receivers: %w", err)
+	}
+	return receivers, nil
+}
+
+func (m *Manager) loadPoints(ctx context.Context, f *Floor, receivers map[int64]*wifi.Receiver) error {
+	rows, err := m.db.QueryContext(ctx, `
+		SELECT id, x, y, recorded_at, sample_kind, interpolated, failure, receiver_id
 		FROM survey_points WHERE floor_id = ? ORDER BY id`, f.ID)
 	if err != nil {
 		return fmt.Errorf("list points: %w", err)
@@ -473,10 +531,12 @@ func (m *Manager) loadPoints(ctx context.Context, f *Floor) error {
 		var p SamplePoint
 		var recorded, kind, failure string
 		var interpolated int
-		if err := rows.Scan(&id, &p.X, &p.Y, &recorded, &kind, &interpolated, &failure); err != nil {
+		var receiver sql.NullInt64
+		if err := rows.Scan(&id, &p.X, &p.Y, &recorded, &kind, &interpolated, &failure, &receiver); err != nil {
 			return fmt.Errorf("scan point: %w", err)
 		}
 		p.Interpolated = interpolated != 0
+		p.Receiver = receivers[receiver.Int64]
 		p.Timestamp, _ = time.Parse(rfc3339Nano, recorded)
 		if failure != "" {
 			// No payload table is read for an attempt: there is none, and the

@@ -57,23 +57,28 @@ func (m *Manager) CapturePoint(ctx context.Context, surveyID string, x, y int) (
 		return nil, ErrNoScanner
 	}
 
-	networks, err := m.scan(ctx, scanner)
+	sweep, err := m.scan(ctx, scanner)
 	if err != nil {
 		return nil, fmt.Errorf("scan at (%d,%d): %w", x, y, err)
 	}
 
-	sample := &PassiveSample{Networks: make([]*wifi.ScannedNetwork, len(networks))}
-	for i := range networks {
-		sample.Networks[i] = &networks[i]
-	}
+	sample := passiveSample(sweep.Networks)
 	// AddSample aggregates the sample on the way in, which is what sorts
 	// Networks strongest-first and makes Networks[0] the AP serving this point
 	// for the heatmap, coverage analysis and report. It mutates in place, so
 	// the value returned here is the aggregated one.
-	if err := m.AddSample(surveyID, x, y, sample); err != nil {
+	if err := m.addReading(surveyID, x, y, sample, &sweep.Receiver); err != nil {
 		return nil, err
 	}
 	return sample, nil
+}
+
+func passiveSample(networks []wifi.ScannedNetwork) *PassiveSample {
+	sample := &PassiveSample{Networks: make([]*wifi.ScannedNetwork, len(networks))}
+	for i := range networks {
+		sample.Networks[i] = &networks[i]
+	}
+	return sample
 }
 
 // Scan reads the airspace without recording it anywhere.
@@ -82,27 +87,27 @@ func (m *Manager) CapturePoint(ctx context.Context, surveyID string, x, y int) (
 // operation: a reading taken while an operator is looking at a page belongs to
 // no floor and no position, and storing it would fill a walk with points nobody
 // stood at.
-func (m *Manager) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (m *Manager) Scan(ctx context.Context) (wifi.Sweep, error) {
 	m.mu.RLock()
 	scanner := m.scanner
 	m.mu.RUnlock()
 
 	if scanner == nil {
-		return nil, ErrNoScanner
+		return wifi.Sweep{}, ErrNoScanner
 	}
 
-	networks, err := m.scan(ctx, scanner)
+	sweep, err := m.scan(ctx, scanner)
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	// Strongest first, the same order CapturePoint's aggregation puts a stored
 	// sample in. A radio reports its cache in whatever order it holds it, and a
 	// reader comparing a live view against a walked point should not have to
 	// account for the two being ordered differently.
-	slices.SortStableFunc(networks, func(a, b wifi.ScannedNetwork) int {
+	slices.SortStableFunc(sweep.Networks, func(a, b wifi.ScannedNetwork) int {
 		return b.Signal - a.Signal
 	})
-	return networks, nil
+	return sweep, nil
 }
 
 // scan is the single door to the radio.
@@ -116,14 +121,14 @@ func (m *Manager) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
 // It is its own lock rather than the manager's: m.mu guards the survey map, and
 // holding that across a multi-second driver call would stall every other
 // request on the daemon.
-func (m *Manager) scan(ctx context.Context, scanner Scanner) ([]wifi.ScannedNetwork, error) {
+func (m *Manager) scan(ctx context.Context, scanner Scanner) (wifi.Sweep, error) {
 	m.scanMu.Lock()
 	defer m.scanMu.Unlock()
 
 	// Checked under the lock as well as by the backend: a caller that gave up
 	// while queueing behind another scan should not then start one.
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	return scanner.Scan(ctx)
 }

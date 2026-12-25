@@ -69,31 +69,31 @@ func Authorize() error { return nil }
 // The interface is resolved on every scan rather than cached at construction,
 // so a USB adapter plugged in after trellisd started is picked up without a
 // restart — which is how survey adapters are actually used.
-func (s nl80211Scanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s nl80211Scanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, scanTimeout)
 	defer cancel()
 
 	client, err := dial()
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	defer func() { _ = client.Close() }()
 
 	iface, err := wirelessInterface(ctx, client, s.name)
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 
 	if err := client.TriggerScan(ctx, iface.Index); err != nil {
-		return nil, scanError(iface.Name, err)
+		return wifi.Sweep{}, scanError(iface.Name, err)
 	}
 
 	bsses, err := client.ScanResults(ctx, iface.Index)
 	if err != nil {
-		return nil, fmt.Errorf("capture: read scan results on %s: %w", iface.Name, err)
+		return wifi.Sweep{}, fmt.Errorf("capture: read scan results on %s: %w", iface.Name, err)
 	}
 	seen := time.Now().UTC()
 	networks := make([]wifi.ScannedNetwork, 0, len(bsses))
@@ -102,7 +102,7 @@ func (s nl80211Scanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error)
 			networks = append(networks, network)
 		}
 	}
-	return networks, nil
+	return wifi.Sweep{Networks: networks, Receiver: receiverOf(iface.Name, ModeScan)}, nil
 }
 
 // scanError names why a triggered scan produced no fresh sweep.

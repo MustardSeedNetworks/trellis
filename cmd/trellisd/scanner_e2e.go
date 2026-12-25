@@ -136,9 +136,9 @@ const (
 	scriptedUtilizationPercent = 18
 )
 
-func (s *scriptedScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s *scriptedScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	scan := s.scans.Add(1) - 1
 	fade := int(scan%fadeSteps) * fadePerScanDBm
@@ -148,7 +148,7 @@ func (s *scriptedScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, erro
 	// reads the connection and the channel it sits on, and a scripted airspace
 	// where nothing is joined could only ever exercise its unassociated branch.
 	utilization := scriptedUtilizationPercent
-	return []wifi.ScannedNetwork{
+	return wifi.Sweep{Networks: []wifi.ScannedNetwork{
 		{SSID: "Trellis Lab", BSSID: "02:00:00:00:00:01", Signal: -48 - fade,
 			Channel: 36, Frequency: 5180, Security: "WPA3", ChannelWidth: 80,
 			NoiseFloor: labNoiseFloorDBm, SNR: -48 - fade - labNoiseFloorDBm, HTMode: "VHT80", LastSeen: seen,
@@ -162,5 +162,5 @@ func (s *scriptedScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, erro
 		{SSID: "", BSSID: "02:00:00:00:00:03", Signal: -79 - hiddenFade,
 			Channel: 100, Frequency: 5500, Security: "WPA2", ChannelWidth: 40,
 			HTMode: "HT40", IsDFS: true, LastSeen: seen},
-	}, nil
+	}, Receiver: wifi.Receiver{Name: "lab0", Model: "Scripted radio", Mode: string(capture.ModeScan)}}, nil
 }

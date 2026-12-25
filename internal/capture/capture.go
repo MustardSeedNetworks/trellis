@@ -151,7 +151,7 @@ type Scanner interface {
 	// radio stack — three to four seconds on macOS — and no platform offers a
 	// way to abort one in flight. ctx is honoured before the call starts, so a
 	// cancelled context prevents a scan rather than interrupting one.
-	Scan(ctx context.Context) ([]wifi.ScannedNetwork, error)
+	Scan(ctx context.Context) (wifi.Sweep, error)
 }
 
 // channelToFrequency converts a channel to MHz using the band the driver

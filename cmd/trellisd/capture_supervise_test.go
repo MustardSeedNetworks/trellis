@@ -27,12 +27,12 @@ type panickingScanner struct {
 	networks  []wifi.ScannedNetwork
 }
 
-func (s *panickingScanner) Scan(context.Context) ([]wifi.ScannedNetwork, error) {
+func (s *panickingScanner) Scan(context.Context) (wifi.Sweep, error) {
 	s.calls.Add(1)
 	if s.remaining.Add(-1) >= 0 {
 		panic("radio driver faulted during the readiness scan")
 	}
-	return s.networks, nil
+	return wifi.Sweep{Networks: s.networks}, nil
 }
 
 func TestReadinessScanSurvivesAPanickingRadio(t *testing.T) {

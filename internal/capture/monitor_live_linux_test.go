@@ -41,10 +41,11 @@ func TestLiveMonitorSweep(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	networks, err := scanner.Scan(ctx)
+	sweep, err := scanner.Scan(ctx)
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
+	networks := sweep.Networks
 	if len(networks) == 0 {
 		t.Fatal("sweep returned no BSSs; expected at least one AP in range")
 	}
