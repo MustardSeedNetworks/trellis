@@ -132,6 +132,9 @@ type HeatmapResult struct {
 	// CellSize is the block size in image pixels, which is what maps a
 	// position on the image onto a cell of Grid.
 	CellSize int `json:"cell_size"`
+	// Owner is, on a combined map, the place in CombinedFloor.Adapters of the
+	// adapter each cell of Grid comes from; nil on every other map.
+	Owner [][]int `json:"owner,omitempty"`
 	// Calibrations is, for a predicted map, how each placed AP drawn was
 	// fitted to the floor's walk. Empty for a measured map.
 	Calibrations []APCalibration `json:"calibrations,omitempty"`
@@ -220,7 +223,7 @@ func renderHeatmap(
 	interpolator.Power = config.Power
 
 	grid := interpolator.InterpolateGrid(width, height, config.CellSize)
-	return paintHeatmap(grid, samples, plan, width, height, config)
+	return paintHeatmap(grid, samples, plan, width, height, config, nil)
 }
 
 // withHeatmapDefaults fills the zero fields of a config with the defaults.
@@ -239,13 +242,15 @@ func withHeatmapDefaults(config HeatmapConfig) HeatmapConfig {
 
 // paintHeatmap draws a computed grid over the plan and packages the result.
 // Measured and predicted maps both end here, so a legend, the cursor read-out
-// and the report treat them alike.
+// and the report treat them alike. owner is which adapter each cell of a
+// combined map is from, and nil on every other map.
 func paintHeatmap(
 	grid [][]float64,
 	samples []SampleValue,
 	plan *FloorPlan,
 	width, height int,
 	config HeatmapConfig,
+	owner [][]int,
 ) (*HeatmapResult, error) {
 	stats := CalculateGridStats(grid)
 
@@ -267,6 +272,9 @@ func paintHeatmap(
 	heat := image.NewRGBA(image.Rect(0, 0, width, height))
 	renderHeatmapToImage(heat, grid, config.CellSize, &colorScale, config.Opacity)
 	draw.Draw(img, img.Bounds(), heat, image.Point{}, draw.Over)
+	if owner != nil {
+		hatchOtherAdapters(img, owner, config.CellSize)
+	}
 
 	// Optionally show sample points
 	if config.ShowSamples {

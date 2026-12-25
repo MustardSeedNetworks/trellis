@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
@@ -19,6 +20,9 @@ const (
 	// minCommonPlaces is the fewest places two adapters must both have measured
 	// for the difference between them to be given as a number.
 	minCommonPlaces = 10
+
+	// minCombinedWalks is the fewest walks that make a combined map.
+	minCombinedWalks = 2
 )
 
 // Reasons walks cannot be combined.
@@ -26,7 +30,24 @@ var (
 	ErrNothingToCombine = errors.New("a combined map needs at least two walks")
 	ErrDifferentPlans   = errors.New("the walks are not on the same floor plan")
 	ErrDifferentScales  = errors.New("the walks give the same floor plan a different scale")
+	// ErrPredictedCombined is returned for a predicted layer of a combined map:
+	// a prediction is made from one floor's placed access points.
+	ErrPredictedCombined = errors.New("a combined map has measured layers only")
 )
+
+// PlanMismatchError names two walks that cannot be on one map.
+type PlanMismatchError struct {
+	// Reason is ErrDifferentPlans or ErrDifferentScales.
+	Reason error
+	First  string
+	Second string
+}
+
+func (e *PlanMismatchError) Error() string {
+	return fmt.Sprintf("%v: %q and %q", e.Reason, e.First, e.Second)
+}
+
+func (e *PlanMismatchError) Unwrap() error { return e.Reason }
 
 // Walk is one survey's walk of a floor, as a combined map uses it.
 type Walk struct {
@@ -56,26 +77,33 @@ type AdapterReadings struct {
 type CombinedFloor struct {
 	Plan     *FloorPlan
 	Adapters []*AdapterReadings
+
+	// updatedAt is when the newest of the walks last changed.
+	updatedAt time.Time
 }
 
 // Combine puts walks of one floor together. The main adapter is the one that
 // took the most points of the walk whose floor is mainFloor, or of all walks
 // if mainFloor is empty.
 func Combine(walks []Walk, mainFloor string) (*CombinedFloor, error) {
-	if len(walks) < 2 {
+	if len(walks) == 0 {
 		return nil, ErrNothingToCombine
 	}
 	plan := walks[0].Floor.FloorPlan
 	for _, walk := range walks {
 		if err := samePlan(plan, walk.Floor.FloorPlan); err != nil {
-			return nil, fmt.Errorf("%w: %q and %q", err, walks[0].Name, walk.Name)
+			return nil, &PlanMismatchError{Reason: err, First: walks[0].Name, Second: walk.Name}
 		}
 	}
 
 	byAdapter := make(map[string]*AdapterReadings)
 	inMain := make(map[string]int)
 	var adapters []*AdapterReadings
+	var updatedAt time.Time
 	for _, walk := range walks {
+		if walk.Floor.UpdatedAt.After(updatedAt) {
+			updatedAt = walk.Floor.UpdatedAt
+		}
 		for _, point := range measuredPoints(walk.Floor.Samples) {
 			key := adapterKey(walk.Floor.ID, point.Receiver)
 			readings := byAdapter[key]
@@ -111,7 +139,7 @@ func Combine(walks []Walk, mainFloor string) (*CombinedFloor, error) {
 	for _, readings := range adapters {
 		readings.measureReach()
 	}
-	return &CombinedFloor{Plan: plan, Adapters: adapters}, nil
+	return &CombinedFloor{Plan: plan, Adapters: adapters, updatedAt: updatedAt}, nil
 }
 
 // mostOf is the key with the highest count, the first by name among equals.
@@ -183,55 +211,169 @@ func ownerOf(adapters []*AdapterReadings, x, y float64, buf []neighbour) int {
 	return nearest
 }
 
+// layer is who takes part in a map of one metric.
+type layer struct {
+	adapters []*AdapterReadings
+	// index is the place of each of adapters in CombinedFloor.Adapters.
+	index []int
+	// points are each one's readings that the layer is made from.
+	points [][]*SamplePoint
+}
+
 // field is one metric over the combined floor.
 type field struct {
 	grid [][]float64
 	// owner is, for each cell of grid, the index in Adapters of the adapter its
 	// value comes from.
 	owner [][]int
-	// used are the points that count: those at a place that belongs to the
+	// used are the readings that count: those at a place that belongs to the
 	// adapter that took them.
 	used []SampleValue
 }
 
-// measure works out metric over the floor. An adapter that has no reading of it
-// at all takes no part, so another one can answer where it walked.
-func (c *CombinedFloor) measure(metric HeatmapType, width, height, cellSize int) (*field, error) {
-	var part []*AdapterReadings
-	var index []int
-	var samples [][]SampleValue
+// layerOf finds who takes part in a map of metric. An adapter that has no reading
+// of it at all does not, so another one can answer where it walked. With a
+// BSSID only that access point's readings count, but where each adapter went is
+// still told from all of its points: a place it walked without hearing the
+// access point is not one it did not reach.
+func (c *CombinedFloor) layerOf(metric HeatmapType, bssid string) (*layer, error) {
+	found := &layer{}
+	heard := bssid == ""
 	for i, adapter := range c.Adapters {
-		if own := extractSamples(adapter.Points, mapHeatmapTypeToValueType(metric)); len(own) > 0 {
-			part, index, samples = append(part, adapter), append(index, i), append(samples, own)
+		readings := adapter.Points
+		if bssid != "" {
+			view, viewErr := (&Floor{Samples: readings}).ForBSSID(bssid)
+			if viewErr != nil {
+				continue
+			}
+			heard, readings = true, view.Samples
+		}
+		if len(extractSamples(readings, mapHeatmapTypeToValueType(metric))) > 0 {
+			found.adapters = append(found.adapters, adapter)
+			found.index = append(found.index, i)
+			found.points = append(found.points, readings)
 		}
 	}
-	if len(part) == 0 {
+	switch {
+	case !heard:
+		return nil, fmt.Errorf("%w: %s", ErrBSSIDNotHeard, bssid)
+	case len(found.adapters) == 0:
 		return nil, fmt.Errorf("%w: %s", ErrMetricUnmeasured, metric)
 	}
+	return found, nil
+}
 
-	result := &field{}
-	grids := make([][][]float64, len(part))
+// used are the readings that count: those at a place that belongs to the adapter
+// that took them.
+func (l *layer) used() []*SamplePoint {
+	var used []*SamplePoint
 	buf := make([]neighbour, 0, 1)
-	for i, own := range samples {
-		grids[i] = NewInterpolator(own).InterpolateGrid(width, height, cellSize)
-		for _, sample := range own {
-			if ownerOf(part, sample.Point.X, sample.Point.Y, buf) == i {
-				result.used = append(result.used, sample)
+	for i, points := range l.points {
+		for _, point := range points {
+			if ownerOf(l.adapters, float64(point.X), float64(point.Y), buf) == i {
+				used = append(used, point)
 			}
 		}
 	}
-	result.grid = grids[0]
-	result.owner = make([][]int, len(result.grid))
-	half := float64(cellSize) / cellCenterDivisor
+	return used
+}
+
+// measure works out one layer over the floor.
+func (c *CombinedFloor) measure(config HeatmapConfig, bssid string) (*field, error) {
+	config = withHeatmapDefaults(config)
+	valueType := mapHeatmapTypeToValueType(config.Type)
+	found, err := c.layerOf(config.Type, bssid)
+	if err != nil {
+		return nil, err
+	}
+
+	grids := make([][][]float64, len(found.points))
+	for i, points := range found.points {
+		interpolator := NewInterpolator(extractSamples(points, valueType))
+		interpolator.Method, interpolator.Power = config.Method, config.Power
+		grids[i] = interpolator.InterpolateGrid(c.Plan.Width, c.Plan.Height, config.CellSize)
+	}
+	result := &field{
+		grid:  grids[0],
+		owner: make([][]int, len(grids[0])),
+		used:  extractSamples(found.used(), valueType),
+	}
+	half := float64(config.CellSize) / cellCenterDivisor
+	buf := make([]neighbour, 0, 1)
 	for row := range result.grid {
 		result.owner[row] = make([]int, len(result.grid[row]))
 		for col := range result.grid[row] {
-			own := ownerOf(part, float64(col*cellSize)+half, float64(row*cellSize)+half, buf)
+			own := ownerOf(found.adapters, float64(col*config.CellSize)+half, float64(row*config.CellSize)+half, buf)
 			result.grid[row][col] = grids[own][row][col]
-			result.owner[row][col] = index[own]
+			result.owner[row][col] = found.index[own]
 		}
 	}
 	return result, nil
+}
+
+// Heatmap draws one layer of the map. What does not come from the main adapter
+// is hatched.
+func (c *CombinedFloor) Heatmap(config HeatmapConfig, bssid string) (*HeatmapResult, error) {
+	config = withHeatmapDefaults(config)
+	if config.Type == HeatmapPredictedRSSI || config.Type == HeatmapPredictedDelta {
+		return nil, ErrPredictedCombined
+	}
+	f, err := c.measure(config, bssid)
+	if err != nil {
+		return nil, err
+	}
+	result, err := paintHeatmap(f.grid, f.used, c.Plan, c.Plan.Width, c.Plan.Height, config, f.owner)
+	if err != nil {
+		return nil, err
+	}
+	result.Owner = f.owner
+	return result, nil
+}
+
+// DetectDeadZones judges the coverage of the map from the readings it is drawn
+// from. id is the map's.
+func (c *CombinedFloor) DetectDeadZones(
+	id string, metric HeatmapType, threshold int, bssid string,
+) (*DeadZoneAnalysis, error) {
+	found, err := c.layerOf(metric, bssid)
+	if err != nil {
+		return nil, err
+	}
+	return analyzeCoverage(id, found.used(), c.Plan, c.updatedAt, metric, threshold, nil)
+}
+
+// Points are the readings of every adapter, whether or not they count.
+func (c *CombinedFloor) Points() []*SamplePoint {
+	var points []*SamplePoint
+	for _, adapter := range c.Adapters {
+		points = append(points, adapter.Points...)
+	}
+	return points
+}
+
+// Versions are the distinct driver and firmware versions the adapter's points
+// were read with, in the order of the walks. More than one can shift its readings.
+func (r *AdapterReadings) Versions() []AdapterVersion {
+	var versions []AdapterVersion
+	for _, point := range r.Points {
+		if point.Receiver == nil {
+			continue
+		}
+		version := AdapterVersion{
+			Driver: point.Receiver.Driver, Version: point.Receiver.DriverVersion, Firmware: point.Receiver.Firmware,
+		}
+		if !slices.Contains(versions, version) {
+			versions = append(versions, version)
+		}
+	}
+	return versions
+}
+
+// AdapterVersion is the software an adapter was run by.
+type AdapterVersion struct {
+	Driver   string
+	Version  string
+	Firmware string
 }
 
 // AdapterDifference is how an adapter read against the main one where both

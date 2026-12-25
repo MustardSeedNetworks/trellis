@@ -1,7 +1,10 @@
 package survey
 
 import (
+	"bytes"
 	"errors"
+	"image/color"
+	"image/png"
 	"math"
 	"testing"
 
@@ -35,7 +38,7 @@ func combine(t *testing.T, mainFloor string, walks ...Walk) *CombinedFloor {
 
 func rssiOf(t *testing.T, c *CombinedFloor) *field {
 	t.Helper()
-	f, err := c.measure(HeatmapRSSI, c.Plan.Width, c.Plan.Height, 10)
+	f, err := c.measure(HeatmapConfig{Type: HeatmapRSSI, CellSize: 10}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +124,7 @@ func TestWalksThatDoNotFitAreRefused(t *testing.T) {
 		walks []Walk
 		want  error
 	}{
-		"one walk":      {[]Walk{a}, ErrNothingToCombine},
+		"no walk":       {nil, ErrNothingToCombine},
 		"another image": {[]Walk{a, change(func(p *FloorPlan) { p.ImageData = "other" })}, ErrDifferentPlans},
 		"no plan":       {[]Walk{a, noPlan}, ErrDifferentPlans},
 		"another scale": {[]Walk{a, change(func(p *FloorPlan) { p.ScaleM = 0.1 })}, ErrDifferentScales},
@@ -161,14 +164,106 @@ func TestAnAdapterWithoutTheMetricTakesNoPart(t *testing.T) {
 		getPassiveSampleFromPoint(point).Networks[0].SNR = 30
 	}
 	c := combine(t, "", walked("a", unit("00:00:5e:00:53:01", "scan"), 0, 200, -50), b)
-	f, err := c.measure(HeatmapSNR, 400, 100, 10)
+	f, err := c.measure(HeatmapConfig{Type: HeatmapSNR, CellSize: 10}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if f.owner[5][5] != 1 || math.Round(f.grid[5][5]) != 30 || len(f.used) != len(b.Floor.Samples) {
 		t.Errorf("the noise margin is %v from adapter %d", f.grid[5][5], f.owner[5][5])
 	}
-	if _, err = c.measure(HeatmapDownload, 400, 100, 10); !errors.Is(err, ErrMetricUnmeasured) {
+	if _, err = c.measure(HeatmapConfig{Type: HeatmapDownload}, ""); !errors.Is(err, ErrMetricUnmeasured) {
 		t.Errorf("a metric nobody measured: %v", err)
+	}
+}
+
+// One access point's layer keeps to where each adapter went: a place the main
+// one walked without hearing it is not filled from the other adapter.
+func TestOneAccessPointOfACombinedMap(t *testing.T) {
+	t.Parallel()
+	main := walked("a", unit("00:00:5e:00:53:01", "scan"), 0, 200, -50)
+	for _, point := range main.Floor.Samples[:5] {
+		getPassiveSampleFromPoint(point).Networks[0].BSSID = "AA:BB:CC:00:00:02"
+	}
+	c := combine(t, "a", main, walked("b", unit("00:00:5e:00:53:02", "scan"), 0, 300, -80))
+	f, err := c.measure(HeatmapConfig{Type: HeatmapRSSI, CellSize: 10}, "aa:bb:cc:00:00:01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.owner[5][0] != 0 || math.Abs(f.grid[5][0]+50) > 1e-9 || f.owner[5][39] != 1 {
+		t.Errorf("the ends belong to %d (%v) and %d", f.owner[5][0], f.grid[5][0], f.owner[5][39])
+	}
+	// Only the other adapter heard this one, so it answers everywhere.
+	getPassiveSampleFromPoint(c.Adapters[1].Points[0]).Networks[0].BSSID = "AA:BB:CC:00:00:03"
+	if f, err = c.measure(HeatmapConfig{Type: HeatmapRSSI, CellSize: 10}, "aa:bb:cc:00:00:03"); err != nil || f.owner[5][0] != 1 {
+		t.Errorf("an access point only the other adapter heard: %v", err)
+	}
+	if _, err = c.measure(HeatmapConfig{Type: HeatmapRSSI}, "aa:bb:cc:00:00:09"); !errors.Is(err, ErrBSSIDNotHeard) {
+		t.Errorf("an access point nobody heard: %v", err)
+	}
+}
+
+// Where the map is not the main adapter's it has dark and light lines; where it
+// is, the picture is the one of the main walk alone.
+func TestOtherAdaptersAreHatched(t *testing.T) {
+	t.Parallel()
+	c := combine(t, "a", walked("a", unit("00:00:5e:00:53:01", "scan"), 0, 100, -50),
+		walked("b", unit("00:00:5e:00:53:02", "scan"), 0, 300, -50))
+	result, err := c.Heatmap(HeatmapConfig{Type: HeatmapRSSI, CellSize: 10}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(result.Image))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := func(x0, x1 int) (dark, light int) {
+		for y := range 100 {
+			for x := x0; x < x1; x++ {
+				switch color.RGBAModel.Convert(img.At(x, y)) {
+				case color.RGBA{A: 255}:
+					dark++
+				case color.RGBA{R: 255, G: 255, B: 255, A: 255}:
+					light++
+				}
+			}
+		}
+		return dark, light
+	}
+	if dark, light := lines(0, 100); dark+light != 0 {
+		t.Errorf("%d pixels of the main adapter's part are hatched", dark+light)
+	}
+	// One dark and one light pixel in every eight of a row.
+	if dark, light := lines(304, 400); dark != 1200 || light != 1200 {
+		t.Errorf("the other part has %d dark and %d light pixels, want 1200 of each", dark, light)
+	}
+	if _, err = c.Heatmap(HeatmapConfig{Type: HeatmapPredictedRSSI}, ""); !errors.Is(err, ErrPredictedCombined) {
+		t.Errorf("a predicted layer: %v", err)
+	}
+}
+
+// The verdict counts each place once, by the adapter it belongs to.
+func TestDeadZonesOfACombinedMap(t *testing.T) {
+	t.Parallel()
+	c := combine(t, "a", walked("a", unit("00:00:5e:00:53:01", "scan"), 0, 200, -50),
+		walked("b", unit("00:00:5e:00:53:02", "scan"), 0, 200, -90))
+	analysis, err := c.DetectDeadZones("map", HeatmapRSSI, -75, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.DeadZones) != 0 {
+		t.Errorf("%d dead zones where the main adapter reads -50 dBm", len(analysis.DeadZones))
+	}
+}
+
+func TestAdapterVersionsAreNamedOnce(t *testing.T) {
+	t.Parallel()
+	older, newer := unit("00:00:5e:00:53:01", "scan"), unit("00:00:5e:00:53:01", "scan")
+	older.Firmware, newer.Firmware = "98", "99"
+	c := combine(t, "", walked("a", older, 0, 100, -50), walked("b", newer, 0, 100, -50))
+	if len(c.Adapters) != 1 {
+		t.Fatalf("%d adapters, want 1: other firmware is not another adapter", len(c.Adapters))
+	}
+	if got := c.Adapters[0].Versions(); len(got) != 2 || got[0].Firmware != "98" || got[1].Firmware != "99" {
+		t.Errorf("versions %+v", got)
 	}
 }
