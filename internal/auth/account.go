@@ -23,7 +23,9 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 )
 
 // Directories under the data directory. Each roots package judges every
@@ -49,6 +51,12 @@ func PathsFor(dataDir string) Paths {
 		Setup:    filepath.Join(dataDir, setupDirName),
 		Recovery: filepath.Join(dataDir, recoveryDirName),
 	}
+}
+
+// CodeFiles are the files that hold a setup code or a recovery token while it is
+// valid.
+func (p Paths) CodeFiles() []string {
+	return []string{filepath.Join(p.Setup, setupcode.DefaultFileName), filepath.Join(p.Recovery, recovery.TokenName)}
 }
 
 // Trust is the securedir trust for this process, shared by every private

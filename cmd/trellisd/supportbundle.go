@@ -30,6 +30,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
+	"github.com/MustardSeedNetworks/trellis/internal/auth"
 	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
 	"github.com/MustardSeedNetworks/trellis/internal/version"
 )
@@ -165,6 +166,9 @@ type bundleManifest struct {
 	Members     []string       `json:"members"`
 	// Missing names each member left out and why.
 	Missing map[string]string `json:"missing,omitempty"`
+	// UnreadableSecrets says which secrets could not be read, so that the bundle
+	// was not searched for them.
+	UnreadableSecrets string `json:"unreadableSecrets,omitempty"`
 }
 
 // writeSupportBundle collects the bundle and writes it to path, which must
@@ -200,15 +204,20 @@ func writeSupportBundle(ctx context.Context, path string, src bundleSources) (er
 
 	config, secrets := collectConfig(src)
 	bundle.Secrets(secrets...)
+	codes, err := supportbundle.SecretFiles(auth.PathsFor(src.dataDir).CodeFiles()...)
+	if err != nil {
+		manifest.UnreadableSecrets = err.Error()
+	}
+	bundle.Secrets(codes...)
 	type member struct{ name, text string }
 	var members []member
 	for _, m := range []struct {
 		name string
 		v    any
 	}{{memberConfig, config}, {memberStatus, src.status(ctx)}} {
-		text, err := encodeMember(m.v)
-		if err != nil {
-			return fmt.Errorf("%s: %w", m.name, err)
+		text, encodeErr := encodeMember(m.v)
+		if encodeErr != nil {
+			return fmt.Errorf("%s: %w", m.name, encodeErr)
 		}
 		members = append(members, member{m.name, text})
 	}
@@ -239,8 +248,9 @@ func writeSupportBundle(ctx context.Context, path string, src bundleSources) (er
 
 // bundleConfig is config.json: trellis's effective settings. Trellis has no
 // configuration file; it is the environment and the few settings the daemon
-// keeps under its data directory. The credential store, the setup code, the
-// recovery token, the TLS key and the survey database are never read.
+// keeps under its data directory. The credential store, the TLS key and the survey
+// database are never read, and the setup code and the recovery token only to be
+// removed from every member.
 type bundleConfig struct {
 	// Environment is every TRELLIS_ variable set for this command, which is
 	// the daemon's only when the command runs with the daemon's environment.
