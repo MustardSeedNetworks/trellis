@@ -106,9 +106,12 @@ func main() {
 const exitNeedsOperator = 78
 
 // exitCode is what a failed daemon exits with. Data that an update left half
-// replaced is refused until the update is finished, which starts the service.
+// replaced is refused until the update is finished, which starts the service,
+// and surveys a later Trellis has changed until that version is back or they
+// are restored.
 func exitCode(err error) int {
-	if errors.Is(err, update.ErrStateMixed) {
+	_, newer := errors.AsType[*survey.NewerError](err)
+	if newer || errors.Is(err, update.ErrStateMixed) {
 		return exitNeedsOperator
 	}
 	return exitFailure
@@ -203,6 +206,11 @@ func run(parent context.Context) error {
 	defer requestRestart(nil)
 	startedAt := buildinfo.StartedAt(runStart)
 
+	// Copying and changing a large database can take longer than an update waits
+	// for a release that says nothing.
+	if err := survey.Prepare(dataDir, lock); err != nil {
+		return fmt.Errorf("open survey store %s: %w", dataDir, err)
+	}
 	manager, err := survey.NewManager(dataDir, nil, nil, newThroughputMeter(), nil)
 	if err != nil {
 		return fmt.Errorf("open survey store %s: %w", dataDir, err)

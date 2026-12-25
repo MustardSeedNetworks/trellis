@@ -14,8 +14,10 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 
 	"github.com/pressly/goose/v3"
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
@@ -25,44 +27,104 @@ import (
 var migrationsFS embed.FS
 
 // openDB opens the survey database at path and brings the schema up to date.
+// A database a later Trellis has changed is a [NewerError], and an existing one
+// is copied before its schema changes.
 //
 // The DSN turns foreign keys ON for every pooled connection. SQLite defaults
 // them OFF per connection, so a schema full of REFERENCES clauses enforces
 // nothing unless this is set — the cascade from a deleted survey down to its
 // samples is the whole reason the schema is shaped this way.
 func openDB(path string) (*sql.DB, error) {
+	embedded, err := embeddedMigrations()
+	if err != nil {
+		return nil, err
+	}
+	return openWith(path, embedded, newUpgradeCopier(path))
+}
+
+// Prepare brings the survey database in storagePath up to date, as opening it
+// does, and tells progress what takes long. It is for a daemon that somebody
+// is waiting for, before [NewManager].
+func Prepare(storagePath string, progress Progress) error {
+	embedded, err := embeddedMigrations()
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(storagePath, "surveys.db")
+	copier := newUpgradeCopier(path)
+	copier.progress = progress
+	conn, err := openWith(path, embedded, copier)
+	if err != nil {
+		return err
+	}
+	return conn.Close()
+}
+
+func embeddedMigrations() (fs.FS, error) {
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		return nil, fmt.Errorf("migrations fs: %w", err)
+	}
+	return sub, nil
+}
+
+func openWith(path string, migrations fs.FS, copier upgradeCopier) (*sql.DB, error) {
 	dsn := fmt.Sprintf("file:%s?_txlock=immediate&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", path)
 	conn, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open survey db: %w", err)
 	}
-	if err := migrate(conn); err != nil {
+	if err := migrate(context.Background(), conn, migrations, copier); err != nil {
 		_ = conn.Close()
 		return nil, err
 	}
 	return conn, nil
 }
 
-// migrate applies the embedded migrations.
-func migrate(conn *sql.DB) error {
-	provider, err := migrations(conn)
+// migrate applies the migrations the database lacks.
+func migrate(ctx context.Context, conn *sql.DB, migrations fs.FS, copier upgradeCopier) error {
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
 	if err != nil {
+		return fmt.Errorf("goose provider: %w", err)
+	}
+	current, known, err := schemaVersions(ctx, provider)
+	if err != nil {
+		if newer, ok := errors.AsType[*NewerError](err); ok {
+			newer.Copy = copier.copyFor(known)
+		}
 		return err
 	}
-	if _, err := provider.Up(context.Background()); err != nil {
+	if current == known {
+		return copier.finished()
+	}
+	kept := ""
+	if current > 0 {
+		if kept, err = copier.copyBefore(ctx, migrations, current, known); err != nil {
+			return err
+		}
+	}
+	err = copier.during("updating the surveys", []string{copier.path, copier.path + "-journal"}, func() error {
+		_, upErr := provider.Up(ctx)
+		return upErr
+	})
+	if err != nil {
+		if kept != "" {
+			return fmt.Errorf("apply survey migrations: %w (%s holds the surveys from before this update)", err, kept)
+		}
 		return fmt.Errorf("apply survey migrations: %w", err)
 	}
-	return nil
+	return copier.finished()
 }
 
-func migrations(conn *sql.DB) (*goose.Provider, error) {
-	sub, err := fs.Sub(migrationsFS, "migrations")
+// schemaVersions returns the version the database is at, 0 for a new one, and
+// the newest this build knows. It is a [NewerError] when the database is ahead.
+func schemaVersions(ctx context.Context, provider *goose.Provider) (current, known int64, err error) {
+	current, known, err = provider.GetVersions(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("migrations fs: %w", err)
+		return 0, 0, fmt.Errorf("read the survey database version: %w", err)
 	}
-	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, sub)
-	if err != nil {
-		return nil, fmt.Errorf("goose provider: %w", err)
+	if current > known {
+		return current, known, &NewerError{Schema: current, Known: known}
 	}
-	return provider, nil
+	return current, known, nil
 }

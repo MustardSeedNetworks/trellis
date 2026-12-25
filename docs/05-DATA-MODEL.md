@@ -64,4 +64,6 @@ recompute); optionally cache to `reports/` for report generation.
 
 - `manifest.json`: `{ "schema_version": N, "app_version": "x.y.z", ... }`.
 - Open older N → run migrations to current; refuse newer N with a clear message.
+- The daemon's own store (`surveys.db`) follows the same rule, and is copied
+  before a migration changes it: see "Going back after an update" in the README.
 - The **contracts** (.proto) are versioned independently and govern wire compat.

@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -17,6 +18,8 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+
+	"github.com/MustardSeedNetworks/trellis/core/survey"
 )
 
 // The certificate directory is <data dir>/certs however the daemon was
@@ -162,6 +165,23 @@ func TestStartFailure(t *testing.T) {
 			err: &net.OpError{Op: "listen", Net: "tcp", Addr: &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8446},
 				Err: errors.New("bind: address already in use")},
 			code: apierr.AddressConflict, inMsg: "127.0.0.1:8446", inHint: "8446",
+		},
+		{
+			name: "surveys a later version changed, with the copy to go back to",
+			err:  fmt.Errorf("open: %w", &survey.NewerError{Schema: 8, Known: 7, Copy: "/data/surveys.db.before-upgrade-7-to-8-x.db"}),
+			code: apierr.Precondition, inMsg: "schema 8, and this version reads up to 7",
+			inHint:   `trellisd restore "/data/surveys.db.before-upgrade-7-to-8-x.db"`,
+			inStderr: "What you surveyed since is not in it.",
+		},
+		{
+			name: "surveys a later version changed, without a copy",
+			err:  &survey.NewerError{Schema: 8, Known: 7},
+			code: apierr.Precondition, inMsg: "left them as they are", inHint: "a backup made with it",
+		},
+		{
+			name: "no room to update the surveys",
+			err:  &survey.RoomError{Dir: "/data", Need: 100 << 20, Free: 5 << 20},
+			code: apierr.Precondition, inMsg: "100 MB free in /data, and 5 MB is free", inHint: "Free that much space",
 		},
 		{
 			name: "anything else is the error with the log as the next step",

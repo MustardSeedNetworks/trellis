@@ -294,6 +294,39 @@ newer release, with a link to download it, and `trellisd update` names the
 [release page](https://github.com/MustardSeedNetworks/trellis/releases/latest).
 Install the new `.pkg` over the old one.
 
+#### Going back after an update
+
+When an update changes how surveys are stored, Trellis first copies them to
+`surveys.db.before-upgrade-<from>-to-<to>-<time>.db`, beside `surveys.db`, and
+logs the name. If the disk has no room for the copy and the change, Trellis does
+not start or change the surveys, and says how much space it needs. It keeps one
+copy, the newest.
+
+An older Trellis does not open surveys a later one has changed. It leaves them
+as they are, and says so. Install the later version again, or go back:
+
+1. Stop Trellis, with the later version installed. To keep what you surveyed
+   since the update, run `trellisd backup`: only that version, or a newer one,
+   can restore it.
+2. Run `trellisd restore` with the copy. That replaces the surveys only: the
+   account, the certificate and the update choice stay as they are. The
+   surveys it replaces, with all you surveyed since the update, are kept beside
+   them as `surveys-replaced-<time>.db`, which only the later version can read.
+   Do not start Trellis yet: the later version would change the surveys again.
+3. Install the older version, and start Trellis. The Windows installer does not
+   replace a later version: uninstall that first, which keeps your data. On Linux
+   use `sudo apt install --allow-downgrades ./FILE` or `sudo dnf install
+   --allow-downgrade ./FILE`.
+
+If the older version is installed already, it says so when it stops, and names
+the copy. Stop Trellis, run its `trellisd restore` with the copy, and start it
+again.
+
+To return to the newer surveys, install the later version, stop it, and run its
+`trellisd restore` with the `surveys-replaced` file.
+
+Roll back in Settings, on Linux, puts the older surveys back by itself.
+
 ### Commands that remain, and why
 
 Normal operation happens in the web UI: setup, sign-in, password recovery,
@@ -314,7 +347,7 @@ password again. These steps still use a terminal:
 | `trellisd support-bundle [-o FILE]` | Writes a support bundle (platform, build, settings, the running daemon's status and the end of its log, credentials removed) to send with a support request. Nothing is uploaded; review the file first. On Linux, attach `journalctl -u trellisd` output as well. |
 | `trellisd update --source ...` | Only to update from a mirror or an air-gapped directory. The release source is not a browser setting. |
 | `trellisd backup [-o FILE]` | Archives the operator account, the TLS pair, the update choice and the surveys to an owner-only file. It runs with the daemon stopped, so the copy is consistent. |
-| `trellisd restore FILE` | Puts a backup's state back, with the daemon stopped, and lists each file it restored or removed. Wi-Fi adapter approvals are not in a backup; Settings asks for them again. |
+| `trellisd restore FILE` | Puts a backup's state back, with the daemon stopped, and lists each file it restored or removed. Wi-Fi adapter approvals are not in a backup; Settings asks for them again. It also takes the copy of the surveys that an update keeps. |
 | Uninstalling (`sudo .../uninstall.sh` on macOS, Settings > Apps on Windows, the package manager on Linux) | A running Trellis cannot remove its own files, and removing the certificate trust the installer added needs administrator rights. |
 
 ## Docs (read in order)
