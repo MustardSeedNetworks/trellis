@@ -201,7 +201,7 @@ run `trellisd install-ca --new-certificate` and restart Trellis. The restart mak
 new key, certificate and authority. The old authority stays trusted where it was,
 and whoever has the old key can still pose as this host there. So run `trellisd
 install-ca` again on this host, and remove the old authority from every trust store
-that holds it; on Linux, install-ca does that for this host.
+that holds it; on Linux and Windows, install-ca does that for this host.
 
 A renewed certificate is served without a restart: trellisd notices the files
 changing within a few seconds, and on Linux and macOS a SIGHUP (`sudo systemctl

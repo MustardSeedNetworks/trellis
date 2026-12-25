@@ -64,17 +64,17 @@ func TestInstallCAHelpSaysWhy(t *testing.T) {
 	}
 }
 
-// The Linux package's removal script has only the record to go by once the
-// service has replaced its certificate.
-func TestInstallCARecordsWhatLinuxTrusted(t *testing.T) {
+// An uninstall has only the record to go by once the service has replaced its
+// certificate.
+func TestInstallCARecordsWhatTheServiceHadTrusted(t *testing.T) {
 	opts, err := cliOptions(filepath.Join(t.TempDir(), httpserver.DefaultCertFileName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ""
-	if runtime.GOOS == "linux" {
-		want = "/var/lib/trellis-trust"
-	}
+	want := map[string]string{
+		"linux":   "/var/lib/trellis-trust",
+		"windows": filepath.Join(os.Getenv("ProgramData"), "Trellis", "trust"),
+	}[runtime.GOOS]
 	if opts.Record.Dir != want {
 		t.Errorf("record directory = %q, want %q", opts.Record.Dir, want)
 	}
