@@ -1,0 +1,1 @@
+- **Surveys from the time before the system service (Linux):** this release no longer copies them from a home directory. If yours are still in `~/.local/share/trellis`, install 0.33 first, check that the surveys show, then install this release.

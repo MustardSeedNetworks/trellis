@@ -279,8 +279,7 @@ nfpms:
         file_info:
           mode: 0o644
     # The account is created before the files land, so /var/lib/trellis can be
-    # owned by it; the postinstall migrates a user-unit store and starts the
-    # service. rpm starts it in posttrans instead (see postinstall.sh).
+    # owned by it; the postinstall starts the service. rpm starts it in posttrans instead (see postinstall.sh).
     scripts:
       preinstall: ./deploy/linux/preinstall.sh
       postinstall: ./deploy/linux/postinstall.sh
