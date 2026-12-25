@@ -295,7 +295,7 @@ func TestDetectDeadZones_Recommendations(t *testing.T) {
 
 			found := false
 			for _, rec := range analysis.Recommendations {
-				if strings.Contains(strings.ToLower(rec), strings.ToLower(tt.expectedKeyword)) {
+				if strings.Contains(strings.ToLower(rec.Text), strings.ToLower(tt.expectedKeyword)) {
 					found = true
 					break
 				}
@@ -303,7 +303,7 @@ func TestDetectDeadZones_Recommendations(t *testing.T) {
 
 			if !found {
 				t.Errorf("Expected recommendation containing '%s', got: %v",
-					tt.expectedKeyword, analysis.Recommendations)
+					tt.expectedKeyword, adviceText(analysis))
 			}
 		})
 	}
@@ -522,7 +522,7 @@ func TestGenerateRecommendations(t *testing.T) {
 			}
 
 			for _, rec := range recs {
-				if rec == "" {
+				if rec.Text == "" {
 					t.Error("Found empty recommendation")
 				}
 			}

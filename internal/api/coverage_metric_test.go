@@ -8,6 +8,7 @@ package api_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect/v2"
@@ -88,6 +89,13 @@ func TestGetCoverage_SNRAndRSSIDisagreeOnTheSameFloor(t *testing.T) {
 	}
 	if snr.GetCoverageScore() != 0 {
 		t.Errorf("snr coverage score = %.1f, want 0", snr.GetCoverageScore())
+	}
+	// The page writes the advice from these, so the figures travel with it.
+	want := &surveyv1.CoverageAdvice{Finding: "severeZones", Zones: snr.GetDeadZoneCount(), UpTo: 10}
+	if !slices.ContainsFunc(snr.GetRecommendations(), func(advice *surveyv1.CoverageAdvice) bool {
+		return proto.Equal(advice, want)
+	}) {
+		t.Errorf("the advice is %v, want it to have %v", snr.GetRecommendations(), want)
 	}
 }
 

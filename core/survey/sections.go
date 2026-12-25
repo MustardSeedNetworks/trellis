@@ -574,7 +574,7 @@ func (g *ReportGenerator) recommendations() []Recommendation {
 	if err != nil {
 		return nil
 	}
-	return analysis.advice
+	return analysis.Recommendations
 }
 
 // addRecommendations adds the recommendations section.

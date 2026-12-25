@@ -480,10 +480,25 @@ message GetCoverageRequest {
   optional string bssid = 5;
 }
 
+// CoverageAdvice is one thing the analysis found. It names the finding rather
+// than wording it, so the page can say it in the reader's language.
+message CoverageAdvice {
+  // "critical", "poor", "moderate", "good" or "excellent" for the floor as a
+  // whole, "severeZones", "moderateZones" or "minorZones" for its weak zones,
+  // "fewSamples" for a walk with too few points, "clean" for no weak zone.
+  string finding = 1;
+  // How many zones a zone finding counts, 0 for the others.
+  int32 zones = 2;
+  // The readings those zones average: above this, and up to that, in the unit
+  // of the metric. Severe zones have no lower end.
+  optional int32 above = 3;
+  int32 up_to = 4;
+}
+
 message GetCoverageResponse {
   double coverage_score = 1;
   int32 dead_zone_count = 2;
-  repeated string recommendations = 3;
+  repeated CoverageAdvice recommendations = 3;
   // The metric analysed and the threshold applied, echoed so a caller that
   // sent neither can still label the figures with the right unit.
   string metric = 4;

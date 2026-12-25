@@ -23,7 +23,7 @@ interface CoverageFindingsProps {
   headline: string;
   body?: string;
   figures: VerdictFigure[];
-  /** Service-generated recommendations. Empty is a legitimate answer. */
+  /** What to do about it, in the page's language. Empty is a legitimate answer. */
   recommendations: string[];
 }
 

@@ -29,17 +29,12 @@ type DeadZoneAnalysis struct {
 	// Metric is the layer analysed, and Threshold is in that layer's unit.
 	// Both are reported because the same figures mean different things under
 	// each, and a caller that shows a number must be able to label it.
-	Metric          string         `json:"metric"`
-	Threshold       int            `json:"threshold"`
-	DeadZones       []DeadZone     `json:"dead_zones"`
-	CoverageScore   float64        `json:"coverage_score"` // 0-100
-	Recommendations []string       `json:"recommendations"`
-	Anomalies       []wifi.Anomaly `json:"anomalies"` // Wi-Fi anomalies detected from the survey's passive AP observations
-
-	// advice is the same findings carrying the urgency each was written with.
-	// The wire keeps plain sentences; the PDF prints a priority badge beside
-	// each, and used to build its own drifted copies of them to get one.
-	advice []Recommendation
+	Metric          string           `json:"metric"`
+	Threshold       int              `json:"threshold"`
+	DeadZones       []DeadZone       `json:"dead_zones"`
+	CoverageScore   float64          `json:"coverage_score"` // 0-100
+	Recommendations []Recommendation `json:"recommendations"`
+	Anomalies       []wifi.Anomaly   `json:"anomalies"` // Wi-Fi anomalies detected from the survey's passive AP observations
 }
 
 // Coverage level thresholds in dBm.
@@ -230,19 +225,9 @@ func analyzeCoverage(
 		Threshold:       threshold,
 		DeadZones:       deadZones,
 		CoverageScore:   coverageScore,
-		Recommendations: recommendationTexts(recommendations),
+		Recommendations: recommendations,
 		Anomalies:       anomalies,
-		advice:          recommendations,
 	}, nil
-}
-
-// recommendationTexts is the wire form: the sentences without their urgency.
-func recommendationTexts(recs []Recommendation) []string {
-	texts := make([]string, 0, len(recs))
-	for _, rec := range recs {
-		texts = append(texts, rec.Text)
-	}
-	return texts
 }
 
 // DetectDeadZones provides dead zone detection through the survey manager,
@@ -491,15 +476,25 @@ func generateRecommendations(
 	// Coverage-based recommendations
 	switch {
 	case coverageScore < deadZoneThresholdCritical:
-		recommendations = append(recommendations, Recommendation{advice.critical, PriorityHigh})
+		recommendations = append(recommendations, Recommendation{
+			Finding: FindingCritical, Text: advice.critical, Priority: PriorityHigh,
+		})
 	case coverageScore < deadZoneThresholdPoor:
-		recommendations = append(recommendations, Recommendation{advice.poor, PriorityHigh})
+		recommendations = append(recommendations, Recommendation{
+			Finding: FindingPoor, Text: advice.poor, Priority: PriorityHigh,
+		})
 	case coverageScore < deadZoneThresholdModerate:
-		recommendations = append(recommendations, Recommendation{advice.moderate, PriorityMedium})
+		recommendations = append(recommendations, Recommendation{
+			Finding: FindingModerate, Text: advice.moderate, Priority: PriorityMedium,
+		})
 	case coverageScore < deadZoneThresholdGood:
-		recommendations = append(recommendations, Recommendation{advice.good, PriorityLow})
+		recommendations = append(recommendations, Recommendation{
+			Finding: FindingGood, Text: advice.good, Priority: PriorityLow,
+		})
 	default:
-		recommendations = append(recommendations, Recommendation{advice.excellent, PriorityLow})
+		recommendations = append(recommendations, Recommendation{
+			Finding: FindingExcellent, Text: advice.excellent, Priority: PriorityLow,
+		})
 	}
 
 	// Dead zone-specific recommendations
@@ -520,36 +515,42 @@ func generateRecommendations(
 
 	if severeCount > 0 {
 		recommendations = append(recommendations, Recommendation{
-			fmt.Sprintf(advice.severeZones, severeCount, edges.band(metric, SeveritySevere)),
-			PriorityHigh,
+			Finding: FindingSevereZones, Zones: severeCount, UpTo: edges.severe,
+			Text:     fmt.Sprintf(advice.severeZones, severeCount, edges.band(metric, SeveritySevere)),
+			Priority: PriorityHigh,
 		})
 	}
 
 	if moderateCount > 0 {
 		recommendations = append(recommendations, Recommendation{
-			fmt.Sprintf(advice.moderateZones, moderateCount, edges.band(metric, SeverityModerate)),
-			PriorityMedium,
+			Finding: FindingModerateZones, Zones: moderateCount, Above: new(edges.severe), UpTo: edges.moderate,
+			Text:     fmt.Sprintf(advice.moderateZones, moderateCount, edges.band(metric, SeverityModerate)),
+			Priority: PriorityMedium,
 		})
 	}
 
 	if minorCount > 0 {
 		recommendations = append(recommendations, Recommendation{
-			fmt.Sprintf(advice.minorZones, minorCount, edges.band(metric, SeverityMinor)),
-			PriorityLow,
+			Finding: FindingMinorZones, Zones: minorCount, Above: new(edges.moderate), UpTo: edges.threshold,
+			Text:     fmt.Sprintf(advice.minorZones, minorCount, edges.band(metric, SeverityMinor)),
+			Priority: PriorityLow,
 		})
 	}
 
 	// Sample density recommendations
 	if totalSamples < deadZoneMinSamples {
 		recommendations = append(recommendations, Recommendation{
-			"Limited sample data. Collect more samples for accurate analysis, especially in edge areas.",
-			PriorityLow,
+			Finding:  FindingFewSamples,
+			Text:     "Limited sample data. Collect more samples for accurate analysis, especially in edge areas.",
+			Priority: PriorityLow,
 		})
 	}
 
 	// No dead zones found
 	if len(deadZones) == 0 && coverageScore >= deadZoneThresholdClean {
-		recommendations = append(recommendations, Recommendation{advice.clean, PriorityLow})
+		recommendations = append(recommendations, Recommendation{
+			Finding: FindingClean, Text: advice.clean, Priority: PriorityLow,
+		})
 	}
 
 	return recommendations

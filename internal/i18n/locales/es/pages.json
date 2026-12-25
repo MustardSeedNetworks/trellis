@@ -67,6 +67,38 @@
   },
   "coverage": {
     "accessPointOption": "{{ssid}} · canal {{channel}} · {{bssid}}",
+    "advice": {
+      "rssi": {
+        "clean": "No se detectaron zonas muertas importantes. La cobertura Wi-Fi cumple los estándares de calidad.",
+        "critical": "Problemas críticos de cobertura. Considere rediseñar por completo la infraestructura Wi-Fi con más puntos de acceso.",
+        "excellent": "Cobertura excelente. Mantenga la ubicación y la configuración actuales de los puntos de acceso.",
+        "fewSamples": "Hay pocas muestras. Tome más para que el análisis sea preciso, sobre todo en los bordes.",
+        "good": "Buena cobertura en general. Pueden convenir pequeñas mejoras en los puntos débiles identificados.",
+        "minorZones_one": "Se encontró {{count}} zona débil leve con señal entre {{above}} y {{upTo}} dBm. Vigile esta zona en las horas de mayor uso.",
+        "minorZones_other": "Se encontraron {{count}} zonas débiles leves con señal entre {{above}} y {{upTo}} dBm. Vigile estas zonas en las horas de mayor uso.",
+        "moderate": "Cobertura moderada. Considere añadir 1 o 2 puntos de acceso para mejorar la cobertura en las zonas débiles.",
+        "moderateZones_one": "Se encontró {{count}} zona muerta moderada con señal entre {{above}} y {{upTo}} dBm. Esta zona necesita atención para garantizar una conexión fiable.",
+        "moderateZones_other": "Se encontraron {{count}} zonas muertas moderadas con señal entre {{above}} y {{upTo}} dBm. Estas zonas necesitan atención para garantizar una conexión fiable.",
+        "poor": "Cobertura general deficiente. Añada 2 o 3 puntos de acceso en lugares estratégicos.",
+        "severeZones_one": "Se encontró {{count}} zona muerta grave con señal de {{upTo}} dBm o inferior. Dé prioridad a esta zona para colocar un AP de inmediato.",
+        "severeZones_other": "Se encontraron {{count}} zonas muertas graves con señal de {{upTo}} dBm o inferior. Dé prioridad a estas zonas para colocar AP de inmediato."
+      },
+      "snr": {
+        "clean": "No se detectaron problemas de ruido importantes. El margen señal-ruido se mantiene en toda la planta.",
+        "critical": "Problema crítico de ruido: en la mayor parte de esta planta, el margen sobre el ruido de fondo no basta para mantener un enlace. Encuentre el origen antes de añadir radios: otro punto de acceso en un canal ruidoso lo empeora.",
+        "excellent": "Excelente relación señal-ruido. El ruido de fondo queda muy por debajo de la señal en toda la planta.",
+        "fewSamples": "Hay pocas muestras. Tome más para que el análisis sea preciso, sobre todo en los bordes.",
+        "good": "Buena relación señal-ruido. Algunas zonas quedan cerca del margen; vuelva a comprobarlas con carga.",
+        "minorZones_one": "Se encontró {{count}} zona con un margen entre {{above}} y {{upTo}} dB. Vigílela en las horas en que aparece la interferencia.",
+        "minorZones_other": "Se encontraron {{count}} zonas con un margen entre {{above}} y {{upTo}} dB. Vigílelas en las horas en que aparece la interferencia.",
+        "moderate": "Relación señal-ruido moderada. Compruebe si hay vecinos en el mismo canal y pase las radios afectadas a un canal más tranquilo.",
+        "moderateZones_one": "Se encontró {{count}} zona con un margen entre {{above}} y {{upTo}} dB. Aquí la voz y el vídeo se resentirán y los datos se retransmitirán; identifique qué comparte el canal.",
+        "moderateZones_other": "Se encontraron {{count}} zonas con un margen entre {{above}} y {{upTo}} dB. Aquí la voz y el vídeo se resentirán y los datos se retransmitirán; identifique qué comparte el canal.",
+        "poor": "Relación señal-ruido deficiente en gran parte de la planta. Busque en la banda emisores que no sean Wi-Fi y replantee la asignación de canales antes de cambiar la ubicación de los AP.",
+        "severeZones_one": "Se encontró {{count}} zona con un margen de {{upTo}} dB o inferior. Un enlace tan cerca del ruido de fondo se cae incluso donde la señal es fuerte: localice la fuente de interferencia.",
+        "severeZones_other": "Se encontraron {{count}} zonas con un margen de {{upTo}} dB o inferior. Un enlace tan cerca del ruido de fondo se cae incluso donde la señal es fuerte: localice la fuente de interferencia."
+      }
+    },
     "allAccessPoints": "Todos los puntos de acceso",
     "analysing": "Analizando la cobertura",
     "apMarker": "{{label}}: arrástrelo para moverlo o use las teclas de flecha",

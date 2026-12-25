@@ -1,5 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import type { TFunction } from 'i18next';
+import type { GetCoverageResponse } from '@/gen/trellis/survey/v1/survey_pb';
 import type { Metric } from '@/lib/coverageLayers';
 import { failureMessage } from '@/lib/failure';
 import { formatCoverageScore } from '@/lib/format';
@@ -32,6 +33,58 @@ export function unmeasuredCopy(
   };
 }
 
+type Recommendation = Pick<
+  GetCoverageResponse['recommendations'][number],
+  'finding' | 'zones' | 'above' | 'upTo'
+>;
+
+type Translate = TFunction<['common', 'pages']>;
+type Figures = { count: number; above: number | undefined; upTo: number };
+
+/** The advice on signal strength for everything the service can find. */
+function rssiAdvice(figures: Figures, t: Translate) {
+  return {
+    critical: t('pages:coverage.advice.rssi.critical'),
+    poor: t('pages:coverage.advice.rssi.poor'),
+    moderate: t('pages:coverage.advice.rssi.moderate'),
+    good: t('pages:coverage.advice.rssi.good'),
+    excellent: t('pages:coverage.advice.rssi.excellent'),
+    severeZones: t('pages:coverage.advice.rssi.severeZones', figures),
+    moderateZones: t('pages:coverage.advice.rssi.moderateZones', figures),
+    minorZones: t('pages:coverage.advice.rssi.minorZones', figures),
+    fewSamples: t('pages:coverage.advice.rssi.fewSamples'),
+    clean: t('pages:coverage.advice.rssi.clean'),
+  };
+}
+
+/** The advice on the noise margin for everything the service can find. */
+function snrAdvice(figures: Figures, t: Translate) {
+  return {
+    critical: t('pages:coverage.advice.snr.critical'),
+    poor: t('pages:coverage.advice.snr.poor'),
+    moderate: t('pages:coverage.advice.snr.moderate'),
+    good: t('pages:coverage.advice.snr.good'),
+    excellent: t('pages:coverage.advice.snr.excellent'),
+    severeZones: t('pages:coverage.advice.snr.severeZones', figures),
+    moderateZones: t('pages:coverage.advice.snr.moderateZones', figures),
+    minorZones: t('pages:coverage.advice.snr.minorZones', figures),
+    fewSamples: t('pages:coverage.advice.snr.fewSamples'),
+    clean: t('pages:coverage.advice.snr.clean'),
+  };
+}
+
+/**
+ * The advice for each finding, in the page's language. The service's
+ * TestEveryFindingHasItsAdvice holds the texts to what it can find.
+ */
+function adviceFor(metric: Metric, recommendations: Recommendation[], t: Translate): string[] {
+  const advice = metric === 'snr' ? snrAdvice : rssiAdvice;
+  return recommendations.map(({ finding, zones, above, upTo }) => {
+    const texts = advice({ count: zones, above, upTo }, t);
+    return texts[finding as keyof typeof texts];
+  });
+}
+
 interface CoverageState {
   metric: Metric;
   metricLabel: string;
@@ -42,7 +95,9 @@ interface CoverageState {
   unwalked: boolean;
   loading: boolean;
   error: unknown;
-  coverage: { coverageScore: number; deadZoneCount: number; recommendations: string[] } | undefined;
+  coverage:
+    | { coverageScore: number; deadZoneCount: number; recommendations: Recommendation[] }
+    | undefined;
   sampleCount: number | undefined;
 }
 
@@ -107,6 +162,7 @@ export function describeCoverage(
     };
   }
 
+  const recommendations = adviceFor(metric, coverage.recommendations, t);
   const figures = [
     { label: t('common:labels.coverageScore'), value: formatCoverageScore(coverage.coverageScore) },
     { label: t('common:labels.deadZones'), value: String(coverage.deadZoneCount) },
@@ -121,7 +177,7 @@ export function describeCoverage(
       state: 'ok',
       headline: t('pages:coverage.noDeadZones', { threshold, unit }),
       figures,
-      recommendations: coverage.recommendations,
+      recommendations,
     };
   }
   return {
@@ -130,6 +186,6 @@ export function describeCoverage(
     body:
       metric === 'snr' ? t('pages:coverage.deadZoneBodySnr') : t('pages:coverage.deadZoneBodyRssi'),
     figures,
-    recommendations: coverage.recommendations,
+    recommendations,
   };
 }

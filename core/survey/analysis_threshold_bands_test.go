@@ -56,7 +56,7 @@ func TestRSSIRecommendationBandsDeriveFromThreshold(t *testing.T) {
 		t.Fatalf("DetectDeadZones: %v", err)
 	}
 
-	joined := strings.Join(result.Recommendations, "\n")
+	joined := adviceText(result)
 
 	// The defect: bands written as absolutes, describing a band that cannot
 	// hold a sample taken against this threshold.
@@ -85,7 +85,7 @@ func TestRSSIRecommendationBandsAtTheDefaultThresholdAreUnchanged(t *testing.T) 
 		t.Fatalf("DetectDeadZones: %v", err)
 	}
 
-	joined := strings.Join(result.Recommendations, "\n")
+	joined := adviceText(result)
 	for _, want := range []string{"-85", "-80"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("default-threshold band edge %s dBm is missing:\n%s", want, joined)
@@ -123,7 +123,7 @@ func TestSNRRecommendationBandsDeriveFromThreshold(t *testing.T) {
 		t.Fatalf("DetectDeadZones: %v", err)
 	}
 
-	joined := strings.Join(result.Recommendations, "\n")
+	joined := adviceText(result)
 	for _, stale := range []string{"10 dB", "15 dB"} {
 		if strings.Contains(joined, stale) {
 			t.Errorf("recommendation names %s, a band no sample at threshold 30 falls in:\n%s",
@@ -175,4 +175,13 @@ func TestReportRecommendationsUseTheOperatorsThreshold(t *testing.T) {
 	if !strings.Contains(joined, "-50") {
 		t.Errorf("report findings never name the band threshold -40 implies:\n%s", joined)
 	}
+}
+
+// adviceText is the analysis's advice, a sentence to a line.
+func adviceText(analysis *survey.DeadZoneAnalysis) string {
+	texts := make([]string, 0, len(analysis.Recommendations))
+	for _, rec := range analysis.Recommendations {
+		texts = append(texts, rec.Text)
+	}
+	return strings.Join(texts, "\n")
 }
