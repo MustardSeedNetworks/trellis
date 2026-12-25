@@ -145,11 +145,6 @@ func CreateTestImage(width, height int) *image.RGBA {
 	return image.NewRGBA(image.Rect(0, 0, width, height))
 }
 
-// ExportTruncateString exports truncateString for testing.
-func ExportTruncateString(s string, maxLen int) string {
-	return truncateString(s, maxLen)
-}
-
 // ExportGetCoverageGrade exports getCoverageGrade for testing.
 func ExportGetCoverageGrade(score float64) string {
 	return getCoverageGrade(score)

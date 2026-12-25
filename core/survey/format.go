@@ -56,13 +56,6 @@ func getGradeColor(grade string) []int {
 	}
 }
 
-func truncateString(s string, maxLen int) string {
-	if len(s) <= maxLen {
-		return s
-	}
-	return s[:maxLen-3] + "..."
-}
-
 // getPassiveSampleFromPoint extracts PassiveSample data from a SamplePoint.
 // Returns nil if the SampleData is not a PassiveSample.
 func getPassiveSampleFromPoint(sp *SamplePoint) *PassiveSample {

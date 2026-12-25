@@ -5,43 +5,14 @@ package survey_test
 // no AP table. The assertions read the rows out of the PDF Generate produced.
 
 import (
-	"bytes"
-	"compress/zlib"
-	"io"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
+	"github.com/MustardSeedNetworks/trellis/internal/pdftest"
 )
-
-var (
-	pdfStream = regexp.MustCompile(`(?s)stream\r?\n(.*?)\r?\nendstream`)
-	pdfShown  = regexp.MustCompile(`\(((?:[^()\\]|\\.)*)\)\s*Tj`)
-)
-
-// reportText is every string the report's content streams print, one per line.
-func reportText(t *testing.T, pdf []byte) string {
-	t.Helper()
-	var text strings.Builder
-	for _, m := range pdfStream.FindAllSubmatch(pdf, -1) {
-		r, err := zlib.NewReader(bytes.NewReader(m[1]))
-		if err != nil {
-			continue // not a deflated stream
-		}
-		content, err := io.ReadAll(r)
-		if err != nil {
-			continue // image data, not text
-		}
-		for _, shown := range pdfShown.FindAllSubmatch(content, -1) {
-			text.Write(shown[1])
-			text.WriteByte('\n')
-		}
-	}
-	return text.String()
-}
 
 func passivePoint(x int, nets ...*wifi.ScannedNetwork) *survey.SamplePoint {
 	return &survey.SamplePoint{
@@ -87,7 +58,7 @@ func TestReportListsEveryAccessPointHeardOnTheFloor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
-	text := reportText(t, pdf)
+	text := strings.Join(pdftest.Text(t, pdf), "\n")
 
 	// One row per BSSID, most-heard first:
 	// BSSID, SSID, band, channel, width, samples, best, median.

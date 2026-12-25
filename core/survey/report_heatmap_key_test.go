@@ -11,20 +11,19 @@ package survey
 
 import (
 	"bytes"
-	"regexp"
 	"testing"
 
-	"github.com/go-pdf/fpdf"
+	"github.com/MustardSeedNetworks/trellis/core/internal/pdfdoc"
+	"github.com/MustardSeedNetworks/trellis/internal/pdftest"
 )
-
-// pdfShownText matches a text-showing operator in an uncompressed content
-// stream: "(label)Tj".
-var pdfShownText = regexp.MustCompile(`\(((?:[^()\\]|\\.)*)\)\s*Tj`)
 
 func printedHeatmapKey(t *testing.T, scale ColorScale, unit string) []string {
 	t.Helper()
-	g := &ReportGenerator{pdf: fpdf.New("P", "mm", "A4", "")}
-	g.pdf.SetCompression(false)
+	pdf, err := pdfdoc.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &ReportGenerator{pdf: pdf}
 	g.pdf.AddPage()
 	g.addHeatmapKey(scale, unit)
 
@@ -32,11 +31,7 @@ func printedHeatmapKey(t *testing.T, scale ColorScale, unit string) []string {
 	if err := g.pdf.Output(&out); err != nil {
 		t.Fatalf("Output: %v", err)
 	}
-	var labels []string
-	for _, m := range pdfShownText.FindAllSubmatch(out.Bytes(), -1) {
-		labels = append(labels, string(m[1]))
-	}
-	return labels
+	return pdftest.Text(t, out.Bytes())
 }
 
 func TestHeatmapKeySaysWhichSideOfTheThresholdEachSwatchIs(t *testing.T) {
