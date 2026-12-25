@@ -152,8 +152,9 @@ func certOptionsFor(addr string) httpserver.CertOptions {
 	}
 }
 
-// hostCertOptions is certOptions with this host's name, wherever trellisd
-// listens: what every release up to 0.31.0 generated.
+// hostCertOptions is certOptions with this host's name, wherever trellisd listens
+// now. A certificate made while it answered other computers still covers
+// "localhost", so it stays in use when trellisd goes back to loopback.
 func hostCertOptions() httpserver.CertOptions {
 	opts := certOptions()
 	opts.DNSNames = hostNames()
