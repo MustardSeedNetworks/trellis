@@ -4,6 +4,8 @@ import (
 	"image"
 	"image/color"
 	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/reporttext"
 )
 
 // ExportInterpolateColor exports interpolateColor for testing.
@@ -29,13 +31,12 @@ func ExportDetermineSeverity(threshold int, avg float64) string {
 
 // ExportGenerateRecommendations exports generateRecommendations for testing.
 func ExportGenerateRecommendations(
-	metric HeatmapType,
 	deadZones []DeadZone,
 	coverageScore float64,
 	totalSamples int,
 	threshold int,
 ) []Recommendation {
-	return generateRecommendations(metric, deadZones, coverageScore, totalSamples, edgesFor(threshold))
+	return generateRecommendations(deadZones, coverageScore, totalSamples, edgesFor(threshold))
 }
 
 // SetSurvey sets a survey in the manager for testing.
@@ -166,9 +167,22 @@ func ExportReportRecommendations(s *Survey, opts ReportOptions) []Recommendation
 	return NewReportGenerator(s, opts).recommendations()
 }
 
-// ExportGetPriorityLabel exports getPriorityLabel for testing.
-func ExportGetPriorityLabel(p RecommendationPriority) string {
-	return getPriorityLabel(p)
+// ExportPriorityKey exports priorityKey for testing.
+func ExportPriorityKey(p RecommendationPriority) string {
+	return priorityKey(p)
+}
+
+// ExportAdvice is recs in English, as the report about metric prints them.
+func ExportAdvice(metric HeatmapType, recs []Recommendation) ([]string, error) {
+	words, err := reportWords(reporttext.English)
+	if err != nil {
+		return nil, err
+	}
+	texts := make([]string, 0, len(recs))
+	for _, rec := range recs {
+		texts = append(texts, advice(words, metric, rec))
+	}
+	return texts, words.Err()
 }
 
 // ExportCalculateSurveyStats exports calculateSurveyStats for testing.

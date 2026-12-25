@@ -2,10 +2,12 @@ package survey
 
 import (
 	"bytes"
+	"embed"
 	"errors"
 	"fmt"
 
 	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc"
+	"github.com/MustardSeedNetworks/roots/pkg/reporttext"
 )
 
 // PDF layout constants for spacing, margins, and positioning.
@@ -111,6 +113,20 @@ const (
 	coverageGradeD        = 60  // Minimum score for grade D
 )
 
+// locales is what the report says, in a file for each language.
+//
+//go:embed locales/*.json
+var locales embed.FS
+
+// reportWords is the report's texts in a language.
+func reportWords(in reporttext.Language) (*reporttext.Texts, error) {
+	file, err := locales.ReadFile("locales/" + string(in) + ".json")
+	if err != nil {
+		return nil, reporttext.ErrLanguage
+	}
+	return reporttext.New(in, file)
+}
+
 // ReportOptions configures what sections to include in the survey report.
 type ReportOptions struct {
 	IncludeHeatmaps         bool   `json:"includeHeatmaps"`
@@ -122,15 +138,22 @@ type ReportOptions struct {
 
 	// Metric and Threshold are the layer and level the findings are analysed
 	// against, the same pair the Coverage page uses. Zero values are not
-	// meaningful for either, so [ReportOptions.withAnalysisDefaults] fills
+	// meaningful for either, so [ReportOptions.withDefaults] fills
 	// them in for a caller that has no opinion.
 	Metric    HeatmapType `json:"metric,omitempty"`
 	Threshold int         `json:"threshold,omitempty"`
+
+	// Language is the language of whoever asks for the report, English for a
+	// caller that names none.
+	Language reporttext.Language `json:"language,omitempty"`
 }
 
-// withAnalysisDefaults supplies the analysis layer and level when the caller
-// named neither.
-func (o ReportOptions) withAnalysisDefaults() ReportOptions {
+// withDefaults supplies the analysis layer, its level and the language where
+// the caller named none.
+func (o ReportOptions) withDefaults() ReportOptions {
+	if o.Language == "" {
+		o.Language = reporttext.English
+	}
 	if o.Metric == "" {
 		o.Metric = HeatmapRSSI
 	}
@@ -149,6 +172,7 @@ func DefaultReportOptions() ReportOptions {
 		IncludeExecutiveSummary: true,
 		Metric:                  HeatmapRSSI,
 		Threshold:               DefaultThreshold,
+		Language:                reporttext.English,
 	}
 }
 
@@ -157,13 +181,14 @@ type ReportGenerator struct {
 	survey  *Survey
 	options ReportOptions
 	pdf     *pdfdoc.Document
+	words   *reporttext.Texts
 }
 
 // NewReportGenerator creates a new report generator for the given survey.
 func NewReportGenerator(survey *Survey, options ReportOptions) *ReportGenerator {
 	return &ReportGenerator{
 		survey:  survey,
-		options: options.withAnalysisDefaults(),
+		options: options.withDefaults(),
 	}
 }
 
@@ -172,6 +197,12 @@ func (g *ReportGenerator) Generate() ([]byte, error) {
 	if g.survey == nil {
 		return nil, errors.New("survey is nil")
 	}
+
+	words, err := reportWords(g.options.Language)
+	if err != nil {
+		return nil, err
+	}
+	g.words = words
 
 	// Initialize PDF
 	pdf, err := pdfdoc.New()
@@ -200,6 +231,10 @@ func (g *ReportGenerator) Generate() ([]byte, error) {
 	// Add raw data appendix if requested
 	if g.options.IncludeRawData {
 		g.addRawDataAppendix()
+	}
+
+	if err := g.words.Err(); err != nil {
+		return nil, err
 	}
 
 	// Output to buffer

@@ -210,7 +210,7 @@ func analyzeCoverage(
 	coverageScore := calculateCoverageScore(samples, weakSamples)
 	edges := edgesFor(threshold)
 	deadZones := clusterDeadZones(weakSamples, floorPlan, edges)
-	recommendations := generateRecommendations(metric, deadZones, coverageScore, len(samples), edges)
+	recommendations := generateRecommendations(deadZones, coverageScore, len(samples), edges)
 
 	// Surface Wi-Fi anomalies (security/RF/standards) from the same passive AP
 	// observations, alongside the coverage analysis.
@@ -385,116 +385,27 @@ func determineSeverity(avg float64, edges bandEdges) string {
 	}
 }
 
-// coverageAdvice is one metric's vocabulary for the findings panel. The shape
-// of the advice is the same for both — a verdict on the score, then a sentence
-// per severity band — but the sentences are not translations of each other: a
-// coverage gap is answered with another access point and a noise problem is
-// made worse by one.
-type coverageAdvice struct {
-	critical  string
-	poor      string
-	moderate  string
-	good      string
-	excellent string
-	// Each takes the zone count.
-	severeZones   string
-	moderateZones string
-	minorZones    string
-	clean         string
-}
-
-var rssiAdvice = coverageAdvice{
-	critical:  "Critical coverage issues detected. Consider a complete Wi-Fi infrastructure redesign with additional access points.",
-	poor:      "Poor overall coverage. Add 2-3 additional access points in strategic locations.",
-	moderate:  "Moderate coverage. Consider adding 1-2 access points to improve coverage in weak areas.",
-	good:      "Good coverage overall. Minor improvements may be beneficial in identified weak spots.",
-	excellent: "Excellent coverage. Maintain current access point placement and configuration.",
-	severeZones: "Found %d severe dead zone(s) with %s. " +
-		"Prioritize these areas for immediate AP placement.",
-	moderateZones: "Found %d moderate dead zone(s) with %s. " +
-		"These areas need attention to ensure reliable connectivity.",
-	minorZones: "Found %d minor weak area(s) with %s. " +
-		"Monitor these areas during peak usage times.",
-	clean: "No significant dead zones detected. Wi-Fi coverage meets quality standards.",
-}
-
-var snrAdvice = coverageAdvice{
-	critical: "Critical noise problem: most of this floor has too little margin above the noise floor to hold a link. " +
-		"Find the source before adding radios — another access point on a noisy channel makes it worse.",
-	poor: "Poor signal-to-noise over much of the floor. Sweep the band for non-Wi-Fi emitters " +
-		"and re-plan the channel assignment before changing AP placement.",
-	moderate: "Moderate signal-to-noise. Check for co-channel neighbours and move the affected radios " +
-		"onto a quieter channel.",
-	good:      "Good signal-to-noise. A few areas sit close to the margin; re-check them under load.",
-	excellent: "Excellent signal-to-noise. The noise floor stays well clear of the signal across this floor.",
-	severeZones: "Found %d area(s) with %s. " +
-		"A link this close to the noise floor drops even where the signal is strong — locate the interferer.",
-	moderateZones: "Found %d area(s) with %s. " +
-		"Voice and video will suffer here and data will retry; identify what shares the channel.",
-	minorZones: "Found %d area(s) with %s. " +
-		"Watch these during the hours the interference appears.",
-	clean: "No significant noise problems detected. The signal-to-noise margin holds across this floor.",
-}
-
-// band describes one severity's measured range in the metric's own unit. The
-// sentences take it as a parameter rather than stating a range of their own,
-// which is how they used to name a band no sample could be in.
-func (e bandEdges) band(metric HeatmapType, severity string) string {
-	noun, unit := "signal", "dBm"
-	if metric == HeatmapSNR {
-		noun, unit = "a margin", "dB"
-	}
-
-	switch severity {
-	case SeveritySevere:
-		return fmt.Sprintf("%s at or below %d %s", noun, e.severe, unit)
-	case SeverityModerate:
-		return fmt.Sprintf("%s between %d and %d %s", noun, e.severe, e.moderate, unit)
-	default:
-		return fmt.Sprintf("%s between %d and %d %s", noun, e.moderate, e.threshold, unit)
-	}
-}
-
-func adviceFor(metric HeatmapType) coverageAdvice {
-	if metric == HeatmapSNR {
-		return snrAdvice
-	}
-	return rssiAdvice
-}
-
 // generateRecommendations provides actionable recommendations based on analysis results.
 func generateRecommendations(
-	metric HeatmapType,
 	deadZones []DeadZone,
 	coverageScore float64,
 	totalSamples int,
 	edges bandEdges,
 ) []Recommendation {
-	advice := adviceFor(metric)
 	recommendations := make([]Recommendation, 0)
 
 	// Coverage-based recommendations
 	switch {
 	case coverageScore < deadZoneThresholdCritical:
-		recommendations = append(recommendations, Recommendation{
-			Finding: FindingCritical, Text: advice.critical, Priority: PriorityHigh,
-		})
+		recommendations = append(recommendations, Recommendation{Finding: FindingCritical, Priority: PriorityHigh})
 	case coverageScore < deadZoneThresholdPoor:
-		recommendations = append(recommendations, Recommendation{
-			Finding: FindingPoor, Text: advice.poor, Priority: PriorityHigh,
-		})
+		recommendations = append(recommendations, Recommendation{Finding: FindingPoor, Priority: PriorityHigh})
 	case coverageScore < deadZoneThresholdModerate:
-		recommendations = append(recommendations, Recommendation{
-			Finding: FindingModerate, Text: advice.moderate, Priority: PriorityMedium,
-		})
+		recommendations = append(recommendations, Recommendation{Finding: FindingModerate, Priority: PriorityMedium})
 	case coverageScore < deadZoneThresholdGood:
-		recommendations = append(recommendations, Recommendation{
-			Finding: FindingGood, Text: advice.good, Priority: PriorityLow,
-		})
+		recommendations = append(recommendations, Recommendation{Finding: FindingGood, Priority: PriorityLow})
 	default:
-		recommendations = append(recommendations, Recommendation{
-			Finding: FindingExcellent, Text: advice.excellent, Priority: PriorityLow,
-		})
+		recommendations = append(recommendations, Recommendation{Finding: FindingExcellent, Priority: PriorityLow})
 	}
 
 	// Dead zone-specific recommendations
@@ -516,7 +427,6 @@ func generateRecommendations(
 	if severeCount > 0 {
 		recommendations = append(recommendations, Recommendation{
 			Finding: FindingSevereZones, Zones: severeCount, UpTo: edges.severe,
-			Text:     fmt.Sprintf(advice.severeZones, severeCount, edges.band(metric, SeveritySevere)),
 			Priority: PriorityHigh,
 		})
 	}
@@ -524,7 +434,6 @@ func generateRecommendations(
 	if moderateCount > 0 {
 		recommendations = append(recommendations, Recommendation{
 			Finding: FindingModerateZones, Zones: moderateCount, Above: new(edges.severe), UpTo: edges.moderate,
-			Text:     fmt.Sprintf(advice.moderateZones, moderateCount, edges.band(metric, SeverityModerate)),
 			Priority: PriorityMedium,
 		})
 	}
@@ -532,7 +441,6 @@ func generateRecommendations(
 	if minorCount > 0 {
 		recommendations = append(recommendations, Recommendation{
 			Finding: FindingMinorZones, Zones: minorCount, Above: new(edges.moderate), UpTo: edges.threshold,
-			Text:     fmt.Sprintf(advice.minorZones, minorCount, edges.band(metric, SeverityMinor)),
 			Priority: PriorityLow,
 		})
 	}
@@ -541,16 +449,13 @@ func generateRecommendations(
 	if totalSamples < deadZoneMinSamples {
 		recommendations = append(recommendations, Recommendation{
 			Finding:  FindingFewSamples,
-			Text:     "Limited sample data. Collect more samples for accurate analysis, especially in edge areas.",
 			Priority: PriorityLow,
 		})
 	}
 
 	// No dead zones found
 	if len(deadZones) == 0 && coverageScore >= deadZoneThresholdClean {
-		recommendations = append(recommendations, Recommendation{
-			Finding: FindingClean, Text: advice.clean, Priority: PriorityLow,
-		})
+		recommendations = append(recommendations, Recommendation{Finding: FindingClean, Priority: PriorityLow})
 	}
 
 	return recommendations

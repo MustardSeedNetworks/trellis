@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"sort"
 	"strconv"
 	"time"
 
 	"github.com/go-pdf/fpdf"
+
+	"github.com/MustardSeedNetworks/roots/pkg/reporttext"
 )
 
 // addCoverPage creates the report cover page.
@@ -27,7 +30,7 @@ func (g *ReportGenerator) addCoverPage() {
 	g.pdf.Ln(pdfSpacingCover)
 	g.pdf.SetFont("B", pdfFontSizeTitle)
 	g.pdf.SetTextColor(0, 0, 0)
-	g.pdf.CellFormat(0, pdfSpacingTitle, "Wi-Fi Site Survey Report", "", 1, "C", false, 0, "")
+	g.pdf.CellFormat(0, pdfSpacingTitle, g.words.Say("cover.title"), "", 1, "C", false, 0, "")
 
 	// Survey name
 	g.pdf.Ln(pdfSpacingSection)
@@ -48,18 +51,19 @@ func (g *ReportGenerator) addCoverPage() {
 	g.pdf.SetFont("", pdfFontSizeBody)
 	g.pdf.SetTextColor(pdfColorGrayMedium, pdfColorGrayMedium, pdfColorGrayMedium)
 
-	dateStr := time.Now().Format("January 2, 2006")
-	g.pdf.CellFormat(0, pdfSpacingLarge, fmt.Sprintf("Report Generated: %s", dateStr), "", 1, "C", false, 0, "")
+	generated := g.words.Say("cover.generated", "date", g.words.Date(time.Now()))
+	g.pdf.CellFormat(0, pdfSpacingLarge, generated, "", 1, "C", false, 0, "")
 
-	surveyDate := g.survey.CreatedAt.Format("January 2, 2006")
-	g.pdf.CellFormat(0, pdfSpacingLarge, fmt.Sprintf("Survey Date: %s", surveyDate), "", 1, "C", false, 0, "")
+	surveyed := g.words.Say("cover.surveyed", "date", g.words.Date(g.survey.CreatedAt))
+	g.pdf.CellFormat(0, pdfSpacingLarge, surveyed, "", 1, "C", false, 0, "")
 
 	// Status
 	g.pdf.Ln(pdfSpacingSmall)
 	g.pdf.SetFont("B", pdfFontSizeBody)
 	statusColor := getStatusColor(g.survey.Status)
 	g.pdf.SetTextColor(statusColor[0], statusColor[1], statusColor[2])
-	g.pdf.CellFormat(0, pdfSpacingLarge, fmt.Sprintf("Status: %s", g.survey.Status), "", 1, "C", false, 0, "")
+	status := g.words.Say("cover.status", "status", g.words.Code("status", string(g.survey.Status)))
+	g.pdf.CellFormat(0, pdfSpacingLarge, status, "", 1, "C", false, 0, "")
 
 	// Building info
 	g.pdf.Ln(pdfSpacingMajor)
@@ -71,7 +75,7 @@ func (g *ReportGenerator) addCoverPage() {
 	g.pdf.CellFormat(
 		0,
 		pdfSpacingNormal,
-		fmt.Sprintf("Floors: %d | Sample Points: %d", floorCount, sampleCount),
+		g.words.Say("cover.size", "floors", g.words.Int(floorCount), "points", g.words.Int(sampleCount)),
 		"",
 		1,
 		"C",
@@ -84,7 +88,7 @@ func (g *ReportGenerator) addCoverPage() {
 // addExecutiveSummary adds the executive summary section.
 func (g *ReportGenerator) addExecutiveSummary() {
 	g.pdf.AddPage()
-	g.addSectionHeader("Executive Summary")
+	g.addSectionHeader(g.words.Say("summary.title"))
 
 	// Calculate overall statistics
 	allSamples := g.survey.GetAllMeasuredSamples()
@@ -93,25 +97,25 @@ func (g *ReportGenerator) addExecutiveSummary() {
 	// Coverage score card
 	g.pdf.Ln(pdfSpacingSmall)
 	g.addStatCard(
-		"Overall Coverage Score",
-		fmt.Sprintf("%.0f%%", stats.CoverageScore),
+		g.words.Say("summary.score"),
+		g.words.Percent(stats.CoverageScore, 0),
 		getCoverageGrade(stats.CoverageScore),
 	)
 
 	// Key metrics table
-	g.addHeading("Key Metrics", pdfFontSizeBody, pdfSpacingSection)
+	g.addHeading(g.words.Say("summary.metrics"), pdfFontSizeBody, pdfSpacingSection)
 
 	g.pdf.SetFont("", pdfFontSizeSmall)
 	metrics := []struct {
 		label string
 		value string
 	}{
-		{"Total Sample Points", strconv.Itoa(stats.TotalSamples)},
-		{"Average Signal Strength", fmt.Sprintf("%d dBm", stats.AvgRSSI)},
-		{"Minimum Signal", fmt.Sprintf("%d dBm", stats.MinRSSI)},
-		{"Maximum Signal", fmt.Sprintf("%d dBm", stats.MaxRSSI)},
-		{"Weak Coverage Areas", strconv.Itoa(stats.WeakAreas)},
-		{"Dead Zones Detected", strconv.Itoa(stats.DeadZones)},
+		{g.words.Say("summary.points"), g.words.Int(stats.TotalSamples)},
+		{g.words.Say("summary.average"), g.dbm(stats.AvgRSSI)},
+		{g.words.Say("summary.minimum"), g.dbm(stats.MinRSSI)},
+		{g.words.Say("summary.maximum"), g.dbm(stats.MaxRSSI)},
+		{g.words.Say("summary.weak"), g.words.Int(stats.WeakAreas)},
+		{g.words.Say("summary.dead"), g.words.Int(stats.DeadZones)},
 	}
 
 	for _, m := range metrics {
@@ -119,7 +123,7 @@ func (g *ReportGenerator) addExecutiveSummary() {
 	}
 
 	// Signal distribution breakdown
-	g.addHeading("Signal Quality Distribution", pdfFontSizeBody, pdfSpacingSection)
+	g.addHeading(g.words.Say("distribution.title"), pdfFontSizeBody, pdfSpacingSection)
 
 	g.pdf.SetFont("", pdfFontSizeSmall)
 	signalDist := []struct {
@@ -127,11 +131,11 @@ func (g *ReportGenerator) addExecutiveSummary() {
 		percent float64
 		color   []int
 	}{
-		{"Excellent (> -50 dBm)", stats.ExcellentPercent, []int{40, 167, 69}},
-		{"Good (-50 to -65 dBm)", stats.GoodPercent, []int{144, 238, 144}},
-		{"Fair (-65 to -75 dBm)", stats.FairPercent, []int{255, 193, 7}},
-		{"Poor (-75 to -85 dBm)", stats.PoorPercent, []int{255, 128, 0}},
-		{"Dead (< -85 dBm)", stats.DeadPercent, []int{220, 53, 69}},
+		{g.words.Say("distribution.excellent"), stats.ExcellentPercent, []int{40, 167, 69}},
+		{g.words.Say("distribution.good"), stats.GoodPercent, []int{144, 238, 144}},
+		{g.words.Say("distribution.fair"), stats.FairPercent, []int{255, 193, 7}},
+		{g.words.Say("distribution.poor"), stats.PoorPercent, []int{255, 128, 0}},
+		{g.words.Say("distribution.dead"), stats.DeadPercent, []int{220, 53, 69}},
 	}
 
 	for _, dist := range signalDist {
@@ -161,7 +165,7 @@ func (g *ReportGenerator) addFloorAnalysis() {
 // addFloorSection adds analysis for a single floor.
 func (g *ReportGenerator) addFloorSection(floor *Floor) {
 	g.pdf.AddPage()
-	g.addSectionHeader(fmt.Sprintf("Floor Analysis: %s", floor.Name))
+	g.addSectionHeader(g.words.Say("floor.title", "floor", floor.Name))
 
 	// Floor info
 	g.pdf.SetFont("", pdfFontSizeSmall)
@@ -169,7 +173,9 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 	g.pdf.CellFormat(
 		0,
 		pdfSpacingMedium,
-		fmt.Sprintf("Level: %d | Samples: %d", floor.Level, len(floor.MeasuredSamples())),
+		g.words.Say(
+			"floor.size", "level", g.words.Int(floor.Level), "samples", g.words.Int(len(floor.MeasuredSamples())),
+		),
 		"",
 		1,
 		"L",
@@ -183,7 +189,9 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 		g.pdf.CellFormat(
 			0,
 			pdfSpacingMedium,
-			fmt.Sprintf("Dimensions: %d x %d px", floor.FloorPlan.Width, floor.FloorPlan.Height),
+			g.words.Say(
+				"floor.plan", "width", strconv.Itoa(floor.FloorPlan.Width), "height", strconv.Itoa(floor.FloorPlan.Height),
+			),
 			"",
 			1,
 			"L",
@@ -195,7 +203,7 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 			g.pdf.CellFormat(
 				0,
 				pdfSpacingMedium,
-				fmt.Sprintf("Scale: %.2f m/px", floor.FloorPlan.ScaleM),
+				g.words.Say("floor.scale", "scale", g.words.Number(floor.FloorPlan.ScaleM, 2)),
 				"",
 				1,
 				"L",
@@ -209,17 +217,19 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 	// Floor statistics
 	if measured := floor.MeasuredSamples(); len(measured) > 0 {
 		stats := calculateFloorStats(measured)
-		g.addHeading("Coverage Statistics", pdfFontSizeNormal, pdfSpacingSmall)
+		g.addHeading(g.words.Say("floor.statistics"), pdfFontSizeNormal, pdfSpacingSmall)
 
 		g.pdf.SetFont("", pdfFontSizeSmall)
 		floorMetrics := []struct {
 			label string
 			value string
 		}{
-			{"Coverage Score", fmt.Sprintf("%.0f%%", stats.CoverageScore)},
-			{"Average Signal", fmt.Sprintf("%d dBm", stats.AvgRSSI)},
-			{"Signal Range", fmt.Sprintf("%d to %d dBm", stats.MinRSSI, stats.MaxRSSI)},
-			{"Weak Spots", strconv.Itoa(stats.WeakAreas)},
+			{g.words.Say("floor.score"), g.words.Percent(stats.CoverageScore, 0)},
+			{g.words.Say("floor.average"), g.dbm(stats.AvgRSSI)},
+			{g.words.Say("floor.range"), g.words.Say(
+				"floor.rangeValue", "min", g.words.Int(stats.MinRSSI), "max", g.words.Int(stats.MaxRSSI),
+			)},
+			{g.words.Say("floor.weak"), g.words.Int(stats.WeakAreas)},
 		}
 
 		for _, m := range floorMetrics {
@@ -229,14 +239,14 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 		// Channel usage summary
 		channels := channelUse(APInventory(measured))
 		if len(channels) > 0 {
-			g.addHeading("Wi-Fi Channels Detected", pdfFontSizeNormal, pdfSpacingSmall)
+			g.addHeading(g.words.Say("channels.title"), pdfFontSizeNormal, pdfSpacingSmall)
 
 			g.pdf.SetFont("", pdfFontSizeSmall)
 			for _, ch := range channels {
 				g.pdf.CellFormat(
 					0,
 					pdfSpacingMedium,
-					channelLine(ch),
+					g.channelLine(ch),
 					"",
 					1,
 					"L",
@@ -252,7 +262,7 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 		g.pdf.Ln(pdfSpacingSmall)
 		g.pdf.SetFont("I", pdfFontSizeSmall)
 		g.pdf.SetTextColor(pdfColorGrayMuted, pdfColorGrayMuted, pdfColorGrayMuted)
-		g.pdf.CellFormat(0, pdfSpacingLarge, "No samples collected for this floor", "", 1, "L", false, 0, "")
+		g.pdf.CellFormat(0, pdfSpacingLarge, g.words.Say("floor.unwalked"), "", 1, "L", false, 0, "")
 	}
 
 	// The maps. A plan is not required: a floor with no plan uploaded — and
@@ -268,16 +278,16 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 }
 
 // channelLine is ch as the report prints it.
-func channelLine(ch ChannelUse) string {
-	line := fmt.Sprintf("Channel %d", ch.Channel)
+func (g *ReportGenerator) channelLine(ch ChannelUse) string {
+	name := g.words.Say("channels.name", "channel", strconv.Itoa(ch.Channel))
 	if ch.Band != "" {
-		line += " (" + ch.Band + ")"
+		name = g.words.Say("channels.nameInBand", "channel", strconv.Itoa(ch.Channel), "band", ch.Band)
 	}
-	if ch.APs == 1 {
-		return line + ": 1 access point"
-	}
-	return fmt.Sprintf("%s: %d access points", line, ch.APs)
+	return g.words.Count("channels.use", ch.APs, "name", name)
 }
+
+// dbm is a signal strength.
+func (g *ReportGenerator) dbm(signal int) string { return g.words.Int(signal) + " dBm" }
 
 // addFloorAPTable lists every access point heard on the floor.
 //
@@ -290,7 +300,7 @@ func (g *ReportGenerator) addFloorAPTable(measured []*SamplePoint) {
 		return
 	}
 
-	g.addHeading("Access Points Heard", pdfFontSizeNormal, pdfSpacingSmall)
+	g.addHeading(g.words.Say("accessPoints.title"), pdfFontSizeNormal, pdfSpacingSmall)
 
 	g.pdf.SetFont("B", pdfFontSizeTableHeader)
 	g.pdf.SetFillColor(pdfColorGrayTableBg, pdfColorGrayTableBg, pdfColorGrayTableBg)
@@ -300,12 +310,12 @@ func (g *ReportGenerator) addFloorAPTable(measured []*SamplePoint) {
 	}{
 		{"BSSID", apColBSSIDWidth},
 		{"SSID", apColSSIDWidth},
-		{"Band", apColBandWidth},
-		{"Channel", apColChannelWidth},
-		{"Width", apColWidthWidth},
-		{"Samples", apColSamplesWidth},
-		{"Best RSSI", apColRSSIWidth},
-		{"Median RSSI", apColRSSIWidth},
+		{g.words.Say("column.band"), apColBandWidth},
+		{g.words.Say("column.channel"), apColChannelWidth},
+		{g.words.Say("column.width"), apColWidthWidth},
+		{g.words.Say("column.samples"), apColSamplesWidth},
+		{g.words.Say("column.best"), apColRSSIWidth},
+		{g.words.Say("column.median"), apColRSSIWidth},
 	}
 	for _, h := range headers {
 		g.pdf.CellFormat(h.width, pdfSpacingNormal, h.text, "1", 0, "C", true, 0, "")
@@ -352,10 +362,10 @@ var reportLayers = []struct {
 	unit     string
 	baseline bool
 }{
-	{HeatmapRSSI, "Coverage Map", "dBm", true},
-	{HeatmapSNR, "Signal to Noise", "dB", false},
-	{HeatmapDownload, "Download Throughput", "Mbps", false},
-	{HeatmapUpload, "Upload Throughput", "Mbps", false},
+	{HeatmapRSSI, "maps.rssi", "dBm", true},
+	{HeatmapSNR, "maps.snr", "dB", false},
+	{HeatmapDownload, "maps.download", "Mbps", false},
+	{HeatmapUpload, "maps.upload", "Mbps", false},
 }
 
 // addFloorLayers draws every layer this floor actually measured.
@@ -385,9 +395,10 @@ func (g *ReportGenerator) addFloorLayers(floor *Floor) {
 			}
 			continue
 		}
-		g.addFloorHeatmapPage(floor, layer.title, layer.unit, result, fmt.Sprintf(
-			"%s across %d measured points, %.0f to %.0f %s.",
-			layer.title, result.SampleCount, result.Stats.Min, result.Stats.Max, layer.unit,
+		title := g.words.Say(layer.title)
+		g.addFloorHeatmapPage(floor, title, layer.unit, result, g.words.Count(
+			"maps.caption", result.SampleCount, "map", title, "unit", layer.unit,
+			"min", g.words.Number(result.Stats.Min, 0), "max", g.words.Number(result.Stats.Max, 0),
 		))
 	}
 	g.addFloorPrediction(floor)
@@ -414,16 +425,15 @@ func (g *ReportGenerator) addFloorPrediction(floor *Floor) {
 		if err != nil {
 			continue
 		}
-		title := "Predicted Signal " + band
-		g.addFloorHeatmapPage(floor, title, "dBm", predicted, fmt.Sprintf(
-			"%s from %d placed APs, %.0f to %.0f dBm.",
-			title, len(predicted.Calibrations), predicted.Stats.Min, predicted.Stats.Max,
+		title := g.words.Say("prediction.signal", "band", band)
+		g.addFloorHeatmapPage(floor, title, "dBm", predicted, g.words.Count(
+			"prediction.signalCaption", len(predicted.Calibrations), "map", title,
+			"min", g.words.Number(predicted.Stats.Min, 0), "max", g.words.Number(predicted.Stats.Max, 0),
 		))
 		e := delta.PredictionError
-		g.addFloorHeatmapPage(floor, "Prediction Error "+band, "dB", delta, fmt.Sprintf(
-			"Predicted minus walked, over %d cells holding %d walked points: "+
-				"mean absolute error %.1f dB, 95th percentile %.1f dB.",
-			e.Cells, delta.SampleCount, e.MeanAbsDB, e.P95AbsDB,
+		g.addFloorHeatmapPage(floor, g.words.Say("prediction.error", "band", band), "dB", delta, g.words.Say(
+			"prediction.errorCaption", "cells", g.words.Int(e.Cells), "points", g.words.Int(delta.SampleCount),
+			"mean", g.words.Number(e.MeanAbsDB, 1), "p95", g.words.Number(e.P95AbsDB, 1),
 		))
 	}
 }
@@ -441,7 +451,7 @@ func (g *ReportGenerator) addFloorHeatmapPage(
 	floor *Floor, title, unit string, result *HeatmapResult, caption string,
 ) {
 	g.pdf.AddPage()
-	g.addSectionHeader(fmt.Sprintf("%s: %s", title, floor.Name))
+	g.addSectionHeader(g.words.Say("maps.title", "map", title, "floor", floor.Name))
 
 	// fpdf keys registered images by name and reuses them, so the floor id and
 	// the layer keep two maps from collapsing onto whichever was registered
@@ -501,7 +511,7 @@ func (g *ReportGenerator) addHeatmapKey(scale ColorScale, unit string) {
 	left, _, _, _ := g.pdf.GetMargins()
 	x := left
 
-	labels := heatmapKeyLabels(scale.Stops)
+	labels := g.heatmapKeyLabels(scale.Stops)
 	for i, stop := range scale.Stops {
 		g.pdf.SetFillColor(int(stop.Color.R), int(stop.Color.G), int(stop.Color.B))
 		g.pdf.Rect(x, y, swatch, swatch, "F")
@@ -521,10 +531,14 @@ func (g *ReportGenerator) addHeatmapKey(scale ColorScale, unit string) {
 // it reads "< -60". A tenth, not a whole unit, because a threshold clamped
 // inside the range lands on a half (-33.5 dBm) and rounding it would print a
 // step that is not where the map steps.
-func heatmapKeyLabels(stops []ColorStop) []string {
+func (g *ReportGenerator) heatmapKeyLabels(stops []ColorStop) []string {
 	labels := make([]string, len(stops))
 	for i, stop := range stops {
-		labels[i] = strconv.FormatFloat(math.Round(stop.Value*10)/10, 'f', -1, 64)
+		value, decimals := math.Round(stop.Value*10)/10, 0
+		if value != math.Trunc(value) {
+			decimals = 1
+		}
+		labels[i] = g.words.Number(value, decimals)
 	}
 	for i := range len(labels) - 1 {
 		if labels[i] == labels[i+1] {
@@ -536,13 +550,18 @@ func heatmapKeyLabels(stops []ColorStop) []string {
 
 // addFloorHeatmapUnavailable says why the map is missing, in place of it.
 func (g *ReportGenerator) addFloorHeatmapUnavailable(cause error) {
+	reason := "maps.unmeasured"
+	if !errors.Is(cause, ErrMetricUnmeasured) {
+		reason = "maps.failed"
+		slog.Warn("the report has no coverage map", "error", cause)
+	}
 	g.pdf.Ln(pdfSpacingSection)
 	g.pdf.SetFont("I", pdfFontSizeSmall)
 	g.pdf.SetTextColor(pdfColorGrayMedium, pdfColorGrayMedium, pdfColorGrayMedium)
 	g.pdf.CellFormat(
 		0,
 		pdfSpacingMedium,
-		fmt.Sprintf("Coverage map unavailable for this floor: %s.", cause),
+		g.words.Say(reason),
 		"",
 		1,
 		"L",
@@ -564,10 +583,23 @@ func (g *ReportGenerator) recommendations() []Recommendation {
 	return analysis.Recommendations
 }
 
+// advice is what rec leads to, in words.
+func advice(words *reporttext.Texts, metric HeatmapType, rec Recommendation) string {
+	key := "advice." + string(metric) + "." + string(rec.Finding)
+	if rec.Zones == 0 {
+		return words.Say(key)
+	}
+	values := []string{"upTo", words.Int(rec.UpTo)}
+	if rec.Above != nil {
+		values = append(values, "above", words.Int(*rec.Above))
+	}
+	return words.Count(key, rec.Zones, values...)
+}
+
 // addRecommendations adds the recommendations section.
 func (g *ReportGenerator) addRecommendations() {
 	g.pdf.AddPage()
-	g.addSectionHeader("Recommendations")
+	g.addSectionHeader(g.words.Say("recommendations.title"))
 
 	recommendations := g.recommendations()
 
@@ -577,7 +609,7 @@ func (g *ReportGenerator) addRecommendations() {
 		g.pdf.CellFormat(
 			0,
 			pdfSpacingLarge,
-			"No specific recommendations - Wi-Fi coverage meets quality standards.",
+			g.words.Say("recommendations.none"),
 			"",
 			1,
 			"L",
@@ -593,7 +625,7 @@ func (g *ReportGenerator) addRecommendations() {
 
 	for i, rec := range recommendations {
 		g.pdf.Ln(pdfSpacingTiny)
-		priority := getPriorityLabel(rec.Priority)
+		priority := g.words.Say(priorityKey(rec.Priority))
 
 		// Priority badge
 		g.pdf.SetFont("B", pdfFontSizePriority)
@@ -610,18 +642,18 @@ func (g *ReportGenerator) addRecommendations() {
 		// Recommendation text
 		g.pdf.SetFont("", pdfFontSizeSmall)
 		g.pdf.SetTextColor(0, 0, 0)
-		g.pdf.MultiCell(0, pdfSpacingMedium, fmt.Sprintf(" %d. %s", i+1, rec.Text), "", "L", false)
+		g.pdf.MultiCell(0, pdfSpacingMedium, fmt.Sprintf(" %d. %s", i+1, advice(g.words, g.options.Metric, rec)), "", "L", false)
 	}
 
 	// Implementation notes
-	g.addHeading("Implementation Notes", pdfFontSizeNormal, pdfSpacingSection)
+	g.addHeading(g.words.Say("recommendations.notes"), pdfFontSizeNormal, pdfSpacingSection)
 
 	g.pdf.SetFont("", pdfFontSizeSmall)
 	notes := []string{
-		"High priority items should be addressed within 1-2 weeks",
-		"Consider Wi-Fi 6/6E access points for improved capacity",
-		"Verify power levels and channel assignments after changes",
-		"Re-survey affected areas after implementing changes",
+		g.words.Say("recommendations.soon"),
+		g.words.Say("recommendations.wifi6"),
+		g.words.Say("recommendations.verify"),
+		g.words.Say("recommendations.resurvey"),
 	}
 
 	for _, note := range notes {
@@ -643,12 +675,12 @@ func snrCell(snr int) string {
 
 func (g *ReportGenerator) addRawDataAppendix() {
 	g.pdf.AddPage()
-	g.addSectionHeader("Appendix: Raw Sample Data")
+	g.addSectionHeader(g.words.Say("rawData.title"))
 
 	allSamples := g.survey.GetAllMeasuredSamples()
 	if len(allSamples) == 0 {
 		g.pdf.SetFont("I", pdfFontSizeSmall)
-		g.pdf.CellFormat(0, pdfSpacingLarge, "No sample data collected", "", 1, "L", false, 0, "")
+		g.pdf.CellFormat(0, pdfSpacingLarge, g.words.Say("rawData.none"), "", 1, "L", false, 0, "")
 		return
 	}
 
@@ -665,8 +697,8 @@ func (g *ReportGenerator) addRawDataAppendix() {
 		{"RSSI", tableColRSSIWidth},
 		{"SNR", tableColSNRWidth},
 		{"SSID", tableColSSIDWidth},
-		{"Channel", tableColChannelWidth},
-		{"Time", tableColTimeWidth},
+		{g.words.Say("column.channel"), tableColChannelWidth},
+		{g.words.Say("column.time"), tableColTimeWidth},
 	}
 
 	for _, h := range headers {
@@ -722,10 +754,7 @@ func (g *ReportGenerator) addRawDataAppendix() {
 		g.pdf.CellFormat(
 			0,
 			pdfSpacingMedium,
-			fmt.Sprintf(
-				"... and %d more samples (truncated for readability)",
-				len(allSamples)-maxSamples,
-			),
+			g.words.Count("rawData.more", len(allSamples)-maxSamples),
 			"",
 			1,
 			"L",
@@ -802,5 +831,5 @@ func (g *ReportGenerator) addDistributionBar(label string, percent float64, col 
 	// Percentage label
 	g.pdf.SetX(barX + barWidth + pdfDistBarGap)
 	g.pdf.SetTextColor(0, 0, 0)
-	g.pdf.CellFormat(pdfDistPercentWidth, pdfSpacingMedium, fmt.Sprintf("%.1f%%", percent), "", 1, "L", false, 0, "")
+	g.pdf.CellFormat(pdfDistPercentWidth, pdfSpacingMedium, g.words.Percent(percent, 1), "", 1, "L", false, 0, "")
 }

@@ -1,15 +1,15 @@
 package survey
 
-func getPriorityLabel(p RecommendationPriority) string {
+func priorityKey(p RecommendationPriority) string {
 	switch p {
 	case PriorityHigh:
-		return "HIGH"
+		return "priority.high"
 	case PriorityMedium:
-		return "MED"
+		return "priority.medium"
 	case PriorityLow:
-		return "LOW"
+		return "priority.low"
 	}
-	return "LOW" // Default fallback for unknown priority
+	return "priority.low" // Default fallback for unknown priority
 }
 
 func getStatusColor(status Status) []int {

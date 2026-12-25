@@ -174,9 +174,8 @@ const (
 	FindingClean         Finding = "clean"
 )
 
-// Recommendation is one finding with the advice it leads to. The Coverage page
-// writes the advice from the finding and its figures, in the reader's language;
-// Text is the English sentence the report prints.
+// Recommendation is one finding. The Coverage page and the report write the
+// advice it leads to from the finding and its figures, in the reader's language.
 type Recommendation struct {
 	Finding Finding
 	// Zones is how many weak zones the finding is about, 0 if it is about none.
@@ -186,7 +185,6 @@ type Recommendation struct {
 	Above *int
 	UpTo  int
 
-	Text     string
 	Priority RecommendationPriority
 }
 

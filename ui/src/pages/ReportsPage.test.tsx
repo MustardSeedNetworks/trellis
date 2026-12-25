@@ -10,6 +10,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '@/i18n';
 import { connectFailure } from '@/test/connectFailure';
 import { ReportsPage } from './ReportsPage';
 
@@ -150,6 +151,19 @@ describe('ReportsPage', () => {
     await waitFor(() => expect(generateReport).toHaveBeenCalled());
     /* Trimmed: a cover page centred on trailing spaces looks like a bug. */
     expect(generateReport.mock.calls[0]?.[0].options.companyName).toBe('Mustard Seed Networks');
+  });
+
+  it('asks for the report in the language the product is set to', async () => {
+    await i18n.changeLanguage('es');
+    try {
+      renderPage();
+      fireEvent.click(await readyButton());
+
+      await waitFor(() => expect(generateReport).toHaveBeenCalled());
+      expect(generateReport.mock.calls[0]?.[0].options.language).toBe('es');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('reports a failed generation instead of silently doing nothing', async () => {

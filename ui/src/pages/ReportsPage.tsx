@@ -61,7 +61,7 @@ const DEFAULT_SECTIONS: Record<SectionKey, boolean> = {
 };
 
 export function ReportsPage() {
-  const { t } = useTranslation(['common', 'pages']);
+  const { t, i18n } = useTranslation(['common', 'pages']);
   const [searchParams, setSearchParams] = useSearchParams();
 
   /* Resolved here rather than in a module constant: a constant would freeze
@@ -115,6 +115,7 @@ export function ReportsPage() {
           companyName: companyName.trim(),
           metric,
           threshold: thresholds[metric],
+          language: i18n.resolvedLanguage,
         },
       });
       // Reuse the tested bytes→data-URL path and trigger a browser download

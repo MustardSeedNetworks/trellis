@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/reporttext"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
@@ -552,6 +553,13 @@ func reportOptions(opts *surveyv1.ReportOptions) (survey.ReportOptions, error) {
 	if err != nil {
 		return survey.ReportOptions{}, err
 	}
+	language := reporttext.English
+	if name := opts.GetLanguage(); name != "" {
+		if language, err = reporttext.Parse(name); err != nil {
+			return survey.ReportOptions{}, apierr.Invalid("language",
+				"A report cannot be written in this language.", "Pick en or es.")
+		}
+	}
 	return survey.ReportOptions{
 		IncludeHeatmaps:         opts.GetIncludeHeatmaps(),
 		IncludeRawData:          opts.GetIncludeRawData(),
@@ -560,6 +568,7 @@ func reportOptions(opts *surveyv1.ReportOptions) (survey.ReportOptions, error) {
 		CompanyName:             opts.GetCompanyName(),
 		Metric:                  metric,
 		Threshold:               int(opts.GetThreshold()),
+		Language:                language,
 	}, nil
 }
 

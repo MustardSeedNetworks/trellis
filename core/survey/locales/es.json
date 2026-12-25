@@ -1,0 +1,136 @@
+{
+  "accessPoints": {
+    "title": "Puntos de acceso captados"
+  },
+  "advice": {
+    "rssi": {
+      "clean": "No se detectaron zonas muertas importantes. La cobertura Wi-Fi cumple los estándares de calidad.",
+      "critical": "Problemas críticos de cobertura. Considere rediseñar por completo la infraestructura Wi-Fi con más puntos de acceso.",
+      "excellent": "Cobertura excelente. Mantenga la ubicación y la configuración actuales de los puntos de acceso.",
+      "fewSamples": "Hay pocas muestras. Tome más para que el análisis sea preciso, sobre todo en los bordes.",
+      "good": "Buena cobertura en general. Pueden convenir pequeñas mejoras en los puntos débiles identificados.",
+      "minorZones_one": "Se encontró {{count}} zona débil leve con señal entre {{above}} y {{upTo}} dBm. Vigile esta zona en las horas de mayor uso.",
+      "minorZones_other": "Se encontraron {{count}} zonas débiles leves con señal entre {{above}} y {{upTo}} dBm. Vigile estas zonas en las horas de mayor uso.",
+      "moderate": "Cobertura moderada. Considere añadir 1 o 2 puntos de acceso para mejorar la cobertura en las zonas débiles.",
+      "moderateZones_one": "Se encontró {{count}} zona muerta moderada con señal entre {{above}} y {{upTo}} dBm. Esta zona necesita atención para garantizar una conexión fiable.",
+      "moderateZones_other": "Se encontraron {{count}} zonas muertas moderadas con señal entre {{above}} y {{upTo}} dBm. Estas zonas necesitan atención para garantizar una conexión fiable.",
+      "poor": "Cobertura general deficiente. Añada 2 o 3 puntos de acceso en lugares estratégicos.",
+      "severeZones_one": "Se encontró {{count}} zona muerta grave con señal de {{upTo}} dBm o inferior. Dé prioridad a esta zona para colocar un AP de inmediato.",
+      "severeZones_other": "Se encontraron {{count}} zonas muertas graves con señal de {{upTo}} dBm o inferior. Dé prioridad a estas zonas para colocar AP de inmediato."
+    },
+    "snr": {
+      "clean": "No se detectaron problemas de ruido importantes. El margen señal-ruido se mantiene en toda la planta.",
+      "critical": "Problema crítico de ruido: en la mayor parte de esta planta, el margen sobre el ruido de fondo no basta para mantener un enlace. Encuentre el origen antes de añadir radios: otro punto de acceso en un canal ruidoso lo empeora.",
+      "excellent": "Excelente relación señal-ruido. El ruido de fondo queda muy por debajo de la señal en toda la planta.",
+      "fewSamples": "Hay pocas muestras. Tome más para que el análisis sea preciso, sobre todo en los bordes.",
+      "good": "Buena relación señal-ruido. Algunas zonas quedan cerca del margen; vuelva a comprobarlas con carga.",
+      "minorZones_one": "Se encontró {{count}} zona con un margen entre {{above}} y {{upTo}} dB. Vigílela en las horas en que aparece la interferencia.",
+      "minorZones_other": "Se encontraron {{count}} zonas con un margen entre {{above}} y {{upTo}} dB. Vigílelas en las horas en que aparece la interferencia.",
+      "moderate": "Relación señal-ruido moderada. Compruebe si hay vecinos en el mismo canal y pase las radios afectadas a un canal más tranquilo.",
+      "moderateZones_one": "Se encontró {{count}} zona con un margen entre {{above}} y {{upTo}} dB. Aquí la voz y el vídeo se resentirán y los datos se retransmitirán; identifique qué comparte el canal.",
+      "moderateZones_other": "Se encontraron {{count}} zonas con un margen entre {{above}} y {{upTo}} dB. Aquí la voz y el vídeo se resentirán y los datos se retransmitirán; identifique qué comparte el canal.",
+      "poor": "Relación señal-ruido deficiente en gran parte de la planta. Busque en la banda emisores que no sean Wi-Fi y replantee la asignación de canales antes de cambiar la ubicación de los AP.",
+      "severeZones_one": "Se encontró {{count}} zona con un margen de {{upTo}} dB o inferior. Un enlace tan cerca del ruido de fondo se cae incluso donde la señal es fuerte: localice la fuente de interferencia.",
+      "severeZones_other": "Se encontraron {{count}} zonas con un margen de {{upTo}} dB o inferior. Un enlace tan cerca del ruido de fondo se cae incluso donde la señal es fuerte: localice la fuente de interferencia."
+    }
+  },
+  "channels": {
+    "name": "Canal {{channel}}",
+    "nameInBand": "Canal {{channel}} ({{band}})",
+    "title": "Canales Wi-Fi detectados",
+    "use_one": "{{name}}: {{count}} punto de acceso",
+    "use_other": "{{name}}: {{count}} puntos de acceso"
+  },
+  "column": {
+    "band": "Banda",
+    "best": "Mejor RSSI",
+    "channel": "Canal",
+    "median": "RSSI mediano",
+    "samples": "Muestras",
+    "time": "Hora",
+    "width": "Ancho"
+  },
+  "cover": {
+    "generated": "Informe generado: {{date}}",
+    "size": "Plantas: {{floors}} | Puntos de muestra: {{points}}",
+    "status": "Estado: {{status}}",
+    "surveyed": "Fecha del estudio: {{date}}",
+    "title": "Informe de estudio Wi-Fi"
+  },
+  "distribution": {
+    "dead": "Nula (< -85 dBm)",
+    "excellent": "Excelente (> -50 dBm)",
+    "fair": "Aceptable (de -65 a -75 dBm)",
+    "good": "Buena (de -50 a -65 dBm)",
+    "poor": "Deficiente (de -75 a -85 dBm)",
+    "title": "Distribución de la calidad de la señal"
+  },
+  "floor": {
+    "average": "Señal media",
+    "plan": "Dimensiones: {{width}} x {{height}} px",
+    "range": "Rango de la señal",
+    "rangeValue": "de {{min}} a {{max}} dBm",
+    "scale": "Escala: {{scale}} m/px",
+    "score": "Puntuación de cobertura",
+    "size": "Nivel: {{level}} | Muestras: {{samples}}",
+    "statistics": "Estadísticas de cobertura",
+    "title": "Análisis de la planta: {{floor}}",
+    "unwalked": "No se tomaron muestras en esta planta",
+    "weak": "Puntos débiles"
+  },
+  "maps": {
+    "caption_one": "{{map}} en {{count}} punto medido, de {{min}} a {{max}} {{unit}}.",
+    "caption_other": "{{map}} en {{count}} puntos medidos, de {{min}} a {{max}} {{unit}}.",
+    "download": "Velocidad de descarga",
+    "failed": "No hay mapa de cobertura de esta planta: no se pudo dibujar.",
+    "rssi": "Mapa de cobertura",
+    "snr": "Relación señal-ruido",
+    "title": "{{map}}: {{floor}}",
+    "unmeasured": "No hay mapa de cobertura de esta planta: el recorrido no midió la intensidad de la señal.",
+    "upload": "Velocidad de subida"
+  },
+  "prediction": {
+    "error": "Error de predicción {{band}}",
+    "errorCaption": "Valor previsto menos valor medido, en {{cells}} celdas con {{points}} puntos medidos: error absoluto medio {{mean}} dB, percentil 95 {{p95}} dB.",
+    "signal": "Señal prevista {{band}}",
+    "signalCaption_one": "{{map}} a partir de {{count}} AP colocado, de {{min}} a {{max}} dBm.",
+    "signalCaption_other": "{{map}} a partir de {{count}} AP colocados, de {{min}} a {{max}} dBm."
+  },
+  "priority": {
+    "high": "ALTA",
+    "low": "BAJA",
+    "medium": "MEDIA"
+  },
+  "rawData": {
+    "more_one": "... y {{count}} muestra más (lista abreviada para facilitar la lectura)",
+    "more_other": "... y {{count}} muestras más (lista abreviada para facilitar la lectura)",
+    "none": "No se tomaron muestras",
+    "title": "Apéndice: datos brutos de las muestras"
+  },
+  "recommendations": {
+    "none": "Sin recomendaciones específicas: la cobertura Wi-Fi cumple los estándares de calidad.",
+    "notes": "Notas de implementación",
+    "resurvey": "Vuelva a medir las zonas afectadas después de aplicar los cambios",
+    "soon": "Atienda los elementos de prioridad alta en un plazo de 1 a 2 semanas",
+    "title": "Recomendaciones",
+    "verify": "Compruebe la potencia y la asignación de canales después de los cambios",
+    "wifi6": "Considere puntos de acceso Wi-Fi 6/6E para aumentar la capacidad"
+  },
+  "status": {
+    "completed": "completado",
+    "created": "creado",
+    "in_progress": "en curso",
+    "paused": "en pausa"
+  },
+  "summary": {
+    "average": "Intensidad media de la señal",
+    "dead": "Zonas muertas detectadas",
+    "maximum": "Señal máxima",
+    "metrics": "Métricas principales",
+    "minimum": "Señal mínima",
+    "points": "Total de puntos de muestra",
+    "score": "Puntuación general de cobertura",
+    "title": "Resumen ejecutivo",
+    "weak": "Zonas de cobertura débil"
+  }
+}
