@@ -54,7 +54,7 @@ export function walkDate(at: Timestamp | undefined, locale: string): string {
   return at === undefined ? '—' : timestampDate(at).toLocaleDateString(locale);
 }
 
-const LINES = '#000 0 2px, #fff 2px 4px, transparent 4px 9px';
+const LINES = 'var(--color-hatch-line) 0 2px, var(--color-hatch-edge) 2px 4px, transparent 4px 9px';
 const RISING = `repeating-linear-gradient(135deg, ${LINES})`;
 const FALLING = `repeating-linear-gradient(45deg, ${LINES})`;
 

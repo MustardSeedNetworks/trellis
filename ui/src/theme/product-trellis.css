@@ -31,9 +31,15 @@
  *
  * brand-gold is gone: the canonical shared theme owns it as --color-accent-gold
  * now, so the value is one fleet decision rather than four identical copies.
+ *
+ * The hatch pair is the same in light and dark: it repeats the lines the
+ * service draws into the PNG of a combined map (core/survey hatching).
  */
 
 :root {
+  --color-hatch-line: #000000;
+  --color-hatch-edge: #ffffff;
+
   --color-brand-primary: #b94689;
   --color-brand-accent: #983970;
   --color-text-accent: #b94689;

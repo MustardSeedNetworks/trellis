@@ -1,4 +1,3 @@
-import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { Button, ButtonLink } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
@@ -7,7 +6,6 @@ import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { useQuery } from '@tanstack/react-query';
-import type { TFunction } from 'i18next';
 import { Signal } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,12 +15,11 @@ import { ActionFailure } from '@/components/ActionFailure';
 import { CombinedMapPanel } from '@/components/CombinedMapPanel';
 import { CombineWalksDialog } from '@/components/CombineWalksDialog';
 import { CoverageFindings } from '@/components/CoverageFindings';
+import { CoverageSurface } from '@/components/CoverageSurface';
 import { HeatmapLegend } from '@/components/HeatmapLegend';
-import { HeatmapSurface } from '@/components/HeatmapSurface';
 import { PredictionView } from '@/components/PredictionView';
-import type { CombinedMap, CombinedMapParts } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
-import { numberedAdapter, useCombinedMaps } from '@/lib/combinedMap';
+import { useCombinedMaps } from '@/lib/combinedMap';
 import {
   apField,
   type CoverageSubject,
@@ -39,8 +36,7 @@ import {
   parseThreshold,
   THRESHOLDS,
 } from '@/lib/coverageThreshold';
-import { describeCoverage, isUnmeasured, unmeasuredCopy } from '@/lib/coverageVerdict';
-import { failureMessage } from '@/lib/failure';
+import { describeCoverage } from '@/lib/coverageVerdict';
 import { formatSignal } from '@/lib/format';
 import { BANDS, type Band, isBand } from '@/lib/placement';
 
@@ -425,19 +421,16 @@ export function CoveragePage() {
         ) : (
           <>
             <Card className="flex min-w-0 flex-col gap-4">
-              {renderSurface(
-                {
-                  unwalked,
-                  heatmapLoading: heatmapQuery.isLoading,
-                  heatmapError: heatmapQuery.error,
-                  heatmap,
-                  metric,
-                  metricLabel,
-                  unit,
-                  emptyMap: combined && unwalked ? emptyReason(openMap) : undefined,
-                },
-                t,
-              )}
+              <CoverageSurface
+                unwalked={unwalked}
+                heatmapLoading={heatmapQuery.isLoading}
+                heatmapError={heatmapQuery.error}
+                heatmap={heatmap}
+                metric={metric}
+                metricLabel={metricLabel}
+                unit={unit}
+                combinedMap={combined && unwalked ? openMap : undefined}
+              />
               {/* Pinned to the foot of the surface card, so the one thing that
                   says what the colours mean is on screen while an operator is
                   reading them (#484). Sticky rather than fixed: it belongs to
@@ -490,124 +483,5 @@ export function CoveragePage() {
         />
       ) : null}
     </div>
-  );
-}
-
-function emptyReason(map: CombinedMap | undefined) {
-  return map?.walks.length === 0 ? 'deleted' : 'unread';
-}
-
-interface SurfaceState {
-  unwalked: boolean;
-  heatmapLoading: boolean;
-  heatmapError: unknown;
-  heatmap:
-    | {
-        png: Uint8Array;
-        width: number;
-        height: number;
-        grid: number[];
-        gridCols: number;
-        gridRows: number;
-        cellSize: number;
-        combined?: CombinedMapParts | undefined;
-      }
-    | undefined;
-  metric: Metric;
-  metricLabel: string;
-  unit: string;
-  /** Why a combined map shows nothing: its walks were deleted, or hold no readings. */
-  emptyMap: 'deleted' | 'unread' | undefined;
-}
-
-/**
- * The surface says which of its several failures happened. A blank card would
- * read as "this floor has no coverage" in every one of them.
- */
-function renderSurface(
-  {
-    unwalked,
-    heatmapLoading,
-    heatmapError,
-    heatmap,
-    metric,
-    metricLabel,
-    unit,
-    emptyMap,
-  }: SurfaceState,
-  t: TFunction<['common', 'pages']>,
-) {
-  if (emptyMap) {
-    return (
-      <div data-testid="surface-message">
-        <EmptyState
-          icon={<Signal className="h-6 w-6" />}
-          title={t('pages:combined.empty')}
-          hint={
-            emptyMap === 'deleted'
-              ? t('pages:combined.emptyDeleted')
-              : t('pages:combined.emptyBody')
-          }
-        />
-      </div>
-    );
-  }
-  if (unwalked || isUnmeasured(heatmapError)) {
-    const copy = unmeasuredCopy(metric, metricLabel, t, !unwalked);
-    /* A delta can be missing for several reasons — no scale, no BSSID placed,
-       a walk that never heard one — and only the service knows which. */
-    const body =
-      metric === 'predicted_delta'
-        ? failureMessage(heatmapError, t('common:actionError.network'))
-        : copy.body;
-    return (
-      <div data-testid="surface-message">
-        <EmptyState
-          icon={<Signal className="h-6 w-6" />}
-          title={copy.headline}
-          {...(body ? { hint: body } : {})}
-        />
-      </div>
-    );
-  }
-  if (heatmapError) {
-    /* A survey with no floor plan is the common case here, and the service
-       says so in its message — worth quoting rather than replacing. */
-    return (
-      <div data-testid="surface-message">
-        <Alert tone="error">
-          {t('pages:coverage.heatmapFailed', {
-            error: failureMessage(heatmapError, t('common:actionError.network')),
-          })}
-        </Alert>
-      </div>
-    );
-  }
-  if (heatmapLoading || !heatmap) {
-    return (
-      <div className="flex flex-col gap-3" data-testid="surface-message">
-        <Skeleton className="h-48" />
-        <p className="text-sm text-text-muted">{t('pages:coverage.renderingHeatmap')}</p>
-      </div>
-    );
-  }
-  return (
-    <HeatmapSurface
-      png={heatmap.png}
-      width={heatmap.width}
-      height={heatmap.height}
-      grid={heatmap.grid}
-      gridCols={heatmap.gridCols}
-      gridRows={heatmap.gridRows}
-      cellSize={heatmap.cellSize}
-      unit={unit}
-      metric={metric}
-      sources={
-        heatmap.combined && {
-          owner: heatmap.combined.owner,
-          names: heatmap.combined.adapters.map((part, i) => numberedAdapter(part, i, t)),
-        }
-      }
-    />
   );
 }
