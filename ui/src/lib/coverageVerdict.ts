@@ -38,29 +38,51 @@ type Recommendation = Pick<
   'finding' | 'zones' | 'above' | 'upTo'
 >;
 
-/** What the service can find; `TestEveryFindingHasItsAdvice` holds the texts to its list. */
-type Finding =
-  | 'critical'
-  | 'poor'
-  | 'moderate'
-  | 'good'
-  | 'excellent'
-  | 'severeZones'
-  | 'moderateZones'
-  | 'minorZones'
-  | 'fewSamples'
-  | 'clean';
+type Translate = TFunction<['common', 'pages']>;
+type Figures = { count: number; above: number | undefined; upTo: number };
 
-/** The advice for each finding, in the page's language and the metric's own terms. */
-function adviceFor(
-  metric: Metric,
-  recommendations: Recommendation[],
-  t: TFunction<['common', 'pages']>,
-): string[] {
-  const terms = metric === 'snr' ? 'snr' : 'rssi';
-  return recommendations.map(({ finding, zones, above, upTo }) =>
-    t(`pages:coverage.advice.${terms}.${finding as Finding}`, { count: zones, above, upTo }),
-  );
+/** The advice on signal strength for everything the service can find. */
+function rssiAdvice(figures: Figures, t: Translate) {
+  return {
+    critical: t('pages:coverage.advice.rssi.critical'),
+    poor: t('pages:coverage.advice.rssi.poor'),
+    moderate: t('pages:coverage.advice.rssi.moderate'),
+    good: t('pages:coverage.advice.rssi.good'),
+    excellent: t('pages:coverage.advice.rssi.excellent'),
+    severeZones: t('pages:coverage.advice.rssi.severeZones', figures),
+    moderateZones: t('pages:coverage.advice.rssi.moderateZones', figures),
+    minorZones: t('pages:coverage.advice.rssi.minorZones', figures),
+    fewSamples: t('pages:coverage.advice.rssi.fewSamples'),
+    clean: t('pages:coverage.advice.rssi.clean'),
+  };
+}
+
+/** The advice on the noise margin for everything the service can find. */
+function snrAdvice(figures: Figures, t: Translate) {
+  return {
+    critical: t('pages:coverage.advice.snr.critical'),
+    poor: t('pages:coverage.advice.snr.poor'),
+    moderate: t('pages:coverage.advice.snr.moderate'),
+    good: t('pages:coverage.advice.snr.good'),
+    excellent: t('pages:coverage.advice.snr.excellent'),
+    severeZones: t('pages:coverage.advice.snr.severeZones', figures),
+    moderateZones: t('pages:coverage.advice.snr.moderateZones', figures),
+    minorZones: t('pages:coverage.advice.snr.minorZones', figures),
+    fewSamples: t('pages:coverage.advice.snr.fewSamples'),
+    clean: t('pages:coverage.advice.snr.clean'),
+  };
+}
+
+/**
+ * The advice for each finding, in the page's language. The service's
+ * TestEveryFindingHasItsAdvice holds the texts to what it can find.
+ */
+function adviceFor(metric: Metric, recommendations: Recommendation[], t: Translate): string[] {
+  const advice = metric === 'snr' ? snrAdvice : rssiAdvice;
+  return recommendations.map(({ finding, zones, above, upTo }) => {
+    const texts = advice({ count: zones, above, upTo }, t);
+    return texts[finding as keyof typeof texts];
+  });
 }
 
 interface CoverageState {
