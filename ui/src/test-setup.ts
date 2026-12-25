@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { installBrowserStubs } from '@mustardseednetworks/ui-shared/test/browserStubs';
 import { installMissingKeyGate } from '@mustardseednetworks/ui-shared/test/i18nMissingKeyGate';
 import { installProcessGuard } from '@mustardseednetworks/ui-shared/test/processGuard';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 // Initialise i18next for the suite. Without it t() returns the bare key, so a
 // test asserting on copy would silently assert on its absence — the failure
@@ -20,6 +20,11 @@ installMissingKeyGate(i18n);
 
 // Files share a worker, so one that changes Node's process fails.
 installProcessGuard();
+
+// How long findBy and waitFor keep looking. The default second covers a render,
+// not a page whose module is compiled on demand while other work has the
+// machine; a wait still ends as soon as it is met.
+configure({ asyncUtilTimeout: 10_000 });
 
 // This project runs vitest with globals: false, so testing-library's automatic
 // cleanup never registers itself — it hooks a global afterEach that does not

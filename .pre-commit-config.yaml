@@ -75,11 +75,14 @@ repos:
   # seconds check.
   - repo: local
     hooks:
+      # Without require_serial, pre-commit splits a long list of files and starts
+      # Biome once for each part, all at the same time.
       - id: frontend-biome
         name: Biome (staged files)
         entry: bash -c 'cd ui && exec npx --no-install biome check --no-errors-on-unmatched "${@#ui/}"' --
         language: system
         files: ^ui/.*\.(ts|tsx|js|jsx|json|css)$
+        require_serial: true
 
   # ===========================================================================
   # Workflow Checks (changed workflows only)

@@ -39,6 +39,9 @@ export default defineConfig({
     // context of its own.
     pool: 'vmThreads',
     setupFiles: ['./src/test-setup.ts'],
+    // Above what one findBy may take (src/test-setup.ts), so that a failure
+    // names the element and not the clock.
+    testTimeout: 30_000,
     globals: false,
     // Scoped to src/. Vitest's default include is **/*.{test,spec}.* , which
     // also matches the Playwright specs under e2e/ -- Vitest then collects them
