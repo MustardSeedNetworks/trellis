@@ -4,4 +4,4 @@
   3. Remove the `TRELLIS_DATA_DIR` line you added with `sudo systemctl edit trellisd`.
   4. Start the service: `sudo systemctl start trellisd`.
 
-  **Automatic updates fail until you have done this.** The service goes back to the release before and keeps running on your directory. After that, automatic runs leave this release alone for a week. So once you have done the steps, install it with `sudo trellisd update`. If that says that the update was cut short, run it once more: the first run then closed the failed update.
+  **Automatic updates fail until you have done this.** The service goes back to the release before and keeps running on your directory. The message then says that the earlier release "did not come up". It does run: the update looked for it in the package's directory. After that, automatic runs leave this release alone for a week. So once you have done the steps, install it with `sudo trellisd update`. If that says that the update was cut short, run it once more: the first run then closed the failed update.
