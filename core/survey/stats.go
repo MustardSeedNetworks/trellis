@@ -1,7 +1,9 @@
 package survey
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
@@ -120,42 +122,35 @@ func calculateFloorStats(samples []*SamplePoint) SurveyStats {
 	return calculateSurveyStats(samples)
 }
 
-// ChannelInfo represents Wi-Fi channel usage information.
-type ChannelInfo struct {
+// ChannelUse is how many access points were heard on one channel. A band is part
+// of it: channel 1 is one channel at 2.4 GHz and another at 6 GHz.
+type ChannelUse struct {
+	Band    string
 	Channel int
-	Count   int
+	APs     int
 }
 
-func getChannelUsage(samples []*SamplePoint) []ChannelInfo {
-	channelMap := make(map[int]int)
-
-	for _, sample := range samples {
-		ps := getPassiveSampleFromPoint(sample)
-		if ps == nil {
-			continue
-		}
-		for _, net := range ps.Networks {
-			if net.Channel > 0 {
-				channelMap[net.Channel]++
-			}
+// channelUse is the channels aps were heard on, the busiest first, and no more
+// than topChannelsLimit of them.
+func channelUse(aps []APSighting) []ChannelUse {
+	type channel struct {
+		band   string
+		number int
+	}
+	count := make(map[channel]int)
+	for _, ap := range aps {
+		if ap.Channel > 0 {
+			count[channel{ap.Band, ap.Channel}]++
 		}
 	}
-
-	channels := make([]ChannelInfo, 0, len(channelMap))
-	for ch, count := range channelMap {
-		channels = append(channels, ChannelInfo{Channel: ch, Count: count})
+	channels := make([]ChannelUse, 0, len(count))
+	for ch, n := range count {
+		channels = append(channels, ChannelUse{Band: ch.band, Channel: ch.number, APs: n})
 	}
-
-	sort.Slice(channels, func(i, j int) bool {
-		return channels[i].Count > channels[j].Count
+	slices.SortFunc(channels, func(a, b ChannelUse) int {
+		return cmp.Or(cmp.Compare(b.APs, a.APs), cmp.Compare(a.Band, b.Band), cmp.Compare(a.Channel, b.Channel))
 	})
-
-	// Limit to top channels
-	if len(channels) > topChannelsLimit {
-		channels = channels[:topChannelsLimit]
-	}
-
-	return channels
+	return channels[:min(len(channels), topChannelsLimit)]
 }
 
 // RecommendationPriority indicates the urgency of a recommendation.
