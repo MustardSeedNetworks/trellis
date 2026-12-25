@@ -94,9 +94,15 @@ func refusedDataDir(err error) error {
 	if advice := securedir.RepairAdvice(err); advice != "" {
 		return fmt.Errorf("%w\n%s", err, advice)
 	}
-	if errors.Is(err, securedir.ErrUntrustedOwner) || errors.Is(err, securedir.ErrUnsafeAccess) ||
-		errors.Is(err, securedir.ErrReparsePoint) {
+	if untrustedPath(err) {
 		return fmt.Errorf("%w; inspect it and remove it, then run `trellisd setup reset` as Administrator", err)
 	}
 	return err
+}
+
+// untrustedPath reports whether securedir refused a path because someone else
+// could have made or changed it.
+func untrustedPath(err error) bool {
+	return errors.Is(err, securedir.ErrUntrustedOwner) || errors.Is(err, securedir.ErrUnsafeAccess) ||
+		errors.Is(err, securedir.ErrReparsePoint)
 }

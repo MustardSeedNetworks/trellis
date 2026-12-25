@@ -31,8 +31,8 @@ func serviceLogFile() (string, error) {
 }
 
 // ServiceLogDir is the directory the Windows service logs to,
-// %ProgramData%\Trellis\logs. The service only opens a log in it, so an
-// installer step creates it.
+// %ProgramData%\Trellis\logs. An installer step creates it, and the service
+// does when it is missing.
 func ServiceLogDir() (string, error) {
 	root, err := programDataRoot()
 	if err != nil {

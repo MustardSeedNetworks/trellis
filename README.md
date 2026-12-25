@@ -168,7 +168,9 @@ The data directory is `%ProgramData%\Trellis\data` for the service and every
 `trellisd` command alike, with no environment needed. Only an elevated prompt
 may use it: elsewhere `trellisd` stops with "Run as Administrator". An elevated
 command creates it, and `%ProgramData%\Trellis\logs`, for SYSTEM and
-Administrators alone when it is missing; the service never creates it.
+Administrators alone when it is missing; the service creates only the log
+directory. If the service does not start, the reason is in that log, and in
+Event Viewer under Windows Logs > Application, source `Trellis`.
 Set the service up in the browser: its setup code is in
 `%ProgramData%\Trellis\data\setup\setup-code`.
 

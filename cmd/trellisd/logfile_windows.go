@@ -4,13 +4,51 @@
 
 package main
 
-import "github.com/MustardSeedNetworks/roots/pkg/securedir"
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
+)
 
 // logTrust is the service's trust, SYSTEM and Administrators: its only
 // Windows log file sits under the directory the MSI secured, and the log
 // is opened through securedir so a planted link cannot redirect the service's
-// writes. The service does not create that directory, so a missing one fails
-// the start rather than being built under whatever the parent inherits.
+// writes.
 func logTrust() (*securedir.Options, error) {
 	return &serviceTrust, nil
+}
+
+// openServiceLog is installLogger for the service, which makes a missing log
+// directory first.
+func openServiceLog() (func() error, error) {
+	dir, err := apppaths.ServiceLogDir()
+	if err != nil {
+		return nil, err
+	}
+	if err = ensureLogDir(dir, serviceTrust); err != nil {
+		return nil, fmt.Errorf("log directory %s: %w", dir, err)
+	}
+	closeLog, err := installLogger()
+	if untrustedPath(err) {
+		return nil, fmt.Errorf("%w; inspect %s and remove it, then start the service, which makes a new one", err, dir)
+	}
+	return closeLog, err
+}
+
+// ensureLogDir creates dir when it does not exist, but only where nobody
+// outside trust can replace a directory above it. An existing one is left as it
+// is, for openLogFile to judge.
+func ensureLogDir(dir string, trust securedir.Options) error {
+	if _, err := os.Lstat(dir); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	canonical, err := securedir.Canonical(dir, trust)
+	if err != nil {
+		return err
+	}
+	return securedir.Ensure(canonical, trust)
 }

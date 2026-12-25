@@ -85,21 +85,24 @@ func serviceCommand(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// runService is what the Service Control Manager executes. The logger is
-// installed here because handleArgs returns before main reaches it.
+// runService is what the Service Control Manager executes. The log is opened
+// here because handleArgs returns before main does it, and inside the function
+// that roots runs, so that a refusal reaches the Application event log.
 func runService() error {
 	service, err := trellisService(nil)
 	if err != nil {
 		return err
 	}
-	closeLog, err := installLogger()
-	if err != nil {
-		return err
-	}
+	closeLog := func() error { return nil }
 	defer func() { _ = closeLog() }()
 
 	err = service.Run(func() (func(context.Context) error, error) {
-		if err := checkDataDir(); err != nil {
+		closeIt, err := openServiceLog()
+		if err != nil {
+			return nil, err
+		}
+		closeLog = closeIt
+		if err = checkDataDir(); err != nil {
 			// roots reports a refusal to the Application event log; the
 			// daemon's own log is where an operator reads why it will not start.
 			slog.Error("trellisd service refused to start", "error", err)
