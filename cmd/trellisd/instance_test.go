@@ -57,7 +57,7 @@ func TestSecondDaemonRefusesAHeldDataDir(t *testing.T) {
 		t.Fatalf("acquire the lock the daemon must lose: %v", err)
 	}
 	t.Cleanup(func() { _ = lock.Release() })
-	if err := lock.SetAddr(netip.AddrPortFrom(netip.IPv6Unspecified(), heldPort)); err != nil {
+	if err := lock.Publish(netip.AddrPortFrom(netip.IPv6Unspecified(), heldPort), ""); err != nil {
 		t.Fatalf("publish the holder's port: %v", err)
 	}
 
@@ -77,7 +77,7 @@ func TestSecondDaemonRefusesAHeldDataDir(t *testing.T) {
 // TestSecondDaemonNamesTheFirstDaemonsPort is the row's acceptance with a real
 // first daemon, which is what makes it the acceptance: the test above holds the
 // lock itself and so publishes the port itself, and passes on a trellisd that
-// takes the lock and never calls SetAddr. Only a first daemon can prove the
+// takes the lock and never calls Publish. Only a first daemon can prove the
 // port a second one reads was published by the first.
 //
 // The cost is a race the test above does not have -- the port only reaches the

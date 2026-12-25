@@ -262,6 +262,15 @@ names the earlier host name cannot be newly trusted, though: Trellis refuses it
 and names the command that replaces it, `trellisd install-ca --new-certificate`,
 followed by a restart. The macOS package replaces such a certificate by itself.
 
+On Linux the service keeps its data in `/var/lib/trellis` and starts with no
+other directory, because its updates copy and restore that one. To keep the data
+on another disk, mount the disk at `/var/lib/trellis`, or bind a directory
+there. An update also needs free space in `/var/lib`, for up to three copies of
+the data: check `sudo du -sh /var/lib/trellis` against `df -h /var/lib`. A
+`trellisd` that you run by hand takes any `TRELLIS_DATA_DIR`. One in a container
+that does not show the service's control group, or under a copy of the unit with
+another name, counts as run by hand.
+
 ### Updating
 
 Settings > Updates chooses how Trellis updates: Off (no update request at

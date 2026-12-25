@@ -17,8 +17,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/roots/pkg/fleet"
+	"github.com/MustardSeedNetworks/roots/pkg/hostservice"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/reexec"
@@ -107,11 +109,12 @@ const exitNeedsOperator = 78
 
 // exitCode is what a failed daemon exits with. Data that an update left half
 // replaced is refused until the update is finished, which starts the service,
-// and surveys a later Trellis has changed until that version is back or they
-// are restored.
+// surveys a later Trellis has changed until that version is back or they are
+// restored, and a data directory of the service's own until someone removes that
+// setting.
 func exitCode(err error) int {
 	_, newer := errors.AsType[*survey.NewerError](err)
-	if newer || errors.Is(err, update.ErrStateMixed) {
+	if newer || errors.Is(err, update.ErrStateMixed) || errors.Is(err, hostservice.ErrMovedData) {
 		return exitNeedsOperator
 	}
 	return exitFailure
@@ -146,6 +149,11 @@ func run(parent context.Context) error {
 	runStart := time.Now()
 	hangups, stopHangups := notifyHangup()
 	defer stopHangups()
+	// Before anything in the directory is opened or made: a release that starts
+	// there converts the surveys, and an update would restore the wrong ones.
+	if err := checkServiceDataDir(); err != nil {
+		return err
+	}
 	dataDir, err := resolveDataDir()
 	if err != nil {
 		return err
@@ -331,7 +339,7 @@ func run(parent context.Context) error {
 	// Published now rather than at Acquire: the port is not known until the
 	// fallback has settled, and a second daemon can only name it once it is.
 	if tcp, ok := ln.Addr().(*net.TCPAddr); ok {
-		if err := lock.SetAddr(tcp.AddrPort()); err != nil {
+		if err := lock.Publish(tcp.AddrPort(), ln.Fingerprint()); err != nil {
 			slog.Warn("could not record the listen address in the instance lock", "error", err)
 		}
 	}
@@ -402,6 +410,27 @@ func resolveDataDir() (string, error) {
 		return "", err
 	}
 	return dir, nil
+}
+
+// checkServiceDataDir refuses a TRELLIS_DATA_DIR that the installed service was
+// given for itself on Linux.
+func checkServiceDataDir() error {
+	dir, isDefault, err := dataDirPath()
+	if err != nil || isDefault {
+		return err
+	}
+	err = packagedService().CheckDataDir(dir)
+	if err != nil {
+		return apierr.Wrap(err, apierr.ConfigInvalid, "Trellis could not start: "+err.Error()+".",
+			"Remove "+envDataDir+" from the service with: sudo systemctl edit trellisd")
+	}
+	return nil
+}
+
+func packagedService() hostservice.Service {
+	return hostservice.Service{
+		Unit: "trellisd.service", Name: updatepolicy.Product().WindowsService, DataDir: apppaths.ServiceDataDir,
+	}
 }
 
 // dataDirPath is the directory resolveDataDir settles on, and whether it is

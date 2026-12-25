@@ -18,6 +18,21 @@ systemctl stop trellisd.service
 /usr/bin/trellisd setup reset
 systemctl start trellisd.service
 
+# `systemctl start` returns before the service can refuse to run, so watch it for
+# a moment before saying that it is there.
+i=0
+while [ "$i" -lt 5 ]; do
+    if ! systemctl is-active --quiet trellisd.service; then
+        echo "Trellis is installed, but its service is not running:"
+        journalctl --unit=trellisd.service --lines=4 --output=cat --no-pager
+        # The package is installed as it should be. A failed script would leave
+        # it half-configured, and every later apt run would fail on it.
+        exit 0
+    fi
+    i=$((i + 1))
+    sleep 1
+done
+
 status=0
 link=$(/usr/bin/trellisd setup link --wait 30s) || status=$?
 case "$status" in

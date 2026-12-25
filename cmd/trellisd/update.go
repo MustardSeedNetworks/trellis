@@ -148,7 +148,7 @@ func updateStatus(err error) int {
 
 // newUpdateCLI is roots' update verb over the service's data directory.
 func newUpdateCLI(stdout io.Writer) (update.CLI, error) {
-	dataDir, err := updateDataDir()
+	dataDir, blocked, err := updateDataDir()
 	if err != nil {
 		return update.CLI{}, err
 	}
@@ -162,6 +162,7 @@ func newUpdateCLI(stdout io.Writer) (update.CLI, error) {
 		Running:      version.Build().Version,
 		DataDir:      dataDir,
 		DataDirTrust: trust,
+		Blocked:      blocked,
 		ServiceDirs:  []string{dataDir}, // what verifyDataDir is given on Windows
 		// Read on every call and never created: root asks the service's store
 		// whether it is claimed, and a claim the service makes after the verb
@@ -184,20 +185,20 @@ func newUpdateCLI(stdout io.Writer) (update.CLI, error) {
 // or verifying it: the Windows preparation needs an elevated token, and the
 // verb must reach roots' own privilege check to say so with its exit code. A
 // Windows service registered with its own TRELLIS_DATA_DIR keeps it in the
-// registry, which the update task, run without that environment, reads.
-func updateDataDir() (string, error) {
-	dir := os.Getenv(envDataDir)
+// registry, which the update task, run without that environment, reads. blocked
+// says that it could not be read; dir is the default then.
+func updateDataDir() (dir string, blocked, err error) {
+	dir = os.Getenv(envDataDir)
 	if dir == "" {
-		// Unreadable without elevation; the privilege check then says so.
-		dir, _ = serviceDataDir()
+		dir, blocked = serviceDataDir()
 	}
 	if dir == "" {
-		var err error
 		if dir, err = apppaths.DataDir(); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
-	return filepath.Abs(dir)
+	dir, err = filepath.Abs(dir)
+	return dir, blocked, err
 }
 
 func describeUpdateSettings(settings update.Settings) string {
