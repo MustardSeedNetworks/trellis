@@ -1,5 +1,5 @@
 import { Alert } from '@mustardseednetworks/ui-shared/Alert';
-import { ButtonLink } from '@mustardseednetworks/ui-shared/Button';
+import { Button, ButtonLink } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
@@ -14,18 +14,24 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { AccessPointSelect } from '@/components/AccessPointSelect';
 import { ActionFailure } from '@/components/ActionFailure';
+import { CombinedMapPanel } from '@/components/CombinedMapPanel';
+import { CombineWalksDialog } from '@/components/CombineWalksDialog';
 import { CoverageFindings } from '@/components/CoverageFindings';
 import { HeatmapLegend } from '@/components/HeatmapLegend';
 import { HeatmapSurface } from '@/components/HeatmapSurface';
 import { PredictionView } from '@/components/PredictionView';
+import type { CombinedMapParts } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
+import { numberedAdapter, useCombinedMaps } from '@/lib/combinedMap';
 import {
   apField,
+  type CoverageSubject,
   heatmapOptions,
   isPredictedLayer,
   METRICS,
   type Metric,
   metricName,
+  subjectKey,
 } from '@/lib/coverageLayers';
 import {
   DEFAULT_THRESHOLDS,
@@ -37,6 +43,9 @@ import { describeCoverage, isUnmeasured, unmeasuredCopy } from '@/lib/coverageVe
 import { failureMessage } from '@/lib/failure';
 import { formatSignal } from '@/lib/format';
 import { BANDS, type Band, isBand } from '@/lib/placement';
+
+/** Marks a combined map among the surveys of the selector. */
+const MAP_OPTION = 'map:';
 
 /**
  * Coverage — Canvas.
@@ -60,7 +69,14 @@ export function CoveragePage() {
   /* The survey lives in the URL so "Plot coverage" on a survey opens that
      survey's coverage, and so a floor worth showing someone is a link. */
   const [searchParams, setSearchParams] = useSearchParams();
-  const [metric, setMetric] = useState<Metric>('rssi');
+  const [chosenMetric, setMetric] = useState<Metric>('rssi');
+  /* A combined map is in the URL like a survey, and stands in its place. Its
+     layers are measured ones only, so a predicted one chosen before is not
+     carried over to it. */
+  const mapId = searchParams.get('map') ?? '';
+  const combined = mapId !== '';
+  const metric = combined && isPredictedLayer(chosenMetric) ? 'rssi' : chosenMetric;
+  const [combining, setCombining] = useState(false);
   /* A prediction is for one band; 5 GHz is where most clients are served. */
   const [band, setBand] = useState<Band>('5 GHz');
   const predicted = metric === 'predicted_rssi';
@@ -78,6 +94,9 @@ export function CoveragePage() {
   });
 
   const surveys = surveysQuery.data?.surveys ?? [];
+  const mapsQuery = useCombinedMaps();
+  const maps = mapsQuery.data?.maps ?? [];
+  const openMap = maps.find((map) => map.id === mapId);
   const requestedId = searchParams.get('survey') ?? undefined;
   /* The first survey is a starting point, not a selection anyone made; it is
      only used while the URL names none. A named survey is honoured even when
@@ -94,10 +113,10 @@ export function CoveragePage() {
   const floorsQuery = useQuery({
     queryKey: ['floors', surveyId],
     queryFn: () => surveyClient.listFloors({ surveyId: surveyId ?? '' }),
-    enabled: surveyId !== undefined && floorCount > 1,
+    enabled: surveyId !== undefined && floorCount > 1 && !combined,
   });
 
-  const floors = floorsQuery.data?.floors ?? [];
+  const floors = combined ? [] : (floorsQuery.data?.floors ?? []);
   /* The floor is in the URL for the same reason the survey is: a floor worth
      showing someone is a link. Empty means the active floor, which is how a
      link to a survey without a floor keeps working. */
@@ -111,6 +130,13 @@ export function CoveragePage() {
       ? requestedFloorId
       : '';
 
+  let subject: CoverageSubject | undefined;
+  if (combined) {
+    subject = { combinedMapId: mapId };
+  } else if (surveyId !== undefined) {
+    subject = { surveyId, floorId };
+  }
+
   /* Download throughput has no dead-zone rule, so the analysis is not asked
      about it: offering it would only produce an error where a finding belongs. */
   const coverageMetric = isCoverageMetric(metric) ? metric : undefined;
@@ -121,7 +147,7 @@ export function CoveragePage() {
   /* A BSSID belongs to the floor that heard it, so the choice is kept with
      its floor: elsewhere it would be refused as not heard. Only rssi and snr
      have a per-AP reading, so the throughput layer is always the whole floor. */
-  const floorKey = `${surveyId}/${floorId}`;
+  const floorKey = subjectKey(subject).join('/');
   const [apChoice, setApChoice] = useState({ floorKey: '', bssid: '' });
   const bssid = analysable && apChoice.floorKey === floorKey ? apChoice.bssid : '';
 
@@ -131,27 +157,30 @@ export function CoveragePage() {
      answered. A predicted layer needs no walk. A survey the URL names that is
      not listed is still asked about, so the reply can say it was not found. */
   const listKnown = surveysQuery.isSuccess;
-  const unwalked = listKnown && listedSurvey?.sampleCount === 0 && !predicted;
-  const walked = listKnown && listedSurvey?.sampleCount !== 0;
+  const withoutReadings = combined
+    ? openMap?.walks.every((walk) => walk.readings === 0) === true
+    : listedSurvey?.sampleCount === 0;
+  const answered = listKnown && (!combined || mapsQuery.isSuccess);
+  const unwalked = answered && withoutReadings && !predicted;
+  const walked = answered && !withoutReadings;
   const heatmapQuery = useQuery(
-    heatmapOptions(surveyId, metric, floorId, bssid, band, listKnown && !unwalked),
+    heatmapOptions(subject, metric, bssid, band, answered && !unwalked),
   );
   /* Every reply lists the floor's heard APs. They are read from the
      whole-floor RSSI map the page opens on, not the map on screen: an AP with
      no SNR reading fails to draw, and the way back must not go with it. */
-  const heardQuery = useQuery(heatmapOptions(surveyId, 'rssi', floorId, '', band, walked));
+  const heardQuery = useQuery(heatmapOptions(subject, 'rssi', '', band, walked));
 
   const coverageQuery = useQuery({
-    queryKey: ['coverage', surveyId, metric, threshold, floorId, bssid],
+    queryKey: ['coverage', ...subjectKey(subject), metric, threshold, bssid],
     queryFn: () =>
       surveyClient.getCoverage({
-        surveyId: surveyId ?? '',
+        ...subject,
         metric,
         threshold,
-        floorId,
         ...apField(bssid),
       }),
-    enabled: surveyId !== undefined && analysable && walked,
+    enabled: subject !== undefined && analysable && walked,
   });
 
   const accessPoints = heardQuery.data?.accessPoints ?? [];
@@ -166,7 +195,7 @@ export function CoveragePage() {
       metricLabel,
       threshold,
       unit,
-      hasSurvey: surveyId !== undefined,
+      hasSurvey: subject !== undefined,
       unwalked,
       loading: coverageQuery.isLoading,
       error: coverageQuery.error,
@@ -200,7 +229,7 @@ export function CoveragePage() {
   /* No survey is not a layer with nothing drawn on it: there is nothing to
      plot, so there is no toolbar, no empty canvas and no findings, only what
      to do next. */
-  if (surveys.length === 0) {
+  if (surveys.length === 0 && maps.length === 0 && !combined) {
     return (
       <Card>
         <EmptyState
@@ -229,13 +258,31 @@ export function CoveragePage() {
           {(control) => (
             <Select
               {...control}
-              value={surveyId ?? ''}
-              onValueChange={(value) => setSearchParams({ survey: value })}
+              value={combined ? `${MAP_OPTION}${mapId}` : (surveyId ?? '')}
+              onValueChange={(value) =>
+                setSearchParams(
+                  value.startsWith(MAP_OPTION)
+                    ? { map: value.slice(MAP_OPTION.length) }
+                    : { survey: value },
+                )
+              }
               options={[
-                ...(surveyId !== undefined && !listed
+                ...(combined && openMap === undefined
+                  ? [
+                      {
+                        value: `${MAP_OPTION}${mapId}`,
+                        label: t('pages:coverage.notInList', { id: mapId }),
+                      },
+                    ]
+                  : []),
+                ...(!combined && surveyId !== undefined && !listed
                   ? [{ value: surveyId, label: t('pages:coverage.notInList', { id: surveyId }) }]
                   : []),
                 ...surveys.map((survey) => ({ value: survey.id, label: survey.name })),
+                ...maps.map((map) => ({
+                  value: `${MAP_OPTION}${map.id}`,
+                  label: t('pages:combined.mapOption', { name: map.name }),
+                })),
               ]}
               data-testid="coverage-survey"
             />
@@ -278,10 +325,12 @@ export function CoveragePage() {
                   setMetric(chosen.id);
                 }
               }}
-              options={METRICS.map((option) => ({
-                value: option.id,
-                label: metricName(option.id, t),
-              }))}
+              options={METRICS.filter((option) => !combined || !isPredictedLayer(option.id)).map(
+                (option) => ({
+                  value: option.id,
+                  label: metricName(option.id, t),
+                }),
+              )}
               data-testid="coverage-metric"
             />
           )}
@@ -345,6 +394,12 @@ export function CoveragePage() {
           </FormField>
         ) : null}
 
+        {!combined && surveyId !== undefined && walked ? (
+          <Button onClick={() => setCombining(true)} data-testid="combine-open">
+            {t('pages:combined.combine')}
+          </Button>
+        ) : null}
+
         {heatmap && !predicted ? (
           <span className="figure text-xs text-text-muted sm:ml-auto" data-testid="surface-meta">
             {t('pages:coverage.surfaceMeta', {
@@ -379,6 +434,7 @@ export function CoveragePage() {
                   metric,
                   metricLabel,
                   unit,
+                  emptyMap: combined && unwalked,
                 },
                 t,
               )}
@@ -394,23 +450,45 @@ export function CoveragePage() {
               ) : null}
             </Card>
 
-            {analysable ? (
-              <CoverageFindings
-                title={
-                  metric === 'snr'
-                    ? t('pages:coverage.findingsTitleSnr')
-                    : t('pages:coverage.findingsTitleRssi')
-                }
-                state={findings.state}
-                headline={findings.headline}
-                body={findings.body}
-                figures={findings.figures}
-                recommendations={findings.recommendations}
-              />
-            ) : null}
+            <div className="flex min-w-0 flex-col gap-4">
+              {analysable && !(combined && unwalked) ? (
+                <CoverageFindings
+                  title={
+                    metric === 'snr'
+                      ? t('pages:coverage.findingsTitleSnr')
+                      : t('pages:coverage.findingsTitleRssi')
+                  }
+                  state={findings.state}
+                  headline={findings.headline}
+                  body={findings.body}
+                  figures={findings.figures}
+                  recommendations={findings.recommendations}
+                />
+              ) : null}
+              {openMap ? (
+                <CombinedMapPanel
+                  key={openMap.id}
+                  map={openMap}
+                  parts={heatmap?.combined}
+                  onSaved={(id) => setSearchParams({ map: id })}
+                  onDeleted={() => setSearchParams({})}
+                />
+              ) : null}
+            </div>
           </>
         )}
       </div>
+
+      {combining && surveyId !== undefined ? (
+        <CombineWalksDialog
+          floor={{ surveyId, floorId }}
+          onClose={() => setCombining(false)}
+          onSaved={(id) => {
+            setCombining(false);
+            setSearchParams({ map: id });
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -428,11 +506,14 @@ interface SurfaceState {
         gridCols: number;
         gridRows: number;
         cellSize: number;
+        combined?: CombinedMapParts | undefined;
       }
     | undefined;
   metric: Metric;
   metricLabel: string;
   unit: string;
+  /** A combined map none of whose walks has readings. */
+  emptyMap: boolean;
 }
 
 /**
@@ -440,9 +521,29 @@ interface SurfaceState {
  * read as "this floor has no coverage" in every one of them.
  */
 function renderSurface(
-  { unwalked, heatmapLoading, heatmapError, heatmap, metric, metricLabel, unit }: SurfaceState,
+  {
+    unwalked,
+    heatmapLoading,
+    heatmapError,
+    heatmap,
+    metric,
+    metricLabel,
+    unit,
+    emptyMap,
+  }: SurfaceState,
   t: TFunction<['common', 'pages']>,
 ) {
+  if (emptyMap) {
+    return (
+      <div data-testid="surface-message">
+        <EmptyState
+          icon={<Signal className="h-6 w-6" />}
+          title={t('pages:combined.empty')}
+          hint={t('pages:combined.emptyBody')}
+        />
+      </div>
+    );
+  }
   if (unwalked || isUnmeasured(heatmapError)) {
     const copy = unmeasuredCopy(metric, metricLabel, t, !unwalked);
     /* A delta can be missing for several reasons — no scale, no BSSID placed,
@@ -493,6 +594,12 @@ function renderSurface(
       cellSize={heatmap.cellSize}
       unit={unit}
       metric={metric}
+      sources={
+        heatmap.combined && {
+          owner: heatmap.combined.owner,
+          names: heatmap.combined.adapters.map((part, i) => numberedAdapter(part, i, t)),
+        }
+      }
     />
   );
 }

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import type { SurveySummary } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
+import { COMBINED_MAPS_KEY, mapsUsing, useCombinedMaps } from '@/lib/combinedMap';
 
 interface SurveyLifecycleProps {
   survey: SurveySummary;
@@ -33,6 +34,7 @@ export function SurveyLifecycle({ survey, onDeleted }: SurveyLifecycleProps) {
   const { t } = useTranslation(['common', 'pages']);
   const queryClient = useQueryClient();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const maps = mapsUsing(useCombinedMaps().data?.maps ?? [], survey.id);
   // The last refusal, and the survey it was about: a failure stays on screen
   // until another change is asked for, and never follows the operator to a
   // different survey.
@@ -69,7 +71,10 @@ export function SurveyLifecycle({ survey, onDeleted }: SurveyLifecycleProps) {
     mutationFn: () => surveyClient.deleteSurvey({ id: survey.id }),
     onMutate: cleared,
     onSuccess: async () => {
-      await refresh();
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: COMBINED_MAPS_KEY }),
+      ]);
       onDeleted();
     },
     onError: (error) => {
@@ -130,7 +135,11 @@ export function SurveyLifecycle({ survey, onDeleted }: SurveyLifecycleProps) {
         <ConfirmDialog
           open={confirmingDelete}
           title={t('pages:surveys.delete')}
-          message={t('pages:surveys.deletePrompt')}
+          message={
+            maps.length > 0
+              ? `${t('pages:surveys.deletePrompt')} ${t('pages:combined.usedBy', { maps: maps.join(', ') })}`
+              : t('pages:surveys.deletePrompt')
+          }
           confirmLabel={t('pages:surveys.confirmDelete', { name: survey.name })}
           cancelLabel={t('pages:surveys.keepIt')}
           closeLabel={t('common:accessibility.close')}

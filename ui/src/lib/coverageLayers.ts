@@ -43,15 +43,25 @@ export function apField(bssid: string) {
   return bssid === '' ? {} : { bssid };
 }
 
+/** What a map is of: a survey's floor, or a combined map. */
+export type CoverageSubject = { surveyId: string; floorId: string } | { combinedMapId: string };
+
+/** The start of a query key about the subject. */
+export function subjectKey(subject: CoverageSubject | undefined) {
+  if (subject === undefined) {
+    return [undefined];
+  }
+  return 'combinedMapId' in subject ? [subject.combinedMapId] : [subject.surveyId, subject.floorId];
+}
+
 /**
  * One heatmap request, shared by the map on screen and the heard-AP list. The
  * band is only part of a predicted layer's request: the measured layers ignore
  * it, and keying them on it would re-fetch the same map when the band changes.
  */
 export function heatmapOptions(
-  surveyId: string | undefined,
+  subject: CoverageSubject | undefined,
   metric: Metric,
-  floorId: string,
   bssid: string,
   band: Band,
   /** False while the answer is already known: a survey with no samples has no measured layer. */
@@ -59,15 +69,14 @@ export function heatmapOptions(
 ) {
   const forBand = isPredictedLayer(metric) ? { band } : {};
   return {
-    queryKey: ['heatmap', surveyId, metric, floorId, bssid, forBand],
+    queryKey: ['heatmap', ...subjectKey(subject), metric, bssid, forBand],
     queryFn: () =>
       surveyClient.getHeatmap({
-        surveyId: surveyId ?? '',
+        ...subject,
         metric,
-        floorId,
         ...forBand,
         ...apField(bssid),
       }),
-    enabled: surveyId !== undefined && enabled,
+    enabled: subject !== undefined && enabled,
   };
 }

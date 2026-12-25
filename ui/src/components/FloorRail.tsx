@@ -3,6 +3,7 @@ import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { InputModal } from '@mustardseednetworks/ui-shared/InputModal';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -11,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import type { Floor } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
+import { COMBINED_MAPS_KEY, mapsUsing, useCombinedMaps } from '@/lib/combinedMap';
 
 /**
  * FloorRail — the storeys of a survey, and which one the walk is on.
@@ -28,7 +30,15 @@ import { surveyClient } from '@/lib/client';
  * Deleting one asks first, like deleting a survey: a floor holds the
  * measurements walked on it and they go with it.
  */
-export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floor[] }) {
+interface FloorRailProps {
+  surveyId: string;
+  surveyName: string;
+  floors: Floor[];
+  /** A floor is to be walked again in the new survey with this ID. */
+  onWalkAgain: (surveyId: string) => void;
+}
+
+export function FloorRail({ surveyId, surveyName, floors, onWalkAgain }: FloorRailProps) {
   const { t } = useTranslation(['common', 'pages']);
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
@@ -41,6 +51,8 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
   // As the floor was when the rename began, not as the list has it by now.
   const [editRevision, setEditRevision] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
+  const [walkingAgain, setWalkingAgain] = useState<Floor | null>(null);
+  const maps = useCombinedMaps().data?.maps ?? [];
 
   // The floor list, the survey summary whose floor count is drawn from it, and
   // everything drawn from the measurements: a deleted floor takes its readings
@@ -53,6 +65,7 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
       queryClient.invalidateQueries({ queryKey: ['samples', surveyId] }),
       queryClient.invalidateQueries({ queryKey: ['heatmap', surveyId] }),
       queryClient.invalidateQueries({ queryKey: ['coverage', surveyId] }),
+      queryClient.invalidateQueries({ queryKey: COMBINED_MAPS_KEY }),
     ]);
 
   const createMutation = useMutation({
@@ -89,9 +102,31 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
     },
   });
 
+  // A second walk is a survey of its own, on a copy of the floor's plan and
+  // scale, so that the two can be combined on Coverage.
+  const againMutation = useMutation({
+    mutationFn: (again: { name: string; floorId: string }) =>
+      surveyClient.createSurvey({
+        name: again.name,
+        sameFloorAs: { surveyId, floorId: again.floorId },
+      }),
+    onSuccess: async (reply) => {
+      await queryClient.cancelQueries({ queryKey: ['surveys'] });
+      await queryClient.invalidateQueries({ queryKey: ['surveys'] });
+      if (reply.survey) {
+        onWalkAgain(reply.survey.id);
+      }
+    },
+    onSettled: () => setWalkingAgain(null),
+  });
+
   const trimmed = name.trim();
   const error =
-    createMutation.error ?? activateMutation.error ?? renameMutation.error ?? deleteMutation.error;
+    againMutation.error ??
+    createMutation.error ??
+    activateMutation.error ??
+    renameMutation.error ??
+    deleteMutation.error;
   // The last floor cannot be deleted — the handler refuses it, and a button
   // that can only fail is worse than no button.
   const deletable = floors.length > 1;
@@ -100,6 +135,8 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
   const renameFailed = error !== null && error === renameMutation.error;
 
   const deleting = floors.find((floor) => floor.id === confirmingDelete);
+  const losing = deleting ? mapsUsing(maps, surveyId, deleting.id) : [];
+  const deletePrompt = t('pages:surveys.deleteFloorPrompt', { count: deleting?.sampleCount ?? 0 });
   const tableLabels = useTableLabels<Floor>();
 
   // A row being renamed swaps its name and level cells for fields, so the
@@ -220,6 +257,15 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
                   {t('pages:surveys.walkThisFloor')}
                 </Button>
               )}
+              {floor.hasFloorPlan ? (
+                <Button
+                  size="sm"
+                  onClick={() => setWalkingAgain(floor)}
+                  data-testid={`walk-again-${floor.id}`}
+                >
+                  {t('pages:surveys.walkAgain')}
+                </Button>
+              ) : null}
               {deletable ? (
                 <Button
                   size="sm"
@@ -283,7 +329,11 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
       <ConfirmDialog
         open={deleting !== undefined}
         title={t('pages:surveys.deleteFloor')}
-        message={t('pages:surveys.deleteFloorPrompt', { count: deleting?.sampleCount ?? 0 })}
+        message={
+          losing.length > 0
+            ? `${deletePrompt} ${t('pages:combined.usedBy', { maps: losing.join(', ') })}`
+            : deletePrompt
+        }
         confirmLabel={t('pages:surveys.confirmDeleteFloor', { name: deleting?.name ?? '' })}
         cancelLabel={t('pages:surveys.keepIt')}
         closeLabel={t('common:accessibility.close')}
@@ -291,6 +341,24 @@ export function FloorRail({ surveyId, floors }: { surveyId: string; floors: Floo
         onCancel={() => setConfirmingDelete(null)}
         confirming={deleteMutation.isPending}
       />
+      {walkingAgain ? (
+        <InputModal
+          open
+          title={t('pages:surveys.walkAgainTitle', { name: walkingAgain.name })}
+          label={t('pages:surveys.walkAgainName')}
+          initialValue={t('pages:surveys.walkAgainProposal', { survey: surveyName })}
+          submitLabel={t('pages:surveys.create')}
+          cancelLabel={t('pages:combined.cancel')}
+          closeLabel={t('common:accessibility.close')}
+          onSubmit={(value) => {
+            const newName = value.trim();
+            if (newName !== '' && !againMutation.isPending) {
+              againMutation.mutate({ name: newName, floorId: walkingAgain.id });
+            }
+          }}
+          onCancel={() => setWalkingAgain(null)}
+        />
+      ) : null}
     </section>
   );
 }

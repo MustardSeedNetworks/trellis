@@ -28,6 +28,8 @@ export interface HeatmapSurfaceProps {
   /** "dBm" for rssi, "dB" for snr. */
   unit: string;
   metric: string;
+  /** On a combined map, whose value each cell of `grid` is. */
+  sources?: { owner: number[]; names: string[] } | undefined;
   /** Drawn over the image in its own pixels, so it follows the zoom. */
   overlay?: ReactNode;
 }
@@ -51,6 +53,7 @@ export function HeatmapSurface({
   cellSize,
   unit,
   metric,
+  sources,
   overlay,
 }: HeatmapSurfaceProps) {
   const { t } = useTranslation(['common', 'pages']);
@@ -58,7 +61,12 @@ export function HeatmapSurface({
   const viewportRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(MIN_ZOOM);
-  const [reading, setReading] = useState<{ value: number; x: number; y: number } | null>(null);
+  const [reading, setReading] = useState<{
+    value: number;
+    x: number;
+    y: number;
+    cell: number;
+  } | null>(null);
 
   const readAt = useCallback(
     (clientX: number, clientY: number) => {
@@ -90,12 +98,13 @@ export function HeatmapSurface({
 
       /* NaN is a cell the layer has nothing to say about: a prediction error
          where the walk never went. */
-      const value = grid[row * gridCols + col];
+      const cell = row * gridCols + col;
+      const value = grid[cell];
       if (value === undefined || Number.isNaN(value)) {
         setReading(null);
         return;
       }
-      setReading({ value, x, y });
+      setReading({ value, x, y, cell });
     },
     [cellSize, grid, gridCols, gridRows, height, width],
   );
@@ -147,6 +156,15 @@ export function HeatmapSurface({
       frame.removeEventListener('mouseleave', clear);
     };
   }, [readAt]);
+
+  const source = reading ? sources?.names[sources.owner[reading.cell] ?? -1] : undefined;
+  const readout = reading
+    ? t('pages:coverage.readingAt', {
+        value: formatSignal(reading.value, unit),
+        x: reading.x,
+        y: reading.y,
+      })
+    : t('pages:coverage.readingPrompt');
 
   return (
     /* The controls sit inside the scrolling region rather than above it. A
@@ -207,13 +225,9 @@ export function HeatmapSurface({
           className="figure ml-auto text-xs text-text-secondary"
           data-testid="heatmap-readout"
         >
-          {reading
-            ? t('pages:coverage.readingAt', {
-                value: formatSignal(reading.value, unit),
-                x: reading.x,
-                y: reading.y,
-              })
-            : t('pages:coverage.readingPrompt')}
+          {source === undefined
+            ? readout
+            : t('pages:combined.readingFrom', { reading: readout, adapter: source })}
         </output>
       </div>
 

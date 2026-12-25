@@ -21,6 +21,11 @@ const getHeatmap = vi.fn();
 const getCoverage = vi.fn();
 const getFloorPlanImage = vi.fn();
 const listAPPlacements = vi.fn();
+const listCombinedMaps = vi.fn();
+const listWalksOnPlan = vi.fn();
+const createCombinedMap = vi.fn();
+const updateCombinedMap = vi.fn();
+const deleteCombinedMap = vi.fn();
 
 vi.mock('@/lib/client', () => ({
   surveyClient: {
@@ -30,6 +35,11 @@ vi.mock('@/lib/client', () => ({
     getCoverage: (req: unknown) => getCoverage(req),
     getFloorPlanImage: (req: unknown) => getFloorPlanImage(req),
     listAPPlacements: (req: unknown) => listAPPlacements(req),
+    listCombinedMaps: (req: unknown) => listCombinedMaps(req),
+    listWalksOnPlan: (req: unknown) => listWalksOnPlan(req),
+    createCombinedMap: (req: unknown) => createCombinedMap(req),
+    updateCombinedMap: (req: unknown) => updateCombinedMap(req),
+    deleteCombinedMap: (req: unknown) => deleteCombinedMap(req),
   },
 }));
 
@@ -94,6 +104,10 @@ beforeEach(() => {
   getCoverage.mockResolvedValue({ coverageScore: 82.4, deadZoneCount: 2, recommendations: [] });
   getFloorPlanImage.mockResolvedValue({ image: heatmapReply.png, width: 400, height: 300 });
   listAPPlacements.mockResolvedValue({ placements: [] });
+  listCombinedMaps.mockReset();
+  listCombinedMaps.mockResolvedValue({ maps: [] });
+  createCombinedMap.mockReset();
+  updateCombinedMap.mockReset();
 });
 
 describe('CoveragePage', () => {
@@ -558,5 +572,182 @@ describe('CoveragePage', () => {
       const surface = await screen.findByText("no walked point heard a placed AP's BSSID on 5 GHz");
       expect(surface.parentElement).not.toHaveClass('text-status-error');
     });
+  });
+});
+
+describe('CoveragePage with a combined map', () => {
+  const laptop = { model: 'Laptop card', name: 'wlan0', mode: 'managed' };
+  const walkOf = (id: string, surveyName: string, readings: number) => ({
+    surveyId: `svy-${id}`,
+    floorId: `flr-${id}`,
+    surveyName,
+    floorName: 'Ground',
+    readings,
+    adapters: [laptop],
+  });
+  const first = walkOf('1', 'Head office', 42);
+  const second = walkOf('2', 'Second walk', 20);
+  const map = {
+    id: 'map-1',
+    name: 'Both cards',
+    walks: [first, second],
+    mainFloorId: '',
+    revision: 'rev-1',
+  };
+  const mainPart = {
+    adapter: laptop,
+    unitKnown: true,
+    floorIds: ['flr-1'],
+    readings: 42,
+    versions: [{ driver: 'iwlwifi', driverVersion: '6.1', firmware: '' }],
+    commonPlaces: 0,
+  };
+  const otherPart = {
+    ...mainPart,
+    unitKnown: false,
+    floorIds: ['flr-2'],
+    readings: 20,
+    commonPlaces: 14,
+    medianDifferenceDb: -6.2,
+  };
+  const combined = { adapters: [mainPart, otherPart], owner: [0, 0, 1, 1], leftOut: [] };
+
+  beforeEach(() => {
+    listCombinedMaps.mockResolvedValue({ maps: [map] });
+    getHeatmap.mockResolvedValue({ ...heatmapReply, combined });
+  });
+
+  it('opens from the survey list with its own layers and findings', async () => {
+    renderPage();
+    await screen.findByTestId('heatmap-image');
+    fireEvent.change(screen.getByTestId('coverage-survey'), { target: { value: 'map:map-1' } });
+
+    const panel = await screen.findByTestId('combined-map');
+    expect(panel).toHaveTextContent('Both cards');
+    expect(getHeatmap).toHaveBeenCalledWith({ combinedMapId: 'map-1', metric: 'rssi' });
+    expect(getCoverage).toHaveBeenCalledWith(
+      expect.objectContaining({ combinedMapId: 'map-1', metric: 'rssi' }),
+    );
+    expect(
+      within(screen.getByTestId('coverage-metric'))
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).not.toContain('Predicted signal');
+  });
+
+  it('says whose readings are shown and how the adapters differ', async () => {
+    renderPage('/coverage?map=map-1');
+
+    const [main, other] = await screen.findAllByTestId('combined-adapter');
+    expect(main).toHaveTextContent('1. Laptop card');
+    expect(main).toHaveTextContent('42 readings: Head office');
+    expect(other).toHaveTextContent('it read 6 dB lower than the main adapter');
+    expect(other).toHaveTextContent('the middle value of 14 places');
+    expect(other).toHaveTextContent('does not say which unit');
+    expect(main).not.toHaveTextContent('does not say which unit');
+    const [mainKey, otherKey] = screen.getAllByTestId('combined-hatching');
+    expect(mainKey?.style.backgroundImage).toBe('');
+    expect(otherKey?.style.backgroundImage).toContain('repeating-linear-gradient');
+  });
+
+  it('gives no figure from too few places, and names what changed', async () => {
+    const { medianDifferenceDb: _, ...fewPlaces } = otherPart;
+    getHeatmap.mockResolvedValue({
+      ...heatmapReply,
+      combined: {
+        ...combined,
+        adapters: [
+          {
+            ...mainPart,
+            versions: [
+              ...mainPart.versions,
+              { driver: 'iwlwifi', driverVersion: '6.2', firmware: '' },
+            ],
+          },
+          fewPlaces,
+        ],
+        leftOut: [{ walk: { ...second, surveyName: 'Old plan' }, mismatch: 'plan' }],
+      },
+    });
+    renderPage('/coverage?map=map-1');
+
+    const [main, other] = await screen.findAllByTestId('combined-adapter');
+    expect(other).toHaveTextContent('Too few common places');
+    expect(main).toHaveTextContent('iwlwifi 6.1; iwlwifi 6.2');
+    expect(screen.getByTestId('combined-map')).toHaveTextContent(
+      '“Old plan” is not on this map: its floor plan was replaced.',
+    );
+  });
+
+  it('asks for no map when none of its walks has readings', async () => {
+    listCombinedMaps.mockResolvedValue({
+      maps: [{ ...map, walks: [{ ...first, readings: 0 }] }],
+    });
+    renderPage('/coverage?map=map-1');
+
+    expect(await screen.findByText('This map has no walk with readings left')).toBeInTheDocument();
+    expect(screen.getByTestId('combined-delete')).toBeInTheDocument();
+    expect(getHeatmap).not.toHaveBeenCalled();
+  });
+
+  it('makes a map from the walks chosen, and opens it', async () => {
+    listCombinedMaps.mockResolvedValue({ maps: [] });
+    const scaled = walkOf('3', 'Other scale', 9);
+    listWalksOnPlan.mockResolvedValue({
+      walks: [
+        { walk: first, sameScale: true },
+        { walk: second, sameScale: true },
+        { walk: scaled, sameScale: false },
+      ],
+    });
+    createCombinedMap.mockImplementation(async () => {
+      listCombinedMaps.mockResolvedValue({ maps: [map] });
+      return { map };
+    });
+    renderPage();
+    fireEvent.click(await screen.findByTestId('combine-open'));
+
+    const boxes = await screen.findAllByRole('checkbox');
+    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, false, false]);
+    expect(boxes[2]).toBeDisabled();
+    fireEvent.change(screen.getByTestId('combine-name'), { target: { value: 'Both cards' } });
+    expect(screen.getByTestId('combine-save')).toBeDisabled();
+    fireEvent.click(boxes[1] as HTMLElement);
+    fireEvent.change(screen.getByTestId('combine-main'), { target: { value: 'flr-2' } });
+    fireEvent.click(screen.getByTestId('combine-save'));
+
+    expect(await screen.findByTestId('combined-map')).toBeInTheDocument();
+    expect(createCombinedMap).toHaveBeenCalledWith({
+      name: 'Both cards',
+      walks: [
+        { surveyId: 'svy-1', floorId: 'flr-1' },
+        { surveyId: 'svy-2', floorId: 'flr-2' },
+      ],
+      mainFloorId: 'flr-2',
+    });
+  });
+
+  it('keeps the choice and says why when a change is refused', async () => {
+    listWalksOnPlan.mockResolvedValue({
+      walks: [
+        { walk: first, sameScale: true },
+        { walk: second, sameScale: true },
+      ],
+    });
+    updateCombinedMap.mockRejectedValue(
+      connectFailure('the map was changed elsewhere', Code.AlreadyExists, { code: 'conflict' }),
+    );
+    renderPage('/coverage?map=map-1');
+    fireEvent.click(await screen.findByTestId('combined-change'));
+    fireEvent.change(await screen.findByTestId('combine-name'), { target: { value: 'New' } });
+    fireEvent.click(screen.getByTestId('combine-save'));
+
+    expect(await screen.findByTestId('combine-error')).toHaveTextContent(
+      'the map was changed elsewhere',
+    );
+    expect(screen.getByTestId('combine-name')).toHaveValue('New');
+    expect(updateCombinedMap).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'map-1', revision: 'rev-1', name: 'New' }),
+    );
   });
 });
