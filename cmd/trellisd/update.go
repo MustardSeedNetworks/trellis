@@ -203,9 +203,9 @@ func updateDataDir() (string, error) {
 func describeUpdateSettings(settings update.Settings) string {
 	switch settings.Mode {
 	case update.ModeAutomatic:
-		return "Updates are installed automatically, from " + settings.SourceSpec() + "."
+		return "Updates are installed automatically, from " + settings.ShownSource() + "."
 	case update.ModeCheck:
-		return "Trellis checks for updates and shows them, from " + settings.SourceSpec() +
+		return "Trellis checks for updates and shows them, from " + settings.ShownSource() +
 			"; installs wait for an administrator."
 	case update.ModeOff:
 	}

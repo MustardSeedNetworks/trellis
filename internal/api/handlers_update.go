@@ -185,7 +185,7 @@ func (h *DaemonServiceHandler) SetUpdateMode(
 	}
 	slog.Info("update settings changed",
 		"event", "update.settings_changed", "user", auth.Username(ctx),
-		"mode", string(settings.Mode), "previous_mode", string(previous), "source", settings.SourceSpec())
+		"mode", string(settings.Mode), "previous_mode", string(previous), "source", settings.ShownSource())
 	status, err := u.status(ctx)
 	if err != nil {
 		return nil, err
@@ -337,7 +337,7 @@ func (u *Updates) status(ctx context.Context) (*daemonv1.UpdateStatus, error) {
 	}
 	status := &daemonv1.UpdateStatus{
 		Mode:             mode,
-		Source:           settings.SourceSpec(),
+		Source:           settings.ShownSource(),
 		RunningVersion:   strings.TrimPrefix(u.cfg.Running, "v"),
 		InstallSupported: u.cfg.InstallSupported,
 		RunActive:        u.runActive(),
