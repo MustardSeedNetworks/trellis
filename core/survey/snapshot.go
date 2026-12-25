@@ -5,9 +5,15 @@ package survey
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+
+	"github.com/pressly/goose/v3"
 )
+
+var errNoSurveys = errors.New("the file is not a Trellis survey database")
 
 // Snapshot writes a consistent copy of the survey database at src to dst, a
 // new file it creates owner-only. The copy is made by SQLite itself, so a
@@ -19,6 +25,18 @@ import (
 // checked with [Verify], so a damaged store is reported when it is backed up
 // rather than when the backup is needed. A failed copy is removed.
 func Snapshot(ctx context.Context, src, dst string) error {
+	if err := copyTo(ctx, src, dst); err != nil {
+		return err
+	}
+	if err := Verify(ctx, dst); err != nil {
+		_ = os.Remove(dst)
+		return err
+	}
+	return nil
+}
+
+// copyTo is Snapshot without the check.
+func copyTo(ctx context.Context, src, dst string) error {
 	// VACUUM INTO accepts an empty file, so the copy is created here, with
 	// O_EXCL and owner-only, rather than by SQLite with its default mode.
 	file, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
@@ -29,11 +47,7 @@ func Snapshot(ctx context.Context, src, dst string) error {
 		return fmt.Errorf("create survey snapshot: %w", err)
 	}
 
-	err = vacuumInto(ctx, src, dst)
-	if err == nil {
-		err = Verify(ctx, dst)
-	}
-	if err != nil {
+	if err = vacuumInto(ctx, src, dst); err != nil {
 		_ = os.Remove(dst)
 		return err
 	}
@@ -41,10 +55,18 @@ func Snapshot(ctx context.Context, src, dst string) error {
 }
 
 // Verify reports whether the file at path is an undamaged survey database that
-// this build can open: SQLite finds no fault in it, and no later Trellis has
-// moved its schema past the migrations this build knows. It reads the file as
+// this build can open: SQLite finds no fault in it, it has the tables of one,
+// and no later Trellis has moved its schema past the migrations this build knows. It reads the file as
 // immutable, so it writes nothing, not even SQLite's side files.
 func Verify(ctx context.Context, path string) error {
+	embedded, err := embeddedMigrations()
+	if err != nil {
+		return err
+	}
+	return verify(ctx, path, embedded)
+}
+
+func verify(ctx context.Context, path string, migrations fs.FS) error {
 	conn, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=ro&immutable=1", path))
 	if err != nil {
 		return fmt.Errorf("open survey db: %w", err)
@@ -58,18 +80,23 @@ func Verify(ctx context.Context, path string) error {
 	if verdict != "ok" {
 		return fmt.Errorf("the survey database is damaged: %s", verdict)
 	}
-	provider, err := migrations(conn)
+	var tables int
+	if err = conn.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master
+		WHERE type = 'table' AND name IN ('surveys', 'goose_db_version')`).Scan(&tables); err != nil {
+		return fmt.Errorf("check survey db: %w", err)
+	}
+	if tables != 2 {
+		return errNoSurveys
+	}
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
 	if err != nil {
-		return err
+		return fmt.Errorf("goose provider: %w", err)
 	}
-	current, known, err := provider.GetVersions(ctx)
-	if err != nil {
-		return fmt.Errorf("read the survey database version: %w", err)
+	current, _, err := schemaVersions(ctx, provider)
+	if err == nil && current == 0 {
+		return errNoSurveys
 	}
-	if current > known {
-		return fmt.Errorf("the survey database is from a later Trellis (schema %d, this version knows %d)", current, known)
-	}
-	return nil
+	return err
 }
 
 // Count returns how many surveys the database at path holds. A database with no

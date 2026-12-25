@@ -11,6 +11,7 @@ package main
 // host's hardware, which a restore on another host must ask for again.
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -65,6 +66,13 @@ changes nothing, and neither does a full disk; if a file cannot be replaced,
 those already replaced are put back. Every browser is signed out: sign in again
 with the account the archive holds. Setup and recovery tokens are left as they are, and Wi-Fi adapter
 approvals are kept: Settings asks for any adapter this host has not approved.
+
+ARCHIVE may also be the copy of the surveys that Trellis keeps in its data
+directory when an update changes them, surveys.db.before-upgrade-*.db. Then
+only the surveys are replaced; the account, the certificate and the update
+choice stay as they are. The surveys it replaces are kept beside them as
+surveys-replaced-*.db, which this command also takes. Do not give it
+surveys.db itself, which can lack what its side files hold.
 `
 
 // restoredMode is what a restored file is written as: the data directory is
@@ -85,13 +93,15 @@ var stateDirs = []string{"auth", certDirName}
 // administrators too.
 const keyName = certDirName + "/" + httpserver.DefaultKeyFileName
 
-// surveyJournals are SQLite's files beside the survey database. They are never
-// archived, and a restore removes them: replayed into a restored database, a
-// journal left by the one it replaced would corrupt it.
+// surveyJournals are SQLite's files beside the survey database, and the note of
+// an upgrade under way. They are never archived, and a restore removes them:
+// replayed into a restored database, a journal left by the one it replaced
+// would corrupt it, and the note names a copy of that one.
 var surveyJournals = []string{
 	datamigrate.SurveyDB + "-wal",
 	datamigrate.SurveyDB + "-shm",
 	datamigrate.SurveyDB + "-journal",
+	datamigrate.SurveyDB + survey.UpgradingSuffix,
 }
 
 // manifestName is the archive's first member. It names the format, so an
@@ -359,7 +369,7 @@ func restoreCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 		return exitUsage
 	}
 
-	dataDir, changes, err := readBackup(ctx, flags.Arg(0))
+	dataDir, changes, surveysOnly, err := readBackup(ctx, flags.Arg(0))
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "trellisd restore: %v\n", err)
 		return exitFailure
@@ -368,39 +378,66 @@ func restoreCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	for _, change := range changes {
 		_, _ = fmt.Fprintf(stdout, "  %s\n", change)
 	}
+	if surveysOnly {
+		_, _ = fmt.Fprintln(stdout, "To go back to an older version, install it before you start Trellis: "+
+			"the later version would change the surveys again. If it is installed already, start Trellis.")
+		return exitOK
+	}
 	_, _ = fmt.Fprintln(stdout, "Start trellisd, then sign in again: every earlier session has ended.")
 	return exitOK
 }
 
 // readBackup opens the archive as the operator who ran the command, whose
 // file it is, then restores as the service account, so every file it writes
-// is one the service can open.
-func readBackup(ctx context.Context, archive string) (dataDir string, changes []string, err error) {
+// is one the service can open. surveysOnly reports the copy an update keeps.
+func readBackup(ctx context.Context, archive string) (dataDir string, changes []string, surveysOnly bool, err error) {
 	dataDir, err = resolveDataDir()
 	if err != nil {
-		return "", nil, err
+		return "", nil, false, err
 	}
 	file, err := os.Open(archive)
 	if err != nil {
-		return "", nil, fmt.Errorf("open the archive: %w", err)
+		return "", nil, false, fmt.Errorf("open the archive: %w", err)
 	}
 	defer func() { _ = file.Close() }()
+	body := bufio.NewReader(file)
+	if surveysOnly = isDatabase(body); surveysOnly {
+		if err = refuseSideFiles(archive); err != nil {
+			return "", nil, false, err
+		}
+	}
 	// Before this process is the service account, which cannot read the record of
 	// an update. Finishing one would replace what is restored here.
 	if err = refuseUnsettled(dataDir); err != nil {
-		return "", nil, err
+		return "", nil, false, err
 	}
 	if err = becomeServiceAccount(dataDir); err != nil {
-		return "", nil, err
+		return "", nil, false, err
 	}
-	changes, err = restoreState(ctx, file, dataDir, archiveLimits())
-	return dataDir, changes, err
+	changes, err = restoreState(ctx, body, dataDir, archiveLimits())
+	return dataDir, changes, surveysOnly, err
+}
+
+// refuseSideFiles refuses a database that was in use: what its journal or
+// write-ahead log holds is not in the file. The copy an update keeps has none.
+func refuseSideFiles(database string) error {
+	for _, suffix := range []string{"-wal", "-journal"} {
+		_, err := os.Lstat(database + suffix)
+		if err == nil {
+			return fmt.Errorf("%s has %s beside it, so it is not a whole copy; give the copy that the update kept, or a backup",
+				database, filepath.Base(database)+suffix)
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("look beside the database: %w", err)
+		}
+	}
+	return nil
 }
 
 // restoreState replaces the managed state under dataDir with the archive in
 // r and describes each file it restored or removed. Every member is staged
 // before any live file changes, and the change is undone if a step fails.
-func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportbundle.Limits) ([]string, error) {
+func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportbundle.Limits) (changes []string, err error) {
 	root, err := openDataDir(dataDir)
 	if err != nil {
 		return nil, err
@@ -425,7 +462,7 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 	defer swap.Abort()
 	var restored []string
 	sawManifest := false
-	err = supportbundle.Read(r, lim, func(entry supportbundle.Entry) error {
+	stage := func(entry supportbundle.Entry) error {
 		if !sawManifest {
 			sawManifest = true
 			return checkManifest(entry)
@@ -436,12 +473,22 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 		restored = append(restored, entry.Name)
 		switch entry.Name {
 		case datamigrate.SurveyDB:
-			return stageSurveys(ctx, root, &swap, entry)
+			return stageSurveys(ctx, root, &swap, entry.Name, entry.Body)
 		case keyName:
 			return swap.WriteKey(root, entry.Name, entry.Body, trust)
 		}
 		return swap.Write(root, entry.Name, entry.Body, restoredMode(entry.Name))
-	})
+	}
+	body := bufio.NewReader(r)
+	// The surveys alone: the account and the certificate that are not in it
+	// must not be taken for removed ones.
+	surveysOnly := isDatabase(body)
+	if surveysOnly {
+		restored = []string{datamigrate.SurveyDB}
+		err = stageSurveys(ctx, root, &swap, datamigrate.SurveyDB, body)
+	} else {
+		err = supportbundle.Read(body, lim, stage)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -449,13 +496,29 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 		return nil, errEmptyArchive
 	}
 
-	live, err := liveState(root)
-	if err != nil {
-		return nil, err
+	var live []string
+	if !surveysOnly {
+		if live, err = liveState(root); err != nil {
+			return nil, err
+		}
 	}
-	changes := make([]string, 0, len(restored))
+	changes = make([]string, 0, len(restored)+1)
 	for _, name := range restored {
 		changes = append(changes, "restored "+name)
+	}
+	if surveysOnly {
+		kept, undo, keepErr := keepReplaced(ctx, root)
+		if keepErr != nil {
+			return nil, keepErr
+		}
+		if kept != "" {
+			changes = append(changes, "kept the replaced surveys as "+kept)
+		}
+		defer func() {
+			if err != nil {
+				undo()
+			}
+		}()
 	}
 	for _, name := range append(live, surveyJournals...) {
 		if slices.Contains(restored, name) {
@@ -473,6 +536,47 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 		return nil, err
 	}
 	return changes, nil
+}
+
+// keepReplaced gives the live survey database a second name, so that what was
+// surveyed since the copy that takes its place is not lost with it. It is a
+// link: the database may be too large to copy, or be from a later version.
+// Counting settles a journal an unclean stop left, so that the one file is
+// whole and can be restored. One that cannot be read keeps its journal.
+func keepReplaced(ctx context.Context, root *os.Root) (kept string, undo func(), err error) {
+	kept = "surveys-replaced-" + time.Now().UTC().Format("20060102T150405.000Z") + ".db"
+	var linked []string
+	undo = func() {
+		for _, name := range linked {
+			_ = root.Remove(name)
+		}
+	}
+	suffixes := []string{"", "-wal"}
+	if _, countErr := survey.Count(ctx, filepath.Join(root.Name(), datamigrate.SurveyDB)); countErr != nil {
+		suffixes = append(suffixes, "-journal")
+	}
+	for _, suffix := range suffixes {
+		err = root.Link(datamigrate.SurveyDB+suffix, kept+suffix)
+		switch {
+		case err == nil:
+			linked = append(linked, kept+suffix)
+		case errors.Is(err, fs.ErrNotExist) && suffix == "":
+			return "", undo, nil
+		case !errors.Is(err, fs.ErrNotExist):
+			undo()
+			return "", nil, fmt.Errorf("keep the surveys that are replaced: %w", err)
+		}
+	}
+	return kept, undo, nil
+}
+
+// databaseHeader starts every SQLite file, and no archive.
+const databaseHeader = "SQLite format 3\x00"
+
+// isDatabase reports whether r is a survey database rather than an archive.
+func isDatabase(r *bufio.Reader) bool {
+	head, err := r.Peek(len(databaseHeader))
+	return err == nil && string(head) == databaseHeader
 }
 
 // checkManifest reads the archive's first member and refuses a format this
@@ -493,27 +597,27 @@ func checkManifest(entry supportbundle.Entry) error {
 	return nil
 }
 
-// stageSurveys stages the archived survey database once SQLite has read it as
+// stageSurveys stages the survey database in body once SQLite has read it as
 // one this build can open. It is written to a hidden file first because the
 // swap does not say where it stages.
-func stageSurveys(ctx context.Context, root *os.Root, swap *supportbundle.Swap, entry supportbundle.Entry) error {
+func stageSurveys(ctx context.Context, root *os.Root, swap *supportbundle.Swap, name string, body io.Reader) error {
 	scratch := ".surveys-restore-" + rand.Text()
 	defer func() { _ = root.Remove(scratch) }()
 	file, err := root.OpenFile(scratch, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return fmt.Errorf("stage %s: %w", entry.Name, err)
+		return fmt.Errorf("stage %s: %w", name, err)
 	}
 	defer func() { _ = file.Close() }()
-	if _, err = io.Copy(file, entry.Body); err != nil {
-		return fmt.Errorf("stage %s: %w", entry.Name, err)
+	if _, err = io.Copy(file, body); err != nil {
+		return fmt.Errorf("stage %s: %w", name, err)
 	}
 	if err = survey.Verify(ctx, filepath.Join(root.Name(), scratch)); err != nil {
-		return fmt.Errorf("%w: %s: %w", supportbundle.ErrArchive, entry.Name, err)
+		return fmt.Errorf("%w: %s: %w", supportbundle.ErrArchive, name, err)
 	}
 	if _, err = file.Seek(0, io.SeekStart); err != nil {
-		return fmt.Errorf("stage %s: %w", entry.Name, err)
+		return fmt.Errorf("stage %s: %w", name, err)
 	}
-	return swap.Write(root, entry.Name, file, restoredMode(entry.Name))
+	return swap.Write(root, name, file, restoredMode(name))
 }
 
 // openDataDir opens the data directory as an [os.Root] without following a

@@ -9,11 +9,13 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"runtime"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 
+	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 )
 
@@ -30,6 +32,14 @@ func startFailure(err error, logFile string) *apierr.Error {
 	if e, ok := apierr.As(err); ok {
 		return e
 	}
+	if newer, ok := errors.AsType[*survey.NewerError](err); ok {
+		return newerSurveys(newer)
+	}
+	if room, ok := errors.AsType[*survey.RoomError](err); ok {
+		return apierr.Wrap(room, apierr.Precondition,
+			"Trellis could not start: "+room.Error()+". Your surveys are unchanged.",
+			"Free that much space, then start Trellis again.")
+	}
 	if e := classify.Cause(err); e != nil {
 		return e
 	}
@@ -38,6 +48,31 @@ func startFailure(err error, logFile string) *apierr.Error {
 		hint = "The log has the details: " + logFile
 	}
 	return apierr.Wrap(err, apierr.Internal, "Trellis could not start: "+err.Error()+".", hint)
+}
+
+// newerSurveys is what an older Trellis says about surveys a later one changed.
+func newerSurveys(err *survey.NewerError) *apierr.Error {
+	old, file := "a backup made with it", "FILE"
+	if err.Copy != "" {
+		old, file = "the copy from before the update", `"`+err.Copy+`"`
+	}
+	hint := "Install the later version again: it has all your surveys. To use this version instead, stop Trellis and restore " +
+		old + ". What you surveyed since is not in it. The command: " + restoreCommandFor(runtime.GOOS) + " " + file
+	return apierr.Wrap(err, apierr.Precondition, fmt.Sprintf(
+		"A later version of Trellis has changed your surveys (schema %d, and this version reads up to %d). "+
+			"This version left them as they are.", err.Schema, err.Known), hint)
+}
+
+// restoreCommandFor is the command as Settings > Backup shows it for that system.
+func restoreCommandFor(goos string) string {
+	switch goos {
+	case "darwin":
+		return "/Applications/Trellis.app/Contents/MacOS/trellisd restore"
+	case "windows":
+		return "trellisd restore"
+	default:
+		return "sudo trellisd restore"
+	}
 }
 
 // stoppedError is a failure after trellisd was serving: the server itself, or

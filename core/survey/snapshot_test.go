@@ -97,7 +97,10 @@ func TestVerifyRefusesADatabaseThisBuildCannotOpen(t *testing.T) {
 				t.Fatal(err)
 			}
 			execSQL(t, path, "CREATE TABLE other (x)")
-		}, "version"},
+		}, "not a Trellis survey database"},
+		{"a version table that says nothing was made", func(t *testing.T, path string) {
+			execSQL(t, path, "DELETE FROM goose_db_version WHERE version_id > 0")
+		}, "not a Trellis survey database"},
 		{"a later schema", func(t *testing.T, path string) {
 			execSQL(t, path, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, 1)")
 		}, "later Trellis"},

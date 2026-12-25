@@ -247,7 +247,7 @@ func TestCommandsRefuseAnUnfinishedUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, err := readBackup(t.Context(), archive); !errors.Is(err, updatepolicy.ErrUnfinished) {
+	if _, _, _, err := readBackup(t.Context(), archive); !errors.Is(err, updatepolicy.ErrUnfinished) {
 		t.Errorf("restore = %v, want ErrUnfinished", err)
 	}
 	code, _, stderr := runSetup(t, "", "--generate-password", "--updates", "off")
