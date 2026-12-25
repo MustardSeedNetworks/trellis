@@ -151,9 +151,8 @@ func TestListenerServesTLSFromTheDataDir(t *testing.T) {
 		t.Fatal("the generated certificate is not a usable PEM")
 	}
 
-	// The surveyor reaches the daemon by whatever address their tablet can
-	// route to, so the certificate has to cover this host's own name and not
-	// only loopback.
+	// Bound to loopback, the daemon is reached as localhost or by its address.
+	// certnames_test.go covers the other addresses.
 	block, _ := pem.Decode(pemBytes)
 	if block == nil {
 		t.Fatal("the generated certificate has no PEM block")
@@ -162,14 +161,7 @@ func TestListenerServesTLSFromTheDataDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse the generated certificate: %v", err)
 	}
-	// Named from os.Hostname rather than from certDNSNames, which is the code
-	// under test: asking the production helper what to expect would agree with
-	// itself however wrong it got.
-	want := []string{"localhost", "127.0.0.1"}
-	if host, err := os.Hostname(); err == nil && host != "" && host != "localhost" {
-		want = append(want, host)
-	}
-	for _, name := range want {
+	for _, name := range []string{"localhost", "127.0.0.1"} {
 		if err := leaf.VerifyHostname(name); err != nil {
 			t.Errorf("the generated certificate does not cover %q: %v", name, err)
 		}

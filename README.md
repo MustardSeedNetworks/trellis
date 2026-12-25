@@ -247,9 +247,18 @@ password reset the account, remove any authenticator and passkeys, and sign out
 every session.
 
 `TRELLIS_ADDR` may name a non-loopback address only once the account exists.
-When it names one specific IP address, the generated certificate covers that
-address; run `trellisd install-ca` with the same `TRELLIS_ADDR`, or it refuses
-the certificate as naming an address this host did not ask for.
+Trellis's certificate then has to cover this computer's name, and the address
+when `TRELLIS_ADDR` names one specific IP address. If it does not yet, Trellis
+makes a new certificate at its next start and says so in its log. Trust the new
+one once: run `trellisd install-ca` on this computer, with the same
+`TRELLIS_ADDR` for a specific IP address, or it refuses the certificate as
+naming an address this host did not ask for. On other computers, use Trust this
+certificate in the web UI. The same goes for a computer that is given a new name
+while other computers can reach Trellis. Without `TRELLIS_ADDR`, a new name
+changes nothing where the certificate is already trusted. A certificate that
+names the earlier host name cannot be newly trusted, though: Trellis refuses it
+and names the command that replaces it, `trellisd install-ca --new-certificate`,
+followed by a restart. The macOS package replaces such a certificate by itself.
 
 ### Updating
 

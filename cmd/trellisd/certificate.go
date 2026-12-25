@@ -3,10 +3,12 @@
 package main
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 )
 
@@ -27,13 +29,36 @@ const certificatePath = "/certificate"
 // it is trusted through the authority that issued it, and making its leaf a
 // root would trust the wrong thing.
 func certificateHandler(certPath string) http.Handler {
-	return truststore.DownloadHandler(truststore.DownloadRoute{
+	route := truststore.DownloadRoute{
 		Product:  "Trellis",
 		CertPath: func() string { return certPath },
-		Options:  certOptions(),
 		WriteError: func(w http.ResponseWriter, r *http.Request, err error) {
 			apierr.Write(w, r, slog.Default(), err)
 		},
 		LogHint: "Check the trellisd log for the line with this request ID.",
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		route := route
+		route.Options = certOptions()
+		// Read on every request, like the certificate itself. One that cannot be
+		// read is reported by the download.
+		if cert, err := truststore.ValidateCertFile(certPath); err == nil {
+			route.Options = trustOptions(cert)
+			if namesEarlierHost(cert) {
+				route.WriteError = writeEarlierHost
+			}
+		}
+		truststore.DownloadHandler(route).ServeHTTP(w, r)
 	})
+}
+
+// writeEarlierHost is certificateHandler's refusal of a certificate that names
+// an earlier host name: Trellis did generate it, and a restart keeps it.
+func writeEarlierHost(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, httpserver.ErrNotTrustable) {
+		err = apierr.Wrap(err, apierr.Precondition,
+			"Trellis's certificate names another host name than this computer has now, so it cannot be newly trusted.",
+			"On the computer Trellis runs on, "+replaceCertificate()+".")
+	}
+	apierr.Write(w, r, slog.Default(), err)
 }
