@@ -279,6 +279,7 @@ jobs:
         TRELLIS_TEST_TRUST_STORE=1 go test -race -run 'TestTrustedBySystem|TestTrustRecordedTrustsBeforeItRemoves|TestUninstallRecorded' ./cmd/trellisd
         go test -race -run 'Test(AnOlderTrellis|TheCopyBefore|AnUpgrade|NoRoomForTheCopy|ACopyOf|AReleaseOf|ALongStep|TheCheckOf|APieceFile)' ./core/survey
         go test -race -run 'Test(GoingBack|RestoreRefuses)' ./cmd/trellisd
+        ./scripts/test-macos-untrust.sh
         python3 scripts/check-cgo-confinement.py
         CGO_ENABLED=0 go build ./...
       windows-test-command: |
