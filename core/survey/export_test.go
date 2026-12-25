@@ -183,11 +183,6 @@ func ExportCalculateSurveyStats(samples []*SamplePoint) SurveyStats {
 	return calculateSurveyStats(samples)
 }
 
-// ExportGetChannelUsage exports getChannelUsage for testing.
-func ExportGetChannelUsage(samples []*SamplePoint) []ChannelInfo {
-	return getChannelUsage(samples)
-}
-
 // ExportGetPassiveSampleFromPoint exports getPassiveSampleFromPoint for testing.
 func ExportGetPassiveSampleFromPoint(sp *SamplePoint) *PassiveSample {
 	return getPassiveSampleFromPoint(sp)

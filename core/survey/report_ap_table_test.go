@@ -107,3 +107,39 @@ func TestReportListsEveryAccessPointHeardOnTheFloor(t *testing.T) {
 		t.Errorf("report has no AP table matching\n%s\nprinted text:\n%s", want, text)
 	}
 }
+
+// The channel list counts access points, not how often each was heard, keeps
+// the bands apart, and prints the same report the same way every time.
+func TestReportCountsTheAccessPointsOfAChannel(t *testing.T) {
+	t.Parallel()
+	ap := func(bssid string, channel, frequency int) *wifi.ScannedNetwork {
+		return &wifi.ScannedNetwork{BSSID: bssid, Signal: -50, Channel: channel, Frequency: frequency}
+	}
+	nets := []*wifi.ScannedNetwork{
+		ap("aa:bb:cc:00:00:01", 1, 2412), ap("aa:bb:cc:00:00:02", 1, 5955), ap("aa:bb:cc:00:00:03", 6, 2437),
+		ap("aa:bb:cc:00:00:04", 36, 5180), ap("aa:bb:cc:00:00:05", 36, 5180), ap("aa:bb:cc:00:00:06", 40, 5200),
+		ap("aa:bb:cc:00:00:07", 44, 5220),
+	}
+	floor := &survey.Floor{ID: "f", Name: "Ground", Samples: []*survey.SamplePoint{
+		passivePoint(10, nets...), passivePoint(20, nets...), passivePoint(30, nets[0]),
+	}}
+	s := &survey.Survey{ID: "s", Name: "Channels", CreatedAt: time.Now(), Floors: []*survey.Floor{floor}}
+	want := strings.Join([]string{
+		"Wi-Fi Channels Detected",
+		"Channel 36 (5 GHz): 2 access points",
+		"Channel 1 (2.4 GHz): 1 access point",
+		"Channel 6 (2.4 GHz): 1 access point",
+		"Channel 40 (5 GHz): 1 access point",
+		"Channel 44 (5 GHz): 1 access point",
+		"Access Points Heard",
+	}, "\n")
+	for range 10 {
+		pdf, err := survey.NewReportGenerator(s, survey.DefaultReportOptions()).Generate()
+		if err != nil {
+			t.Fatalf("Generate: %v", err)
+		}
+		if text := strings.NewReplacer(`\(`, "(", `\)`, ")").Replace(reportText(t, pdf)); !strings.Contains(text, want) {
+			t.Fatalf("the report has no channel list\n%s\nprinted text:\n%s", want, text)
+		}
+	}
+}

@@ -235,7 +235,7 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 		}
 
 		// Channel usage summary
-		channels := getChannelUsage(floor.MeasuredSamples())
+		channels := channelUse(APInventory(measured))
 		if len(channels) > 0 {
 			g.pdf.Ln(pdfSpacingSmall)
 			g.pdf.SetFont("Arial", "B", pdfFontSizeNormal)
@@ -246,7 +246,7 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 				g.pdf.CellFormat(
 					0,
 					pdfSpacingMedium,
-					fmt.Sprintf("Channel %d: %d APs", ch.Channel, ch.Count),
+					channelLine(ch),
 					"",
 					1,
 					"L",
@@ -275,6 +275,18 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 	if g.options.IncludeHeatmaps && len(floor.MeasuredSamples()) > 0 {
 		g.addFloorLayers(floor)
 	}
+}
+
+// channelLine is ch as the report prints it.
+func channelLine(ch ChannelUse) string {
+	line := fmt.Sprintf("Channel %d", ch.Channel)
+	if ch.Band != "" {
+		line += " (" + ch.Band + ")"
+	}
+	if ch.APs == 1 {
+		return line + ": 1 access point"
+	}
+	return fmt.Sprintf("%s: %d access points", line, ch.APs)
 }
 
 // addFloorAPTable lists every access point heard on the floor.

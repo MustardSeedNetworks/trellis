@@ -21,8 +21,8 @@ import (
 )
 
 // freeRange returns the first of n consecutive free TCP ports on loopback,
-// having closed them again. Nothing else in this binary competes for them, so
-// the window between probing and binding is advisory but sufficient.
+// having closed them again. Another program may take one before the test does,
+// so a test may rely on a port being in use, never on one being free.
 func freeRange(t *testing.T, n int) int {
 	t.Helper()
 
@@ -55,14 +55,16 @@ func freeRange(t *testing.T, n int) int {
 }
 
 // hold binds addr and closes it when the test ends, standing in for whatever
-// else on the machine is squatting the port.
+// else on the machine is squatting the port. A port something else took since
+// freeRange is held just as well.
 func hold(t *testing.T, port int) {
 	t.Helper()
 
 	var lc net.ListenConfig
 	ln, err := lc.Listen(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
-		t.Fatalf("hold port %d: %v", port, err)
+		t.Logf("port %d is held already: %v", port, err)
+		return
 	}
 	t.Cleanup(func() { _ = ln.Close() })
 }
@@ -115,9 +117,10 @@ func TestListenWalksForTheDefaultAddress(t *testing.T) {
 	}
 	defer func() { _ = ln.Close() }()
 
-	want := net.JoinHostPort("127.0.0.1", strconv.Itoa(port+1))
-	if got := ln.Addr().String(); got != want {
-		t.Errorf("bound %s, want %s", got, want)
+	// Usually the next port, and a later one if something else has that.
+	bound := ln.Addr().(*net.TCPAddr)
+	if !bound.IP.IsLoopback() || bound.Port <= port || bound.Port > port+httpserver.MaxPortOffset {
+		t.Errorf("bound %s, want one of the %d ports after %d on loopback", bound, httpserver.MaxPortOffset, port)
 	}
 }
 
