@@ -115,7 +115,7 @@ func TestPasswordChangeSignInAgain(t *testing.T) {
 	r.Header.Set(HeaderCSRFToken, token)
 	r.RemoteAddr = "10.0.0.1:54321"
 	rec := httptest.NewRecorder()
-	g.handlePasswordChange(rec, r)
+	g.signedIn(g.handlePasswordChange).ServeHTTP(rec, r)
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("change = %d (%s), want 204", rec.Code, rec.Body)

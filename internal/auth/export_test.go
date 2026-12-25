@@ -3,11 +3,13 @@
 package auth
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/session"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 )
 
@@ -36,3 +38,33 @@ func BreakSetupCodes(t *testing.T, g *Gate) {
 
 // SetClock sets the clock the gate checks authenticator codes against.
 func SetClock(g *Gate, now func() time.Time) { g.now = now }
+
+// Patterns lists every route the gate serves, as "METHOD path".
+func Patterns(g *Gate) []string {
+	var patterns []string
+	for _, rt := range g.routes() {
+		patterns = append(patterns, rt.pattern)
+	}
+	return patterns
+}
+
+// FactorChanges serves the changes to sign-in methods, and runs then between the
+// last check of the session and the handler.
+func FactorChanges(g *Gate, then func()) *http.ServeMux {
+	mux := http.NewServeMux()
+	for pattern, h := range map[string]func(http.ResponseWriter, *http.Request, session.Claims){
+		"POST /api/v1/auth/totp/confirm":    g.handleTOTPConfirm,
+		"POST /api/v1/auth/totp/remove":     g.handleTOTPRemove,
+		"POST /api/v1/auth/passkeys/finish": g.handlePasskeyFinish,
+		"PATCH /api/v1/auth/passkeys/{id}":  g.handlePasskeyRename,
+		"DELETE /api/v1/auth/passkeys/{id}": g.handlePasskeyRemove,
+	} {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			if claims, ok := g.sessionFor(w, r, clientAddr(r)); ok {
+				then()
+				h(w, r, claims)
+			}
+		})
+	}
+	return mux
+}

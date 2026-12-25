@@ -132,20 +132,6 @@ func userHandle(account credstore.Account) string {
 	return string(account.UserHandle)
 }
 
-// passkeySession authenticates a signed-in passkey request with passkeys on,
-// answering the refusal itself otherwise.
-func (g *Gate) passkeySession(w http.ResponseWriter, r *http.Request, client string) (session.Claims, bool) {
-	claims, ok := g.sessionFor(w, r, client)
-	if !ok {
-		return session.Claims{}, false
-	}
-	if g.passkeys == nil {
-		writeError(w, r, errPasskeyUnavailable)
-		return session.Claims{}, false
-	}
-	return claims, true
-}
-
 // handlePasskeyList serves behind RequireSession: a read needs no CSRF token.
 func (g *Gate) handlePasskeyList(w http.ResponseWriter, r *http.Request) {
 	account, err := g.store.Account()
@@ -168,10 +154,10 @@ func (g *Gate) handlePasskeyList(w http.ResponseWriter, r *http.Request) {
 // handlePasskeyBegin starts adding a passkey. It spends a step-up token, so a
 // stolen session cookie alone cannot add a way in, and the ceremony is bound
 // to this browser session: only it can finish what it began.
-func (g *Gate) handlePasskeyBegin(w http.ResponseWriter, r *http.Request) {
+func (g *Gate) handlePasskeyBegin(w http.ResponseWriter, r *http.Request, claims session.Claims) {
 	client := clientAddr(r)
-	claims, ok := g.passkeySession(w, r, client)
-	if !ok {
+	if g.passkeys == nil {
+		writeError(w, r, errPasskeyUnavailable)
 		return
 	}
 	if err := g.redeemStepUp(r.Header, claims); err != nil {
@@ -200,10 +186,10 @@ func (g *Gate) handlePasskeyBegin(w http.ResponseWriter, r *http.Request) {
 
 // handlePasskeyFinish verifies the new credential against the ceremony this
 // session began and saves it under the operator's name for it.
-func (g *Gate) handlePasskeyFinish(w http.ResponseWriter, r *http.Request) {
+func (g *Gate) handlePasskeyFinish(w http.ResponseWriter, r *http.Request, claims session.Claims) {
 	client := clientAddr(r)
-	claims, ok := g.passkeySession(w, r, client)
-	if !ok {
+	if g.passkeys == nil {
+		writeError(w, r, errPasskeyUnavailable)
 		return
 	}
 	var body passkeyRegistration
@@ -233,10 +219,12 @@ func (g *Gate) handlePasskeyFinish(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, errPasskeyRejected.WithCause(err))
 		return
 	}
-	switch _, err := g.store.AddPasskey(name, *credential, g.now()); {
+	switch _, err := g.store.AddPasskey(claims.Epoch, name, *credential, g.now()); {
 	case err == nil:
 		authlog.FactorChanged(r.Context(), slog.With("name", name), r, authlog.EventFactorEnrolled, authlog.FactorPasskey, client, claims.Username)
 		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, credstore.ErrSessionEnded):
+		g.refuseEndedSession(w, r, client, err)
 	case errors.Is(err, credstore.ErrInvalid):
 		// One the account already holds (the authenticator was told to
 		// exclude it), or a record past the store's bounds.
@@ -248,11 +236,8 @@ func (g *Gate) handlePasskeyFinish(w http.ResponseWriter, r *http.Request) {
 
 // handlePasskeyRename changes a passkey's name. A name is no way in, so it
 // takes the session and its CSRF token but no password.
-func (g *Gate) handlePasskeyRename(w http.ResponseWriter, r *http.Request) {
-	claims, ok := g.sessionFor(w, r, clientAddr(r))
-	if !ok {
-		return
-	}
+func (g *Gate) handlePasskeyRename(w http.ResponseWriter, r *http.Request, claims session.Claims) {
+	client := clientAddr(r)
 	var body passkeyName
 	if !decode(w, r, &body) {
 		return
@@ -262,10 +247,12 @@ func (g *Gate) handlePasskeyRename(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, errPasskeyName)
 		return
 	}
-	switch err := g.store.RenamePasskey(r.PathValue("id"), name); {
+	switch err := g.store.RenamePasskey(claims.Epoch, r.PathValue("id"), name); {
 	case err == nil:
 		slog.Info("passkey renamed", "username", claims.Username, "name", name)
 		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, credstore.ErrSessionEnded):
+		g.refuseEndedSession(w, r, client, err)
 	case errors.Is(err, credstore.ErrPasskeyUnknown):
 		writeError(w, r, errPasskeyNotFound)
 	default:
@@ -275,21 +262,19 @@ func (g *Gate) handlePasskeyRename(w http.ResponseWriter, r *http.Request) {
 
 // handlePasskeyRemove deletes a passkey. It spends a step-up token. Removing
 // the last one is allowed: the password is always a way in.
-func (g *Gate) handlePasskeyRemove(w http.ResponseWriter, r *http.Request) {
+func (g *Gate) handlePasskeyRemove(w http.ResponseWriter, r *http.Request, claims session.Claims) {
 	client := clientAddr(r)
-	claims, ok := g.sessionFor(w, r, client)
-	if !ok {
-		return
-	}
 	if err := g.redeemStepUp(r.Header, claims); err != nil {
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonScope, client, claims.Username)
 		writeError(w, r, err)
 		return
 	}
-	switch err := g.store.RemovePasskey(r.PathValue("id")); {
+	switch err := g.store.RemovePasskey(claims.Epoch, r.PathValue("id")); {
 	case err == nil:
 		authlog.FactorChanged(r.Context(), slog.Default(), r, authlog.EventFactorRemoved, authlog.FactorPasskey, client, claims.Username)
 		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, credstore.ErrSessionEnded):
+		g.refuseEndedSession(w, r, client, err)
 	case errors.Is(err, credstore.ErrPasskeyUnknown):
 		writeError(w, r, errPasskeyNotFound)
 	default:
