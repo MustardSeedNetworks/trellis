@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc/pdfdoctest"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
-	"github.com/MustardSeedNetworks/trellis/internal/pdftest"
 )
 
 // imageXObject matches a PDF image XObject declaration, whose spacing fpdf may
@@ -102,7 +102,7 @@ func TestReportEmbedsTheCoverageMap(t *testing.T) {
 
 	// The placeholder this replaces must be gone, or a reader is told to go
 	// look elsewhere while the map sits on the next page.
-	if strings.Contains(strings.Join(pdftest.Text(t, withMap), "\n"), "available in the web interface") {
+	if strings.Contains(strings.Join(pdfdoctest.Text(t, withMap), "\n"), "available in the web interface") {
 		t.Error("the report still refers the reader to the web interface for the map")
 	}
 }

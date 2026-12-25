@@ -13,10 +13,10 @@ import (
 	"testing"
 
 	"connectrpc.com/connect/v2"
+	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc/pdfdoctest"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
-	"github.com/MustardSeedNetworks/trellis/internal/pdftest"
 )
 
 // marginFloorSurvey walks a floor at -55 dBm with a 22 dB margin: clean
@@ -57,7 +57,7 @@ func generateFindings(t *testing.T, options *surveyv1.ReportOptions) string {
 	if err != nil {
 		t.Fatalf("GenerateReport: %v", err)
 	}
-	return strings.Join(pdftest.Text(t, resp.GetPdf()), "\n")
+	return strings.Join(pdfdoctest.Text(t, resp.GetPdf()), "\n")
 }
 
 func TestGenerateReport_AnalysesAtTheRequestedMetricAndThreshold(t *testing.T) {

@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc/pdfdoctest"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
-	"github.com/MustardSeedNetworks/trellis/internal/pdftest"
 )
 
 // printedReport is the text of a report with every section, whose names are
@@ -32,7 +32,7 @@ func printedReport(t *testing.T, name string) []string {
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
-	return pdftest.Text(t, pdf)
+	return pdfdoctest.Text(t, pdf)
 }
 
 func TestReportPrintsNamesAsTheyAreWritten(t *testing.T) {
@@ -135,7 +135,7 @@ func TestReportSurvivesAnEmojiInEveryName(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
-	text := strings.Join(pdftest.Text(t, pdf), "\n")
+	text := strings.Join(pdfdoctest.Text(t, pdf), "\n")
 	if strings.Contains(text, emoji) || strings.Count(text, `\u{1f4f6}`) < 10 {
 		t.Errorf("the emoji are not printed as codes:\n%s", text)
 	}
@@ -153,5 +153,37 @@ func TestReportCutsNoneOfItsOwnText(t *testing.T) {
 		if strings.HasSuffix(line, "…") {
 			t.Errorf("%q does not fit its cell", line)
 		}
+	}
+}
+
+// A heading is on the page of the lines it is about, wherever the text above it
+// ends. The floor's name wraps, so a longer one moves the rest down the page.
+func TestReportLeavesNoHeadingAlone(t *testing.T) {
+	t.Parallel()
+	headings := []string{
+		"Key Metrics", "Signal Quality Distribution", "Coverage Statistics", "Wi-Fi Channels Detected",
+		"Access Points Heard", "Median RSSI", "Implementation Notes",
+	}
+	moved := false
+	for words := range 40 {
+		s := &survey.Survey{ID: "s", Name: "Pages", CreatedAt: time.Now(), Floors: []*survey.Floor{{
+			ID: "f", Name: strings.Repeat("Headquarters ", 3*words+1),
+			Samples: []*survey.SamplePoint{passivePoint(10, &wifi.ScannedNetwork{
+				BSSID: "aa:bb:cc:00:00:01", Signal: -50, Channel: 36, Frequency: 5180,
+			})},
+		}}}
+		pdf, err := survey.NewReportGenerator(s, survey.ReportOptions{IncludeRecommendations: true}).Generate()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, page := range pdfdoctest.Pages(t, pdf) {
+			if last := page[len(page)-1]; slices.Contains(headings, last) {
+				t.Fatalf("with a name of %d words a page ends with the heading %q", 3*words+1, last)
+			}
+			moved = moved || page[0] == "Access Points Heard"
+		}
+	}
+	if !moved {
+		t.Error("no name was long enough to move a heading, so this proves nothing")
 	}
 }

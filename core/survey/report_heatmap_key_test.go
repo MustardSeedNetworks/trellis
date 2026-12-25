@@ -13,8 +13,8 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/MustardSeedNetworks/trellis/core/internal/pdfdoc"
-	"github.com/MustardSeedNetworks/trellis/internal/pdftest"
+	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc"
+	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc/pdfdoctest"
 )
 
 func printedHeatmapKey(t *testing.T, scale ColorScale, unit string) []string {
@@ -31,7 +31,7 @@ func printedHeatmapKey(t *testing.T, scale ColorScale, unit string) []string {
 	if err := g.pdf.Output(&out); err != nil {
 		t.Fatalf("Output: %v", err)
 	}
-	return pdftest.Text(t, out.Bytes())
+	return pdfdoctest.Text(t, out.Bytes())
 }
 
 func TestHeatmapKeySaysWhichSideOfTheThresholdEachSwatchIs(t *testing.T) {

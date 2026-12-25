@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc/pdfdoctest"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
-	"github.com/MustardSeedNetworks/trellis/internal/pdftest"
 )
 
 func passivePoint(x int, nets ...*wifi.ScannedNetwork) *survey.SamplePoint {
@@ -58,7 +58,7 @@ func TestReportListsEveryAccessPointHeardOnTheFloor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
-	text := strings.Join(pdftest.Text(t, pdf), "\n")
+	text := strings.Join(pdfdoctest.Text(t, pdf), "\n")
 
 	// One row per BSSID, most-heard first:
 	// BSSID, SSID, band, channel, width, samples, best, median.
@@ -109,7 +109,7 @@ func TestReportCountsTheAccessPointsOfAChannel(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Generate: %v", err)
 		}
-		if text := strings.NewReplacer(`\(`, "(", `\)`, ")").Replace(reportText(t, pdf)); !strings.Contains(text, want) {
+		if text := strings.Join(pdfdoctest.Text(t, pdf), "\n"); !strings.Contains(text, want) {
 			t.Fatalf("the report has no channel list\n%s\nprinted text:\n%s", want, text)
 		}
 	}

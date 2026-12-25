@@ -99,9 +99,7 @@ func (g *ReportGenerator) addExecutiveSummary() {
 	)
 
 	// Key metrics table
-	g.pdf.Ln(pdfSpacingSection)
-	g.pdf.SetFont("B", pdfFontSizeBody)
-	g.pdf.CellFormat(0, pdfSpacingLarge, "Key Metrics", "", 1, "L", false, 0, "")
+	g.addHeading("Key Metrics", pdfFontSizeBody, pdfSpacingSection)
 
 	g.pdf.SetFont("", pdfFontSizeSmall)
 	metrics := []struct {
@@ -121,9 +119,7 @@ func (g *ReportGenerator) addExecutiveSummary() {
 	}
 
 	// Signal distribution breakdown
-	g.pdf.Ln(pdfSpacingSection)
-	g.pdf.SetFont("B", pdfFontSizeBody)
-	g.pdf.CellFormat(0, pdfSpacingLarge, "Signal Quality Distribution", "", 1, "L", false, 0, "")
+	g.addHeading("Signal Quality Distribution", pdfFontSizeBody, pdfSpacingSection)
 
 	g.pdf.SetFont("", pdfFontSizeSmall)
 	signalDist := []struct {
@@ -212,12 +208,8 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 
 	// Floor statistics
 	if measured := floor.MeasuredSamples(); len(measured) > 0 {
-		g.pdf.Ln(pdfSpacingSmall)
 		stats := calculateFloorStats(measured)
-
-		g.pdf.SetFont("B", pdfFontSizeNormal)
-		g.pdf.SetTextColor(0, 0, 0)
-		g.pdf.CellFormat(0, pdfSpacingLarge, "Coverage Statistics", "", 1, "L", false, 0, "")
+		g.addHeading("Coverage Statistics", pdfFontSizeNormal, pdfSpacingSmall)
 
 		g.pdf.SetFont("", pdfFontSizeSmall)
 		floorMetrics := []struct {
@@ -237,9 +229,7 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 		// Channel usage summary
 		channels := channelUse(APInventory(measured))
 		if len(channels) > 0 {
-			g.pdf.Ln(pdfSpacingSmall)
-			g.pdf.SetFont("B", pdfFontSizeNormal)
-			g.pdf.CellFormat(0, pdfSpacingLarge, "Wi-Fi Channels Detected", "", 1, "L", false, 0, "")
+			g.addHeading("Wi-Fi Channels Detected", pdfFontSizeNormal, pdfSpacingSmall)
 
 			g.pdf.SetFont("", pdfFontSizeSmall)
 			for _, ch := range channels {
@@ -300,10 +290,7 @@ func (g *ReportGenerator) addFloorAPTable(measured []*SamplePoint) {
 		return
 	}
 
-	g.pdf.Ln(pdfSpacingSmall)
-	g.pdf.SetFont("B", pdfFontSizeNormal)
-	g.pdf.SetTextColor(0, 0, 0)
-	g.pdf.CellFormat(0, pdfSpacingLarge, "Access Points Heard", "", 1, "L", false, 0, "")
+	g.addHeading("Access Points Heard", pdfFontSizeNormal, pdfSpacingSmall)
 
 	g.pdf.SetFont("B", pdfFontSizeTableHeader)
 	g.pdf.SetFillColor(pdfColorGrayTableBg, pdfColorGrayTableBg, pdfColorGrayTableBg)
@@ -627,9 +614,7 @@ func (g *ReportGenerator) addRecommendations() {
 	}
 
 	// Implementation notes
-	g.pdf.Ln(pdfSpacingSection)
-	g.pdf.SetFont("B", pdfFontSizeNormal)
-	g.pdf.CellFormat(0, pdfSpacingLarge, "Implementation Notes", "", 1, "L", false, 0, "")
+	g.addHeading("Implementation Notes", pdfFontSizeNormal, pdfSpacingSection)
 
 	g.pdf.SetFont("", pdfFontSizeSmall)
 	notes := []string{
@@ -762,6 +747,17 @@ func (g *ReportGenerator) addSectionHeader(title string) {
 	g.pdf.SetDrawColor(pdfColorGrayLine, pdfColorGrayLine, pdfColorGrayLine)
 	g.pdf.Line(pdfLineStartX, g.pdf.GetY(), pdfLineEndX, g.pdf.GetY())
 	g.pdf.Ln(pdfSpacingSmall)
+}
+
+// addHeading prints title below space, on the next page if this one has no room
+// for it and the first lines it is about.
+func (g *ReportGenerator) addHeading(title string, size, space float64) {
+	const firstLines = 3
+	g.pdf.KeepTogether(space + pdfSpacingLarge + firstLines*pdfSpacingNormal)
+	g.pdf.Ln(space)
+	g.pdf.SetFont("B", size)
+	g.pdf.SetTextColor(0, 0, 0)
+	g.pdf.CellFormat(0, pdfSpacingLarge, title, "", 1, "L", false, 0, "")
 }
 
 func (g *ReportGenerator) addStatCard(label, value, grade string) {

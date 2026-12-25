@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/MustardSeedNetworks/trellis/core/internal/pdfdoc"
+	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc"
 )
 
 // PDF layout constants for spacing, margins, and positioning.
