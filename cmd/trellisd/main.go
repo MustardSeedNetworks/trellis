@@ -86,6 +86,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	if err := followService(os.Args[1:], serviceDataDir, os.Stderr); err != nil {
+		fmt.Fprintf(os.Stderr, "trellisd: %v\n", err)
+		os.Exit(exitFailure)
+	}
 	if code, done := handleArgs(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); done {
 		os.Exit(code)
 	}

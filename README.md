@@ -238,7 +238,9 @@ restarts the daemon in place, so the service manager records no failure.
 
 For a headless or scripted install, stop the daemon and run
 `trellisd setup --generate-password` (prints a password once) or
-`--password-stdin`, with the same `TRELLIS_DATA_DIR` the daemon uses. The
+`--password-stdin`, with the same `TRELLIS_DATA_DIR` the daemon uses. On
+Windows, `setup`, `backup`, `restore`, `install-ca` and `support-bundle` find the
+one that the installed service was given on their own. The
 account is named `admin` unless you pass `--username NAME`, and Trellis looks
 for updates unless you pass `--updates off`, the setup page's air-gapped choice; a username has no
 spaces and is at most 64 characters. On Linux run it for the service as

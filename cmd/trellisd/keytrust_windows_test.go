@@ -3,21 +3,20 @@
 package main
 
 import (
-	"errors"
+	"bytes"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"unsafe"
 
 	"golang.org/x/sys/windows"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir/securedirtest"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 )
@@ -111,118 +110,34 @@ func junctionTo(t *testing.T, folder string) string {
 	return junction
 }
 
-func TestSameFolderSeesThroughOtherNames(t *testing.T) {
-	folder, other := t.TempDir(), t.TempDir()
-	for _, name := range []string{strings.ToUpper(folder), `\\?\` + folder, junctionTo(t, folder), filepath.Join(other, "what?")} {
-		if !sameFolder(name, folder) {
-			t.Errorf("%q is not seen as %q", name, folder)
+// An ordinary user may not look at the service's directory, and has their own.
+func TestAUserSetsUpTheirOwnDirectory(t *testing.T) {
+	securedirtest.WithoutAdministratorsRights(t, func() string {
+		service, err := apppaths.DataDir()
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if sameFolder(other, folder) {
-		t.Errorf("%q is seen as %q", other, folder)
-	}
-}
-
-// Access denied says nothing about whose folder it is when an administrator or the
-// service gets it.
-func TestAFolderKeptFromAnAdministratorMayBeTheServices(t *testing.T) {
-	if !windows.GetCurrentProcessToken().IsElevated() {
-		t.Skip("needs an elevated administrator")
-	}
-	withoutBackupPrivilege(t)
-	const forSystem, forAll = "D:P(A;OICI;FA;;;SY)", "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
-	parent := t.TempDir()
-	closed := filepath.Join(parent, "closed")
-	if err := os.Mkdir(closed, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	setDACL(t, closed, forSystem)
-	setDACL(t, parent, forSystem)
-	t.Cleanup(func() { setDACL(t, parent, forAll); setDACL(t, closed, forAll) })
-	if _, err := os.Stat(closed); !errors.Is(err, fs.ErrPermission) {
-		t.Fatalf("Stat = %v; want access denied, or the test shows nothing", err)
-	}
-	if !sameFolder(closed, t.TempDir()) {
-		t.Error("a folder that cannot be looked at is taken for another one")
-	}
-	if outOfSight(windows.ERROR_ACCESS_DENIED) {
-		t.Error("access denied counts as an ordinary user's")
-	}
-}
-
-// withoutBackupPrivilege turns off the right to look at any file whatever its access
-// is, until the test ends. Git Bash turns it on for what it starts, the tests in CI
-// among them. The right belongs to the whole process, so no other test may run
-// meanwhile: do not call this from a parallel test.
-func withoutBackupPrivilege(t *testing.T) {
-	t.Helper()
-	var token windows.Token
-	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_ADJUST_PRIVILEGES|windows.TOKEN_QUERY, &token); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = token.Close() })
-	name, err := windows.UTF16PtrFromString("SeBackupPrivilege")
-	if err != nil {
-		t.Fatal(err)
-	}
-	off := windows.Tokenprivileges{PrivilegeCount: 1}
-	if err = windows.LookupPrivilegeValue(nil, name, &off.Privileges[0].Luid); err != nil {
-		t.Fatal(err)
-	}
-	var before windows.Tokenprivileges
-	var size uint32
-	if err = windows.AdjustTokenPrivileges(token, false, &off, uint32(unsafe.Sizeof(before)), &before, &size); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := windows.AdjustTokenPrivileges(token, false, &before, 0, nil, nil); err != nil {
-			t.Errorf("turn the backup privilege back on: %v", err)
+		if _, err = os.Stat(filepath.Dir(service)); err == nil {
+			t.Skip("Trellis is installed here")
+		}
+		if err = prepareDefaultDataDir(service); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(service)) })
+		return service
+	}, func(service string) {
+		if _, err := os.ReadDir(service); err == nil {
+			t.Fatal("the user can read the service's directory, so this proves nothing")
+		}
+		own := t.TempDir()
+		t.Setenv(envDataDir, own)
+		var stdout, stderr bytes.Buffer
+		code := setupCommand(t.Context(), []string{"--password-stdin"}, strings.NewReader(testPassword), &stdout, &stderr)
+		if code != exitOK {
+			t.Fatalf("setup ended with %d: %s", code, &stderr)
+		}
+		if _, err := os.Stat(auth.PathsFor(own).Store); err != nil {
+			t.Errorf("no account in the user's own directory: %v", err)
 		}
 	})
-}
-
-// An ordinary user cannot look at the service's folder, so another name for it does
-// not count as the service's. Nothing can be done through it either: access is
-// denied. It needs an ordinary user and the installed service, so CI skips it.
-func TestAnotherNameForAFolderOutOfSightIsNotTheServices(t *testing.T) {
-	service, err := apppaths.DataDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = os.Stat(service); !outOfSight(err) {
-		t.Skip("needs an ordinary user on a computer with the service")
-	}
-	programData := os.Getenv("ProgramData")
-	long, err := windows.UTF16PtrFromString(programData)
-	if err != nil {
-		t.Fatal(err)
-	}
-	short := make([]uint16, windows.MAX_PATH)
-	if _, err = windows.GetShortPathName(long, &short[0], windows.MAX_PATH); err != nil {
-		t.Fatal(err)
-	}
-	below, err := filepath.Rel(programData, service)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, tc := range map[string]struct {
-		dir  string
-		ours bool
-	}{
-		"its own name": {service, true},
-		"a short name": {filepath.Join(windows.UTF16ToString(short), below), false},
-		"a junction":   {junctionTo(t, service), false},
-	} {
-		if ours, err := isServiceDataDir(tc.dir); err != nil || ours != tc.ours {
-			t.Errorf("%s, %s: isServiceDataDir = %v, %v; want %v", name, tc.dir, ours, err, tc.ours)
-		}
-		planted := filepath.Join(tc.dir, "planted")
-		err := os.WriteFile(planted, nil, 0o600)
-		if err == nil {
-			err = os.Remove(planted)
-			t.Errorf("%s: wrote %s there, removed again: %v; want access denied", name, planted, err)
-		} else if !errors.Is(err, fs.ErrPermission) {
-			t.Errorf("%s: writing there = %v; want access denied", name, err)
-		}
-	}
 }

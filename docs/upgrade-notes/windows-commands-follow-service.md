@@ -1,0 +1,1 @@
+- **Windows, if you gave the Trellis service a `TRELLIS_DATA_DIR` of its own:** `trellisd setup`, `backup`, `restore`, `install-ca` and `support-bundle` now work in that directory, as `trellisd update` already did. Before, they used `C:\ProgramData\Trellis\data` unless you set `TRELLIS_DATA_DIR` for the command too. A `TRELLIS_DATA_DIR` that you set for the command still wins.

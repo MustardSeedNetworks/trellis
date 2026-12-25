@@ -29,9 +29,9 @@ install. The username defaults to admin. --generate-password prints a random
 password once; --password-stdin reads the first line of standard input. --updates is the
 setup page's update choice: on (the default) looks for releases, off never
 calls out. Run it with the same TRELLIS_DATA_DIR
-the daemon uses, while the daemon is stopped. For the installed service, stop it
-first and run this as an administrator. On Linux it writes as the trellis
-account.
+the daemon uses (on Windows it finds the installed service's without it), while
+the daemon is stopped. For the installed service, stop it first and run this as
+an administrator. On Linux it writes as the trellis account.
 
 Flags:
 `
