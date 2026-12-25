@@ -47,7 +47,7 @@ you restart Trellis: the restart makes a new key, certificate and authority. The
 old authority stays trusted where it was, and whoever has the old key can still
 pose as this host there. So, after the restart:
   - on this host, run install-ca again, which trusts the new authority; on Linux
-    it also removes the old one, on macOS and Windows you remove that by hand
+    and Windows it also removes the old one, on macOS you remove that by hand
   - on every other computer that trusted the old one, remove it from the trust
     store, then trust the new one
 
@@ -169,17 +169,17 @@ var installCACLI = truststore.CLI{Program: "trellisd", Options: cliOptions, Admi
 // on macOS are subdirectories of it.
 func serviceRecord() truststore.Record {
 	return truststore.Record{Dir: truststore.RecordDir(httpserver.ServiceDirNames{
-		Darwin: "Trellis", Linux: "trellis", Windows: `Mustard Seed Networks\Trellis`,
+		Darwin: "Trellis", Linux: "trellis", Windows: "Trellis",
 	})}
 }
 
-// cliOptions is caOptions with root's record on Linux, where one service runs
-// per computer: a removed package then takes out every certificate Trellis had
-// trusted, even one the service has since replaced. macOS records per account
-// (userRecord) and Windows leaves removal to the MSI.
+// cliOptions is caOptions with root's record on Linux and Windows, where one
+// service runs per computer: an uninstall then takes out every certificate
+// Trellis had trusted, even one the service has since replaced. macOS records
+// per account (userRecord).
 func cliOptions(certFile string) (truststore.CAOptions, error) {
 	opts, err := caOptions(certFile)
-	if err == nil && runtime.GOOS == "linux" {
+	if err == nil && runtime.GOOS != "darwin" {
 		opts.Record = serviceRecord()
 	}
 	return opts, err
