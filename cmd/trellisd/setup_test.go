@@ -4,6 +4,8 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -197,5 +199,55 @@ func TestSetupRefusesWhileADaemonHoldsTheDataDir(t *testing.T) {
 	code, _, stderr := runSetup(t, testPassword+"\n", "--username", testUsername, "--password-stdin")
 	if code != exitFailure || !strings.Contains(stderr, "stop it first") {
 		t.Fatalf("setup under a running daemon = %d, stderr %q", code, stderr)
+	}
+}
+
+func TestSetupRemovesTheCodeADaemonLeft(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv(envDataDir, dataDir)
+	code := issueSetupCode(t, dataDir)
+
+	if exit, _, stderr := runSetup(t, testPassword+"\n", "--password-stdin"); exit != exitOK {
+		t.Fatalf("setup = %d, stderr %q", exit, stderr)
+	}
+	if _, err := os.Stat(code); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the setup code is still in %s: %v", code, err)
+	}
+}
+
+// A code that cannot be removed stops setup while there is still no account:
+// one created first would have a generated password nobody was shown.
+func TestSetupCreatesNoAccountWhenTheCodeStays(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv(envDataDir, dataDir)
+	code := issueSetupCode(t, dataDir)
+	if err := os.Remove(code); err != nil {
+		t.Fatal(err)
+	}
+	// A directory with something in it cannot be removed as a file.
+	if err := os.MkdirAll(filepath.Join(code, "kept"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	exit, stdout, stderr := runSetup(t, "", "--generate-password")
+	if exit != exitFailure || !strings.Contains(stderr, "clear the setup code") {
+		t.Fatalf("setup = %d, stderr %q; want %d naming the setup code", exit, stderr, exitFailure)
+	}
+	if stdout != "" {
+		t.Errorf("a refused setup printed %q", stdout)
+	}
+	store, err := auth.OpenStore(dataDir, testTrust(t))
+	if err != nil {
+		t.Fatalf("OpenStore: %v", err)
+	}
+	if claimed, err := auth.Claimed(store); err != nil || claimed {
+		t.Fatalf("Claimed = %v, %v; want no account", claimed, err)
+	}
+
+	if err := os.RemoveAll(code); err != nil {
+		t.Fatal(err)
+	}
+	if exit, _, stderr := runSetup(t, "", "--generate-password"); exit != exitOK {
+		t.Fatalf("the second try = %d, stderr %q", exit, stderr)
 	}
 }
