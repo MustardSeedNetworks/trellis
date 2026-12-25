@@ -9,8 +9,8 @@ systemctl enable trellisd.service >/dev/null 2>&1
 # unless an administrator asked or turned automatic installs on, so both are
 # always enabled. Settings > Updates and `trellisd update --mode` choose.
 systemctl enable --now trellisd-update.timer >/dev/null 2>&1 || true
-# The service starts this one. reenable also takes it off paths.target, where
-# earlier releases had it.
+# The service starts this one. enable only adds links; reenable makes them match
+# the [Install] section of the unit installed now.
 systemctl reenable trellisd-update.path >/dev/null 2>&1 || true
 # Finishes an update that a power failure cut off, after the next boot. Not
 # started now: it would run at once, in the middle of this installation.
