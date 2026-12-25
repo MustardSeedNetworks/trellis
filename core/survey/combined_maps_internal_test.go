@@ -152,16 +152,20 @@ func TestDeletingAMapKeepsItsWalks(t *testing.T) {
 func TestAMapSaysWhichWalkNoLongerFits(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {
+		walks    int
 		replaced int
 		plan     FloorPlan
 		want     error
 		leftOut  int
 	}{
-		"another image":        {1, FloorPlan{ImageData: "new", Width: 400, Height: 100, ScaleM: 0.05}, ErrDifferentPlans, 1},
-		"another scale":        {1, FloorPlan{ImageData: "plan", Width: 400, Height: 100, ScaleM: 0.1}, ErrDifferentScales, 1},
-		"the main one's image": {0, FloorPlan{ImageData: "new", Width: 400, Height: 100, ScaleM: 0.05}, ErrDifferentPlans, 1},
+		"another image":        {2, 1, FloorPlan{ImageData: "new", Width: 400, Height: 100, ScaleM: 0.05}, ErrDifferentPlans, 1},
+		"another scale":        {2, 1, FloorPlan{ImageData: "plan", Width: 400, Height: 100, ScaleM: 0.1}, ErrDifferentScales, 1},
+		"the main one's image": {2, 0, FloorPlan{ImageData: "new", Width: 400, Height: 100, ScaleM: 0.05}, ErrDifferentPlans, 1},
+		"the main one's image, which two others keep": {
+			3, 0, FloorPlan{ImageData: "new", Width: 400, Height: 100, ScaleM: 0.05}, ErrDifferentPlans, 0,
+		},
 	} {
-		mgr, walks := storedWalks(t, 2)
+		mgr, walks := storedWalks(t, test.walks)
 		id := storedMap(t, mgr, walks).ID
 		if err := mgr.UpdateFloorPlan(walks[test.replaced].SurveyID, &test.plan); err != nil {
 			t.Fatal(err)
@@ -173,8 +177,8 @@ func TestAMapSaysWhichWalkNoLongerFits(t *testing.T) {
 		if len(leftOut) != 1 || !errors.Is(leftOut[0].Reason, test.want) || leftOut[0].Walk.Floor.ID != walks[test.leftOut].FloorID {
 			t.Errorf("%s: left out %+v", name, leftOut)
 		}
-		if len(combined.Adapters) != 1 {
-			t.Errorf("%s: %d adapters on the map, want 1", name, len(combined.Adapters))
+		if len(combined.Adapters) != test.walks-1 {
+			t.Errorf("%s: %d adapters on the map, want %d", name, len(combined.Adapters), test.walks-1)
 		}
 	}
 }

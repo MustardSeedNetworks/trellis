@@ -106,8 +106,8 @@ func (m *Manager) DeleteCombinedMap(id string) error {
 	return nil
 }
 
-// OpenCombinedMap puts the walks of a stored map together. A walk whose plan no
-// longer fits the main one's is left out and returned beside the map.
+// OpenCombinedMap puts the walks of a stored map together. A walk whose plan is not
+// the one that most of them share is left out and returned beside the map.
 func (m *Manager) OpenCombinedMap(id string) (*CombinedFloor, []LeftOutWalk, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -120,12 +120,7 @@ func (m *Manager) OpenCombinedMap(id string) (*CombinedFloor, []LeftOutWalk, err
 		return nil, nil, err
 	}
 
-	var plan *FloorPlan
-	for _, walk := range walks {
-		if candidate := walk.Floor.FloorPlan; candidate != nil && (plan == nil || walk.Floor.ID == mainFloor) {
-			plan = candidate
-		}
-	}
+	plan := sharedPlan(walks, mainFloor)
 	var fit []Walk
 	var leftOut []LeftOutWalk
 	for _, walk := range walks {
@@ -137,6 +132,26 @@ func (m *Manager) OpenCombinedMap(id string) (*CombinedFloor, []LeftOutWalk, err
 	}
 	combined, err := Combine(fit, mainFloor)
 	return combined, leftOut, err
+}
+
+// sharedPlan is the plan that most of the walks are on: when one floor's plan is
+// replaced, that walk leaves the map and not all the others, even if it is the
+// main one. Among equals the main walk's plan counts.
+func sharedPlan(walks []Walk, mainFloor string) *FloorPlan {
+	var shared *FloorPlan
+	most := 0
+	for _, walk := range walks {
+		on := 0
+		for _, other := range walks {
+			if samePlan(walk.Floor.FloorPlan, other.Floor.FloorPlan) == nil {
+				on++
+			}
+		}
+		if on > most || (on == most && walk.Floor.ID == mainFloor) {
+			shared, most = walk.Floor.FloorPlan, on
+		}
+	}
+	return shared
 }
 
 // WalksOnPlan returns the walks that hold readings on the same plan image as
