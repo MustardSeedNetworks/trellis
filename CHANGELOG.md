@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.32.3...v0.33.0) (2026-12-25)
+
+
+### Features
+
+* **auth:** check the session next to each change ([#1494](https://github.com/MustardSeedNetworks/trellis/issues/1494)) ([6151243](https://github.com/MustardSeedNetworks/trellis/commit/615124312ffe8abafa828df2b846c250064b6765))
+
 ## [0.32.3](https://github.com/MustardSeedNetworks/trellis/compare/v0.32.2...v0.32.3) (2026-12-24)
 
 
