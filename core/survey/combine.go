@@ -28,8 +28,10 @@ const (
 // Reasons walks cannot be combined.
 var (
 	ErrNothingToCombine = errors.New("a combined map needs at least two walks")
-	ErrDifferentPlans   = errors.New("the walks are not on the same floor plan")
-	ErrDifferentScales  = errors.New("the walks give the same floor plan a different scale")
+	// ErrNoReadings is returned when none of a map's walks has a reading.
+	ErrNoReadings      = errors.New("the walks have no readings")
+	ErrDifferentPlans  = errors.New("the walks are not on the same floor plan")
+	ErrDifferentScales = errors.New("the walks give the same floor plan a different scale")
 	// ErrPredictedCombined is returned for a predicted layer of a combined map:
 	// a prediction is made from one floor's placed access points.
 	ErrPredictedCombined = errors.New("a combined map has measured layers only")
@@ -48,6 +50,13 @@ func (e *PlanMismatchError) Error() string {
 }
 
 func (e *PlanMismatchError) Unwrap() error { return e.Reason }
+
+// EmptyWalkError names a walk without a single reading. It is an ErrNoReadings.
+type EmptyWalkError struct{ Name string }
+
+func (e *EmptyWalkError) Error() string { return fmt.Sprintf("%v: %q", ErrNoReadings, e.Name) }
+
+func (e *EmptyWalkError) Unwrap() error { return ErrNoReadings }
 
 // Walk is one survey's walk of a floor, as a combined map uses it.
 type Walk struct {
@@ -84,7 +93,7 @@ type CombinedFloor struct {
 
 // Combine puts walks of one floor together. The main adapter is the one that
 // took the most points of the walk whose floor is mainFloor, or of all walks
-// if mainFloor is empty.
+// if mainFloor is empty. The result has at least one adapter.
 func Combine(walks []Walk, mainFloor string) (*CombinedFloor, error) {
 	if len(walks) == 0 {
 		return nil, ErrNothingToCombine
@@ -120,6 +129,10 @@ func Combine(walks []Walk, mainFloor string) (*CombinedFloor, error) {
 				inMain[key]++
 			}
 		}
+	}
+
+	if len(adapters) == 0 {
+		return nil, ErrNoReadings
 	}
 
 	most := func(a, b *AdapterReadings) int { return cmp.Compare(len(b.Points), len(a.Points)) }

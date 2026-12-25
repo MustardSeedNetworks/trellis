@@ -200,8 +200,20 @@ func TestCombinedMapsThatAreRefused(t *testing.T) {
 			t.Errorf("%s: %v, want %v", name, err, test.want)
 		}
 	}
-	if maps, err := mgr.CombinedMaps(); err != nil || len(maps) != 0 {
-		t.Errorf("%d refused maps were stored, %v", len(maps), err)
+	empty, err := mgr.CreateSurvey("Not walked yet", "", "", TypePassive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = mgr.UpdateFloorPlan(empty.ID, &FloorPlan{ImageData: "plan", Width: 400, Height: 100, ScaleM: 0.05}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = mgr.CreateCombinedMap("Map", append(walks[:2:2], CombinedWalk{SurveyID: empty.ID, FloorID: empty.ActiveFloorID}))
+	var named *EmptyWalkError
+	if !errors.As(err, &named) || named.Name != "Not walked yet" {
+		t.Errorf("a walk without readings: %v", err)
+	}
+	if maps, listErr := mgr.CombinedMaps(); listErr != nil || len(maps) != 0 {
+		t.Errorf("%d refused maps were stored, %v", len(maps), listErr)
 	}
 }
 
@@ -288,4 +300,16 @@ func TestTheSchemaGoesBackFromCombinedMaps(t *testing.T) {
 		}
 	}
 	storedMap(t, reopened, walks)
+}
+
+func TestAMapWhoseWalksLostTheirReadings(t *testing.T) {
+	t.Parallel()
+	mgr, walks := storedWalks(t, 2)
+	id := storedMap(t, mgr, walks).ID
+	for _, walk := range walks {
+		mgr.surveys[walk.SurveyID].GetActiveFloor().Samples = nil
+	}
+	if _, _, err := mgr.OpenCombinedMap(id); !errors.Is(err, ErrNoReadings) {
+		t.Errorf("a map without a reading: %v", err)
+	}
 }

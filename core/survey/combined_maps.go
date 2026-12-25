@@ -211,6 +211,11 @@ func (m *Manager) saveCombinedMap(c *CombinedMap) (*CombinedMap, error) {
 	if err != nil {
 		return nil, err
 	}
+	for _, walk := range walks {
+		if len(measuredPoints(walk.Floor.Samples)) == 0 {
+			return nil, &EmptyWalkError{Name: walk.Name}
+		}
+	}
 	if _, err = Combine(walks, mainFloor); err != nil {
 		return nil, err
 	}
