@@ -46,8 +46,14 @@ func (h *SurveyServiceHandler) CreateSurvey(
 	}
 
 	// Passive is the only type this service can gather; see CreateSurveyRequest.
-	created, err := h.manager.CreateSurvey(
-		name, req.GetDescription(), req.GetInterface(), survey.TypePassive)
+	var created *survey.Survey
+	var err error
+	if again := req.GetSameFloorAs(); again != nil {
+		created, err = h.manager.CreateSurveyOfFloor(name, req.GetDescription(), req.GetInterface(),
+			survey.TypePassive, again.GetSurveyId(), again.GetFloorId())
+	} else {
+		created, err = h.manager.CreateSurvey(name, req.GetDescription(), req.GetInterface(), survey.TypePassive)
+	}
 	if err != nil {
 		return nil, toAPIError(err)
 	}

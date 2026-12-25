@@ -142,11 +142,11 @@ func TestACombinedMapNamesTheWalkItLeavesOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := map[string]surveyv1.WalkMismatch{}
+	got := map[string]string{}
 	for _, out := range heat.GetCombined().GetLeftOut() {
 		got[out.GetWalk().GetSurveyName()] = out.GetMismatch()
 	}
-	if len(got) != 2 || got["Plan"] != surveyv1.WalkMismatch_WALK_MISMATCH_PLAN || got["Scale"] != surveyv1.WalkMismatch_WALK_MISMATCH_SCALE {
+	if len(got) != 2 || got["Plan"] != "plan" || got["Scale"] != "scale" {
 		t.Errorf("left out %v", got)
 	}
 
@@ -250,5 +250,49 @@ func TestCombinedMapsAreChangedAndDeleted(t *testing.T) {
 	_, err = f.handler.GetHeatmap(t.Context(), &surveyv1.GetHeatmapRequest{CombinedMapId: got.GetId()})
 	if err == nil || wireCode(err) != connect.CodeNotFound {
 		t.Errorf("the deleted map: %v", err)
+	}
+}
+
+// A floor walked again is ready to be combined with the first walk of it.
+func TestAFloorIsWalkedAgain(t *testing.T) {
+	t.Parallel()
+	f := newCombinedFixture(t)
+	first := f.walk(t, "First", "01", 0, 100, -50)
+	created, err := f.handler.CreateSurvey(t.Context(), &surveyv1.CreateSurveyRequest{Name: "Second", SameFloorAs: first})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := created.GetSurvey().GetId()
+	if created.GetSurvey().GetSampleCount() != 0 || !created.GetSurvey().GetHasFloorPlan() {
+		t.Errorf("the new survey is %v", created.GetSurvey())
+	}
+	if _, err = f.handler.StartSurvey(t.Context(), &surveyv1.StartSurveyRequest{Id: id}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.manager.CapturePoint(t.Context(), id, 10, 10); err != nil {
+		t.Fatal(err)
+	}
+	// The floor is left out of the request: the survey's active one is meant.
+	walks, err := f.handler.ListWalksOnPlan(t.Context(), &surveyv1.ListWalksOnPlanRequest{SurveyId: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := walks.GetWalks(); len(got) != 2 || got[0].GetWalk().GetSurveyName() != "Second" || !got[1].GetSameScale() {
+		t.Errorf("walks on the plan: %v", got)
+	}
+
+	bare, err := f.handler.CreateSurvey(t.Context(), &surveyv1.CreateSurveyRequest{Name: "No plan"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svy, err := f.manager.GetSurvey(bare.GetSurvey().GetId())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.handler.CreateSurvey(t.Context(), &surveyv1.CreateSurveyRequest{
+		Name: "Again", SameFloorAs: &surveyv1.WalkChoice{SurveyId: svy.ID, FloorId: svy.ActiveFloorID},
+	})
+	if err == nil || wireCode(err) != connect.CodeFailedPrecondition {
+		t.Errorf("a floor without a plan: %v", err)
 	}
 }

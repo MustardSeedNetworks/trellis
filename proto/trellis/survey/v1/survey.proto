@@ -491,16 +491,9 @@ message AdapterVersion {
 
 message LeftOutWalk {
   SurveyWalk walk = 1;
-  WalkMismatch mismatch = 2;
-}
-
-// WalkMismatch is why a walk does not fit on a map.
-enum WalkMismatch {
-  WALK_MISMATCH_UNSPECIFIED = 0;
-  // Its floor has another plan image.
-  WALK_MISMATCH_PLAN = 1;
-  // Its floor has the same plan image in another scale.
-  WALK_MISMATCH_SCALE = 2;
+  // Why it does not fit: "plan" when its floor has another plan image now,
+  // "scale" when the same image has another scale.
+  string mismatch = 2;
 }
 
 // SurveyWalk is one survey's walk of one floor.
@@ -518,6 +511,7 @@ message SurveyWalk {
 
 message ListWalksOnPlanRequest {
   string survey_id = 1;
+  // Empty means the survey's active floor.
   string floor_id = 2;
 }
 
@@ -726,6 +720,10 @@ message CreateSurveyRequest {
   // gather. core/survey has other types, but nothing implements them, so
   // offering the choice would only let a caller ask for a survey that silently
   // came back passive. Add the field when there is a second real value.
+
+  // Floor to walk again. The new survey's floor then has its name, level, plan
+  // and scale, and none of its readings. Absent means an empty first floor.
+  WalkChoice same_floor_as = 4;
 }
 
 message CreateSurveyResponse {

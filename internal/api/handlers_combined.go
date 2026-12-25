@@ -16,23 +16,29 @@ import (
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
 )
 
+// Why a walk does not fit on a map, as LeftOutWalk names it.
+const (
+	mismatchPlan  = "plan"
+	mismatchScale = "scale"
+)
+
 // ListWalksOnPlan returns the walks that share a floor's plan image.
 func (h *SurveyServiceHandler) ListWalksOnPlan(
 	_ context.Context,
 	req *surveyv1.ListWalksOnPlanRequest,
 ) (*surveyv1.ListWalksOnPlanResponse, error) {
-	surveyID, floorID := req.GetSurveyId(), req.GetFloorId()
-	if surveyID == "" {
+	if req.GetSurveyId() == "" {
 		return nil, missing("survey_id")
 	}
-	if floorID == "" {
-		return nil, missing("floor_id")
-	}
-	given, err := h.manager.GetFloor(surveyID, floorID)
+	svy, err := h.manager.GetSurvey(req.GetSurveyId())
 	if err != nil {
 		return nil, toAPIError(err)
 	}
-	walks, err := h.manager.WalksOnPlan(surveyID, floorID)
+	given, err := floorOf(svy, req.GetFloorId())
+	if err != nil {
+		return nil, err
+	}
+	walks, err := h.manager.WalksOnPlan(svy.ID, given.ID)
 	if err != nil {
 		return nil, toAPIError(err)
 	}
@@ -136,9 +142,9 @@ func (h *SurveyServiceHandler) combinedHeatmap(
 		}
 	}
 	for _, out := range leftOut {
-		mismatch := surveyv1.WalkMismatch_WALK_MISMATCH_PLAN
+		mismatch := mismatchPlan
 		if errors.Is(out.Reason, survey.ErrDifferentScales) {
-			mismatch = surveyv1.WalkMismatch_WALK_MISMATCH_SCALE
+			mismatch = mismatchScale
 		}
 		parts.LeftOut = append(parts.LeftOut, &surveyv1.LeftOutWalk{Walk: surveyWalk(out.Walk), Mismatch: mismatch})
 	}
