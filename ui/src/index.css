@@ -14,7 +14,10 @@
 @theme {
   --font-family-display: "Manrope Variable", "Manrope", system-ui, sans-serif;
   --font-family-body: "Manrope Variable", "Manrope", system-ui, sans-serif;
-  --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-family-mono:
+    "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  /* Tailwind's font-mono utility reads --font-mono; .figure reads the one above. */
+  --font-mono: var(--font-family-mono);
 
   --color-brand-primary: var(--color-brand-primary);
   --color-brand-primary-strong: var(--color-brand-primary-strong);
@@ -64,4 +67,10 @@
   --color-hairline-strong: var(--color-hairline-strong);
   --color-rail-from: var(--color-rail-from);
   --color-rail-to: var(--color-rail-to);
+}
+
+body {
+  font-family: var(--font-family-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
