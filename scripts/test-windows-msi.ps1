@@ -325,12 +325,12 @@ New-Item -ItemType Directory -Path $Elsewhere | Out-Null
 $Since = Get-Date
 & $Daemon service start
 Assert-That ($LASTEXITCODE -ne 0) "service start fails when the log dir is a link (exit $LASTEXITCODE)"
-# The MSI registers no event source, so the text is in the event's properties.
+# The MSI registers the event source, so the event reads as its own message.
 $Refusals = @(Get-WinEvent -LogName Application -MaxEvents 300 |
     Where-Object { $_.ProviderName -eq "Trellis" -and $_.TimeCreated -ge $Since } |
-    ForEach-Object { $_.Properties.Value -join " " })
+    ForEach-Object { "$($_.Message)" })
 $Refusals | Select-Object -First 1 | Out-Host
-Assert-That (@($Refusals | Where-Object { $_.Contains("refused to start") -and $_.Contains($LogDir) }).Count -gt 0) "the event log says why, and names $LogDir"
+Assert-That (@($Refusals | Where-Object { $_.Contains("refused to start") -and $_.Contains($LogDir) }).Count -gt 0) "the event log says why, and names $LogDir (events from Trellis since the start: $($Refusals.Count))"
 Assert-That (@(Get-ChildItem -LiteralPath $Elsewhere -Force).Count -eq 0) "nothing was written behind the link"
 & cmd.exe /c rmdir $LogDir
 & $Daemon service start
