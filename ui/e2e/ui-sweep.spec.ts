@@ -30,8 +30,8 @@ test.use({
   navigationTimeout: 30_000,
 });
 
-/** Every page in the rail, by its `nav-*` id. A new page fails here until the sweep covers it. */
-const RAIL_PAGES = ['surveys', 'coverage', 'live', 'reports'] as const;
+/** Every page in the rail, by its `nav-item-*` id. A new page fails here until the sweep covers it. */
+const RAIL_PAGES = ['root', 'coverage', 'live', 'reports'] as const;
 type RailPage = (typeof RAIL_PAGES)[number];
 
 /**
@@ -295,7 +295,7 @@ function selectOwn(name: string) {
 function targetFor(railPage: RailPage, name: string, surveyId: string): Target {
   const own = `?survey=${encodeURIComponent(surveyId)}`;
   switch (railPage) {
-    case 'surveys':
+    case 'root':
       return { path: '/', arrange: selectOwn(name) };
     case 'coverage':
       return {
@@ -358,14 +358,14 @@ async function discard(page: Page, name: string) {
 // it has no rail entry (handshake.spec.ts checks its old route is not a page).
 test('the rail lists exactly the pages this sweep covers', async ({ page }) => {
   await page.goto('/');
-  const rail = page.getByTestId('sidebar');
+  const rail = page.getByTestId('sidebar-desktop');
   // The rail renders once the session check settles; read it after that, not
   // during the sign-in screen that precedes it on a worker's first page.
-  await expect(rail.getByTestId('nav-surveys')).toBeVisible();
+  await expect(rail.getByTestId('nav-item-root')).toBeVisible();
   const ids = await rail
-    .locator('[data-testid^="nav-"]')
+    .locator('[data-testid^="nav-item-"]')
     .evaluateAll((items) => items.map((item) => item.getAttribute('data-testid') ?? ''));
-  expect(ids.map((id) => id.replace(/^nav-/, ''))).toEqual([...RAIL_PAGES]);
+  expect(ids.map((id) => id.replace(/^nav-item-/, ''))).toEqual([...RAIL_PAGES]);
   await expect(rail.getByRole('navigation').getByRole('link')).toHaveText([
     'Surveys',
     'Coverage',
@@ -455,7 +455,7 @@ test('the rail controls do what they say', async ({ page }) => {
   // Coverage opens on whichever survey the shared store lists first.
   watch.allow(UNWALKED_FLOOR);
   await page.goto('/live');
-  const rail = page.getByTestId('sidebar');
+  const rail = page.getByTestId('sidebar-desktop');
 
   await rail.getByTestId('rail-help').click();
   await expect(page.getByTestId('page-help-drawer')).toBeVisible();
@@ -479,8 +479,8 @@ test('the rail controls do what they say', async ({ page }) => {
   await expect.poll(async () => (await rail.boundingBox())?.width ?? 0).toBe(wide);
 
   for (const railPage of RAIL_PAGES) {
-    await rail.getByTestId(`nav-${railPage}`).click();
-    await expect(rail.getByTestId(`nav-${railPage}`)).toHaveAttribute('aria-current', 'page');
+    await rail.getByTestId(`nav-item-${railPage}`).click();
+    await expect(rail.getByTestId(`nav-item-${railPage}`)).toHaveAttribute('aria-current', 'page');
     await expectNoBoundary(page, railPage);
   }
   expect(watch.problems).toEqual([]);

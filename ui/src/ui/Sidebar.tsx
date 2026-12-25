@@ -1,47 +1,26 @@
 /**
- * Sidebar — the persistent left rail.
- *
- * Shared shell pattern, kept visually and behaviourally consistent across
- * seed / stem / niac / trellis by convention; each repo owns its own copy (no
- * master, no sync). SHELL.md carries the conventions this implements: 224px on
- * the rail gradient, a two-character monogram chip, .kicker group labels, and
- * nav items at 44px with an 11px radius and a 3px active bar.
- *
- * This is trellis's own implementation rather than a transplant of stem's. The
- * conventions are identical; the machinery behind them is not — stem's rail
- * carries profile menus, a history drawer and route prefetching that trellis
- * has no equivalent of yet. Copying those in to look the same would have added
- * four unused surfaces, and the rule this family keeps is that the shell is
- * shared while each product's own contents are not.
+ * The shared rail, and the phone menu that replaces it below `lg`. What they
+ * look like and do lives in ui-shared (`AppRail`, `MobileNav`), the same in
+ * every product; Trellis passes its pages, its mark and its texts.
  */
 
-import { RailFooter, type RailStatus } from '@mustardseednetworks/ui-shared/RailFooter';
-import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
+import type { AppNavLinkProps, AppNavProps } from '@mustardseednetworks/ui-shared/AppNav';
+import { AppRail } from '@mustardseednetworks/ui-shared/AppRail';
+import { MobileNav } from '@mustardseednetworks/ui-shared/MobileNav';
+import type { RailStatus } from '@mustardseednetworks/ui-shared/RailFooter';
 import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnectionStatus';
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { loadSiblings } from '@/lib/fleet';
-import { safeGetItem, safeSetItem } from '@/lib/storage';
+import { safeStorage } from '@/lib/storage';
 import { useAuth } from '@/ui/AuthGate';
 import msnLogo from '../assets/msn-logo.svg';
-import { iconSizes } from '../constants/sizes';
 import { useTheme } from '../hooks/useTheme';
-import { type TrellisNavItem, useNavGroups } from '../navGroups';
+import { useNavGroups } from '../navGroups';
 import { ProductMark } from './ProductMark';
-
-const STORAGE_KEY = 'trellis-sidebar-collapsed';
 
 interface SidebarProps {
   version?: string;
-  /**
-   * The desktop rail, or the same contents as the slide-out drawer MobileNav
-   * opens below lg. The drawer is always expanded and has no collapse control:
-   * collapsing is a desktop preference, and a phone has no room for it.
-   */
-  variant?: 'rail' | 'drawer';
-  /** Called when a nav link is followed, so the drawer can close on a same-path tap. */
-  onNavigate?: () => void;
   /** Whether the daemon answers, from the shell's one probe. */
   connection: ConnectionState;
   /** Opens the current page's help. The rail only asks; the shell owns the drawer. */
@@ -50,29 +29,15 @@ interface SidebarProps {
   onOpenSettings: () => void;
 }
 
-export function Sidebar({
-  version,
-  variant = 'rail',
-  onNavigate,
-  connection,
-  onOpenHelp,
-  onOpenSettings,
-}: SidebarProps) {
+const renderNavLink = ({ href, ...props }: AppNavLinkProps) => <Link to={href} {...props} />;
+
+export function Sidebar({ version, connection, onOpenHelp, onOpenSettings }: SidebarProps) {
   const { t } = useTranslation('common');
-  const navGroups = useNavGroups();
-  const drawer = variant === 'drawer';
   const { t: tPages } = useTranslation('pages');
+  const { pathname } = useLocation();
   const { signOut } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const [chosenCollapsed, setChosenCollapsed] = useState(() => safeGetItem(STORAGE_KEY) === 'true');
-
-  const collapsed = !drawer && chosenCollapsed;
-
-  useEffect(() => {
-    if (!drawer) {
-      safeSetItem(STORAGE_KEY, String(chosenCollapsed));
-    }
-  }, [chosenCollapsed, drawer]);
+  const groups = useNavGroups();
 
   // While the first probe is pending there is no verdict, and the footer takes
   // none rather than a fifth word for "not yet".
@@ -91,98 +56,42 @@ export function Sidebar({
     };
   }
 
-  const link = (item: TrellisNavItem) => (
-    <NavLink
-      to={item.path}
-      onClick={onNavigate}
-      end={item.path === '/'}
-      aria-label={item.label}
-      data-testid={`nav-${item.path === '/' ? 'surveys' : item.path.slice(1)}`}
-      className={({ isActive }) =>
-        `group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 motion-reduce:transition-none ${
-          isActive
-            ? 'bg-[color-mix(in_oklab,var(--color-brand-primary)_16%,transparent)] text-text-primary'
-            : 'text-text-muted hover:bg-surface-hover hover:text-text-primary'
-        }`
-      }
-    >
-      {({ isActive }) => (
-        <>
-          {isActive ? (
-            <span
-              aria-hidden="true"
-              className="absolute inset-y-1 left-0 w-[3px] rounded-full bg-brand-primary"
-            />
-          ) : null}
-          <item.icon
-            className={`${iconSizes.lg} shrink-0 ${
-              isActive ? 'text-brand-primary' : 'text-text-muted'
-            }`}
-          />
-          {!collapsed ? <span className="truncate">{item.label}</span> : null}
-        </>
-      )}
-    </NavLink>
-  );
+  const nav: AppNavProps = {
+    groups,
+    currentPath: pathname,
+    renderLink: renderNavLink,
+    // allow-hardcoded: product name, not copy.
+    brand: { mark: <ProductMark />, name: 'Trellis' },
+    footer: {
+      status,
+      apps: { label: t('rail.apps'), load: loadSiblings },
+      help: { label: t('rail.help'), onClick: onOpenHelp },
+      settings: { label: t('settings.title'), onClick: onOpenSettings },
+      theme: {
+        label: isDark
+          ? t('accessibility.switchToLightTheme')
+          : t('accessibility.switchToDarkTheme'),
+        onClick: toggleTheme,
+        isDark,
+      },
+      signOut: { label: tPages('login.signOut'), onClick: signOut },
+      ...(version ? { version: { value: version, label: t('labels.version') } } : {}),
+      mark: { src: msnLogo, name: t('rail.company') },
+    },
+    labels: {
+      navigation: t('accessibility.navigationRail'),
+      menu: t('accessibility.navigationMenu'),
+      openMenu: t('accessibility.openMenu'),
+      closeMenu: t('accessibility.closeMenu'),
+      collapse: t('accessibility.collapseSidebar'),
+      expand: t('accessibility.expandSidebar'),
+    },
+  };
 
   return (
-    <aside
-      data-testid={drawer ? 'sidebar-mobile' : 'sidebar'}
-      className={`h-full flex-col border-r border-hairline bg-gradient-to-b from-rail-from to-rail-to transition-all duration-300 ease-in-out motion-reduce:transition-none ${
-        drawer ? 'flex w-72' : `hidden shrink-0 lg:flex ${collapsed ? 'w-16' : 'w-56'}`
-      }`}
-    >
-      {/* Brand lockup. */}
-      <div
-        className={`flex items-center gap-2 border-b border-hairline px-3 py-4 ${
-          collapsed ? 'justify-center' : ''
-        }`}
-      >
-        <ProductMark />
-        {/* allow-hardcoded: product name, not copy. */}
-        {!collapsed ? (
-          <span className="truncate font-extrabold tracking-tight text-text-primary">Trellis</span>
-        ) : null}
-      </div>
-
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label={t('accessibility.sections')}>
-        {navGroups.map((group) => (
-          <div key={group.items[0]?.path} className="mb-6">
-            {group.label && !collapsed ? <p className="kicker mb-2 px-3">{group.label}</p> : null}
-            <ul className="space-y-1">
-              {group.items.map((item) => (
-                <li key={item.path}>
-                  {collapsed ? <Tooltip text={item.label}>{link(item)}</Tooltip> : link(item)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </nav>
-
-      <RailFooter
-        collapsed={collapsed}
-        variant={variant}
-        status={status}
-        apps={{ label: t('rail.apps'), load: loadSiblings }}
-        help={{ label: t('rail.help'), onClick: onOpenHelp }}
-        settings={{ label: t('settings.title'), onClick: onOpenSettings }}
-        theme={{
-          label: isDark
-            ? t('accessibility.switchToLightTheme')
-            : t('accessibility.switchToDarkTheme'),
-          onClick: toggleTheme,
-          isDark,
-        }}
-        signOut={{ label: tPages('login.signOut'), onClick: signOut }}
-        {...(version ? { version: { value: version, label: t('labels.version') } } : {})}
-        mark={{ src: msnLogo, name: t('rail.company') }}
-        collapse={{
-          collapseLabel: t('accessibility.collapseSidebar'),
-          expandLabel: t('accessibility.expandSidebar'),
-          onToggle: () => setChosenCollapsed((value) => !value),
-        }}
-      />
-    </aside>
+    <>
+      <MobileNav {...nav} />
+      <AppRail {...nav} storage={safeStorage} />
+    </>
   );
 }

@@ -33,7 +33,7 @@ test.describe('at phone width', () => {
     const box = await drawer.boundingBox();
     expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
-    await expect(page.getByTestId('sidebar')).toHaveCSS('transition-property', 'none');
+    await expect(page.getByTestId('sidebar-desktop')).toHaveCSS('transition-property', 'none');
   });
 });
 
@@ -42,7 +42,7 @@ test('collapsed rail tooltips support hover, keyboard focus and Escape', async (
   await page.clock.install();
   await page.goto('/');
   await page.getByTestId('rail-collapse').click();
-  const link = page.getByTestId('nav-reports');
+  const link = page.getByTestId('nav-item-reports');
   await link.hover();
   const tooltip = page.getByRole('tooltip', { name: 'Reports' });
   await expect(tooltip).toBeVisible();

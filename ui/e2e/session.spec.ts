@@ -53,7 +53,7 @@ test('a reload renews a lapsed access token, during a renewal too', async ({ pag
   await openSurveys(page);
   await context.clearCookies({ name: ACCESS });
   await openSurveys(page);
-  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await expect(page.getByTestId('sidebar-desktop')).toBeVisible();
 
   // Reload again before the renewal's answer is in.
   await context.clearCookies({ name: ACCESS });
@@ -62,7 +62,7 @@ test('a reload renews a lapsed access token, during a renewal too', async ({ pag
   await page.getByTestId('create-survey').click({ noWaitAfter: true });
   await renewing;
   await page.reload();
-  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await expect(page.getByTestId('sidebar-desktop')).toBeVisible();
   await expect(page.getByTestId('login-form')).toHaveCount(0);
 });
 
@@ -72,7 +72,7 @@ test('two tabs that renew one session at the same moment both stay signed in', a
 }) => {
   const tabs = [page, await context.newPage()];
   await Promise.all(tabs.map((tab) => tab.goto('/')));
-  for (const tab of tabs) await expect(tab.getByTestId('sidebar')).toBeVisible();
+  for (const tab of tabs) await expect(tab.getByTestId('sidebar-desktop')).toBeVisible();
 
   // Neither renewal leaves until both tabs have sent one, so both carry the
   // same refresh token and only one of them can be given a session for it.
@@ -86,12 +86,12 @@ test('two tabs that renew one session at the same moment both stay signed in', a
   });
   await context.clearCookies({ name: ACCESS });
   await Promise.all(tabs.map((tab) => tab.reload()));
-  for (const tab of tabs) await expect(tab.getByTestId('sidebar')).toBeVisible();
+  for (const tab of tabs) await expect(tab.getByTestId('sidebar-desktop')).toBeVisible();
   await context.unroute('**/api/v1/auth/refresh');
 
   // The session itself survived, not only what the tabs show.
   await page.reload();
-  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await expect(page.getByTestId('sidebar-desktop')).toBeVisible();
 });
 
 test('a tab goes on after another tab renewed the session', async ({ page, context }) => {
@@ -116,7 +116,7 @@ test('a tab goes on after another tab renewed the session', async ({ page, conte
 
 test('an account action renews a lapsed session first', async ({ page, context }) => {
   await openSurveys(page);
-  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   const settings = page.getByTestId('settings-drawer');
   await settings.getByRole('tab', { name: /account/i }).click();
   await settings.getByTestId('account-password-change').click();
@@ -154,7 +154,7 @@ test('a renewal the daemon is too busy for says so and keeps the session', async
   const renewed = page.waitForResponse((r) => r.url().endsWith('/auth/refresh') && r.ok());
   await context.unroute('**/api/v1/auth/refresh');
   await renewed;
-  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await expect(page.getByTestId('sidebar-desktop')).toBeVisible();
 });
 
 test('a reload with a dead session asks for a sign-in, once', async ({ page, context }) => {
@@ -191,7 +191,7 @@ test('an expired session returns to sign-in and changes nothing', async ({ page,
 
   await expect(page.getByTestId('login-form')).toBeVisible();
   await expect(page.getByTestId('login-session-expired')).toBeVisible();
-  await expect(page.getByTestId('sidebar')).toHaveCount(0);
+  await expect(page.getByTestId('sidebar-desktop')).toHaveCount(0);
 
   await signInByApi(context.request);
   await page.goto('/');

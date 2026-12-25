@@ -37,7 +37,7 @@ async function addVirtualAuthenticator(page: Page): Promise<void> {
 }
 
 async function openAccount(page: Page) {
-  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   const settings = page.getByTestId('settings-drawer');
   await settings.getByRole('tab', { name: /account/i }).click();
   return settings;
@@ -61,7 +61,7 @@ test('adds a passkey, signs in with it, and resets the password with it', async 
   await settings.getByTestId('account-sign-out').click();
   await expect(page.getByTestId('login-form')).toBeVisible();
   await page.getByTestId('login-passkey').click();
-  await expect(page.getByTestId('sidebar')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('sidebar-desktop')).toBeVisible({ timeout: 30_000 });
 
   // Forgot password: prove the passkey, choose a new one, sign in with it.
   await (await openAccount(page)).getByTestId('account-sign-out').click();
@@ -76,7 +76,7 @@ test('adds a passkey, signs in with it, and resets the password with it', async 
   await page.getByTestId('login-username').fill(E2E_USERNAME);
   await page.getByTestId('login-password').fill(changed);
   await page.getByTestId('login-submit').click();
-  await expect(page.getByTestId('sidebar')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('sidebar-desktop')).toBeVisible({ timeout: 30_000 });
 
   // Rename it, then remove it with the password; the password stays a way in.
   const account = await openAccount(page);

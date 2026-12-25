@@ -38,7 +38,7 @@ describe('useNavGroups', () => {
     const { result } = renderHook(() => useNavGroups());
 
     for (const group of result.current) {
-      if (group.label !== undefined) {
+      if (group.label) {
         expect(group.items.length, `${group.label} header over one item`).toBeGreaterThanOrEqual(2);
       }
     }

@@ -157,7 +157,7 @@ test('the rail gives way to a top bar and a drawer at phone width', async ({ pag
 
   // The rail used to be forced to 64px and still took a sixth of the screen;
   // below lg it is not drawn at all, and the page keeps the full width.
-  await expect(page.getByTestId('sidebar')).toBeHidden();
+  await expect(page.getByTestId('sidebar-desktop')).toBeHidden();
   await expect(page.getByTestId('rail-collapse')).toBeHidden();
   await expect(page.getByTestId('mobile-top-bar')).toBeVisible();
 
@@ -172,11 +172,46 @@ test('the rail gives way to a top bar and a drawer at phone width', async ({ pag
   );
 
   // Choosing a destination navigates and closes the drawer over the new page.
-  await drawer.getByTestId('nav-reports').click();
+  await drawer.getByTestId('nav-item-reports').click();
   await expect(page).toHaveURL(/\/reports$/);
   await expect(drawer).toBeHidden();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  await toggle.click();
+  await expect(drawer).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(drawer).toBeHidden();
 });
+
+test('the phone menu keeps Tab inside, and Escape closes it', async ({ page }) => {
+  await page.goto('/');
+  const toggle = page.getByTestId('mobile-menu-toggle');
+  await toggle.click();
+  const menu = page.getByTestId('sidebar-mobile');
+  await expect(menu).toBeVisible();
+  for (const key of ['Shift+Tab', 'Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    expect(await menu.evaluate((el) => el.contains(document.activeElement)), key).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(toggle).toBeFocused();
+});
+
+for (const [action, drawer] of [
+  ['rail-help', 'page-help-drawer'],
+  ['rail-settings', 'settings-drawer'],
+] as const) {
+  test(`the phone menu closes when ${action} opens its drawer`, async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('mobile-menu-toggle').click();
+    const menu = page.getByTestId('sidebar-mobile');
+    await menu.getByTestId(action).click();
+    await expect(page.getByTestId(drawer)).toBeVisible();
+    await expect(menu).toBeHidden();
+  });
+}
 
 test('the Create survey form is fully usable at phone width', async ({ page }) => {
   await page.goto('/');
@@ -250,7 +285,7 @@ test.describe('at desktop width', () => {
   test('the rail is expanded and its control is offered', async ({ page }) => {
     await page.goto('/');
 
-    const box = await page.getByTestId('sidebar').boundingBox();
+    const box = await page.getByTestId('sidebar-desktop').boundingBox();
     expect(box?.width).toBeGreaterThan(200);
     await expect(page.getByTestId('rail-collapse')).toBeVisible();
     await expect(page.getByTestId('mobile-top-bar')).toBeHidden();

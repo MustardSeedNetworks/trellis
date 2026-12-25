@@ -1,10 +1,6 @@
 /**
- * The rail and its drawer variant (trellis#473).
- *
- * The rail is drawn from lg up; below it MobileNav opens the same contents as
- * a drawer. What matters here is what the variants must not share: the
- * operator's own collapse choice is remembered, and the drawer — always
- * expanded, with no collapse control — never records one.
+ * What Trellis gives the shared rail: its pages, the connection's verdict, and
+ * the shell's drawers. The rail's own behaviour is ui-shared's to test.
  */
 
 import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnectionStatus';
@@ -14,20 +10,17 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sidebar } from './Sidebar';
 
-const STORAGE_KEY = 'trellis-sidebar-collapsed';
-
 interface Handlers {
   onOpenHelp?: () => void;
   onOpenSettings?: () => void;
   connection?: ConnectionState;
 }
 
-function renderSidebar(variant?: 'rail' | 'drawer', handlers: Handlers = {}) {
+function renderSidebar(handlers: Handlers = {}) {
   return render(
     <MemoryRouter>
       <Sidebar
         version="v1.2.3-4-gabcdef-dirty"
-        variant={variant}
         connection={handlers.connection ?? 'connected'}
         onOpenHelp={handlers.onOpenHelp ?? (() => undefined)}
         onOpenSettings={handlers.onOpenSettings ?? (() => undefined)}
@@ -39,40 +32,17 @@ function renderSidebar(variant?: 'rail' | 'drawer', handlers: Handlers = {}) {
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
-describe('Sidebar rail', () => {
-  it('names every collapsed link without relying on a native title tooltip', async () => {
-    const user = userEvent.setup();
-    localStorage.setItem(STORAGE_KEY, 'true');
+describe('Sidebar pages', () => {
+  it('lists the pages in the rail, and in the phone menu under the product name', async () => {
     renderSidebar();
-    for (const name of ['Surveys', 'Coverage', 'Live scan', 'Reports']) {
-      const link = screen.getByRole('link', { name });
-      expect(link).not.toHaveAttribute('title');
-      await user.hover(link);
-      expect(await screen.findByRole('tooltip', { name })).toBeInTheDocument();
-      await user.unhover(link);
-    }
-  });
+    const names = ['Surveys', 'Coverage', 'Live scan', 'Reports'];
+    const linked = (within: HTMLElement) =>
+      [...within.querySelectorAll('nav a')].map((link) => link.textContent);
+    expect(linked(screen.getByRole('complementary', { name: 'Navigation' }))).toEqual(names);
 
-  it('is hidden below lg and expanded on a desktop that has never been collapsed', () => {
-    renderSidebar();
-
-    const rail = screen.getByTestId('sidebar');
-    expect(rail.className).toContain('hidden');
-    expect(rail.className).toContain('lg:flex');
-    expect(rail.className).toContain('w-56');
-    expect(screen.getByTestId('rail-collapse')).toBeInTheDocument();
-  });
-
-  it('remembers the operator’s own collapse across a mount', async () => {
-    const user = userEvent.setup();
-    const { unmount } = renderSidebar();
-
-    await user.click(screen.getByTestId('rail-collapse'));
-    expect(localStorage.getItem(STORAGE_KEY)).toBe('true');
-
-    unmount();
-    renderSidebar();
-    expect(screen.getByTestId('sidebar').className).toContain('w-16');
+    expect(screen.getByTestId('mobile-top-bar')).toHaveTextContent('Trellis');
+    await userEvent.click(screen.getByTestId('mobile-menu-toggle'));
+    expect(linked(screen.getByRole('dialog', { name: 'Navigation menu' }))).toEqual(names);
   });
 
   it('still draws and collapses when site data is blocked', async () => {
@@ -84,32 +54,10 @@ describe('Sidebar rail', () => {
       throw blocked;
     });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const user = userEvent.setup();
     renderSidebar();
-    await user.click(screen.getByTestId('rail-collapse'));
-    expect(screen.getByTestId('sidebar').className).toContain('w-16');
-    expect(warn).toHaveBeenCalledWith('localStorage write refused', STORAGE_KEY, blocked);
-  });
-});
-
-describe('Sidebar drawer', () => {
-  it('is expanded and offers no collapse control', () => {
-    renderSidebar('drawer');
-
-    const drawer = screen.getByTestId('sidebar-mobile');
-    expect(drawer.className).toContain('w-72');
-    expect(drawer.className).not.toContain('hidden');
-    expect(screen.queryByTestId('rail-collapse')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Reports' })).toBeInTheDocument();
-  });
-
-  it('ignores the collapse the operator chose on the desktop rail', () => {
-    localStorage.setItem(STORAGE_KEY, 'true');
-
-    renderSidebar('drawer');
-
-    expect(screen.getByTestId('sidebar-mobile').className).toContain('w-72');
-    expect(localStorage.getItem(STORAGE_KEY)).toBe('true');
+    await userEvent.click(screen.getByTestId('rail-collapse'));
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
+    expect(warn).toHaveBeenCalledWith('localStorage write refused', 'msn-rail-collapsed', blocked);
   });
 });
 
@@ -118,7 +66,7 @@ describe('Sidebar footer', () => {
     const user = userEvent.setup();
     const onOpenSettings = vi.fn();
     const onOpenHelp = vi.fn();
-    renderSidebar('rail', { onOpenSettings, onOpenHelp });
+    renderSidebar({ onOpenSettings, onOpenHelp });
 
     await user.click(screen.getByTestId('rail-settings'));
     await user.click(screen.getByTestId('rail-help'));
@@ -135,18 +83,18 @@ describe('Sidebar footer', () => {
   });
 
   it('says whether the daemon answers, and shows the version as v<semver>', () => {
-    const { unmount } = renderSidebar('rail', { connection: 'disconnected' });
+    const { unmount } = renderSidebar({ connection: 'disconnected' });
     expect(screen.getByTestId('rail-status')).toHaveTextContent('Disconnected');
     expect(screen.getByTestId('rail-version')).toHaveTextContent('v1.2.3');
     expect(screen.getByTestId('rail-version')).not.toHaveTextContent('dirty');
     unmount();
 
-    renderSidebar('rail', { connection: 'connected' });
+    renderSidebar({ connection: 'connected' });
     expect(screen.getByTestId('rail-status')).toHaveTextContent('Connected');
   });
 
   it('takes no verdict until the first probe answers', () => {
-    renderSidebar('rail', { connection: 'checking' });
+    renderSidebar({ connection: 'checking' });
     expect(screen.queryByTestId('rail-status')).not.toBeInTheDocument();
   });
 
@@ -169,12 +117,5 @@ describe('Sidebar footer', () => {
 
     expect(toggle).toHaveAccessibleName('Switch to light theme');
     expect(localStorage.getItem('trellis-theme')).toBe('dark');
-  });
-
-  it('draws the drawer variant with no collapse control', () => {
-    renderSidebar('drawer');
-
-    expect(screen.getByTestId('rail-footer')).toBeInTheDocument();
-    expect(screen.queryByTestId('rail-collapse')).not.toBeInTheDocument();
   });
 });

@@ -9,7 +9,7 @@ import { test } from './fixtures';
  */
 test('Settings > Daemon shows the host readiness report', async ({ page }) => {
   await page.goto('/live');
-  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   const settings = page.getByTestId('settings-drawer');
   await settings.getByRole('tab', { name: /daemon/i }).click();
 

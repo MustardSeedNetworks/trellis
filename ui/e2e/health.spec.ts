@@ -7,7 +7,7 @@ import { expect, test } from './fixtures';
  */
 test('Health shows a ready daemon, its checks and the support-bundle command', async ({ page }) => {
   await page.goto('/');
-  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   await page
     .getByTestId('settings-drawer')
     .getByRole('tab', { name: /health/i })

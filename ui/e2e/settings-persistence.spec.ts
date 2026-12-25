@@ -14,7 +14,7 @@ test('the language chosen in Settings survives a reload', async ({ page }) => {
   const html = page.locator('html');
   await expect(html).toHaveAttribute('lang', 'en');
 
-  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   await page.getByTestId('language-switcher').selectOption('es');
   await expect(title).not.toHaveText('Surveys');
   await expect(html).toHaveAttribute('lang', 'es');
@@ -23,6 +23,6 @@ test('the language chosen in Settings survives a reload', async ({ page }) => {
   await page.reload();
   await expect(title).toHaveText(spanish);
   await expect(html).toHaveAttribute('lang', 'es');
-  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   await expect(page.getByTestId('language-switcher')).toHaveValue('es');
 });

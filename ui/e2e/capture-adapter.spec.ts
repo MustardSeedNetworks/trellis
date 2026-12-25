@@ -19,7 +19,7 @@ const ADAPTERS_BY_PROJECT: Record<string, string[]> = {
 const NEEDS_APPROVAL = 'Use for OS scan (needs approval)';
 
 async function openDaemonSettings(page: Page): Promise<Locator> {
-  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   const settings = page.getByTestId('settings-drawer');
   await settings.getByRole('tab', { name: /daemon/i }).click();
   await expect(settings.getByTestId('capture-adapter-wlan0')).toContainText(
