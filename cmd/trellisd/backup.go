@@ -160,6 +160,13 @@ func backupCommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return exitFailure
 	}
 	_, _ = fmt.Fprintf(stdout, "State in %s backed up to %s\n", dataDir, archive)
+	if cert, key := operatorPair(); cert != "" {
+		for _, file := range []string{cert, key} {
+			if !inCertsOf(dataDir, file) {
+				_, _ = fmt.Fprintf(stdout, "The TLS file %s is not in it. Copy that file yourself.\n", file)
+			}
+		}
+	}
 	return exitOK
 }
 
@@ -172,6 +179,18 @@ func createArchive(output, prefix string, now time.Time) (*os.File, string, erro
 		return file, output, err
 	}
 	return securedir.CreateNextFile(prefix+"-"+now.UTC().Format("20060102T150405Z"), ".tar.gz", serviceDirs())
+}
+
+// inCertsOf reports whether file is in dataDir's certificate directory, which the
+// archive takes. A link in there to a file elsewhere is not: the archive leaves it out.
+func inCertsOf(dataDir, file string) bool {
+	certs, certsErr := filepath.EvalSymlinks(filepath.Join(dataDir, certDirName))
+	target, fileErr := filepath.EvalSymlinks(file)
+	if certsErr != nil || fileErr != nil {
+		return false
+	}
+	rel, err := filepath.Rel(certs, target)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // writeBackup creates the archive as the operator who ran the command, then
