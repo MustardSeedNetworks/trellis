@@ -39,8 +39,8 @@ func installerSetupCLI(dataDir string) setupcode.CLI {
 			}
 			return credstore.ClaimedAt(paths.Store, credstore.Options{Trust: trust})
 		},
-		// Commands of an earlier release, and a trellisd run by hand, left these open
-		// to the administrator who ran them, and the service refuses that.
+		// A file written here under another account, as by hand, is open to that account,
+		// and the service refuses that.
 		Repairs: serviceRepairs(dataDir,
 			func() ([]string, error) {
 				return securedir.RestoreAccess(paths.Store, credstore.Files(), securedir.Options{})

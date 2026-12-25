@@ -284,8 +284,8 @@ if ($After -cne $Before) { Compare-Object ($Before -split "`n") ($After -split "
 Assert-That ($After -ceq $Before) "the service's directory is as it was"
 [IO.Directory]::Delete($Junction)
 
-# What an earlier release left when it was run by hand. setup reset puts it right,
-# with the certificate that people trust.
+# Files that are open to another account. setup reset puts that right and keeps
+# the certificate that people trust.
 $Me = [Security.Principal.WindowsIdentity]::GetCurrent().User
 $CertDir = Split-Path $CertFile
 foreach ($Path in $CertDir, $CertFile) {
