@@ -26,6 +26,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/reexec"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
+	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
@@ -85,6 +86,10 @@ func main() {
 	if err := securedir.OwnFilesAsAdministrators(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+	if err := followService(os.Args[1:], winservice.InstalledEnvironment, os.Stderr); err != nil {
+		fmt.Fprintf(os.Stderr, "trellisd: %v\n", err)
+		os.Exit(exitFailure)
 	}
 	if code, done := handleArgs(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); done {
 		os.Exit(code)

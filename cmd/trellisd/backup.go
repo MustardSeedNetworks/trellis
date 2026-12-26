@@ -40,9 +40,10 @@ const backupUsage = `Usage: trellisd backup [-o FILE]
 
 Archives Trellis's state: the operator account, the TLS certificate and key,
 the update choice and the survey database. Run it with the same
-TRELLIS_DATA_DIR the daemon uses, while the daemon is stopped: it takes the
-lock the daemon holds and refuses while the daemon runs. For the installed
-service, stop it first and run this as an administrator.
+TRELLIS_DATA_DIR the daemon uses (on Windows it finds the installed service's
+without it), while the daemon is stopped: it takes the lock the daemon holds and
+refuses while the daemon runs. For the installed service, stop it first and run
+this as an administrator.
 
 The archive holds credentials and a private key, so only you and this host's
 administrators can open it, whatever folder it is written to, and it never
@@ -56,9 +57,9 @@ const restoreUsage = `Usage: trellisd restore ARCHIVE
 
 Replaces Trellis's state with an archive written by "trellisd backup", and
 lists each file it restored or removed. Run it with the same TRELLIS_DATA_DIR
-the daemon uses, while the daemon is stopped. For the installed service, stop it
-first and run this as an administrator. On Linux it writes as the trellis
-account.
+the daemon uses (on Windows it finds the installed service's without it), while
+the daemon is stopped. For the installed service, stop it first and run this as
+an administrator. On Linux it writes as the trellis account.
 
 The archive is read and checked in full before any file changes: its format,
 every name in it, its checksum and the survey database. A refused archive
@@ -159,6 +160,13 @@ func backupCommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return exitFailure
 	}
 	_, _ = fmt.Fprintf(stdout, "State in %s backed up to %s\n", dataDir, archive)
+	if cert, key := operatorPair(); cert != "" {
+		for _, file := range []string{cert, key} {
+			if !inCertsOf(dataDir, file) {
+				_, _ = fmt.Fprintf(stdout, "The TLS file %s is not in it. Copy that file yourself.\n", file)
+			}
+		}
+	}
 	return exitOK
 }
 
@@ -171,6 +179,18 @@ func createArchive(output, prefix string, now time.Time) (*os.File, string, erro
 		return file, output, err
 	}
 	return securedir.CreateNextFile(prefix+"-"+now.UTC().Format("20060102T150405Z"), ".tar.gz", serviceDirs())
+}
+
+// inCertsOf reports whether file is in dataDir's certificate directory, which the
+// archive takes. A link in there to a file elsewhere is not: the archive leaves it out.
+func inCertsOf(dataDir, file string) bool {
+	certs, certsErr := filepath.EvalSymlinks(filepath.Join(dataDir, certDirName))
+	target, fileErr := filepath.EvalSymlinks(file)
+	if certsErr != nil || fileErr != nil {
+		return false
+	}
+	rel, err := filepath.Rel(certs, target)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // writeBackup creates the archive as the operator who ran the command, then

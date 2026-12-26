@@ -692,6 +692,24 @@ func TestTwoArchivesInTheSameSecond(t *testing.T) {
 	}
 }
 
+func TestBackupNamesTheOperatorsCertificateFiles(t *testing.T) {
+	dataDir, outside := t.TempDir(), t.TempDir()
+	t.Setenv(envDataDir, dataDir)
+	writeFile(t, dataDir, certDirName+"/site.crt", "x")
+	writeFile(t, outside, "site.key", "x")
+	cert, key := filepath.Join(dataDir, certDirName, "site.crt"), filepath.Join(outside, "site.key")
+	t.Setenv(envTLSCert, cert)
+	t.Setenv(envTLSKey, key)
+	var stdout, stderr bytes.Buffer
+	output := filepath.Join(t.TempDir(), "state.tar.gz")
+	if code, _ := handleArgs([]string{"backup", "-o", output}, nil, &stdout, &stderr); code != exitOK {
+		t.Fatalf("backup = %d, stderr %q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), key+" is not in it") || strings.Contains(stdout.String(), cert) {
+		t.Errorf("printed %q; want the key named, and not the certificate, which is in the archive", &stdout)
+	}
+}
+
 func TestBackupRemovesAnArchiveItCouldNotFinish(t *testing.T) {
 	t.Setenv(envDataDir, t.TempDir())
 	output := filepath.Join(t.TempDir(), "state.tar.gz")

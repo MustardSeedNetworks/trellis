@@ -38,6 +38,9 @@ directory and prints the exact administrator command, with the certificate's
 path, because an administrator's run does not see your data directory. Start
 Trellis once before this so the certificate exists.
 
+If TRELLIS_TLS_CERT and TRELLIS_TLS_KEY name a certificate of your own, Trellis
+serves that one: --print-fingerprint prints its fingerprint, and install-ca trusts
+nothing.
 Trellis generates two certificates: the one it serves, and the authority that
 signed it. install-ca trusts the authority, which can only vouch for this
 host's own names, and its private key was discarded once it had signed.
@@ -114,6 +117,13 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		return exitOK
 	}
 
+	if served, _ := operatorPair(); served != "" && f.Cert == "" && !f.Uninstall {
+		if !f.PrintFingerprint {
+			_, _ = fmt.Fprintf(stderr, "trellisd install-ca: %v\n", notOurCertificate(served))
+			return exitFailure
+		}
+		f.Cert = served
+	}
 	err := adviseOnEarlierHost(installCACLI.Exec(ctx, stdout, f), f.Cert)
 	switch {
 	case errors.Is(err, truststore.ErrUsage):
@@ -124,6 +134,18 @@ func installCACommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		return exitFailure
 	}
 	return exitOK
+}
+
+// notOurCertificate refuses to trust or replace the certificate that Trellis generates
+// while it serves the operator's own.
+func notOurCertificate(served string) error {
+	return &truststore.Error{
+		What: "nothing was changed",
+		Why: "Trellis serves " + served + ", which you supplied (" + envTLSCert + "), and install-ca trusts and " +
+			"replaces only the certificate that Trellis generates",
+		Next: "trust the authority that issued yours; to use Trellis's own certificate instead, unset " +
+			envTLSCert + " and " + envTLSKey + " for the service",
+	}
 }
 
 // replaceCertificate is how to replace a certificate that names an earlier host

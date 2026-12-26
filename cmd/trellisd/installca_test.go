@@ -172,6 +172,40 @@ func TestServedFingerprintMatchesInstallCA(t *testing.T) {
 	}
 }
 
+func TestInstallCAWithACertificateOfTheOperators(t *testing.T) {
+	servedDir, dataDir := t.TempDir(), t.TempDir()
+	t.Setenv(envTLSCert, "")
+	t.Setenv(envTLSKey, "")
+	var fingerprint string
+	for _, dir := range []string{dataDir, servedDir} {
+		ln, err := listen(t.Context(), listenConfig{addr: "127.0.0.1:0", dataDir: dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fingerprint = ln.Fingerprint()
+		_ = ln.Close()
+	}
+	served := certLocator(servedDir).Resolve().CertPath
+	t.Setenv(envDataDir, dataDir)
+	t.Setenv(envTLSCert, served)
+	t.Setenv(envTLSKey, filepath.Join(filepath.Dir(served), httpserver.DefaultKeyFileName))
+
+	var out, errOut bytes.Buffer
+	if code := installCACommand(t.Context(), []string{"--print-fingerprint"}, &out, &errOut); code != exitOK || strings.TrimSpace(out.String()) != fingerprint {
+		t.Errorf("exit %d, printed %q, want the served certificate's %s", code, &out, fingerprint)
+	}
+	errOut.Reset()
+	code := installCACommand(t.Context(), []string{"--new-certificate"}, &out, &errOut)
+	if code != exitFailure || !strings.Contains(errOut.String(), served) {
+		t.Errorf("--new-certificate: exit %d, %q; want it refused, naming %s", code, &errOut, served)
+	}
+	for _, dir := range []string{dataDir, servedDir} {
+		if _, err := os.Stat(certLocator(dir).Resolve().CertPath); err != nil {
+			t.Errorf("--new-certificate deleted a certificate: %v", err)
+		}
+	}
+}
+
 // Anyone who can write to the certificate's directory could swap in one of
 // their own, so install-ca trusts nothing from it. --cert is the operator's
 // own choice of file and is not second-guessed.
