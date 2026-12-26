@@ -70,6 +70,11 @@ func (m *Manager) persistSurvey(survey *Survey) error {
 			return err
 		}
 	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM combined_map_walks
+		WHERE survey_id = ?1 AND floor_id NOT IN (SELECT id FROM floors WHERE survey_id = ?1)`, survey.ID); err != nil {
+		return fmt.Errorf("clear combined map walks: %w", err)
+	}
 	for _, c := range survey.PassFailCriteria {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO pass_fail_criteria (survey_id, option, name, limit_val, suffix,

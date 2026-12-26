@@ -42,7 +42,7 @@ func generatePredictedHeatmap(floor *Floor, config HeatmapConfig) (*HeatmapResul
 		return nil, err
 	}
 	plan := floor.FloorPlan
-	result, err := paintHeatmap(grid, nil, plan, plan.Width, plan.Height, config)
+	result, err := paintHeatmap(grid, nil, plan, plan.Width, plan.Height, config, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +132,7 @@ func generatePredictedDeltaHeatmap(floor *Floor, config HeatmapConfig) (*Heatmap
 	}
 
 	plan := floor.FloorPlan
-	result, err := paintHeatmap(delta, samples, plan, plan.Width, plan.Height, config)
+	result, err := paintHeatmap(delta, samples, plan, plan.Width, plan.Height, config, nil)
 	if err != nil {
 		return nil, err
 	}

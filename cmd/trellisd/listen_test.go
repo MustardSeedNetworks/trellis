@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -20,53 +21,43 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 )
 
-// freeRange returns the first of n consecutive free TCP ports on loopback,
-// having closed them again. Another program may take one before the test does,
-// so a test may rely on a port being in use, never on one being free.
-func freeRange(t *testing.T, n int) int {
+// holdRange binds n consecutive ports on loopback until the test ends, standing
+// in for whatever else on the machine has them, and returns the first. The ports
+// stay bound from the moment they are found: one that is closed and bound again
+// can be another program's in between, and free once more when the test needs it
+// taken. The first leaves room above it for the whole walk.
+func holdRange(t *testing.T, n int) int {
 	t.Helper()
 
 	var lc net.ListenConfig
-	for attempt := 0; attempt < 20; attempt++ {
-		probe, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	for range 20 {
+		first, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
 		if err != nil {
-			t.Fatalf("probe for a free port: %v", err)
+			t.Fatalf("bind a free port: %v", err)
 		}
-		base := probe.Addr().(*net.TCPAddr).Port
-		_ = probe.Close()
-
-		held := make([]net.Listener, 0, n)
-		for offset := range n {
-			ln, err := lc.Listen(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(base+offset)))
+		held := []net.Listener{first}
+		base := first.Addr().(*net.TCPAddr).Port
+		for port := base + 1; port < base+n; port++ {
+			ln, err := lc.Listen(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 			if err != nil {
 				break
 			}
 			held = append(held, ln)
 		}
+		if len(held) == n && base+httpserver.MaxPortOffset <= math.MaxUint16 {
+			t.Cleanup(func() {
+				for _, ln := range held {
+					_ = ln.Close()
+				}
+			})
+			return base
+		}
 		for _, ln := range held {
 			_ = ln.Close()
-		}
-		if len(held) == n {
-			return base
 		}
 	}
 	t.Fatalf("no run of %d consecutive free ports after 20 attempts", n)
 	return 0
-}
-
-// hold binds addr and closes it when the test ends, standing in for whatever
-// else on the machine is squatting the port. A port something else took since
-// freeRange is held just as well.
-func hold(t *testing.T, port int) {
-	t.Helper()
-
-	var lc net.ListenConfig
-	ln, err := lc.Listen(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-	if err != nil {
-		t.Logf("port %d is held already: %v", port, err)
-		return
-	}
-	t.Cleanup(func() { _ = ln.Close() })
 }
 
 // serve runs a minimal daemon on ln for the duration of the test, so a request
@@ -87,8 +78,7 @@ func serve(t *testing.T, ln net.Listener) {
 // An operator who names a port wants that port. Silently serving a different
 // one would break whatever they pointed at it.
 func TestListenDoesNotWalkForAnExplicitAddress(t *testing.T) {
-	port := freeRange(t, 2)
-	hold(t, port)
+	port := holdRange(t, 1)
 
 	ln, err := listen(t.Context(), listenConfig{
 		addr:     net.JoinHostPort("127.0.0.1", strconv.Itoa(port)),
@@ -105,8 +95,7 @@ func TestListenDoesNotWalkForAnExplicitAddress(t *testing.T) {
 // has no terminal, so a port it cannot have reads as an app that does nothing
 // at all (#151).
 func TestListenWalksForTheDefaultAddress(t *testing.T) {
-	port := freeRange(t, 2)
-	hold(t, port)
+	port := holdRange(t, 1)
 
 	ln, err := listen(t.Context(), listenConfig{
 		addr:    net.JoinHostPort("127.0.0.1", strconv.Itoa(port)),
