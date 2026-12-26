@@ -95,6 +95,7 @@ jobs:
         windows_go:
           - '**/*_windows.go'
           - '**/*_windows*_test.go'
+          - 'scripts/windows-*'
         backend:
           - '**/*.go'
           - 'go.mod'
@@ -240,7 +241,8 @@ jobs:
   # whether it trusts Trellis's certificate, checks that cgo stays in
   # internal/capture, and builds again with CGO_ENABLED=0. The runner trusts
   # a certificate of its own first: macOS asks for a password before the last
-  # trusted one is removed, and nobody could answer. Windows
+  # trusted one is removed, and nobody could answer. Windows tests every
+  # package, names each test it skipped (scripts/windows-skips.txt), and
   # race-tests the capture backend and the daemon against the real ABI.
   # Both stay off pull_request (skip-native-on-pull-request defaults true).
   # The merge queue still runs them, because changes forces every filter true
@@ -283,8 +285,8 @@ jobs:
         python3 scripts/check-cgo-confinement.py
         CGO_ENABLED=0 go build ./...
       windows-test-command: |
+        ./scripts/windows-tests.sh
         go test -race ./internal/capture/... ./cmd/trellisd/... ./internal/apppaths/...
-        go test -race -run 'Test(AnOlderTrellis|TheCopyBefore|AnUpgrade|NoRoomForTheCopy|ACopyOf|AReleaseOf|ALongStep|TheCheckOf|APieceFile)' ./core/survey
       extra-command: |
         go mod tidy -diff
         make fmt-check
