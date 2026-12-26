@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
@@ -63,10 +64,46 @@ func ensureMissing(path string) error {
 	if errors.Is(err, fs.ErrNotExist) {
 		err = securedir.Ensure(path, serviceTrust)
 	}
+	if advice := linkAdvice(err, path); advice != "" {
+		return fmt.Errorf("create %s: %w; %s", path, err, advice)
+	}
 	if err != nil {
 		return fmt.Errorf("create %s: %w", path, err)
 	}
 	return nil
+}
+
+// linkAdvice is the fix when err refuses dir because the folder of Trellis above it
+// is a link: somebody moved the data to another disk. It is empty for any other err.
+// It does not vouch for where the link leads: a link in %ProgramData% inherits
+// rights with which every user can turn it elsewhere.
+//
+// The copy needs /B: only SYSTEM may read the certificate's key, and any other copy
+// leaves it out. Without the access lists of the source, the files take the folder's.
+func linkAdvice(err error, dir string) string {
+	folder := filepath.Dir(dir)
+	if !errors.Is(err, securedir.ErrReparsePoint) || !isLink(folder) {
+		return ""
+	}
+	return fmt.Sprintf("%s is a link, and Trellis needs a real folder there. "+
+		"As Administrator, remove the link with `cmd /c rmdir \"%s\"`, which leaves what it leads to alone, "+
+		"and repair Trellis with its installer, which makes the folder anew. "+
+		"If Windows asks for a restart then, it can wait. "+
+		"If you moved the data yourself, run `trellisd service stop`, copy it back with "+
+		"`robocopy \"<where you put it>\" \"%s\" /E /B /R:1 /W:1`, "+
+		"and run `trellisd service start`. Copy nothing from a place you do not know",
+		folder, folder, folder)
+}
+
+// isLink reports whether path itself is a symbolic link, a junction or another
+// reparse point.
+func isLink(path string) bool {
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return false
+	}
+	attributes, err := windows.GetFileAttributes(name)
+	return err == nil && attributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0
 }
 
 // verifyDataDir fails closed on the data directory and returns its canonical

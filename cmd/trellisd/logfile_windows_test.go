@@ -8,7 +8,9 @@ import (
 	"crypto/rand"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -145,6 +147,58 @@ func TestCreateLogFileRefusesWhatSecuredirRefuses(t *testing.T) {
 				t.Fatalf("RotatingFile() = %v, want %v", err, tc.want)
 			}
 		})
+	}
+}
+
+// junction puts a link in the place of folder, as `mklink /J` does.
+func junction(t *testing.T, folder, target string) {
+	t.Helper()
+	if out, err := exec.CommandContext(t.Context(), "cmd", "/c", "mklink", "/J", folder, target).CombinedOutput(); err != nil {
+		t.Fatalf("mklink: %v\n%s", err, out)
+	}
+}
+
+// An administrator moved the folder of Trellis to another disk and left a link. The
+// service opens no log behind it, and `setup reset` makes no folder there.
+func TestALinkInPlaceOfTheDataFolder(t *testing.T) {
+	t.Parallel()
+	trust := currentUserTrust(t)
+	root := filepath.Join(t.TempDir(), "Trellis")
+	junction(t, root, t.TempDir())
+	data, logs := filepath.Join(root, "data"), filepath.Join(root, "logs")
+
+	setupErr := prepareDirs(data, logs, trust)
+	if err := ensureLogDir(logs, trust); err != nil {
+		t.Fatal(err)
+	}
+	_, logErr := logsetup.RotatingFile(filepath.Join(logs, "trellisd.log"), logsetup.Rotation{Trust: &trust})
+	for name, err := range map[string]error{"setup reset": setupErr, "the log": refusedLogDir(logErr, logs)} {
+		if !errors.Is(err, securedir.ErrReparsePoint) {
+			t.Errorf("%s: %v, want ErrReparsePoint", name, err)
+			continue
+		}
+		if text := err.Error(); !strings.Contains(text, root+" is a link") ||
+			!strings.Contains(text, `rmdir "`+root+`"`) || strings.Contains(text, "inspect") {
+			t.Errorf("%s: %q does not name the link and its repair", name, text)
+		}
+	}
+}
+
+func TestALinkInPlaceOfTheLogFolder(t *testing.T) {
+	t.Parallel()
+	trust := currentUserTrust(t)
+	root := filepath.Join(t.TempDir(), "Trellis")
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	protect(t, root, trust)
+	logs := filepath.Join(root, "logs")
+	junction(t, logs, t.TempDir())
+
+	_, err := logsetup.RotatingFile(filepath.Join(logs, "trellisd.log"), logsetup.Rotation{Trust: &trust})
+	err = refusedLogDir(err, logs)
+	if !errors.Is(err, securedir.ErrReparsePoint) || !strings.Contains(err.Error(), "inspect "+logs+" and remove it") {
+		t.Errorf("%v, want the advice about the log folder", err)
 	}
 }
 
