@@ -41,13 +41,25 @@ func openServiceLog() (func() error, error) {
 		return nil, err
 	}
 	if err = ensureLogDir(dir, serviceTrust); err != nil {
-		return nil, fmt.Errorf("log directory %s: %w", dir, err)
+		return nil, fmt.Errorf("log directory %s: %w", dir, refusedLogDir(err, dir))
 	}
 	closeLog, err := installLogger()
-	if untrustedPath(err) {
-		return nil, fmt.Errorf("%w; inspect %s and remove it, then start the service, which makes a new one", err, dir)
+	if err != nil {
+		return nil, refusedLogDir(err, dir)
 	}
-	return closeLog, err
+	return closeLog, nil
+}
+
+// refusedLogDir names the fix for a log directory that the service does not trust:
+// the folder of Trellis above it, when that is a link, and else dir itself.
+func refusedLogDir(err error, dir string) error {
+	if advice := linkAdvice(err, dir); advice != "" {
+		return fmt.Errorf("%w; %s", err, advice)
+	}
+	if untrustedPath(err) {
+		return fmt.Errorf("%w; inspect %s and remove it, then start the service, which makes a new one", err, dir)
+	}
+	return err
 }
 
 // ensureLogDir creates dir when it does not exist, but only where nobody

@@ -391,6 +391,80 @@ Assert-That (@(Get-ChildItem -LiteralPath $Elsewhere -Force).Count -eq 0) "nothi
 & $Daemon service start
 Assert-That ($LASTEXITCODE -eq 0) "the service starts once the link is gone (exit $LASTEXITCODE)"
 Wait-Session "once the link is gone" | Out-Null
+$Served = (Invoke-RestMethod -Uri "$Url/__version" -TimeoutSec 5 -SkipCertificateCheck).tlsFingerprint
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
+
+# --- 5c. A link in the place of the whole folder: the repair the event names works -------
+# As somebody does it who moves the data to another disk.
+Assert-That ((Get-Service Trellis).Status -eq "Stopped") "precondition: the service is stopped"
+Assert-That (-not [string]::IsNullOrEmpty($Served)) "precondition: the service named its certificate"
+$Certificate = (Get-FileHash -LiteralPath $CertFile).Hash
+$Moved = Join-Path $env:RUNNER_TEMP "moved"
+& robocopy.exe $DataRoot $Moved /E /B /COPYALL /R:0 /NFL /NDL /NP | Out-Host
+Assert-That ($LASTEXITCODE -lt 8) "the data is copied away (robocopy $LASTEXITCODE)"
+& cmd.exe /c rmdir /s /q $DataRoot
+& cmd.exe /c mklink /J $DataRoot $Moved | Out-Host
+$Since = Get-Date
+& $Daemon service start
+Assert-That ($LASTEXITCODE -ne 0) "service start fails when the folder is a link (exit $LASTEXITCODE)"
+$Refusals = @(Get-WinEvent -LogName Application -MaxEvents 300 |
+    Where-Object { $_.ProviderName -eq "Trellis" -and $_.TimeCreated -ge $Since } |
+    ForEach-Object { "$($_.Message)" })
+$Refusals | Select-Object -First 1 | Out-Host
+Assert-That (@($Refusals | Where-Object { $_.Contains("$DataRoot is a link") -and $_.Contains("cmd /c rmdir ""$DataRoot""") }).Count -gt 0) "the event log names the link and how to remove it"
+Assert-That (@($Refusals | Where-Object { $_.Contains("inspect") }).Count -eq 0) "it does not blame the log dir"
+$CopyBack = [regex]::Match(($Refusals -join "`n"), '`(robocopy [^`]+)`').Groups[1].Value
+Assert-That ($CopyBack.Contains("<where you put it>")) "the event log names the command that copies the data back"
+
+& cmd.exe /c rmdir "$DataRoot"
+Assert-That (Test-Path -LiteralPath (Join-Path $Moved "data\certs\server.crt")) "removing the link leaves the data alone"
+# The installer ends every trellisd before it replaces the program. But Windows keeps
+# starting the service that refused to start, and one that comes in between makes the
+# installer ask for a restart (3010), done all the same. Here something starts it at once.
+$Keep = [hashtable]::Synchronized(@{ Stop = $false; Starts = 0 })
+$Keeper = Start-ThreadJob -ScriptBlock {
+    $Keep = $using:Keep
+    $Waiting = [System.Diagnostics.ProcessStartInfo]::new($using:Daemon, "setup --password-stdin")
+    $Waiting.RedirectStandardInput = $true
+    while (-not $Keep.Stop) {
+        try { $Run = [System.Diagnostics.Process]::Start($Waiting) } catch { Start-Sleep -Milliseconds 20; continue }
+        $Keep.Starts++
+        while (-not $Run.WaitForExit(20)) { if ($Keep.Stop) { $Run.Kill(); $Run.WaitForExit() } }
+    }
+}
+while ($Keep.Starts -eq 0) { Start-Sleep -Milliseconds 100 }
+$Before = & fsutil.exe file queryFileID $Daemon
+$Code = Invoke-Msi "/fa"
+Assert-That ($Code -in 0, 3010) "the installer makes the folder anew (exit $Code, trellisd started $($Keep.Starts) times)"
+Assert-That ($Keep.Starts -gt 1) "a trellisd came back during the repair"
+# The restart can wait only if it has nothing left to do in the program's folder. The
+# list holds pairs: a file, and its new name, or nothing for one to delete.
+Assert-That ((& fsutil.exe file queryFileID $Daemon) -ne $Before) "trellisd.exe on the disk is the new one already"
+$Pending = @((Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager").PSObject.Properties |
+    Where-Object { $_.Name -like "PendingFileRenameOperations*" } | ForEach-Object { $_.Value })
+$Pending | ForEach-Object { Write-Host "pending: $_" }
+Assert-That (@($Pending | Where-Object { $_ -like "*$InstallDir*" }).Count -eq 0) "nothing waits for a restart in $InstallDir"
+$Keep.Stop = $true
+$Keeper | Receive-Job -Wait -AutoRemoveJob
+Assert-TwoAce $DataRoot
+Assert-TwoAce $DataDir
+Assert-That (Test-Path -LiteralPath $RunDir) "with the scan helper's folder"
+& $Daemon service stop
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
+$CopyFile = Join-Path $env:RUNNER_TEMP "copy-back.cmd"
+Set-Content -LiteralPath $CopyFile -Value $CopyBack.Replace("<where you put it>", $Moved)
+& $CopyFile | Out-Host
+Assert-That ($LASTEXITCODE -lt 8) "that command copies all of it, the certificate's key too (robocopy $LASTEXITCODE)"
+& $Daemon service start
+if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service start exited $LASTEXITCODE with the data copied back" }
+Wait-Session "with the data copied back" | Out-Null
+Assert-That ((Get-FileHash -LiteralPath $CertFile).Hash -eq $Certificate) "the data of before is in use"
+$Version = Invoke-RestMethod -Uri "$Url/__version" -TimeoutSec 5 -SkipCertificateCheck
+Assert-That ($Version.tlsFingerprint -eq $Served) "the service still serves the same certificate ($($Version.tlsFingerprint) vs $Served)"
+$Copied = Get-KeyAccess
+Assert-That ($Copied -eq $KeyAccess) "the copied key is the service's alone ($Copied, was $KeyAccess)"
+Assert-TwoAce $DataDir
 & $Daemon service stop
 if ($LASTEXITCODE -ne 0) { Show-ServiceLog; throw "trellisd service stop exited $LASTEXITCODE" }
 
