@@ -238,12 +238,13 @@ export function HeatmapSurface({
       </div>
 
       {/* Below the map: its text changes length as the pointer moves, and above
-          it a line more or less would move the map under the pointer.
+          it a line more or less would move the map under the pointer. Narrow
+          screens keep room for two lines, so what follows stays put as well.
           Announced rather than only drawn: a value that exists solely as a
           tooltip is invisible to a screen reader and to a keyboard user. */}
       <output
         aria-live="polite"
-        className="figure sticky bottom-0 z-10 block border-t border-hairline bg-surface-raised px-3 py-2 text-xs text-text-secondary"
+        className="figure sticky bottom-0 z-10 block min-h-[calc(2lh+1rem+1px)] border-t border-hairline bg-surface-raised px-3 py-2 text-xs text-text-secondary sm:min-h-0"
         data-testid="heatmap-readout"
       >
         {source === undefined

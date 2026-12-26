@@ -102,10 +102,13 @@ test.describe('at phone width', () => {
     const marker = page.getByTestId('ap-marker');
     await page.mouse.move(0, 0);
     await expect(page.getByTestId('heatmap-readout')).toContainText('Point at the surface');
+    const panel = page.getByTestId('placement-panel');
     const { box: resting } = await centreOf(marker);
+    const { box: panelResting } = await centreOf(panel);
     await marker.hover();
     await expect(page.getByTestId('heatmap-readout')).toContainText('dBm');
     expect((await centreOf(marker)).box).toEqual(resting);
+    expect((await centreOf(panel)).box).toEqual(panelResting);
     await marker.click();
     await expect(page.getByTestId('placement-editor')).toBeVisible();
     await expect(marker).toHaveCount(1);
