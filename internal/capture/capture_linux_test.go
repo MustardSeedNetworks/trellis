@@ -172,3 +172,22 @@ func TestScanError(t *testing.T) {
 		})
 	}
 }
+
+// The kernel's list also has what earlier scans found, at other places.
+func TestAScanLeavesOutWhatItDidNotHear(t *testing.T) {
+	t.Parallel()
+	const scan = 2 * time.Second
+	for name, tc := range map[string]struct {
+		bss  nl80211.BSS
+		want bool
+	}{
+		"heard in this scan":   {nl80211.BSS{SeenAgo: time.Second, HasSeenAgo: true}, false},
+		"heard before it":      {nl80211.BSS{SeenAgo: 9 * time.Second, HasSeenAgo: true}, true},
+		"the joined one":       {nl80211.BSS{SeenAgo: 9 * time.Second, HasSeenAgo: true, Associated: true}, false},
+		"the age is not known": {nl80211.BSS{}, false},
+	} {
+		if got := heardBefore(tc.bss, scan); got != tc.want {
+			t.Errorf("%s: heardBefore() = %v, want %v", name, got, tc.want)
+		}
+	}
+}

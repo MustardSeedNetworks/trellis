@@ -460,6 +460,7 @@
     "captureTitle": "Capture",
     "captured": "{{count}} networks at ({{x}}, {{y}}), strongest {{signal}}",
     "capturing": "Scanning the airspace…",
+    "capturingAgain": "Scanning again: an access point heard well at the nearest point was missing. Stay where you are…",
     "complete": "Complete survey",
     "confirmDelete": "Yes, delete {{name}}",
     "confirmDeleteFloor": "Yes, delete {{name}}",

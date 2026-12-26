@@ -460,6 +460,7 @@
     "captureTitle": "Captura",
     "captured": "{{count}} redes en ({{x}}, {{y}}), la más fuerte {{signal}}",
     "capturing": "Explorando el espectro…",
+    "capturingAgain": "Explorando de nuevo: faltó un punto de acceso que se oyó bien en el punto más cercano. No se mueva…",
     "complete": "Completar el estudio",
     "confirmDelete": "Sí, eliminar {{name}}",
     "confirmDeleteFloor": "Sí, eliminar {{name}}",

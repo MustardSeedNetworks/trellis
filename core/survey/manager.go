@@ -59,6 +59,9 @@ type Manager struct {
 	// captures holds the running continuous-capture loop for each survey that
 	// has one, guarded by mu like the survey map itself.
 	captures map[string]*continuousCapture
+	// rescanning are the surveys with a point that is being scanned again,
+	// guarded by mu.
+	rescanning map[string]bool
 	// runHold, when set, is taken for each walk's whole life: an in-place
 	// update waits while any is held, and a walk cannot start while an update
 	// holds it. Guarded by mu.
@@ -85,6 +88,7 @@ func NewManager(
 	}
 	return &Manager{
 		surveys:         make(map[string]*Survey),
+		rescanning:      make(map[string]bool),
 		storagePath:     storagePath,
 		db:              db,
 		scanner:         scanner,

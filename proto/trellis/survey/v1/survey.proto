@@ -217,6 +217,10 @@ message SurveySummary {
   // walked passively.
   string iperf_server = 8;
   int32 test_duration_sec = 9;
+
+  // CapturePoint is scanning the same place again, because the first scan missed
+  // an access point that the nearest point heard well.
+  bool scanning_again = 10;
 }
 
 message ImportAirMapperRequest {

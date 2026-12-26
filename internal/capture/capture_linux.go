@@ -87,6 +87,7 @@ func (s nl80211Scanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 		return wifi.Sweep{}, err
 	}
 
+	started := time.Now()
 	if err := client.TriggerScan(ctx, iface.Index); err != nil {
 		return wifi.Sweep{}, scanError(iface.Name, err)
 	}
@@ -98,11 +99,21 @@ func (s nl80211Scanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	seen := time.Now().UTC()
 	networks := make([]wifi.ScannedNetwork, 0, len(bsses))
 	for _, bss := range bsses {
+		if heardBefore(bss, time.Since(started)) {
+			continue
+		}
 		if network, ok := networkFromBSS(bss, seen); ok {
 			networks = append(networks, network)
 		}
 	}
 	return wifi.Sweep{Networks: networks, Receiver: receiverOf(iface.Name, ModeScan)}, nil
+}
+
+// heardBefore reports whether the kernel keeps bss from before a scan that started
+// elapsed ago: this scan did not hear it here. The joined one stays, since the
+// radio hears it without a scan.
+func heardBefore(bss nl80211.BSS, elapsed time.Duration) bool {
+	return bss.HasSeenAgo && bss.SeenAgo > elapsed && !bss.Associated
 }
 
 // scanError names why a triggered scan produced no fresh sweep.

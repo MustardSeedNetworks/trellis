@@ -167,11 +167,7 @@ func (c *continuousCapture) interrupted(reason string) (waiting, began bool) {
 // agree on the nearest AP and differ on everything else are genuinely different
 // observations of the room.
 func (c *continuousCapture) freshSweep(networks []wifi.ScannedNetwork) bool {
-	var b strings.Builder
-	for i := range networks {
-		fmt.Fprintf(&b, "%s@%d;", networks[i].BSSID, networks[i].Signal)
-	}
-	sweep := b.String()
+	sweep := airspace(networks)
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -180,6 +176,15 @@ func (c *continuousCapture) freshSweep(networks []wifi.ScannedNetwork) bool {
 	}
 	c.lastSweep = sweep
 	return true
+}
+
+// airspace is what a sweep heard, for telling whether two are the same.
+func airspace(networks []wifi.ScannedNetwork) string {
+	var b strings.Builder
+	for i := range networks {
+		fmt.Fprintf(&b, "%s@%d;", networks[i].BSSID, networks[i].Signal)
+	}
+	return b.String()
 }
 
 // stopped records why the loop ended, so CapturingAt can answer it.
