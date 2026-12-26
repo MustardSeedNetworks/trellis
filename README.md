@@ -56,6 +56,11 @@ scan needs granted in the unit. Surveys live in `/var/lib/trellis`
 sudo apt install ./trellisd_<version>_amd64.deb    # or: sudo dnf install ./trellisd-<version>-1.x86_64.rpm
 ```
 
+Supported Linux systems: Ubuntu 24.04 LTS or later, Debian 13 or later, RHEL 10 and its
+rebuilds (Rocky, AlmaLinux), and the Fedora releases that Fedora still supports; x86_64 and
+ARM64. Older systems are neither tested nor supported, and the package does not check for
+them.
+
 The install prints the setup link, with its one-time code, to open in a browser
 on that computer; [first run](#first-run) explains the page. Run
 `sudo trellisd setup link` to print it again while Trellis is not set up.
