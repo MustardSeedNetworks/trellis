@@ -48,6 +48,9 @@ func everySection(status survey.Status) *survey.Survey {
 			Channel: 6, Frequency: 2437, ChannelWidth: 20,
 		}))
 	}
+	walked.Samples = append(walked.Samples, passivePoint(5, &wifi.ScannedNetwork{
+		SSID: "Zyx", BSSID: "aa:bb:cc:00:00:0a", Signal: -70, Channel: 44, // from a scan that gave no frequency
+	}))
 	throughput := &survey.Floor{ID: "f2", Name: "Zyx", Level: 2, Samples: []*survey.SamplePoint{
 		{X: 10, Y: 10, Timestamp: time.Now(), SampleData: &survey.ThroughputSample{DownloadMbps: 80, UploadMbps: 12.5}},
 		{X: 90, Y: 90, Timestamp: time.Now(), SampleData: &survey.ThroughputSample{DownloadMbps: 90, UploadMbps: 14}},

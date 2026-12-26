@@ -281,7 +281,7 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 // channelLine is ch as the report prints it.
 func (g *ReportGenerator) channelLine(ch ChannelUse) string {
 	name := g.words.Say("channels.name", "channel", strconv.Itoa(ch.Channel))
-	if ch.Band != "" {
+	if ch.Band != "" && ch.Band != bandUnknown {
 		name = g.words.Say("channels.nameInBand", "channel", strconv.Itoa(ch.Channel), "band", g.band(ch.Band))
 	}
 	return g.words.Count("channels.use", ch.APs, "name", name)
@@ -405,13 +405,14 @@ func (g *ReportGenerator) addFloorLayers(floor *Floor) {
 	g.addFloorPrediction(floor)
 }
 
-// band is a radio band as the reader writes its number: "2.4 GHz", "2,4 GHz".
+// band is a radio band as the reader writes its number: "2.4 GHz", "2,4 GHz",
+// or a dash for one that is not known.
 func (g *ReportGenerator) band(name string) string {
 	number, unit, _ := strings.Cut(name, " ")
 	_, decimals, _ := strings.Cut(number, ".")
 	value, err := strconv.ParseFloat(number, 64)
 	if err != nil {
-		return name
+		return "-"
 	}
 	return g.words.Number(value, len(decimals)) + " " + unit
 }

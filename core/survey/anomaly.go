@@ -125,6 +125,9 @@ func scannedNetworkToBSSView(n *wifi.ScannedNetwork) wifi.BSSView {
 	}
 }
 
+// bandUnknown is the token of a network that reported no usable frequency.
+const bandUnknown = "Unknown"
+
 // bandLabel maps a scanned network's frequency (with a channel fallback) onto
 // the band token ("2.4 GHz" / "5 GHz" / "6 GHz" / "Unknown").
 func bandLabel(freqMHz, channel int) string {
@@ -138,6 +141,6 @@ func bandLabel(freqMHz, channel int) string {
 	case freqMHz == 0 && channel >= 1 && channel <= channel24Max:
 		return "2.4 GHz"
 	default:
-		return "Unknown"
+		return bandUnknown
 	}
 }
