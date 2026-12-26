@@ -151,40 +151,48 @@ func backupCommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 		_, _ = fmt.Fprintf(stderr, "trellisd backup: unexpected argument %q; name the archive with -o\n", flags.Arg(0))
 		return exitUsage
 	}
-	if *output == "" {
-		*output = "trellis-backup-" + time.Now().UTC().Format("20060102T150405Z") + ".tar.gz"
-	}
 
-	dataDir, err := writeBackup(ctx, *output)
+	dataDir, archive, err := writeBackup(ctx, *output)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "trellisd backup: %v\n", err)
 		return exitFailure
 	}
-	_, _ = fmt.Fprintf(stdout, "State in %s backed up to %s\n", dataDir, *output)
+	_, _ = fmt.Fprintf(stdout, "State in %s backed up to %s\n", dataDir, archive)
 	return exitOK
+}
+
+// createArchive creates the archive at output, which must not exist, and returns
+// its path. Without an output it goes to the current directory, named by prefix
+// and the time, with a number behind it if another took the name in that second.
+func createArchive(output, prefix string, now time.Time) (*os.File, string, error) {
+	if output != "" {
+		file, err := securedir.CreateFile(output, serviceDirs())
+		return file, output, err
+	}
+	return securedir.CreateNextFile(prefix+"-"+now.UTC().Format("20060102T150405Z"), ".tar.gz", serviceDirs())
 }
 
 // writeBackup creates the archive as the operator who ran the command, then
 // reads the state as the service account, so that neither the instance lock
 // nor SQLite's files are ever created as root in the service's directory.
-func writeBackup(ctx context.Context, output string) (dataDir string, err error) {
+func writeBackup(ctx context.Context, output string) (dataDir, archive string, err error) {
 	dataDir, err = resolveDataDir()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
-		return "", err
+		return "", "", err
 	}
 	// Refuse a running daemon before the archive exists: once the process is
 	// the service account it may not remove a file root created. The lock
 	// taken later stays the real guard; this only spares the empty file.
 	if holder, running, probeErr := instance.Probe(dataDir); probeErr == nil && running {
 		held := &instance.HeldError{Dir: dataDir, PID: holder.PID, Port: holder.Port}
-		return "", fmt.Errorf("%w; stop the trellisd service first", held)
+		return "", "", fmt.Errorf("%w; stop the trellisd service first", held)
 	}
-	file, err := securedir.CreateFile(output, serviceDirs())
+	file, archive, err := createArchive(output, "trellis-backup", time.Now())
 	if err != nil {
-		return "", fmt.Errorf("create the archive: %w", err)
+		return "", "", fmt.Errorf("create the archive: %w", err)
 	}
 	defer func() {
 		if err == nil {
@@ -195,20 +203,20 @@ func writeBackup(ctx context.Context, output string) (dataDir string, err error)
 		// backup must never pass for a complete one.
 		_ = file.Truncate(0)
 		_ = file.Close()
-		if removeErr := os.Remove(output); removeErr != nil {
-			err = fmt.Errorf("%w (remove the empty %s)", err, output)
+		if removeErr := os.Remove(archive); removeErr != nil {
+			err = fmt.Errorf("%w (remove the empty %s)", err, archive)
 		}
 	}()
 	if err = becomeServiceAccount(dataDir); err != nil {
-		return "", err
+		return "", archive, err
 	}
 	if err = backupState(ctx, dataDir, file, archiveLimits()); err != nil {
-		return "", err
+		return "", archive, err
 	}
 	if err = file.Close(); err != nil {
-		return "", fmt.Errorf("close the archive: %w", err)
+		return "", archive, fmt.Errorf("close the archive: %w", err)
 	}
-	return dataDir, nil
+	return dataDir, archive, nil
 }
 
 // backupState writes the state under dataDir into w. Entries come in lexical
@@ -224,6 +232,10 @@ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbu
 		return err
 	}
 	defer func() { _ = lock.Release() }()
+	// Again, now that no updater replaces the data under this process.
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return err
+	}
 
 	// Even its size is out of an administrator's reach when the Windows
 	// service keeps the TLS key to itself.

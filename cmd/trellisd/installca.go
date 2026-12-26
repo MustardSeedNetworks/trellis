@@ -194,18 +194,9 @@ const serviceAccount = "trellis"
 // files. It is a candidate rather than an explicit directory because trusting
 // the certificate makes it a root: roots then accepts it only if root, this
 // user or the service account owns it and nobody else can write to it. An
-// explicit --cert replaces it.
+// explicit --cert replaces it. A data directory that cannot be used is an error
+// once the certificate is needed: an uninstall ends the recorded trust without it.
 func caOptions(certFile string) (truststore.CAOptions, error) {
-	locator := httpserver.Locator{CertFile: certFile}
-	if certFile == "" {
-		dataDir, err := resolveDataDir()
-		if err != nil {
-			return truststore.CAOptions{}, err
-		}
-		locator = httpserver.Locator{
-			Candidates: []string{certLocator(dataDir).Resolve().Dir}, ServiceAccount: serviceAccount,
-		}
-	}
 	_, portText, err := net.SplitHostPort(defaultAddr)
 	if err != nil {
 		return truststore.CAOptions{}, err
@@ -214,16 +205,32 @@ func caOptions(certFile string) (truststore.CAOptions, error) {
 	if err != nil {
 		return truststore.CAOptions{}, err
 	}
-	names := certOptions()
-	if cert := locatedCert(locator); cert != nil {
-		names = trustOptions(cert)
-	}
-	return truststore.CAOptions{
-		Product: "trellis", Locator: locator, StartHint: startHint, Port: port,
+	opts := truststore.CAOptions{
+		Product: "trellis", Locator: httpserver.Locator{CertFile: certFile}, StartHint: startHint, Port: port,
 		// Only exactly the certificate listen generates for this host is ever
 		// trusted (roots' CheckTrustAnchor).
-		Cert: names,
-	}, nil
+		Cert: certOptions(),
+	}
+	if certFile == "" {
+		opts.Locator, opts.Source = serviceCertificate(resolveDataDir())
+	}
+	if opts.Source == nil {
+		if cert := locatedCert(opts.Locator); cert != nil {
+			opts.Cert = trustOptions(cert)
+		}
+	}
+	return opts, nil
+}
+
+// serviceCertificate is where roots looks for the certificate in dataDir, or, if
+// that cannot be used, the source that says why once the certificate is needed.
+func serviceCertificate(dataDir string, err error) (httpserver.Locator, func() (string, []byte, error)) {
+	if err != nil {
+		return httpserver.Locator{}, func() (string, []byte, error) {
+			return "", nil, &truststore.Error{What: "cannot look for the certificate", Why: err.Error(), Err: err}
+		}
+	}
+	return httpserver.Locator{Candidates: []string{certLocator(dataDir).Resolve().Dir}, ServiceAccount: serviceAccount}, nil
 }
 
 // locatedCert is the certificate install-ca will act on, read as roots reads

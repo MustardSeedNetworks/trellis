@@ -25,7 +25,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/redact"
-	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
@@ -102,21 +101,14 @@ func supportBundleCommand(ctx context.Context, args []string, stdout, stderr io.
 
 	src, err := hostBundleSources()
 	if err == nil {
-		path := *out
-		if path == "" {
-			path = defaultBundleName(src.now)
-		}
-		if err = writeSupportBundle(ctx, path, src); err == nil {
+		var path string
+		if path, err = writeSupportBundle(ctx, *out, src); err == nil {
 			_, _ = fmt.Fprintf(stdout, "Wrote %s. Review it before you share it.\n", path)
 			return exitOK
 		}
 	}
 	_, _ = fmt.Fprintf(stderr, "trellisd support-bundle: %v\n", err)
 	return exitFailure
-}
-
-func defaultBundleName(now time.Time) string {
-	return "trellis-support-" + now.UTC().Format("20060102T150405Z") + ".tar.gz"
 }
 
 // bundleSources is what a bundle is collected from, so a test can stand in
@@ -171,14 +163,14 @@ type bundleManifest struct {
 	UnreadableSecrets string `json:"unreadableSecrets,omitempty"`
 }
 
-// writeSupportBundle collects the bundle and writes it to path, which must
-// not exist: a bundle never replaces a file, which could be one the operator
-// meant to keep or a link planted to redirect the write. A failed write
+// writeSupportBundle collects the bundle, writes it where [createArchive] puts
+// it and returns that path: a bundle never replaces a file, which could be one the
+// operator meant to keep or a link planted to redirect the write. A failed write
 // removes what it created.
-func writeSupportBundle(ctx context.Context, path string, src bundleSources) (err error) {
-	f, err := securedir.CreateFile(path, serviceDirs())
+func writeSupportBundle(ctx context.Context, output string, src bundleSources) (path string, err error) {
+	f, path, err := createArchive(output, "trellis-support", src.now)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() {
 		if cerr := f.Close(); err == nil {
@@ -217,7 +209,7 @@ func writeSupportBundle(ctx context.Context, path string, src bundleSources) (er
 	}{{memberConfig, config}, {memberStatus, src.status(ctx)}} {
 		text, encodeErr := encodeMember(m.v)
 		if encodeErr != nil {
-			return fmt.Errorf("%s: %w", m.name, encodeErr)
+			return path, fmt.Errorf("%s: %w", m.name, encodeErr)
 		}
 		members = append(members, member{m.name, text})
 	}
@@ -233,17 +225,17 @@ func writeSupportBundle(ctx context.Context, path string, src bundleSources) (er
 
 	text, err := encodeMember(manifest)
 	if err != nil {
-		return fmt.Errorf("%s: %w", memberManifest, err)
+		return path, fmt.Errorf("%s: %w", memberManifest, err)
 	}
 	if err := bundle.Add(memberManifest, text); err != nil {
-		return err
+		return path, err
 	}
 	for _, m := range members {
 		if err := bundle.Add(m.name, m.text); err != nil {
-			return err
+			return path, err
 		}
 	}
-	return bundle.Close()
+	return path, bundle.Close()
 }
 
 // bundleConfig is config.json: trellis's effective settings. Trellis has no

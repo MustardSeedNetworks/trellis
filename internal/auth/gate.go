@@ -278,8 +278,9 @@ func (g *Gate) RequireSession(next http.Handler) http.Handler {
 // status routes. PasskeyOrigin is the one origin passkeys work on, absent when
 // they are off, so a page loaded from another name or an IP address can say
 // why it offers none. Renewable says the caller has no live access token but
-// does hold a refresh token, so the page renews the session before it asks for
-// a sign-in; without one there is nothing to try.
+// does hold the refresh token of a live session, so the page renews the session
+// before it asks for a sign-in. The cookie alone says nothing: it can outlive
+// its session.
 type sessionResponse struct {
 	Claimed       bool   `json:"claimed"`
 	Authenticated bool   `json:"authenticated"`
@@ -319,9 +320,8 @@ func (g *Gate) handleSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	_, renewable := g.sessions.RefreshToken(r)
 	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK,
-		sessionResponse{Claimed: true, Renewable: renewable, PasskeyOrigin: g.passkeyOrigin()})
+		sessionResponse{Claimed: true, Renewable: g.sessions.Renewable(r), PasskeyOrigin: g.passkeyOrigin()})
 }
 
 // handleSetupStatus says how the operator, on the host, reads the setup code:

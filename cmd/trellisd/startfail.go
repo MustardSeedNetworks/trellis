@@ -14,6 +14,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
@@ -39,6 +40,12 @@ func startFailure(err error, logFile string) *apierr.Error {
 		return apierr.Wrap(room, apierr.Precondition,
 			"Trellis could not start: "+room.Error()+". Your surveys are unchanged.",
 			"Free that much space, then start Trellis again.")
+	}
+	if room, ok := errors.AsType[*update.NoRoomError](err); ok {
+		return apierr.Wrap(room, apierr.Precondition,
+			"Trellis could not start: this version has to change your surveys, and an update that fails could then not be undone: "+
+				room.Error()+". Your surveys are unchanged.",
+			"The update puts the previous version back. Free that much space, then update again.")
 	}
 	if e := classify.Cause(err); e != nil {
 		return e

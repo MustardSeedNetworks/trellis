@@ -157,7 +157,10 @@ test('a renewal the daemon is too busy for says so and keeps the session', async
   await expect(page.getByTestId('sidebar-desktop')).toBeVisible();
 });
 
-test('a reload with a dead session asks for a sign-in, once', async ({ page, context }) => {
+test('a reload with a dead session asks for a sign-in and tries no renewal', async ({
+  page,
+  context,
+}) => {
   await openSurveys(page);
   await context.clearCookies({ name: ACCESS });
   const refresh = (await context.cookies()).find((cookie) => REFRESH.test(cookie.name));
@@ -166,18 +169,46 @@ test('a reload with a dead session asks for a sign-in, once', async ({ page, con
   }
   await context.addCookies([{ ...refresh, value: 'not-a-refresh-token' }]);
 
-  const refused = page.waitForResponse('**/api/v1/auth/refresh');
-  await page.reload();
-  expect((await refused).status()).toBe(401);
-  await expect(page.getByTestId('login-session-expired')).toBeVisible();
-
-  // The refusal cleared the dead cookies, so the next load has nothing to try.
   let renewals = 0;
   page.on('request', (request) => {
     renewals += request.url().endsWith('/api/v1/auth/refresh') ? 1 : 0;
   });
   await page.reload();
   await expect(page.getByTestId('login-form')).toBeVisible();
+  expect(renewals).toBe(0);
+});
+
+test('a reload after the session ended under the page tries no renewal', async ({
+  page,
+  context,
+  playwright,
+}) => {
+  await openSurveys(page);
+  // Signed out elsewhere: this browser keeps the cookies of the ended session.
+  const elsewhere = await playwright.request.newContext({
+    baseURL: test.info().project.use.baseURL,
+    ignoreHTTPSErrors: true,
+    storageState: await context.storageState(),
+  });
+  const { csrfToken } = await (await elsewhere.get('/api/v1/auth/session')).json();
+  const ended = await elsewhere.post('/api/v1/auth/logout', {
+    headers: { 'X-Csrf-Token': csrfToken },
+  });
+  expect(ended.ok()).toBe(true);
+  await elsewhere.dispose();
+
+  await page.getByTestId('new-survey-name').fill(uniqueName('Ended'));
+  await page.getByTestId('create-survey').click();
+  await expect(page.getByTestId('login-session-expired')).toBeVisible();
+  expect((await context.cookies()).some((cookie) => REFRESH.test(cookie.name))).toBe(true);
+
+  let renewals = 0;
+  page.on('request', (request) => {
+    renewals += request.url().endsWith('/api/v1/auth/refresh') ? 1 : 0;
+  });
+  await page.reload();
+  await expect(page.getByTestId('login-form')).toBeVisible();
+  await expect(page.getByTestId('login-session-expired')).toHaveCount(0);
   expect(renewals).toBe(0);
 });
 

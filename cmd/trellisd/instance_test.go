@@ -19,9 +19,14 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/netip"
 	"os"
@@ -36,6 +41,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
+	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
 	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
@@ -213,7 +219,7 @@ func TestNothingOpensHalfReplacedData(t *testing.T) {
 	if exitCode != exitNeedsOperator || !strings.Contains(out, finish) {
 		t.Errorf("start: exit code %d, output:\n%s\nwant 78 and the command that finishes the update", exitCode, out)
 	}
-	if _, err := writeBackup(t.Context(), filepath.Join(t.TempDir(), "b.tar.gz")); !errors.Is(err, update.ErrStateMixed) {
+	if _, _, err := writeBackup(t.Context(), filepath.Join(t.TempDir(), "b.tar.gz")); !errors.Is(err, update.ErrStateMixed) {
 		t.Errorf("backup = %v, want ErrStateMixed", err)
 	}
 	code, _, stderr := runSetup(t, "", "--generate-password", "--updates", "off")
@@ -223,6 +229,121 @@ func TestNothingOpensHalfReplacedData(t *testing.T) {
 	entries, err := os.ReadDir(dataDir)
 	if err != nil || len(entries) != 1 {
 		t.Errorf("the refused commands left %v in the data directory (%v)", entries, err)
+	}
+}
+
+// While a release has not answered, an update that was cut off may replace its data
+// without a copy. So the release takes the updater's mark back before it serves or
+// starts anything that saves something, and serves nobody if it cannot.
+func TestTheMarkIsTakenBackBeforeAnythingStarts(t *testing.T) {
+	const mark, taken = "update-unanswered.json", "update-answered.json"
+	bin := buildDaemon(t)
+	marked := func(t *testing.T) string {
+		dataDir := t.TempDir()
+		writeFile(t, dataDir, mark, `{"version":"0.0.0"}`)
+		writeFile(t, dataDir, update.SettingsName, `{"mode":"off","source":"github"}`)
+		// Opening the adapters says that there is none by this name.
+		writeFile(t, dataDir, captureadapter.SelectionFile, "no-such-adapter scan\n")
+		return dataDir
+	}
+
+	t.Run("gone once it answers", func(t *testing.T) {
+		dataDir := marked(t)
+		daemon := exec.CommandContext(t.Context(), bin)
+		daemon.Env = daemonEnv(dataDir)
+		out, err := daemon.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		daemon.Stderr = daemon.Stdout
+		if err = daemon.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_ = daemon.Process.Kill()
+			_ = daemon.Wait()
+		})
+		scanner := bufio.NewScanner(out)
+		for scanner.Scan() && !strings.Contains(scanner.Text(), "no-such-adapter") {
+		}
+		if err = scanner.Err(); err != nil || !strings.Contains(scanner.Text(), "no-such-adapter") {
+			t.Fatalf("the daemon never opened the adapters: %v", err)
+		}
+		for _, name := range []string{mark, taken} {
+			if _, err = os.Lstat(filepath.Join(dataDir, name)); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("%s is there when the adapters are opened: %v", name, err)
+			}
+		}
+	})
+
+	t.Run("nothing starts while it stays", func(t *testing.T) {
+		dataDir := marked(t)
+		// The mark cannot be given a name that a directory has.
+		if err := os.MkdirAll(filepath.Join(dataDir, taken, "full"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		out, exitCode := runDaemon(t, dataDir, bin)
+		if exitCode == 0 || !strings.Contains(out, "has not answered yet") {
+			t.Errorf("exit code %d, output:\n%s\nwant a start that fails over the mark", exitCode, out)
+		}
+		if strings.Contains(out, "no-such-adapter") {
+			t.Errorf("the adapters were opened although the mark stayed:\n%s", out)
+		}
+		if _, err := os.Lstat(filepath.Join(dataDir, mark)); err != nil {
+			t.Errorf("the mark is gone: %v", err)
+		}
+	})
+}
+
+// A release that has to change the surveys, and could then not be undone, changes
+// nothing and tells the updater what it needs.
+func TestAnUpgradeThatCouldNotBeUndoneIsRefused(t *testing.T) {
+	bin := buildDaemon(t)
+	built, err := exec.CommandContext(t.Context(), bin, "version", "--json").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var running struct {
+		Version string `json:"version"`
+	}
+	if err = json.Unmarshal(built, &running); err != nil || running.Version == "" {
+		t.Fatalf("version = %s (%v)", built, err)
+	}
+	dataDir := t.TempDir()
+	// An earlier release's surveys: the newest migration is not in them yet.
+	if err = survey.Prepare(dataDir, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	database := filepath.Join(dataDir, survey.DatabaseName)
+	conn, err := sql.Open("sqlite", "file:"+database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = conn.ExecContext(t.Context(), `DELETE FROM goose_db_version
+		WHERE version_id = (SELECT MAX(version_id) FROM goose_db_version)`); err != nil {
+		t.Fatal(err)
+	}
+	if err = conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The updater's word: a copy larger than any disk has to be made ready again.
+	writeFile(t, dataDir, "update-undo-room.json", fmt.Sprintf(`{"version":%q,"place":%q,"copy":%d}`,
+		strings.TrimPrefix(running.Version, "v"), t.TempDir(), uint64(1)<<60))
+
+	out, exitCode := runDaemon(t, dataDir, bin)
+	if exitCode == 0 || !strings.Contains(out, "MB more") || !strings.Contains(out, "Your surveys are unchanged") {
+		t.Errorf("exit code %d, output:\n%s\nwant a start that is refused for want of room", exitCode, out)
+	}
+	if after, readErr := os.ReadFile(database); readErr != nil || !bytes.Equal(after, before) {
+		t.Errorf("the surveys were changed (%v)", readErr)
+	}
+	if said, readErr := os.ReadFile(filepath.Join(dataDir, "update-no-room.json")); readErr != nil ||
+		!strings.Contains(string(said), `"need"`) {
+		t.Errorf("the updater was told %q (%v)", said, readErr)
 	}
 }
 
@@ -236,7 +357,7 @@ func TestCommandsRefuseAnUnfinishedUpdate(t *testing.T) {
 	writeFile(t, dataDir, update.SettingsName, `{"mode":"off","source":"github"}`)
 	t.Setenv(envDataDir, dataDir)
 	archive := filepath.Join(t.TempDir(), "b.tar.gz")
-	if _, err := writeBackup(t.Context(), archive); err != nil {
+	if _, _, err := writeBackup(t.Context(), archive); err != nil {
 		t.Fatal(err)
 	}
 	staging := filepath.Join(filepath.Dir(dataDir), ".trellisd-update-TEST")

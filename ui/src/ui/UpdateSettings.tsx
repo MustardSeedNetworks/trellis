@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
-import type { UpdateStatus } from '@/gen/trellis/daemon/v1/daemon_pb';
+import type { UpdateAttempt, UpdateStatus } from '@/gen/trellis/daemon/v1/daemon_pb';
 import { daemonClient } from '@/lib/client';
 import {
   requestUpdateInstall,
@@ -392,10 +392,12 @@ function Availability({
 }
 
 // The undone notice says the same and more, so the attempt that led to it, or
-// that passed the release over since, is not repeated below it.
+// that passed the release over since, is not repeated below it. Another copy that
+// had the data is news that the notice does not have.
 function toldByUndone({ lastAttempt, undone }: UpdateStatus): boolean {
   return (
     lastAttempt !== undefined &&
+    lastAttempt.cause !== 'in_use' &&
     (lastAttempt.outcome === 'held' || lastAttempt.cause !== '') &&
     lastAttempt.toVersion === undone?.version
   );
@@ -428,6 +430,12 @@ function Progress({ status }: { status: UpdateStatus }) {
         return t('updates.outcomes.failed');
     }
   };
+  const attemptReason = (last: UpdateAttempt) => {
+    if (last.cause !== 'in_use') return last.error ? ` ${last.error}` : '';
+    return last.process
+      ? ` ${t('updates.outcomes.inUseProcess', { process: String(last.process) })}`
+      : ` ${t('updates.outcomes.inUse')}`;
+  };
   return (
     <>
       {status.pendingAction !== '' ? (
@@ -451,7 +459,7 @@ function Progress({ status }: { status: UpdateStatus }) {
             at: localTime(attempt.at, locale),
             outcome: outcome(attempt.outcome, attempt.fromVersion, attempt.toVersion),
           })}
-          {attempt.error ? ` ${attempt.error}` : ''}
+          {attemptReason(attempt)}
         </p>
       ) : null}
     </>

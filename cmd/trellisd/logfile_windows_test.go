@@ -5,13 +5,17 @@
 package main
 
 import (
+	"crypto/rand"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/logsetup"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
+	"golang.org/x/sys/windows"
 )
 
 func TestServiceLogFileRotatesThroughSecuredir(t *testing.T) {
@@ -53,6 +57,57 @@ func TestServiceLogFileRotatesThroughSecuredir(t *testing.T) {
 	// be something the service would verify, which is what a restart does.
 	if err := securedir.Verify(dir, trust); err != nil {
 		t.Errorf("Verify after rotation: %v", err)
+	}
+}
+
+// An update checks every file in the log directory, so the ones the service rotates
+// and compresses must pass, whichever elevated account it runs as.
+func TestTheServicesRotatedLogsPassTheUpdatesCheck(t *testing.T) {
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		t.Skip("needs an elevated token")
+	}
+	if err := securedir.OwnFilesAsAdministrators(); err != nil { // as main does
+		t.Fatal(err)
+	}
+	logDir, err := apppaths.ServiceLogDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(filepath.Dir(filepath.Dir(logDir)), "trellis-test-"+rand.Text()) // under ProgramData
+	t.Cleanup(func() { _ = os.RemoveAll(root) })
+	dir := filepath.Join(root, "logs")
+	if err = ensureLogDir(dir, serviceTrust); err != nil {
+		t.Fatal(err)
+	}
+	logger, err := openLogFile(filepath.Join(dir, "trellisd.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = logger.Write([]byte("before\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err = logger.Rotate(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = logger.Write([]byte("after\n")); err != nil {
+		t.Fatal(err)
+	}
+	// Compressing goes on in the background; the plain file goes last.
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		packed, _ := filepath.Glob(filepath.Join(dir, "trellisd-*.log.gz"))
+		plain, _ := filepath.Glob(filepath.Join(dir, "trellisd-*.log"))
+		if len(packed) == 1 && len(plain) == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("compressed files = %v, others = %v; want one and none", packed, plain)
+		}
+	}
+	if err = logger.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err = securedir.Verify(dir, securedir.Options{}); err != nil {
+		t.Errorf("Verify = %v", err)
 	}
 }
 

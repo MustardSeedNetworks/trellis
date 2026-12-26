@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -145,16 +146,18 @@ func keepPair(ctx context.Context, stdout io.Writer, record truststore.Record, s
 		_, _ = fmt.Fprintf(stdout, "Making a new certificate for Trellis: %s\n", why)
 		return false, nil
 	}
-	recordPEM, recorded, found, err := record.Read(acceptTrellis)
-	switch {
-	case err != nil:
+	recorded, refused, err := record.Read(acceptTrellis)
+	if err != nil {
 		return false, fmt.Errorf("root's record of the trusted certificate cannot be used, so nothing was changed: %w\n"+
 			"Next step: remove the trellisd certificate from the trust store by hand, delete %s, then run the install again",
 			err, record.Dir)
-	case !found:
+	}
+	for _, cert := range refused {
+		_, _ = fmt.Fprintf(stdout, "The trust record names a certificate that is not Trellis's own; its trust is left as it is: SHA-256 %s\n",
+			truststore.Fingerprint(cert))
+	}
+	if len(recorded) == 0 {
 		return replace("no earlier install trusted one")
-	case dueForRenewal(recorded, time.Now()):
-		return replace("the trusted one ends on " + recorded.NotAfter.UTC().Format(time.DateOnly))
 	}
 	servedPEM, err := served()
 	if err != nil {
@@ -164,10 +167,14 @@ func keepPair(ctx context.Context, stdout io.Writer, record truststore.Record, s
 	if err != nil {
 		return replace("the one in the data directory could not be read: " + err.Error())
 	}
-	if !httpserver.Anchor(chain).Equal(recorded) {
+	authority := httpserver.Anchor(chain)
+	switch {
+	case !slices.ContainsFunc(recorded, authority.Equal):
 		return replace("Trellis does not serve the one an earlier install trusted")
+	case dueForRenewal(authority, time.Now()):
+		return replace("the trusted one ends on " + authority.NotAfter.UTC().Format(time.DateOnly))
 	}
-	certPath, err := writeScratchCert(scratch, "recorded", recordPEM)
+	certPath, err := writeScratchCert(scratch, "recorded", truststore.PEM(authority))
 	if err != nil {
 		return false, err
 	}
@@ -176,16 +183,17 @@ func keepPair(ctx context.Context, stdout io.Writer, record truststore.Record, s
 		return false, err
 	}
 	if trusted(ctx, serverPath, certPath) {
-		_, _ = fmt.Fprintf(stdout, "Kept Trellis's certificate, which this Mac trusts (SHA-256 %s)\n", truststore.Fingerprint(recorded))
+		_, _ = fmt.Fprintf(stdout, "Kept Trellis's certificate, which this Mac trusts (SHA-256 %s)\n", truststore.Fingerprint(authority))
 		return true, nil
 	}
-	if err := httpserver.CheckTrustAnchor(recorded, trustOptions(recorded)); err != nil {
+	if err := httpserver.CheckTrustAnchor(authority, trustOptions(authority)); err != nil {
 		return replace("its trust is gone and it cannot be trusted again: " + err.Error())
 	}
 	opts, err := caOptions(certPath)
 	if err != nil {
 		return false, err
 	}
+	opts.Record = record
 	return true, truststore.InstallCA(ctx, stdout, opts)
 }
 

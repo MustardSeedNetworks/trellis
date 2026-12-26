@@ -87,10 +87,13 @@ type Controller struct {
 	failed error
 }
 
+// errNotStarted is why no backend runs before Start.
+var errNotStarted = errors.New("no adapter has been opened yet")
+
 // NewController returns a controller that has installed nothing yet; Start
 // installs the first backend.
 func NewController(store Store, host Host, use Use) *Controller {
-	return &Controller{store: store, host: host, use: use}
+	return &Controller{store: store, host: host, use: use, failed: errNotStarted}
 }
 
 // Start installs the selected adapter, or the auto-detected one when nothing

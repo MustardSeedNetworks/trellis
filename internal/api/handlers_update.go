@@ -272,7 +272,7 @@ func (h *DaemonServiceHandler) RequestUpdateRollback(
 	if !u.cfg.InstallSupported {
 		return nil, errDownloadInstead
 	}
-	point, found, err := update.LoadRollbackPoint(u.cfg.DataDir)
+	point, found, err := update.LoadRollbackPoint(u.cfg.DataDir, u.cfg.Running)
 	switch {
 	case err != nil:
 		return nil, updateFileUnreadable(err)
@@ -358,7 +358,7 @@ func (u *Updates) status(ctx context.Context) (*daemonv1.UpdateStatus, error) {
 	if avail, ok := u.cfg.Checker.Last(); ok && mode != "" && settings.CallsOut() {
 		status.Availability = u.availability(ctx, avail)
 	}
-	point, found, err := update.LoadRollbackPoint(u.cfg.DataDir)
+	point, found, err := update.LoadRollbackPoint(u.cfg.DataDir, u.cfg.Running)
 	if err != nil {
 		return nil, updateFileUnreadable(err)
 	}
@@ -376,6 +376,7 @@ func (u *Updates) status(ctx context.Context) (*daemonv1.UpdateStatus, error) {
 			At: rfc3339(attempt.At), Outcome: string(attempt.Outcome),
 			FromVersion: attempt.From, ToVersion: attempt.To, Error: attempt.Error,
 			CutShort: attempt.CutShort(time.Now()), Cause: string(attempt.Cause),
+			Process: int64(attempt.Process),
 		}
 	}
 	if status.Undone, err = u.undone(mode != "" && settings.CallsOut()); err != nil {
@@ -401,6 +402,9 @@ func (u *Updates) undone(updatesOn bool) (*daemonv1.UndoneUpdate, error) {
 	}
 	if updatesOn {
 		out.Held, out.Until = undone.Held(time.Now()), rfc3339(undone.Until)
+		if out.GetHeld() && undone.Cause == update.CauseNoRoom {
+			out.Room = undone.Room
+		}
 	}
 	return out, nil
 }

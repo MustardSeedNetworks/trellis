@@ -78,7 +78,7 @@ func TestSupportBundleCarriesNoSecretInAnyForm(t *testing.T) {
 	}
 
 	path := filepath.Join(t.TempDir(), "bundle.tar.gz")
-	if err := writeSupportBundle(t.Context(), path, src); err != nil {
+	if _, err := writeSupportBundle(t.Context(), path, src); err != nil {
 		t.Fatal(err)
 	}
 	_, members := readBundle(t, path)

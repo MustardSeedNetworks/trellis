@@ -174,7 +174,7 @@ message UndoneUpdate {
   // at is when it was undone (RFC 3339).
   string at = 2;
 
-  // cause is "start_limit", "start_silent", "cut_short" or "failed".
+  // cause is "start_limit", "start_silent", "cut_short", "no_room" or "failed".
   string cause = 3;
 
   // held is true while automatic runs leave the release alone. While updates
@@ -182,8 +182,12 @@ message UndoneUpdate {
   bool held = 4;
 
   // until is when the hold ends (RFC 3339), empty when it lasts until a newer
-  // release is out.
+  // release is out, or until there is room.
   string until = 5;
+
+  // room is how many bytes have to be free before automatic updates try the
+  // release again, for the cause "no_room" while it is held; else 0.
+  uint64 room = 6;
 }
 
 // UpdateAvailability is what the last check for a newer release found.
@@ -245,8 +249,12 @@ message UpdateAttempt {
   // cut_short is true when it began and never ended, by a power failure say.
   bool cut_short = 6;
 
-  // cause is why it failed, as in UndoneUpdate, and empty when it did not.
+  // cause is why it failed, as in UndoneUpdate, and empty when it did not. It can
+  // also be "in_use": another copy of Trellis had the data, so nothing was changed.
   string cause = 7;
+
+  // process is that other copy's process, 0 when it is not known.
+  int64 process = 8;
 }
 
 // UpdateRollbackPoint is the update a rollback undoes.

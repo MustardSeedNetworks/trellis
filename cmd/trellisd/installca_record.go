@@ -8,7 +8,6 @@ import (
 	"context"
 	"crypto/x509"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -17,10 +16,11 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 )
 
-// trustRecorded trusts certPEM, bytes the caller read once, and records them.
-// The certificate trusted before under the same record is untrusted first, by
-// root's recorded bytes, so an upgrade does not leave the old root behind and
-// no file the service or a user can write decides what is removed.
+// trustRecorded trusts certPEM, bytes the caller read once, under root's record.
+// roots trusts it before it removes the one trusted before, because macOS asks for
+// a password when the last trusted certificate goes, and records each until it is
+// gone. Only root's record decides what is removed, never a file the service or a
+// user can write.
 func trustRecorded(ctx context.Context, stdout io.Writer, record truststore.Record, certPEM []byte) error {
 	if record.Dir == "" {
 		return errors.New("no trust record directory on this platform")
@@ -34,62 +34,24 @@ func trustRecorded(ctx context.Context, stdout io.Writer, record truststore.Reco
 	if err != nil {
 		return err
 	}
-	authority, err := checkTrustable(certPath)
-	if err != nil {
+	if _, err := checkTrustable(certPath); err != nil {
 		return err
-	}
-	// Fail closed: a previous trust that cannot be removed, or a record that
-	// is not Trellis's own, stops the install with the old record kept, so
-	// no root is ever left trusted without a record to remove it by.
-	if err := untrustRecorded(ctx, stdout, record, scratch); err != nil {
-		return fmt.Errorf("the certificate trusted by an earlier install was not removed, so nothing was changed: %w\n"+
-			"Next step: remove the trellisd certificate from the trust store by hand, delete %s, then run the install again",
-			err, record.Dir)
-	}
-	// Recorded before it is trusted: a record of a certificate that never got
-	// trusted costs an uninstall nothing, a trust with no record is a root
-	// nothing will ever remove.
-	if err := record.Write(truststore.PEM(authority)); err != nil {
-		return fmt.Errorf("root's record of the certificate could not be written, so it was not trusted: %w", err)
 	}
 	opts, err := caOptions(certPath)
 	if err != nil {
 		return err
 	}
+	opts.Record = record
 	return truststore.InstallCA(ctx, stdout, opts)
 }
 
-// uninstallRecorded removes the trust record holds and the record itself.
-// With nothing recorded there is nothing to remove.
+// uninstallRecorded removes the trust for every certificate record holds, and the
+// record itself. The options name no certificate file: the one in the data
+// directory is the operator's, and has no say in what root removes.
 func uninstallRecorded(ctx context.Context, stdout io.Writer, record truststore.Record) error {
-	scratch, err := os.MkdirTemp("", "trellis-ca-")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.RemoveAll(scratch) }()
-	if err := untrustRecorded(ctx, stdout, record, scratch); err != nil {
-		return err
-	}
-	return record.Remove()
-}
-
-// untrustRecorded removes the trust for the certificate record holds, if it
-// holds one acceptTrellis accepts as Trellis's own: a record that is anything
-// else is refused, and nothing is removed on its say-so.
-func untrustRecorded(ctx context.Context, stdout io.Writer, record truststore.Record, scratch string) error {
-	pemBytes, _, found, err := record.Read(acceptTrellis)
-	if err != nil || !found {
-		return err
-	}
-	certPath, err := writeScratchCert(scratch, "previous", pemBytes)
-	if err != nil {
-		return err
-	}
-	opts, err := caOptions(certPath)
-	if err != nil {
-		return err
-	}
-	return truststore.UninstallCA(ctx, stdout, opts)
+	return truststore.UninstallCA(ctx, stdout, truststore.CAOptions{
+		Product: "trellis", Cert: certOptions(), Record: record,
+	})
 }
 
 // writeScratchCert puts a certificate in its own subdirectory of root's
@@ -110,10 +72,9 @@ func writeScratchCert(scratch, name string, certPEM []byte) (string, error) {
 	return filepath.Join(dir, httpserver.DefaultCertFileName), nil
 }
 
-// acceptTrellis is root's test that a recorded certificate is Trellis's own
-// before it removes the trust for it: the daemon's common name and the shape
-// roots generates. It does not compare names with this host's, so a
-// record made under an earlier hostname is still removed.
+// acceptTrellis is root's test that a recorded certificate is Trellis's own: the
+// daemon's common name and the shape roots generates. It does not compare names
+// with this host's, so a record made under an earlier hostname still counts.
 func acceptTrellis(cert *x509.Certificate) error {
 	return httpserver.CheckSelfSignedShape(cert, certOptions().CommonName)
 }

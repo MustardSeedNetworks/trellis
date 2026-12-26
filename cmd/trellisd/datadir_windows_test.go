@@ -16,6 +16,7 @@ import (
 	"unsafe"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"golang.org/x/sys/windows"
 )
 
@@ -175,16 +176,27 @@ func TestRefusedDataDirNeverRepairsThePlantedOne(t *testing.T) {
 	}
 }
 
-// An update is refused where the service would not start afterwards, so both
-// have to look at the same directory.
-func TestAnUpdateChecksTheServicesDirectory(t *testing.T) {
+// An update is refused where the service would not start afterwards, so it has to
+// look at every directory the service starts on.
+func TestAnUpdateChecksTheServicesDirectories(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(envDataDir, dir)
 	cli, err := newUpdateCLI(io.Discard)
 	if err != nil {
 		t.Fatalf("newUpdateCLI: %v", err)
 	}
-	if !slices.Equal(cli.ServiceDirs, []string{dir}) {
-		t.Fatalf("the update looks at %v, the service at %s", cli.ServiceDirs, dir)
+	logDir, err := apppaths.ServiceLogDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for what, used := range map[string]string{
+		"data": dir, "certificate": certLocator(dir).Resolve().Dir, "log": logDir,
+	} {
+		if !slices.ContainsFunc(cli.ServiceDirs, func(checked string) bool {
+			rel, relErr := filepath.Rel(checked, used)
+			return relErr == nil && filepath.IsLocal(rel)
+		}) {
+			t.Errorf("the update looks at %v, not at the %s directory %s", cli.ServiceDirs, what, used)
+		}
 	}
 }

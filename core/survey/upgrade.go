@@ -90,8 +90,9 @@ type upgradeCopier struct {
 	path string
 	free func(dir string) (uint64, error)
 	now  func() time.Time
-	// progress is optional.
+	// progress and mayGrow are optional.
 	progress Progress
+	mayGrow  func(bytes uint64) error
 }
 
 func newUpgradeCopier(path string) upgradeCopier {
@@ -268,6 +269,20 @@ func (c upgradeCopier) versions(name string) (from, to int64, ok bool) {
 	from, fromErr := strconv.ParseInt(fields[0], 10, 64)
 	to, toErr := strconv.ParseInt(fields[2], 10, 64)
 	return from, to, fromErr == nil && toErr == nil
+}
+
+// askToGrow asks mayGrow about the copy and the change: the database is there
+// twice afterwards, and a migration that rewrites its tables leaves the pages of
+// the old rows in it.
+func (c upgradeCopier) askToGrow() error {
+	if c.mayGrow == nil {
+		return nil
+	}
+	info, err := os.Stat(c.path)
+	if err != nil {
+		return fmt.Errorf("measure the survey database: %w", err)
+	}
+	return c.mayGrow(uint64(max(info.Size(), 0)) * (1 + changeSizes/2))
 }
 
 // requireRoom refuses unless sizes times the database fit beside it.

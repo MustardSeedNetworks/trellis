@@ -217,6 +217,13 @@ func logout(t *testing.T, mux *http.ServeMux, s session) {
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("logout returned %d, want 204: %s", rec.Code, rec.Body)
 	}
+	cleared := map[string]bool{}
+	for _, c := range rec.Result().Cookies() {
+		cleared[c.Name] = c.Value == "" && c.MaxAge < 0
+	}
+	if !cleared[cookieAccess] || !cleared[cookieRefresh] {
+		t.Errorf("logout left a cookie in the browser: %v", cleared)
+	}
 }
 
 // renewedSession reads the session a successful refresh handed back.

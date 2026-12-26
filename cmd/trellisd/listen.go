@@ -19,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/runas"
 	"github.com/MustardSeedNetworks/roots/pkg/truststore"
+	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
 
 // An operator with a real certificate names it; otherwise the daemon generates
@@ -91,6 +92,8 @@ func listen(ctx context.Context, cfg listenConfig) (*httpserver.Listener, error)
 		CertDir:  certLocator(cfg.dataDir).Resolve().Dir,
 		Cert:     certOptionsFor(cfg.addr),
 		Logger:   logger,
+		// The directory of update.CLI.DataDir, which the updater marks.
+		BeforeServing: updatepolicy.Product().Answering(cfg.dataDir),
 	})
 	if err != nil {
 		return nil, bindError(err, cfg)
