@@ -5,6 +5,6 @@
  */
 import { createSafeStorage } from '@mustardseednetworks/ui-shared/storage';
 
-export const { getItem: safeGetItem, setItem: safeSetItem } = createSafeStorage(
-  (access, key, error) => console.warn(`localStorage ${access} refused`, key, error),
+export const safeStorage = createSafeStorage((access, key, error) =>
+  console.warn(`localStorage ${access} refused`, key, error),
 );

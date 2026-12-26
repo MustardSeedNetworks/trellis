@@ -123,7 +123,9 @@ describe('App daemon status', () => {
     );
     renderAt('/');
 
-    expect(await within(screen.getByTestId('sidebar')).findByText('v9.8.7')).toBeInTheDocument();
+    expect(
+      await within(screen.getByTestId('sidebar-desktop')).findByText('v9.8.7'),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('daemon-unreachable-banner')).not.toBeInTheDocument();
   });
 
@@ -140,7 +142,9 @@ describe('App daemon status', () => {
     renderAt('/');
 
     expect(await screen.findByTestId('mobile-menu-toggle')).toBeInTheDocument();
-    await userEvent.click(within(screen.getByTestId('sidebar')).getByTestId('rail-settings'));
+    await userEvent.click(
+      within(screen.getByTestId('sidebar-desktop')).getByTestId('rail-settings'),
+    );
 
     const drawer = screen.getByTestId('settings-drawer');
     expect(within(drawer).getByRole('tab', { name: 'Appearance' })).toHaveAttribute(
@@ -162,7 +166,9 @@ describe('App daemon status', () => {
   it('opens page help and Settings from the rail and the phone menu, and closes Settings', async () => {
     renderAt('/live');
 
-    await userEvent.click(within(await screen.findByTestId('sidebar')).getByTestId('rail-help'));
+    await userEvent.click(
+      within(await screen.findByTestId('sidebar-desktop')).getByTestId('rail-help'),
+    );
     expect(screen.getByTestId('page-help-drawer')).toHaveAccessibleName('Help: Live scan');
     await userEvent.keyboard('{Escape}');
 
@@ -254,7 +260,9 @@ describe('page help and the address', () => {
     const title = (name: string) =>
       waitFor(() => expect(document.title).toBe(`${name} \u00b7 Trellis`));
     await title('Surveys');
-    await userEvent.click(within(screen.getByTestId('sidebar')).getByTestId('nav-coverage'));
+    await userEvent.click(
+      within(screen.getByTestId('sidebar-desktop')).getByTestId('nav-item-coverage'),
+    );
     await title('Coverage');
     await userEvent.click(screen.getByTestId('page-header-help-button'));
     expect(screen.getByTestId('page-help-drawer')).toBeInTheDocument();
@@ -270,7 +278,7 @@ describe('page help and the address', () => {
   it('has help to give on an address that is not a page', async () => {
     renderAt('/nope');
     await screen.findByTestId('not-found');
-    const railHelp = within(screen.getByTestId('sidebar')).getByTestId('rail-help');
+    const railHelp = within(screen.getByTestId('sidebar-desktop')).getByTestId('rail-help');
     await userEvent.click(railHelp);
     expect(screen.getByTestId('page-help-copy')).not.toBeEmptyDOMElement();
     await userEvent.keyboard('{Escape}');
@@ -280,12 +288,14 @@ describe('page help and the address', () => {
 
 describe('the theme choice', () => {
   const dark = () => document.documentElement.classList.contains('dark');
-  const railTheme = () => within(screen.getByTestId('sidebar')).getByTestId('rail-theme');
+  const railTheme = () => within(screen.getByTestId('sidebar-desktop')).getByTestId('rail-theme');
 
   it('is one choice, whether made in Settings or on the rail', async () => {
     renderAt('/');
     const openSettings = async () => {
-      await userEvent.click(within(screen.getByTestId('sidebar')).getByTestId('rail-settings'));
+      await userEvent.click(
+        within(screen.getByTestId('sidebar-desktop')).getByTestId('rail-settings'),
+      );
       return within(screen.getByTestId('settings-drawer'));
     };
     await screen.findByTestId('page-header-title');

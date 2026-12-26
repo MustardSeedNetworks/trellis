@@ -24,7 +24,7 @@ anonymous('the sign-in page offers the certificate before anyone signs in', asyn
 
 test('Settings > Daemon downloads the macOS profile', async ({ page }) => {
   await page.goto('/live');
-  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   const settings = page.getByTestId('settings-drawer');
   await settings.getByRole('tab', { name: /daemon/i }).click();
 

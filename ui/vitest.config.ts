@@ -16,6 +16,8 @@ process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--no-experimental-webstor
   .filter(Boolean)
   .join(' ');
 
+const CLASS_NAMES = 'src/test/classNames.test.ts';
+
 export default defineConfig({
   plugins: [
     react(),
@@ -38,16 +40,36 @@ export default defineConfig({
     // One jsdom per worker instead of one per file; each file still gets a
     // context of its own.
     pool: 'vmThreads',
-    setupFiles: ['./src/test-setup.ts'],
     // Above what one findBy may take (src/test-setup.ts), so that a failure
     // names the element and not the clock.
     testTimeout: 30_000,
     globals: false,
-    // Scoped to src/. Vitest's default include is **/*.{test,spec}.* , which
-    // also matches the Playwright specs under e2e/ -- Vitest then collects them
-    // and Playwright rejects the call with "Playwright Test did not expect
-    // test() to be called here". Same shape as seed's config.
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'app',
+          setupFiles: ['./src/test-setup.ts'],
+          // Scoped to src/. Vitest's default include is **/*.{test,spec}.* , which
+          // also matches the Playwright specs under e2e/ -- Vitest then collects them
+          // and Playwright rejects the call with "Playwright Test did not expect
+          // test() to be called here". Same shape as seed's config.
+          include: ['src/**/*.{test,spec}.{ts,tsx}'],
+          exclude: [CLASS_NAMES],
+        },
+      },
+      {
+        // Reads the CSS the build makes. Tailwind loads only outside the app's
+        // browser environment.
+        extends: true,
+        test: {
+          name: 'class-names',
+          environment: 'node',
+          pool: 'threads',
+          include: [CLASS_NAMES],
+        },
+      },
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html', 'lcov'],

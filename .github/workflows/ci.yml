@@ -649,7 +649,7 @@ jobs:
       setup-command: node ui/e2e/phone-width-sign-in.ts "$RUNNER_TEMP/trellis-phone-width/password"
       storage-state: phone-width-state.json
       routes: '["/", "/coverage", "/live", "/reports"]'
-      rail-testid: sidebar
+      rail-testid: sidebar-desktop
 
   # ===========================================================================
   # Windows installer and service

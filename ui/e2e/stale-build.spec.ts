@@ -13,7 +13,7 @@ const GONE = { status: 404, contentType: 'text/plain', body: '404 page not found
 
 async function openLive(page: Page): Promise<void> {
   await page.goto('/');
-  await page.getByTestId('nav-live').first().click();
+  await page.getByTestId('nav-item-live').first().click();
   await expect(page).toHaveURL(/\/live$/);
 }
 
@@ -43,5 +43,5 @@ test('a page file that stays missing says Trellis was updated', async ({ page })
   await expect(page.getByTestId('page-load-error')).toContainText('Trellis was updated');
   await expect(page.getByTestId('page-load-reload')).toBeVisible();
   // The rest of the app stays up.
-  await expect(page.getByTestId('nav-live').first()).toBeVisible();
+  await expect(page.getByTestId('nav-item-live').first()).toBeVisible();
 });

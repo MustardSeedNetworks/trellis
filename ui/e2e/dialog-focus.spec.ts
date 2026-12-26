@@ -36,7 +36,7 @@ test('Escape and Tab still work in the update dialog after a refused password', 
     });
   });
   await page.goto('/');
-  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   await page.getByTestId('settings-drawer').getByRole('tab', { name: 'Updates' }).click();
   const dialog = page.getByTestId('updates-dialog');
   const refuse = async () => {
