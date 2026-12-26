@@ -47,11 +47,6 @@ async function combine(page: Page, name: string) {
   await page.getByTestId('combine-name').fill(map);
   await page.getByTestId('combine-save').click();
   await expect(page.getByTestId('combined-map')).toContainText(map);
-  // The map and its findings load above the buttons on a phone and push them
-  // down, so a click before that can miss.
-  await expect(page.getByTestId('combined-adapter').first()).toBeVisible();
-  await expect(page.getByTestId('heatmap-image')).toBeVisible();
-  await expect(page.getByTestId('coverage-findings')).toContainText('Coverage score');
   return map;
 }
 
@@ -156,4 +151,35 @@ test('every action of a floor is inside a 390px screen', async ({ page }) => {
     expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= 390, action).toBe(true);
   }
   await page.screenshot({ path: test.info().outputPath('floor-actions.png') });
+});
+
+test('loads nothing above the buttons of a combined map at phone width', async ({ page }) => {
+  const name = await walkTwice(page);
+  const map = await combine(page, name);
+  const address = page.url();
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // The replies wait until the button is pressed, so that the map arrives
+  // between press and release.
+  let release = () => {};
+  const pressed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/(GetHeatmap|GetCoverage)$/, async (route) => {
+    await pressed;
+    await route.continue();
+  });
+  await page.goto(address);
+  const change = page.getByTestId('combined-change');
+  await change.scrollIntoViewIfNeeded();
+  const before = await change.boundingBox();
+  await change.hover();
+  await page.mouse.down();
+  release();
+  await expect(page.getByTestId('heatmap-image')).toBeVisible();
+  await expect(page.getByTestId('combined-adapter').first()).toBeVisible();
+  await expect(page.getByTestId('coverage-findings')).toContainText('Coverage score');
+  expect(await change.boundingBox()).toEqual(before);
+  await page.mouse.up();
+  await expect(page.getByTestId('combine-name')).toHaveValue(map);
 });

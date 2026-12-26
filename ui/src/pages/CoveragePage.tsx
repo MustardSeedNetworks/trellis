@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { AccessPointSelect } from '@/components/AccessPointSelect';
 import { ActionFailure } from '@/components/ActionFailure';
+import { CombinedMapActions } from '@/components/CombinedMapActions';
 import { CombinedMapPanel } from '@/components/CombinedMapPanel';
 import { CombineWalksDialog } from '@/components/CombineWalksDialog';
 import { CoverageFindings } from '@/components/CoverageFindings';
@@ -188,6 +189,7 @@ export function CoveragePage() {
   /* A refetch that fails keeps the last good reply as data; the error is what
      is true now. Deleting the last placed AP is exactly that refetch. */
   const heatmap = heatmapQuery.error ? undefined : heatmapQuery.data;
+  const parts = heatmap?.combined ?? heardQuery.data?.combined;
   const unit = METRICS.find((m) => m.id === metric)?.unit ?? '';
   const metricLabel = metricName(metric, t);
   const findings = describeCoverage(
@@ -357,7 +359,8 @@ export function CoveragePage() {
           </FormField>
         ) : null}
 
-        {analysable && accessPoints.length > 0 ? (
+        {/* Kept while its list loads, so that it does not push what follows. */}
+        {analysable && (heardQuery.isLoading || accessPoints.length > 0) ? (
           <AccessPointSelect
             accessPoints={accessPoints}
             value={bssid}
@@ -401,6 +404,16 @@ export function CoveragePage() {
           <Button onClick={() => setCombining(true)} data-testid="combine-open">
             {t('pages:combined.combine')}
           </Button>
+        ) : null}
+
+        {openMap ? (
+          <CombinedMapActions
+            key={openMap.id}
+            map={openMap}
+            parts={parts}
+            onSaved={(id) => setSearchParams({ map: id })}
+            onDeleted={() => setSearchParams({})}
+          />
         ) : null}
 
         {heatmap && !predicted ? (
@@ -471,15 +484,7 @@ export function CoveragePage() {
                   recommendations={findings.recommendations}
                 />
               ) : null}
-              {openMap ? (
-                <CombinedMapPanel
-                  key={openMap.id}
-                  map={openMap}
-                  parts={heatmap?.combined ?? heardQuery.data?.combined}
-                  onSaved={(id) => setSearchParams({ map: id })}
-                  onDeleted={() => setSearchParams({})}
-                />
-              ) : null}
+              {openMap ? <CombinedMapPanel key={openMap.id} map={openMap} parts={parts} /> : null}
             </div>
           </>
         )}
