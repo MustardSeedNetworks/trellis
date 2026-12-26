@@ -19,6 +19,7 @@ import {
   stepUp,
 } from '@/lib/hostAction';
 import { SettingsFacts } from '@/ui/SettingsFacts';
+import { UndoneUpdate } from '@/ui/UndoneUpdate';
 
 const STATUS_KEY = ['update-status'];
 
@@ -206,6 +207,9 @@ export function UpdateSettings() {
             </Button>
           </div>
           <ActionFailure error={checkFailure} data-testid="updates-check-failure" />
+          {status.undone ? (
+            <UndoneUpdate undone={status.undone} mode={isMode(status.mode) ? status.mode : 'off'} />
+          ) : null}
           <Availability
             status={status}
             onInstall={() => setPending({ kind: 'install' })}
@@ -387,6 +391,16 @@ function Availability({
   );
 }
 
+// The undone notice says the same and more, so the attempt that led to it, or
+// that passed the release over since, is not repeated below it.
+function toldByUndone({ lastAttempt, undone }: UpdateStatus): boolean {
+  return (
+    lastAttempt !== undefined &&
+    (lastAttempt.outcome === 'held' || lastAttempt.cause !== '') &&
+    lastAttempt.toVersion === undone?.version
+  );
+}
+
 /** A request waiting for the update trigger, and how the last attempt ended. */
 function Progress({ status }: { status: UpdateStatus }) {
   const { t } = useTranslation('common');
@@ -431,7 +445,7 @@ function Progress({ status }: { status: UpdateStatus }) {
           <p>{t('updates.cutShortDetail', { to: attempt.toVersion })}</p>
         </Alert>
       ) : null}
-      {attempt ? (
+      {attempt && !toldByUndone(status) ? (
         <p className="text-sm text-text-muted" data-testid="updates-last-attempt">
           {t('updates.lastAttempt', {
             at: localTime(attempt.at, locale),

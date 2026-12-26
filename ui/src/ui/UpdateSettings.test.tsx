@@ -10,6 +10,7 @@ const checkForUpdates = vi.fn();
 const setUpdateMode = vi.fn();
 const requestUpdateInstall = vi.fn();
 const requestUpdateRollback = vi.fn();
+const getUndoneUpdateLog = vi.fn();
 vi.mock('@/lib/client', () => ({
   daemonClient: {
     getUpdateStatus: (req: unknown) => getUpdateStatus(req),
@@ -17,6 +18,7 @@ vi.mock('@/lib/client', () => ({
     setUpdateMode: (req: unknown, opts: unknown) => setUpdateMode(req, opts),
     requestUpdateInstall: (req: unknown, opts: unknown) => requestUpdateInstall(req, opts),
     requestUpdateRollback: (req: unknown, opts: unknown) => requestUpdateRollback(req, opts),
+    getUndoneUpdateLog: (req: unknown) => getUndoneUpdateLog(req),
   },
 }));
 
@@ -94,6 +96,7 @@ describe('UpdateSettings', () => {
       setUpdateMode,
       requestUpdateInstall,
       requestUpdateRollback,
+      getUndoneUpdateLog,
     ]) {
       fn.mockReset();
     }
@@ -314,4 +317,85 @@ describe('UpdateSettings', () => {
     expect(await screen.findByTestId('updates-mode')).toHaveValue('');
     expect(screen.getByTestId('updates-check')).toBeDisabled();
   });
+
+  const undone = {
+    version: '1.1.0',
+    at: '2026-12-14T03:10:00Z',
+    cause: 'failed',
+    held: true,
+    until: '',
+  };
+  const showUndone = (over: Record<string, unknown> = {}, overStatus = {}) => {
+    getUpdateStatus.mockResolvedValue({
+      status: status({
+        mode: 'automatic',
+        availability: newer,
+        undone: { ...undone, ...over },
+        ...overStatus,
+      }),
+    });
+    renderUpdates();
+  };
+
+  it.each([
+    ['start_limit', /the database is large.*Install it by hand/],
+    ['start_silent', /stopped getting on while it updated its database/],
+    ['cut_short', /cut off before 1\.1\.0 was running/],
+    ['failed', /did not start as it should/],
+  ])('says why an update was undone: %s', async (cause, text) => {
+    getUndoneUpdateLog.mockResolvedValue({ lines: [] });
+    showUndone({ cause });
+    expect(await screen.findByTestId('undone-update-cause')).toHaveTextContent(text);
+  });
+
+  it.each([
+    ['lasts until a newer release', {}, 'automatic', /until a newer release is out/],
+    ['has a date', { until: '2026-12-21T03:10:00Z' }, 'automatic', /alone until .*2026/],
+    ['is over', { held: false }, 'automatic', /next automatic update tries 1\.1\.0 again/],
+    ['does not matter in Check', {}, 'check', /does not try 1\.1\.0 again by itself/],
+  ])('says what comes next when the hold %s', async (_name, over, mode, text) => {
+    getUndoneUpdateLog.mockResolvedValue({ lines: [] });
+    showUndone(over, { mode });
+    expect(await screen.findByTestId('undone-update-next')).toHaveTextContent(text);
+  });
+
+  it('shows what the undone release logged as text, and says the failure once', async () => {
+    getUndoneUpdateLog.mockResolvedValue({
+      lines: ['opening the surveys', '<b>out of memory</b>'],
+    });
+    showUndone(
+      {},
+      {
+        lastAttempt: {
+          at: '2026-12-15T03:10:00Z',
+          outcome: 'held',
+          fromVersion: '1.0.0',
+          toVersion: '1.1.0',
+          error: '',
+          cause: '',
+        },
+      },
+    );
+    const log = await screen.findByTestId('undone-update-log');
+    expect(log).toHaveTextContent('opening the surveys <b>out of memory</b>');
+    expect(log.querySelector('b')).toBeNull();
+    expect(screen.queryByTestId('updates-last-attempt')).toBeNull();
+    expect(screen.getByTestId('updates-install')).toBeEnabled();
+  });
+
+  it('says why the log lines could not be loaded', async () => {
+    getUndoneUpdateLog.mockRejectedValue(new Error('the file is damaged'));
+    showUndone();
+    expect(await screen.findByTestId('undone-update-log-error')).toBeInTheDocument();
+  });
+
+  it.each(['off', ''])(
+    'says only what happened while nothing calls out (mode %j)',
+    async (mode) => {
+      getUndoneUpdateLog.mockResolvedValue({ lines: [] });
+      showUndone({ held: false }, { mode, availability: undefined });
+      expect(await screen.findByTestId('undone-update-cause')).toBeInTheDocument();
+      expect(screen.queryByTestId('undone-update-next')).toBeNull();
+    },
+  );
 });
