@@ -1,6 +1,6 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Minus, Plus } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bytesToDataUrl, formatSignal } from '@/lib/format';
 
@@ -157,14 +157,46 @@ export function HeatmapSurface({
     };
   }, [readAt]);
 
-  const source = reading ? sources?.names[sources.owner[reading.cell] ?? -1] : undefined;
+  const prompt = t('pages:coverage.readingPrompt');
+  const describe = useCallback(
+    (value: number, x: number, y: number, adapter: string | undefined) => {
+      const text = t('pages:coverage.readingAt', { value: formatSignal(value, unit), x, y });
+      return adapter === undefined
+        ? text
+        : t('pages:combined.readingFrom', { reading: text, adapter });
+    },
+    [t, unit],
+  );
   const readout = reading
-    ? t('pages:coverage.readingAt', {
-        value: formatSignal(reading.value, unit),
-        x: reading.x,
-        y: reading.y,
-      })
-    : t('pages:coverage.readingPrompt');
+    ? describe(
+        reading.value,
+        reading.x,
+        reading.y,
+        sources?.names[sources.owner[reading.cell] ?? -1],
+      )
+    : prompt;
+
+  /* Everything the read-out can grow to. The room for it is kept from the
+     start: a read-out that takes a line more or less moves the map under the
+     pointer, and a press then lands beside what it was meant for. */
+  const longest = useMemo(() => {
+    let low = Number.POSITIVE_INFINITY;
+    let high = Number.NEGATIVE_INFINITY;
+    for (const value of grid) {
+      if (!Number.isNaN(value)) {
+        low = Math.min(low, value);
+        high = Math.max(high, value);
+      }
+    }
+    if (low > high) {
+      return [prompt];
+    }
+    const texts = [undefined, ...(sources?.names ?? [])].flatMap((adapter) => [
+      describe(low, width, height, adapter),
+      describe(high, width, height, adapter),
+    ]);
+    return [...new Set([prompt, ...texts])];
+  }, [describe, grid, height, prompt, sources, width]);
 
   return (
     /* The controls sit inside the scrolling region rather than above it. A
@@ -218,17 +250,22 @@ export function HeatmapSurface({
           {`${Math.round(zoom * 100)}%`}
         </span>
 
-        {/* Announced rather than only drawn: a value that exists solely as a
-            tooltip is invisible to a screen reader and to a keyboard user. */}
-        <output
-          aria-live="polite"
-          className="figure ml-auto text-xs text-text-secondary"
-          data-testid="heatmap-readout"
-        >
-          {source === undefined
-            ? readout
-            : t('pages:combined.readingFrom', { reading: readout, adapter: source })}
-        </output>
+        <div className="figure ml-auto grid text-right text-xs text-text-secondary">
+          {longest.map((text) => (
+            <span key={text} aria-hidden="true" className="invisible col-start-1 row-start-1">
+              {text}
+            </span>
+          ))}
+          {/* Announced rather than only drawn: a value that exists solely as a
+              tooltip is invisible to a screen reader and to a keyboard user. */}
+          <output
+            aria-live="polite"
+            className="col-start-1 row-start-1"
+            data-testid="heatmap-readout"
+          >
+            {readout}
+          </output>
+        </div>
       </div>
 
       <div

@@ -99,6 +99,7 @@ test.describe('at phone width', () => {
     await expect(page.getByTestId('heatmap-image')).toBeVisible();
     await page.getByTestId('ap-marker').click();
     await expect(page.getByTestId('placement-editor')).toBeVisible();
+    await expect(page.getByTestId('ap-marker')).toHaveCount(1);
 
     for (const testId of ['heatmap-viewport', 'placement-panel', 'placement-delete']) {
       const control = await page.getByTestId(testId).boundingBox();
@@ -108,5 +109,28 @@ test.describe('at phone width', () => {
         `${testId} runs off screen`,
       ).toBeLessThanOrEqual(390);
     }
+  });
+
+  test('pointing at the map does not move it', async ({ page }) => {
+    await createSurvey(page, uniqueName('Predict still'));
+    await uploadScaledPlan(page);
+    await page.getByTestId('plot-coverage').click();
+    await openPrediction(page);
+    const { box } = await centreOf(page.getByTestId('placement-surface'));
+    await page
+      .getByTestId('placement-surface')
+      .click({ position: { x: box.width * 0.5, y: box.height * 0.5 } });
+    const map = page.getByTestId('heatmap-image');
+    await expect(map).toBeVisible();
+
+    // Moved off first: the pointer still rests where the AP was placed.
+    const readout = page.getByTestId('heatmap-readout');
+    await page.mouse.move(0, 0);
+    await expect(readout).toHaveText('Point at the surface to read its measured value');
+    const before = await map.boundingBox();
+    const marker = await centreOf(page.getByTestId('ap-marker'));
+    await page.mouse.move(marker.x, marker.y);
+    await expect(readout).toContainText('dBm at');
+    expect(await map.boundingBox()).toEqual(before);
   });
 });
