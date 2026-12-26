@@ -4,7 +4,6 @@ package auth
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -15,6 +14,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 	"github.com/MustardSeedNetworks/roots/pkg/stepup"
+
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // HeaderStepUp carries a step-up token on the one host action it confirms
@@ -28,18 +29,13 @@ var (
 	// errStepUpRequired asks for the password again. Its field names the
 	// header, so the UI tells it apart from every other refusal and prompts
 	// instead of failing.
-	errStepUpRequired = apierr.New(apierr.PermissionDenied,
-		"This action changes the computer Trellis runs on, so Trellis needs your password again.",
-		fmt.Sprintf("Enter your password to confirm; the confirmation is good for one action within %d minutes.",
-			int(stepup.Lifetime.Minutes()))).WithField(HeaderStepUp)
+	errStepUpRequired = i18n.Refuse(apierr.PermissionDenied, i18n.RefusedPasswordNeededAgain,
+		apierr.Values{"minutes": int(stepup.Lifetime.Minutes())}).WithField(HeaderStepUp)
 	// errStepUpPassword is a wrong password at the step-up prompt: a 403 on
 	// the password field, not a 401, because the session is still valid.
-	errStepUpPassword = apierr.New(apierr.PermissionDenied, "That password is not correct.",
-		fmt.Sprintf("Re-enter your password. After %d wrong passwords in a row, sign-in and confirmation pause for %d minutes.",
-			maxFailures, int(lockDuration.Minutes()))).WithField("password")
-	errStepUpBrowserOnly = apierr.New(apierr.PermissionDenied,
-		"Only a signed-in session in the Trellis web page can confirm this action with a password.",
-		"Sign in to Trellis in the browser and run the action there.")
+	errStepUpPassword = i18n.Refuse(apierr.PermissionDenied, i18n.RefusedPasswordWrong,
+		apierr.Values{"attempts": maxFailures, "minutes": int(lockDuration.Minutes())}).WithField("password")
+	errStepUpBrowserOnly = i18n.Refuse(apierr.PermissionDenied, i18n.RefusedConfirmationBrowserOnly, nil)
 )
 
 // stepUpResponse is one token for one host action and when it stops working.
@@ -68,7 +64,7 @@ func (g *Gate) handleStepUp(w http.ResponseWriter, r *http.Request, claims sessi
 		writeError(w, r, errUnclaimed)
 		return
 	case err != nil:
-		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
+		writeError(w, r, fault(err, "the daemon could not read its account store"))
 		return
 	}
 
@@ -90,7 +86,7 @@ func (g *Gate) handleStepUp(w http.ResponseWriter, r *http.Request, claims sessi
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, claims.Username)
 		writeError(w, r, errStepUpPassword)
 	default:
-		writeError(w, r, g.fault(err, "The daemon could not check the password."))
+		writeError(w, r, fault(err, "the daemon could not check the password"))
 	}
 }
 

@@ -6,14 +6,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
+	"runtime"
+	"slices"
+	"syscall"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
 	"github.com/MustardSeedNetworks/roots/pkg/ratelimit"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 
 	"github.com/MustardSeedNetworks/trellis/internal/i18n"
@@ -35,7 +41,8 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 // writeError answers in the fleet's error shape (roots ADR-0006): the
 // operator's sentence, the next step and a request ID, with the cause logged
 // under that ID. These routes sit outside the Connect interceptor, so they
-// write it themselves.
+// write it themselves. An error that is no refusal is a fault, and all faults
+// read alike.
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	apierr.Write(w, r, slog.Default(), err)
 }
@@ -43,77 +50,60 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 // Refusals the forms show. The sentences are the operator's; the cause, when
 // there is one, goes to the log.
 var (
-	errBadBody = apierr.New(apierr.InvalidInput,
-		"The daemon could not read the request.", "Reload the page, then try again.")
-	errRateLimited = apierr.New(apierr.RateLimited,
-		"Too many attempts from this address.", "Wait a few minutes, then try again.")
+	errBadBody     = i18n.Refuse(apierr.InvalidInput, i18n.RefusedRequestUnreadable, nil)
+	errRateLimited = i18n.Refuse(apierr.RateLimited, i18n.RefusedSignInRateLimited, nil)
 	// A wrong password and a locked account are answered alike, byte for
 	// byte bar the request ID, so the answer never says which; the hint covers
 	// both, and only the log records the true reason (authlog.Forbidden).
-	errCredentials = apierr.New(apierr.Unauthenticated,
-		"That username and password do not match.",
-		fmt.Sprintf("Check the username and password. After %d failed attempts sign-in pauses for %d minutes. "+
-			"If the password is lost, use Forgot password.", maxFailures, int(lockDuration.Minutes())))
-	errSessionEnded = apierr.New(apierr.Unauthenticated,
-		"Your session has ended.", "Sign in again.")
-	errAccountUnread  = i18n.Refuse(apierr.Unavailable, i18n.RefusedAccountUnreadable, nil)
-	errSessionRenewed = apierr.New(apierr.Conflict,
-		"Another tab has just renewed this session.", "Try again.")
-	errClaimed = apierr.New(apierr.Conflict,
-		"Trellis is already set up.", "Sign in with the operator account instead.")
-	errUnclaimed = apierr.New(apierr.Precondition,
-		"Trellis is not set up yet, so there is no password to recover.",
-		"Reload the page and set Trellis up with the setup code.")
-	errSetupUpdates = apierr.Invalid("updates",
-		"Choose whether Trellis looks for updates.",
-		"Pick On or Off on the setup page, then try again.")
-	errSetupCode = apierr.Invalid("code",
-		"That setup code does not match the one in the file.",
-		"Copy the code from the setup-code file named on this page, then try again.")
-	errSetupCodeExpired = apierr.New(apierr.Precondition,
-		"That setup code expired.",
-		"A new code is in the same file. Copy it, then try again.").WithField("code")
-	errRecoveryToken = apierr.Invalid("token",
-		"That recovery token is not valid.",
-		"Create the request file again for a new token, then try again.")
-	errLogoutForged = apierr.New(apierr.PermissionDenied,
-		"The sign-out did not carry this session's security token.",
-		"Reload the page, then sign out again.")
+	errCredentials      = i18n.Refuse(apierr.Unauthenticated, i18n.RefusedCredentialsRefused, apierr.Values{"attempts": maxFailures, "minutes": int(lockDuration.Minutes())})
+	errSessionEnded     = i18n.Refuse(apierr.Unauthenticated, i18n.RefusedSessionEnded, nil)
+	errAccountUnread    = i18n.Refuse(apierr.Unavailable, i18n.RefusedAccountUnreadable, nil)
+	errSessionRenewed   = i18n.Refuse(apierr.Conflict, i18n.RefusedSessionRenewedElsewhere, nil)
+	errClaimed          = i18n.Refuse(apierr.Conflict, i18n.RefusedAlreadySetUp, nil)
+	errUnclaimed        = i18n.Refuse(apierr.Precondition, i18n.RefusedNotSetUp, nil)
+	errSetupUpdates     = i18n.Refuse(apierr.InvalidInput, i18n.RefusedSetupUpdatesUnchosen, nil).WithField("updates")
+	errSetupCode        = i18n.Refuse(apierr.InvalidInput, i18n.RefusedSetupCodeWrong, nil).WithField("code")
+	errSetupCodeExpired = i18n.Refuse(apierr.Precondition, i18n.RefusedSetupCodeExpired, nil).WithField("code")
+	errRecoveryToken    = i18n.Refuse(apierr.InvalidInput, i18n.RefusedRecoveryTokenRefused, nil).WithField("token")
+	errLogoutForged     = i18n.Refuse(apierr.PermissionDenied, i18n.RefusedSignOutNotProven, nil)
 )
 
 // choiceError is a refused username or password choice, in the words the
-// form shows; anything else is the daemon failing to store the account.
-func (g *Gate) choiceError(err error) error {
+// form shows, or why the account could not be stored.
+func choiceError(err error) error {
 	switch {
 	case errors.Is(err, lockout.ErrBusy):
 		return errRateLimited.WithCause(err)
 	case errors.Is(err, credstore.ErrUsername):
-		return apierr.Invalid("username", "That username cannot be used.",
-			fmt.Sprintf("Use 1 to %d characters, with no spaces.", credstore.MaxUsernameRunes))
+		return i18n.Refuse(apierr.InvalidInput, i18n.RefusedUsernameUnusable,
+			apierr.Values{"max": credstore.MaxUsernameRunes}).WithField("username")
 	}
 	if refusal := policyRefusal("password", err); refusal != nil {
 		return refusal
 	}
-	return g.fault(err, "The daemon could not save the account.")
+	if refusal := dataFolderRefusal(err); refusal != nil {
+		return refusal
+	}
+	return fault(err, "the daemon could not save the account")
 }
 
 // policyRefusal is the password policy's refusal of err on field, in the words
 // the form shows, or nil when err is not one.
 func policyRefusal(field string, err error) *apierr.Error {
+	why, values := i18n.Refusal(""), apierr.Values(nil)
 	switch {
 	case errors.Is(err, passwordpolicy.ErrTooShort):
-		return apierr.Invalid(field, "That password is too short.",
-			fmt.Sprintf("Use at least %d characters.", passwordpolicy.MinLength))
+		why, values = i18n.RefusedPasswordTooShort, apierr.Values{"min": passwordpolicy.MinLength}
 	case errors.Is(err, passwordpolicy.ErrTooLong):
-		return apierr.Invalid(field, "That password is too long.", "Use a shorter passphrase.")
+		why = i18n.RefusedPasswordTooLong
 	case errors.Is(err, passwordpolicy.ErrBreached):
-		return apierr.Invalid(field, "That password appears in a known data breach.",
-			"Choose a password you have not used anywhere else.")
+		why = i18n.RefusedPasswordBreached
 	case errors.Is(err, passwordpolicy.ErrTooWeak):
-		return apierr.Invalid(field, "That password is too easy to guess.",
-			"Try a longer passphrase of unrelated words.")
+		why = i18n.RefusedPasswordTooWeak
+	default:
+		return nil
 	}
-	return nil
+	return i18n.Refuse(apierr.InvalidInput, why, values).WithField(field)
 }
 
 // sessionRefusal answers a session that did not pass. One whose account could
@@ -125,13 +115,101 @@ func sessionRefusal(err error) *apierr.Error {
 	return errSessionEnded.WithCause(err)
 }
 
-// fault is a failure of the daemon's own: the store, the session keys. The
-// next step is the log line the request ID finds.
-func (g *Gate) fault(err error, message string) *apierr.Error {
+// dataFolderRefusal is why the data folder cannot be written to, when the person
+// at the computer can put it right, or nil. It answers setup and recovery, before
+// anybody is signed in, so the path stays in the log.
+func dataFolderRefusal(err error) *apierr.Error {
+	var why i18n.Refusal
+	cause := classify.Cause(err)
+	switch {
+	case diskFull(err):
+		why = i18n.RefusedDataFolderFull
+	case cause != nil && cause.Text != nil && cause.Text.Code == classify.TextReadOnly:
+		why = i18n.RefusedDataFolderReadOnly
+	case errors.Is(err, fs.ErrPermission):
+		why = i18n.RefusedDataFolderDenied
+	case untrusted(err):
+		why = i18n.RefusedDataFolderUntrusted
+	default:
+		return nil
+	}
+	return i18n.Refuse(apierr.Unavailable, why, nil).WithCause(err)
+}
+
+// diskFull reports whether the system refused a write for want of room.
+func diskFull(err error) bool {
+	var errno syscall.Errno
+	if !errors.As(err, &errno) {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		const handleDiskFull, diskFull = 39, 112 // ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL
+		return errno == handleDiskFull || errno == diskFull
+	}
+	return errno == syscall.ENOSPC || errno == syscall.EDQUOT
+}
+
+// securedirReasons are why securedir refuses a file or folder.
+var securedirReasons = []error{securedir.ErrUntrustedOwner, securedir.ErrUnsafeAccess, securedir.ErrReparsePoint}
+
+// untrusted reports whether securedir refused a file or folder that another
+// account owns or can change, or that is a link.
+func untrusted(err error) bool {
+	return slices.ContainsFunc(securedirReasons, func(reason error) bool { return errors.Is(err, reason) })
+}
+
+// setupUnavailable is why there is no setup code to enter.
+func setupUnavailable(err error) *apierr.Error {
+	if refusal := dataFolderRefusal(err); refusal != nil {
+		return refusal
+	}
+	return i18n.Refuse(apierr.Unavailable, i18n.RefusedSetupUnavailable, nil).WithCause(err)
+}
+
+// recoveryUnavailable is why a recovery request got no token.
+func recoveryUnavailable(err error) *apierr.Error {
+	if untrusted(err) {
+		return i18n.Refuse(apierr.Unavailable, i18n.RefusedRecoveryFileUntrusted, nil).WithCause(err)
+	}
+	if errors.Is(err, fs.ErrPermission) {
+		return i18n.Refuse(apierr.Unavailable, i18n.RefusedRecoveryFileDenied, nil).WithCause(err)
+	}
+	if refusal := dataFolderRefusal(err); refusal != nil {
+		return refusal
+	}
+	return i18n.Refuse(apierr.Unavailable, i18n.RefusedRecoveryUnavailable, nil).WithCause(err)
+}
+
+// noTokenCause tells the causes of a refused recovery request apart. It leaves
+// the error's text out: a failed write names a new temporary file on each try.
+type noTokenCause struct {
+	refusal string
+	reason  error
+}
+
+func causeOf(refusal *apierr.Error) noTokenCause {
+	cause := noTokenCause{refusal: refusal.Text.Code}
+	var errno syscall.Errno
+	if errors.As(refusal, &errno) {
+		cause.reason = errno
+	}
+	for _, reason := range securedirReasons {
+		if errors.Is(refusal, reason) {
+			cause.reason = reason
+		}
+	}
+	return cause
+}
+
+// fault is a failure of the daemon's own: the store, the session keys. What
+// failed is the log's; writeError answers with the request ID that finds it. An
+// account that could not be read is no fault: it may be readable again at once.
+func fault(err error, what string) error {
+	err = fmt.Errorf("%s: %w", what, err)
 	if errors.Is(err, session.ErrUnavailable) {
 		return errAccountUnread.WithCause(err)
 	}
-	return apierr.Wrap(err, apierr.Internal, message, g.faultHint)
+	return err
 }
 
 // clientAddr is the rate-limiter key. It is the transport peer, never a

@@ -87,13 +87,17 @@
     "message": "The floor plan in the AirMapper file is not a PNG or JPEG image, or it is damaged.",
     "hint": "Export the survey from AirMapper again, then import the new file."
   },
+  "already_set_up": {
+    "message": "Trellis is already set up.",
+    "hint": "Sign in with the operator account instead."
+  },
   "already_walking": {
     "message": "The survey is already in progress.",
     "hint": "Nothing to do: keep walking, or pause it first."
   },
   "approvals_malformed": {
     "message": "The adapter approvals file {{path}} cannot be read, so no adapter is approved.",
-    "hint": "Fix or delete the line the daemon log names: each line is an adapter name, optionally followed by `monitor`."
+    "hint": "Fix or delete the line the service log names: each line is an adapter name, optionally followed by `monitor`."
   },
   "approvals_not_recorded": {
     "message": "This Trellis cannot record adapter approvals in {{path}}.",
@@ -110,6 +114,30 @@
   "archive_entry_too_large": {
     "message": "The survey file holds an entry too large to import.",
     "hint": "Export the survey again, or split it into smaller files."
+  },
+  "authenticator_already_set_up": {
+    "message": "An authenticator app is already set up.",
+    "hint": "Remove it first to set up a different one."
+  },
+  "authenticator_code_wrong": {
+    "message": "That authenticator code is not correct.",
+    "hint": "Enter the code your authenticator app shows now; each code works once."
+  },
+  "authenticator_locked": {
+    "message": "Too many wrong codes or passwords.",
+    "hint": "Wait a few minutes, then try again."
+  },
+  "authenticator_not_set_up": {
+    "message": "No authenticator app is set up.",
+    "hint": "Reload the page to see the current state."
+  },
+  "authenticator_setup_code_wrong": {
+    "message": "That authenticator code is not correct.",
+    "hint": "Enter the code your authenticator app shows now for Trellis."
+  },
+  "authenticator_setup_missing": {
+    "message": "There is no authenticator setup in progress for this session.",
+    "hint": "Start the authenticator setup again."
   },
   "calibration_distance_invalid": {
     "message": "The distance must be more than zero metres.",
@@ -150,6 +178,34 @@
   "combined_map_name_empty": {
     "message": "The combined map needs a name.",
     "hint": "Enter a name for the map, then save."
+  },
+  "confirmation_browser_only": {
+    "message": "Only a signed-in session in the Trellis web page can confirm this action with a password.",
+    "hint": "Sign in to Trellis in the browser and run the action there."
+  },
+  "credentials_refused": {
+    "message": "That username and password do not match.",
+    "hint": "Check the username and password. After {{attempts}} failed attempts sign-in pauses for {{minutes}} minutes. If the password is lost, use Forgot password."
+  },
+  "csrf_refused": {
+    "message": "The request did not carry this session's security token.",
+    "hint": "Reload the page, then retry."
+  },
+  "data_folder_denied": {
+    "message": "The account that Trellis runs as may not write to its data directory.",
+    "hint": "On the computer that runs Trellis, give that account write access to the directory; the service log names it. Then try again."
+  },
+  "data_folder_full": {
+    "message": "Trellis cannot write to its data directory: the disk is full.",
+    "hint": "On the computer that runs Trellis, free some space on that disk, then try again."
+  },
+  "data_folder_read_only": {
+    "message": "Trellis cannot write to its data directory: the disk is read-only.",
+    "hint": "On the computer that runs Trellis, make that disk writable, then try again."
+  },
+  "data_folder_untrusted": {
+    "message": "Trellis did not write to its data directory: it, or a folder in it, is a link, belongs to another account, or can be changed by one.",
+    "hint": "The service log on the computer that runs Trellis names the folder and what is wrong with it. Correct it and try again. If you see this message again, restart Trellis."
   },
   "dead_zones_unsupported": {
     "message": "This layer has no dead-zone analysis.",
@@ -267,6 +323,14 @@
     "message": "No iperf3 server is set for this survey.",
     "hint": "Enter the iperf3 server address in the survey's throughput settings."
   },
+  "not_set_up": {
+    "message": "Trellis is not set up yet, so there is no password to recover.",
+    "hint": "Reload the page and set Trellis up with the setup code."
+  },
+  "not_signed_in": {
+    "message": "You are not signed in, or your session has ended.",
+    "hint": "Sign in again, then retry."
+  },
   "not_walking": {
     "message": "The survey is not in progress, so it cannot record readings.",
     "hint": "Start or resume the survey, then retry."
@@ -299,6 +363,70 @@
     "message": "The location is on a read-only file system.",
     "hint": "Choose a writable location, or remount the file system read-write."
   },
+  "passkey_missing": {
+    "message": "That passkey is not on this account.",
+    "hint": "Reload the page to see the current list."
+  },
+  "passkey_name_invalid": {
+    "message": "Name the passkey in 1 to {{max}} characters.",
+    "hint": "Use a name you will recognise, such as the device it is on."
+  },
+  "passkey_not_verified": {
+    "message": "The browser's passkey could not be verified.",
+    "hint": "Start again and use the same browser window."
+  },
+  "passkey_prompt_expired": {
+    "message": "This passkey prompt is no longer valid or took too long.",
+    "hint": "Start again."
+  },
+  "passkey_prompts_busy": {
+    "message": "Too many passkey prompts are open at once.",
+    "hint": "Wait a minute, then try again."
+  },
+  "passkey_unknown": {
+    "message": "That passkey does not sign in to this Trellis.",
+    "hint": "Choose the passkey you added in Trellis, or sign in with your password."
+  },
+  "passkeys_off": {
+    "message": "Passkeys are off for this Trellis.",
+    "hint": "Open Trellis at the address it names for passkeys, or sign in with your password."
+  },
+  "password_breached": {
+    "message": "That password appears in a known data breach.",
+    "hint": "Choose a password you have not used anywhere else."
+  },
+  "password_change_browser_only": {
+    "message": "Only a signed-in session in the Trellis web page can change the password.",
+    "hint": "Sign in to Trellis in the browser and change it there."
+  },
+  "password_changed_elsewhere": {
+    "message": "The password was changed by another request.",
+    "hint": "Sign in again with the new password."
+  },
+  "password_needed_again": {
+    "message": "This action changes the computer Trellis runs on, so Trellis needs your password again.",
+    "hint": "Enter your password to confirm; the confirmation is good for one action within {{minutes}} minutes."
+  },
+  "password_too_long": {
+    "message": "That password is too long.",
+    "hint": "Use a shorter passphrase."
+  },
+  "password_too_short": {
+    "message": "That password is too short.",
+    "hint": "Use at least {{min}} characters."
+  },
+  "password_too_weak": {
+    "message": "That password is too easy to guess.",
+    "hint": "Try a longer passphrase of unrelated words."
+  },
+  "password_unchanged": {
+    "message": "The new password is the same as the current one.",
+    "hint": "Choose a password you are not using now."
+  },
+  "password_wrong": {
+    "message": "That password is not correct.",
+    "hint": "Re-enter your password. After {{attempts}} wrong passwords in a row, sign-in and confirmation pause for {{minutes}} minutes."
+  },
   "placement_missing": {
     "message": "The access point placement does not exist. It may have been deleted.",
     "hint": "Reload the floor and retry."
@@ -329,7 +457,31 @@
   },
   "radio_failed": {
     "message": "The Wi-Fi adapter did not complete the scan.",
-    "hint": "Check that Wi-Fi is turned on, then retry. The daemon log has the adapter's error under the request ID."
+    "hint": "Check that Wi-Fi is turned on, then retry. The service log has the adapter's error under the request ID."
+  },
+  "recovery_file_denied": {
+    "message": "The account that Trellis runs as has no access to the recovery file, or may not write to its folder.",
+    "hint": "On the computer that runs Trellis, delete the recovery file and create it again with the command on this page. If you see this message again, give that account write access to the folder; the service log names it."
+  },
+  "recovery_file_untrusted": {
+    "message": "Trellis did not accept the recovery file: the file or its folder is a link, belongs to another account, or can be changed by one.",
+    "hint": "On the computer that runs Trellis, delete the recovery file and create it again with the command on this page. If that does not help, the service log names what to correct."
+  },
+  "recovery_grant_expired": {
+    "message": "The passkey check expired before the new password was saved.",
+    "hint": "Prove the passkey again, then choose the new password within {{minutes}} minutes."
+  },
+  "recovery_passkey_refused": {
+    "message": "That passkey does not reset the password of this Trellis.",
+    "hint": "Choose the passkey you added in Trellis, or use the recovery file on the computer that runs Trellis."
+  },
+  "recovery_token_refused": {
+    "message": "That recovery token is not valid.",
+    "hint": "Create the request file again for a new token, then try again."
+  },
+  "recovery_unavailable": {
+    "message": "Trellis could not make a recovery token.",
+    "hint": "The service log on the computer that runs Trellis names why. Correct it; this page tries again by itself."
   },
   "request_too_large": {
     "message": "The request is larger than the daemon accepts.",
@@ -354,6 +506,42 @@
   "scan_aborted": {
     "message": "The Wi-Fi radio abandoned the scan before it finished, so nothing was recorded.",
     "hint": "Take the reading again. If it keeps happening, stop other programs that scan or roam on this adapter."
+  },
+  "session_ended": {
+    "message": "Your session has ended.",
+    "hint": "Sign in again."
+  },
+  "session_renewed_elsewhere": {
+    "message": "Another tab has just renewed this session.",
+    "hint": "Try again."
+  },
+  "setup_code_expired": {
+    "message": "That setup code expired.",
+    "hint": "A new code is in the same file. Copy it, then try again."
+  },
+  "setup_code_wrong": {
+    "message": "That setup code does not match the one in the file.",
+    "hint": "Copy the code from the setup-code file named on this page, then try again."
+  },
+  "setup_unavailable": {
+    "message": "Setup is unavailable: the service could not write the one-time setup code.",
+    "hint": "The service log names why. Fix it and try again; no restart is needed. Or stop the service and claim the install from a shell on the computer that runs Trellis with `trellisd setup --generate-password`."
+  },
+  "setup_updates_unchosen": {
+    "message": "Choose whether Trellis looks for updates.",
+    "hint": "Pick On or Off on the setup page, then try again."
+  },
+  "sign_in_expired": {
+    "message": "This sign-in is no longer valid or took too long.",
+    "hint": "Sign in again with your password."
+  },
+  "sign_in_rate_limited": {
+    "message": "Too many attempts from this address.",
+    "hint": "Wait a few minutes, then try again."
+  },
+  "sign_out_not_proven": {
+    "message": "The sign-out did not carry this session's security token.",
+    "hint": "Reload the page, then sign out again."
   },
   "stale_edit": {
     "message": "This was changed in another window after you opened it, so your change was not saved.",
@@ -389,7 +577,7 @@
   },
   "update_files_unreadable": {
     "message": "The update settings or status could not be read.",
-    "hint": "The trellisd log names the file. Choose an update mode in Settings > Updates, or run `trellisd update --mode check` as root, to rewrite update.json."
+    "hint": "The service log names the file. Choose an update mode in Settings > Updates, or run `trellisd update --mode check` as root, to rewrite update.json."
   },
   "update_installing": {
     "message": "Trellis is installing an update, so a walk cannot start now.",
@@ -422,6 +610,10 @@
   "updates_off": {
     "message": "Updates are off.",
     "hint": "Choose Check and notify, or Install automatically, in Settings > Updates."
+  },
+  "username_unusable": {
+    "message": "That username cannot be used.",
+    "hint": "Use 1 to {{max}} characters, with no spaces."
   },
   "walk_without_readings": {
     "message": "“{{walk}}” has no readings.",

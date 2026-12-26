@@ -19,7 +19,7 @@ function fills(code: keyof typeof enRefusals, values: Record<string, unknown>): 
  * code this page does not know or without a value its text names keeps the
  * daemon's own words.
  */
-function inPageLanguage(failure: ApiError, language: string): ApiError {
+export function inPageLanguage(failure: ApiError, language: string = i18n.language): ApiError {
   if (!failure.text || !isRefusal(failure.text.code)) {
     return failure;
   }

@@ -15,6 +15,7 @@ import {
 import { createSessionRefresh } from '@mustardseednetworks/auth-ui/refresh';
 import { CSRF_HEADER } from '@mustardseednetworks/auth-ui/session';
 import type { PasswordSignIn } from '@mustardseednetworks/auth-ui/signin';
+import { inPageLanguage } from '@/lib/failure';
 
 /**
  * The operator's session with trellisd.
@@ -86,14 +87,15 @@ export function currentPasskeyOrigin(): string {
 
 /**
  * AuthError is a refusal or a fault the daemon answered with, in the fleet's
- * error shape: its sentence, the next step, the field at fault and the request
- * ID that finds the cause in the daemon's log. It is an ApiError, so
+ * error shape: its sentence, the next step, the text code that words both, the
+ * field at fault and the request ID that finds the cause in the daemon's log. It is an ApiError, so
  * toApiError passes it through as it is. A fetch that got no response is one
  * too, with the code "network".
  */
 export class AuthError extends Error implements ApiError {
   readonly code: ApiError['code'];
   readonly hint?: string;
+  readonly text?: ApiError['text'];
   readonly field?: string;
   readonly requestId?: string;
   readonly retryAfter?: number;
@@ -104,6 +106,7 @@ export class AuthError extends Error implements ApiError {
     this.name = 'AuthError';
     this.code = failure.code;
     this.hint = failure.hint;
+    this.text = failure.text;
     this.field = failure.field;
     this.requestId = failure.requestId;
     this.retryAfter = failure.retryAfter;
@@ -118,7 +121,7 @@ export class AuthError extends Error implements ApiError {
  */
 export class DaemonUnreachableError extends AuthError {
   constructor() {
-    super({ code: 'network', message: 'Could not reach the daemon.' });
+    super(toApiError(new TypeError('no response')));
     this.name = 'DaemonUnreachableError';
   }
 }
@@ -131,6 +134,33 @@ function toSession(body: SessionResponse): Session {
     return { state: 'authenticated', username: body.username };
   }
   return { state: 'anonymous', renewable: body.renewable === true };
+}
+
+/** refused is the daemon's refusal in the page's language: the shared forms show it as it is. */
+async function refused(response: Response): Promise<AuthError> {
+  return new AuthError(inPageLanguage(await responseToApiError(response)));
+}
+
+/**
+ * withNextStep adds the next step to the sentence of a failure, for the shared
+ * forms that show the sentence alone. They word a refused field, wrong
+ * credentials and a rate limit themselves, so those pass as they are.
+ */
+export async function withNextStep<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (error) {
+    const failure = toApiError(error);
+    if (
+      !failure.hint ||
+      failure.field !== undefined ||
+      failure.code === 'unauthenticated' ||
+      failure.code === 'rate_limited'
+    ) {
+      throw error;
+    }
+    throw new AuthError({ ...failure, message: `${failure.message} ${failure.hint}` });
+  }
 }
 
 /**
@@ -155,7 +185,7 @@ export async function getJSON<T>(
     throw new DaemonUnreachableError();
   }
   if (!response.ok) {
-    throw new AuthError(await responseToApiError(response));
+    throw await refused(response);
   }
   let body: unknown;
   try {
@@ -299,7 +329,7 @@ async function send(
     throw new AuthError(toApiError(error));
   }
   if (!response.ok) {
-    throw new AuthError(await responseToApiError(response));
+    throw await refused(response);
   }
   return response;
 }

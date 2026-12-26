@@ -102,9 +102,10 @@ anonymous.describe('signing in', () => {
           headers: { 'X-Request-ID': 'E2ESESSIONFAULT00000000000' },
           body: JSON.stringify({
             code: 'internal',
-            message: 'The daemon could not read its account store.',
-            hint: 'Check trellisd.log for the line with this request ID: /logs/trellisd.log',
+            message: 'Something went wrong on the server.',
+            hint: 'Look in the service log.',
             requestId: 'E2ESESSIONFAULT00000000000',
+            text: { code: 'internal_fault', values: { request: 'E2ESESSIONFAULT00000000000' } },
           }),
         }),
       );
@@ -112,8 +113,10 @@ anonymous.describe('signing in', () => {
 
       const fault = page.getByTestId('daemon-fault');
       await expect(fault).toContainText('The daemon answered with an error.');
-      await expect(fault).toContainText('could not read its account store');
-      await expect(fault.getByTestId('action-error-hint')).toContainText('trellisd.log');
+      await expect(fault).toContainText('The action failed on an internal fault.');
+      await expect(fault.getByTestId('action-error-hint')).toContainText(
+        'request_id=E2ESESSIONFAULT00000000000',
+      );
       await expect(fault.getByTestId('action-error-request-id')).toHaveText(
         'E2ESESSIONFAULT00000000000',
       );
@@ -143,19 +146,16 @@ anonymous.describe('signing in', () => {
           contentType: 'application/json',
           body: JSON.stringify({
             code: 'internal',
-            message: 'The daemon could not start a session.',
-            hint: 'Check the trellisd output for the line with this request ID.',
+            message: 'Something went wrong on the server.',
+            hint: 'Look in the service log.',
             requestId: 'E2ELOGINFAULT0000000000000',
+            text: { code: 'internal_fault', values: { request: 'E2ELOGINFAULT0000000000000' } },
           }),
         }),
       );
       await page.getByTestId('login-submit').click();
       const error = page.getByTestId('login-error');
-      // The daemon's English sentence is reworded by its code, in the operator's language.
-      await expect(error).toContainText('The daemon could not complete the sign-in.');
-      await expect(error).toContainText(
-        'Look in the daemon log for the line with the request ID shown here.',
-      );
+      await expect(error).toContainText('The action failed on an internal fault.');
       await expect(error).not.toContainText('reach');
       // The shared sign-in form shows one sentence, so the request ID that
       // finds the log line is in it.
@@ -165,7 +165,7 @@ anonymous.describe('signing in', () => {
       await page.route('**/api/v1/auth/login', (route) => route.abort('connectionrefused'));
       await page.getByTestId('login-password').fill('not-checked-here');
       await page.getByTestId('login-submit').click();
-      await expect(error).toContainText('Could not reach the Trellis daemon.');
+      await expect(error).toContainText('Could not reach the server.');
       await expect(error).not.toContainText('E2ELOGINFAULT0000000000000');
     },
   );

@@ -11,16 +11,14 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 	"github.com/MustardSeedNetworks/roots/pkg/passwordchange"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
+
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 var (
-	errPasswordSame = apierr.Invalid("newPassword",
-		"The new password is the same as the current one.", "Choose a password you are not using now.")
-	errPasswordConcurrent = apierr.New(apierr.Conflict,
-		"The password was changed by another request.", "Sign in again with the new password.")
-	errPasswordBrowserOnly = apierr.New(apierr.PermissionDenied,
-		"Only a signed-in session in the Trellis web page can change the password.",
-		"Sign in to Trellis in the browser and change it there.")
+	errPasswordSame        = i18n.Refuse(apierr.InvalidInput, i18n.RefusedPasswordUnchanged, nil).WithField("newPassword")
+	errPasswordConcurrent  = i18n.Refuse(apierr.Conflict, i18n.RefusedPasswordChangedElsewhere, nil)
+	errPasswordBrowserOnly = i18n.Refuse(apierr.PermissionDenied, i18n.RefusedPasswordChangeBrowserOnly, nil)
 )
 
 type passwordChangeBody struct {
@@ -79,6 +77,6 @@ func (g *Gate) passwordChangeRefusal(w http.ResponseWriter, r *http.Request, err
 	case errors.Is(err, passwordchange.ErrConcurrent):
 		writeError(w, r, errPasswordConcurrent)
 	default:
-		writeError(w, r, g.fault(err, "The daemon could not change the password."))
+		writeError(w, r, fault(err, "the daemon could not change the password"))
 	}
 }

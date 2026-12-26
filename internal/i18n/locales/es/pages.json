@@ -290,15 +290,10 @@
     "checking": "Comprobando su sesión…",
     "daemonFault": "El daemon respondió con un error.",
     "errors": {
-      "badRequest": "El daemon no pudo leer la solicitud de inicio de sesión.",
-      "badRequestHint": "Recargue la página y vuelva a intentarlo.",
-      "credentials": "El usuario y la contraseña no coinciden. Los fallos repetidos bloquean el inicio de sesión por un tiempo.",
-      "fault": "El daemon no pudo completar el inicio de sesión.",
-      "faultHint": "Busque en el registro del daemon la línea con el ID de solicitud que se muestra aquí.",
+      "credentials": "No se aceptó ese nombre de usuario con esa contraseña. Los fallos repetidos bloquean el inicio de sesión por un tiempo.",
       "rateLimited": "Demasiados intentos de inicio de sesión desde esta dirección.",
       "rateLimitedFor_one": "Demasiados intentos. Vuelva a intentarlo en {{count}} segundo.",
-      "rateLimitedFor_other": "Demasiados intentos. Vuelva a intentarlo en {{count}} segundos.",
-      "requestId": "ID de solicitud: {{id}}."
+      "rateLimitedFor_other": "Demasiados intentos. Vuelva a intentarlo en {{count}} segundos."
     },
     "forgot": "¿Olvidó su contraseña?",
     "passkey": {

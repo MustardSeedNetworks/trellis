@@ -18,6 +18,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/passkey"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
+
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // Passkeys are a way to sign in instead of the password, never a second
@@ -45,24 +47,16 @@ var (
 )
 
 var (
-	errPasskeyUnavailable = apierr.New(apierr.Unavailable,
-		"Passkeys are off for this Trellis.",
-		"Open Trellis at the address it names for passkeys, or sign in with your password.")
-	errPasskeyBusy = apierr.New(apierr.Unavailable,
-		"Too many passkey prompts are open at once.", "Wait a minute, then try again.")
+	errPasskeyUnavailable = i18n.Refuse(apierr.Unavailable, i18n.RefusedPasskeysOff, nil)
+	errPasskeyBusy        = i18n.Refuse(apierr.Unavailable, i18n.RefusedPasskeyPromptsBusy, nil)
 	// errPasskeyUnknown is a passkey no account here holds, or an assertion
 	// that did not verify. auth-ui's SignIn tells it apart by its 401.
-	errPasskeyUnknown = apierr.New(apierr.Unauthenticated,
-		"That passkey does not sign in to this Trellis.",
-		"Choose the passkey you added in Trellis, or sign in with your password.")
-	errPasskeyCeremony = apierr.New(apierr.Precondition,
-		"This passkey prompt is no longer valid or took too long.", "Start again.")
-	errPasskeyRejected = apierr.Invalid("credential",
-		"The browser's passkey could not be verified.", "Start again and use the same browser window.")
-	errPasskeyName = apierr.Invalid("name",
-		"Name the passkey in 1 to 64 characters.", "Use a name you will recognise, such as the device it is on.")
-	errPasskeyNotFound = apierr.New(apierr.NotFound,
-		"That passkey is not on this account.", "Reload the page to see the current list.")
+	errPasskeyUnknown  = i18n.Refuse(apierr.Unauthenticated, i18n.RefusedPasskeyUnknown, nil)
+	errPasskeyCeremony = i18n.Refuse(apierr.Precondition, i18n.RefusedPasskeyPromptExpired, nil)
+	errPasskeyRejected = i18n.Refuse(apierr.InvalidInput, i18n.RefusedPasskeyNotVerified, nil).WithField("credential")
+	errPasskeyName     = i18n.Refuse(apierr.InvalidInput, i18n.RefusedPasskeyNameInvalid,
+		apierr.Values{"max": credstore.MaxPasskeyNameRunes}).WithField("name")
+	errPasskeyNotFound = i18n.Refuse(apierr.NotFound, i18n.RefusedPasskeyMissing, nil)
 )
 
 // passkeys is the relying party and its pending ceremonies, set once the
@@ -136,7 +130,7 @@ func userHandle(account credstore.Account) string {
 func (g *Gate) handlePasskeyList(w http.ResponseWriter, r *http.Request) {
 	account, err := g.store.Account()
 	if err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
+		writeError(w, r, fault(err, "the daemon could not read its account store"))
 		return
 	}
 	entries := make([]passkeyEntry, 0, len(account.Passkeys))
@@ -167,12 +161,12 @@ func (g *Gate) handlePasskeyBegin(w http.ResponseWriter, r *http.Request, claims
 	}
 	account, err := g.store.Account()
 	if err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
+		writeError(w, r, fault(err, "the daemon could not read its account store"))
 		return
 	}
 	options, ceremony, err := g.passkeys.service.BeginRegistration(account.WebAuthnUser())
 	if err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not start the passkey setup."))
+		writeError(w, r, fault(err, "the daemon could not start the passkey setup"))
 		return
 	}
 	cookie, err := g.passkeys.ceremonies.Begin(*ceremony, userHandle(account), claims.SessionID, registerCeremony)
@@ -204,7 +198,7 @@ func (g *Gate) handlePasskeyFinish(w http.ResponseWriter, r *http.Request, claim
 	}
 	account, err := g.store.Account()
 	if err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
+		writeError(w, r, fault(err, "the daemon could not read its account store"))
 		return
 	}
 	ceremony, spent, ok := g.passkeys.ceremonies.Finish(r.Header, userHandle(account), claims.SessionID, registerCeremony)
@@ -230,7 +224,7 @@ func (g *Gate) handlePasskeyFinish(w http.ResponseWriter, r *http.Request, claim
 		// exclude it), or a record past the store's bounds.
 		writeError(w, r, errPasskeyRejected.WithCause(err))
 	default:
-		writeError(w, r, g.fault(err, "The daemon could not save the passkey."))
+		writeError(w, r, fault(err, "the daemon could not save the passkey"))
 	}
 }
 
@@ -256,7 +250,7 @@ func (g *Gate) handlePasskeyRename(w http.ResponseWriter, r *http.Request, claim
 	case errors.Is(err, credstore.ErrPasskeyUnknown):
 		writeError(w, r, errPasskeyNotFound)
 	default:
-		writeError(w, r, g.fault(err, "The daemon could not rename the passkey."))
+		writeError(w, r, fault(err, "the daemon could not rename the passkey"))
 	}
 }
 
@@ -278,7 +272,7 @@ func (g *Gate) handlePasskeyRemove(w http.ResponseWriter, r *http.Request, claim
 	case errors.Is(err, credstore.ErrPasskeyUnknown):
 		writeError(w, r, errPasskeyNotFound)
 	default:
-		writeError(w, r, g.fault(err, "The daemon could not remove the passkey."))
+		writeError(w, r, fault(err, "the daemon could not remove the passkey"))
 	}
 }
 
@@ -307,7 +301,7 @@ func (g *Gate) handleLoginPasskeyBegin(w http.ResponseWriter, r *http.Request) {
 	}
 	options, ceremony, err := g.passkeys.service.BeginLogin()
 	if err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not start the passkey sign-in."))
+		writeError(w, r, fault(err, "the daemon could not start the passkey sign-in"))
 		return
 	}
 	cookie, err := g.passkeys.ceremonies.Begin(*ceremony, "", "", loginCeremony)
@@ -344,12 +338,12 @@ func (g *Gate) handleLoginPasskeyFinish(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err := g.store.UsePasskey(*credential, g.now()); err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not record the passkey sign-in."))
+		writeError(w, r, fault(err, "the daemon could not record the passkey sign-in"))
 		return
 	}
 	account, err := g.store.Account()
 	if err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
+		writeError(w, r, fault(err, "the daemon could not read its account store"))
 		return
 	}
 	g.guard.Reset()

@@ -2,7 +2,7 @@ import type { AccountAdapter, AccountTestIds } from '@mustardseednetworks/auth-u
 import { localeFor } from '@mustardseednetworks/ui-shared/useLocale';
 import i18n from '@/i18n';
 import { beginTotp, confirmTotp, removeTotp, totpEnabled } from '@/lib/account';
-import { AuthError, changePassword, LogoutError, logout } from '@/lib/auth';
+import { AuthError, changePassword, LogoutError, logout, withNextStep } from '@/lib/auth';
 import {
   beginPasskey,
   finishPasskey,
@@ -61,7 +61,7 @@ export function createAccountAdapter({
 }: AccountAdapterOptions): AccountAdapter {
   return {
     async changePassword(input, signal) {
-      if ((await changePassword(input, signal)) === 'signed-out') {
+      if ((await withNextStep(changePassword(input, signal))) === 'signed-out') {
         onSessionEnded();
       }
     },
@@ -79,19 +79,19 @@ export function createAccountAdapter({
     ...(passkeysHere
       ? {
           passkeys: {
-            list: listPasskeys,
-            begin: beginPasskey,
-            finish: finishPasskey,
-            rename: renamePasskey,
-            remove: removePasskey,
+            list: (...args) => withNextStep(listPasskeys(...args)),
+            begin: (...args) => withNextStep(beginPasskey(...args)),
+            finish: (...args) => withNextStep(finishPasskey(...args)),
+            rename: (...args) => withNextStep(renamePasskey(...args)),
+            remove: (...args) => withNextStep(removePasskey(...args)),
           },
         }
       : {}),
     totp: {
-      enabled: totpEnabled,
-      begin: beginTotp,
-      confirm: confirmTotp,
-      remove: removeTotp,
+      enabled: (...args) => withNextStep(totpEnabled(...args)),
+      begin: (...args) => withNextStep(beginTotp(...args)),
+      confirm: (...args) => withNextStep(confirmTotp(...args)),
+      remove: (...args) => withNextStep(removeTotp(...args)),
     },
     copy: {
       title: t('account.title'),

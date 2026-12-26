@@ -79,7 +79,7 @@ func newClaimedFixture(t *testing.T) *fixture {
 
 func startGate(t *testing.T, dataDir string, store *credstore.Store) *fixture {
 	t.Helper()
-	g, err := auth.NewGate(dataDir, store, testTrust(t), "")
+	g, err := auth.NewGate(dataDir, store, testTrust(t))
 	if err != nil {
 		t.Fatalf("NewGate: %v", err)
 	}

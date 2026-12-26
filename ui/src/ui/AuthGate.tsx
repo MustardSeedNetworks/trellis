@@ -232,15 +232,18 @@ function SignedOut({
   onRecovered: () => void;
 }) {
   const { t } = useTranslation('pages');
-  const { t: tc } = useTranslation('common');
   // The probe that chose this screen read the daemon's passkey origin.
   const passkeys = passkeyAvailability();
   const passkeysHere = passkeys.state === 'here';
   const signIn = useMemo(
-    () => createSignInAdapter(t, tc, notice, passkeysHere),
-    [t, tc, notice, passkeysHere],
+    () => createSignInAdapter(t, notice, passkeysHere),
+    [t, notice, passkeysHere],
   );
-  const recovery = useMemo(() => createRecoveryAdapter(t, onRecovered), [t, onRecovered]);
+  const [noToken, setNoToken] = useState<string>();
+  const recovery = useMemo(
+    () => createRecoveryAdapter({ t, onRecovered, noToken, onNoToken: setNoToken }),
+    [t, onRecovered, noToken],
+  );
   // Its own done screen says the password was saved, and Cancel leads back
   // the same way, so sign-in gets no notice from it.
   const passkeyRecovery = useMemo(

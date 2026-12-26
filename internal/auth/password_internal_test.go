@@ -36,7 +36,7 @@ func newInternalGate(t *testing.T) (*Gate, string) {
 	if err := Claim(t.Context(), store, internalUsername, current, password.Hash); err != nil {
 		t.Fatal(err)
 	}
-	g, err := NewGate(dataDir, store, trust, "")
+	g, err := NewGate(dataDir, store, trust)
 	if err != nil {
 		t.Fatal(err)
 	}

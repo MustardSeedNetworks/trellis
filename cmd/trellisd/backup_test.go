@@ -467,7 +467,7 @@ func daemonMux(t *testing.T, dataDir string) *http.ServeMux {
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
-	gate, err := auth.NewGate(dataDir, store, testTrust(t), "")
+	gate, err := auth.NewGate(dataDir, store, testTrust(t))
 	if err != nil {
 		t.Fatalf("NewGate: %v", err)
 	}

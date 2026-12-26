@@ -9,7 +9,6 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -36,19 +35,6 @@ var inEnglishOnly = []string{
 	"uiUnreadable",   // stops the daemon's start
 }
 
-// notWordedYet is how many refusals of a file have no text code yet. A new one
-// is made by i18n.Refuse, so a number here only goes down.
-var notWordedYet = map[string]int{
-	"auth/gate.go":             1,
-	"auth/interceptor.go":      2,
-	"auth/passkey.go":          7,
-	"auth/password.go":         3,
-	"auth/recovery_passkey.go": 2,
-	"auth/stepup.go":           3,
-	"auth/totp.go":             7,
-	"auth/wire.go":             18,
-}
-
 // makesBareRefusal says whether call makes a refusal without a text code.
 func makesBareRefusal(call *ast.CallExpr) bool {
 	fn, ok := call.Fun.(*ast.SelectorExpr)
@@ -71,7 +57,6 @@ func TestRefusalsHaveATextCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bare := map[string]int{}
 	var english []string
 	for _, path := range files {
 		name := strings.TrimPrefix(filepath.ToSlash(path), "../")
@@ -92,15 +77,12 @@ func TestRefusalsHaveATextCode(t *testing.T) {
 				if isFunc && strings.HasPrefix(name, "api/") && slices.Contains(inEnglishOnly, fn.Name.Name) {
 					english = append(english, fn.Name.Name)
 				} else {
-					bare[name]++
+					t.Errorf("%s has a refusal without a text code: make it with i18n.Refuse, "+
+						"or name its function in inEnglishOnly if only a program can cause it", name)
 				}
 				return true
 			})
 		}
-	}
-	if !maps.Equal(bare, notWordedYet) {
-		t.Errorf("refusals without a text code:\n%v, want\n%v\nMake a refusal with i18n.Refuse, "+
-			"or name its function in inEnglishOnly if only a program can cause it.", bare, notWordedYet)
 	}
 	slices.Sort(english)
 	if english = slices.Compact(english); !slices.Equal(english, inEnglishOnly) {
