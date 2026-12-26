@@ -11,7 +11,7 @@ import (
 // installForUser has no Windows form: the Windows installer runs the service,
 // which writes its own certificate, and trusts that file with --cert.
 func installForUser(context.Context, io.Writer, string) error {
-	return errors.New("--for-user is not used on Windows; run `trellisd install-ca` from an elevated prompt")
+	return errors.New("--for-user is not used on Windows; run `trellisd install-ca` in a terminal opened as administrator")
 }
 
 // receivePair has no Windows form, for the same reason.
@@ -28,5 +28,5 @@ func receiveDataDir() (string, error) {
 }
 
 func uninstallForUser(context.Context, io.Writer, string) error {
-	return errors.New("--for-user is not used on Windows; run `trellisd install-ca --uninstall` from an elevated prompt")
+	return errors.New("--for-user is not used on Windows; run `trellisd install-ca --uninstall` in a terminal opened as administrator")
 }

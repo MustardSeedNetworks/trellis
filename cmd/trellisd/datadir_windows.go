@@ -21,7 +21,7 @@ var serviceTrust = securedir.Options{}
 
 // errNotElevated is what every verb that opens the default data directory
 // reports from a prompt that is not elevated.
-var errNotElevated = errors.New("run trellisd from an elevated prompt (Run as Administrator)")
+var errNotElevated = errors.New("run trellisd in a terminal opened as administrator")
 
 // prepareDefaultDataDir makes the default data directory usable by an
 // elevated CLI verb. It belongs to SYSTEM and Administrators with no access for

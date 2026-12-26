@@ -26,16 +26,17 @@ const installCAUsage = `Usage: trellisd install-ca [--cert FILE]
 
 Trusts the HTTPS certificate trellisd generated in this computer's system
 trust store, which command-line clients such as curl read. Trusting needs an
-administrator (sudo on macOS and Linux, an elevated prompt on Windows).
+administrator.
 
 For a browser, the web UI is simpler: Settings > Daemon > Trust this
 certificate (or the link under the sign-in form) downloads the certificate for
-the computer you browse from, with no sudo, and works from a remote browser.
+the computer you browse from. It needs no administrator and works from a remote
+browser.
 
 Run it first as yourself: it finds the certificate in your Trellis data
 directory and prints the exact administrator command, with the certificate's
-path, because sudo does not see your data directory. Start Trellis once before
-this so the certificate exists.
+path, because an administrator's run does not see your data directory. Start
+Trellis once before this so the certificate exists.
 
 Trellis generates two certificates: the one it serves, and the authority that
 signed it. install-ca trusts the authority, which can only vouch for this
