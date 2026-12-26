@@ -8,49 +8,6 @@ import (
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
 
-func TestTruncateString(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    string
-		maxLen   int
-		expected string
-	}{
-		{
-			name:     "short string unchanged",
-			input:    "hello",
-			maxLen:   10,
-			expected: "hello",
-		},
-		{
-			name:     "exact length unchanged",
-			input:    "hello",
-			maxLen:   5,
-			expected: "hello",
-		},
-		{
-			name:     "long string truncated",
-			input:    "hello world",
-			maxLen:   8,
-			expected: "hello...",
-		},
-		{
-			name:     "empty string",
-			input:    "",
-			maxLen:   5,
-			expected: "",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := survey.ExportTruncateString(tt.input, tt.maxLen)
-			if result != tt.expected {
-				t.Errorf("truncateString(%q, %d) = %q, want %q", tt.input, tt.maxLen, result, tt.expected)
-			}
-		})
-	}
-}
-
 func TestGetCoverageGrade(t *testing.T) {
 	tests := []struct {
 		name     string

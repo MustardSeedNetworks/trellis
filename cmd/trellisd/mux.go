@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
@@ -76,9 +77,18 @@ func newMux(deps muxDeps) *http.ServeMux {
 	mux.Handle("GET "+api.ReadinessPath, deps.gate.RequireSession(deps.readiness))
 	mux.Handle(api.HealthPath, getOnly(deps.gate.RequireSession(deps.health.Handler())))
 	mux.Handle("GET "+certificatePath, certificateHandler(deps.certPath))
+	mux.HandleFunc("/api/", handleUnknownAddress)
 	mux.Handle("/", deps.ui)
 
 	return mux
+}
+
+// handleUnknownAddress answers an API address without a route. The UI's catch-all
+// would answer it with the page and a 200, which a script takes for success.
+func handleUnknownAddress(w http.ResponseWriter, r *http.Request) {
+	apierr.Write(w, r, slog.Default(), apierr.New(apierr.NotFound,
+		"Trellis has nothing at this address for this kind of request.",
+		"Check the address and the method for a typo."))
 }
 
 // getOnly refuses every method but GET and HEAD with a 405, ahead of any

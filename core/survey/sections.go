@@ -18,34 +18,34 @@ func (g *ReportGenerator) addCoverPage() {
 
 	// Header with company name if provided
 	if g.options.CompanyName != "" {
-		g.pdf.SetFont("Arial", "", pdfFontSizeBody)
+		g.pdf.SetFont("", pdfFontSizeBody)
 		g.pdf.SetTextColor(pdfColorGrayLight, pdfColorGrayLight, pdfColorGrayLight)
 		g.pdf.CellFormat(0, pdfSpacingSection, g.options.CompanyName, "", 1, "C", false, 0, "")
 	}
 
 	// Main title
 	g.pdf.Ln(pdfSpacingCover)
-	g.pdf.SetFont("Arial", "B", pdfFontSizeTitle)
+	g.pdf.SetFont("B", pdfFontSizeTitle)
 	g.pdf.SetTextColor(0, 0, 0)
 	g.pdf.CellFormat(0, pdfSpacingTitle, "Wi-Fi Site Survey Report", "", 1, "C", false, 0, "")
 
 	// Survey name
 	g.pdf.Ln(pdfSpacingSection)
-	g.pdf.SetFont("Arial", "", pdfFontSizeSubtitle)
+	g.pdf.SetFont("", pdfFontSizeSubtitle)
 	g.pdf.SetTextColor(pdfColorGrayDark, pdfColorGrayDark, pdfColorGrayDark)
-	g.pdf.CellFormat(0, pdfSpacingSection, g.survey.Name, "", 1, "C", false, 0, "")
+	g.pdf.MultiCell(0, pdfSpacingSection, g.survey.Name, "", "C", false)
 
 	// Description if provided
 	if g.survey.Description != "" {
 		g.pdf.Ln(pdfSpacingSmall)
-		g.pdf.SetFont("Arial", "I", pdfFontSizeBody)
+		g.pdf.SetFont("I", pdfFontSizeBody)
 		g.pdf.SetTextColor(pdfColorGrayLight, pdfColorGrayLight, pdfColorGrayLight)
 		g.pdf.MultiCell(0, pdfSpacingMedium, g.survey.Description, "", "C", false)
 	}
 
 	// Date info
 	g.pdf.Ln(pdfSpacingHuge)
-	g.pdf.SetFont("Arial", "", pdfFontSizeBody)
+	g.pdf.SetFont("", pdfFontSizeBody)
 	g.pdf.SetTextColor(pdfColorGrayMedium, pdfColorGrayMedium, pdfColorGrayMedium)
 
 	dateStr := time.Now().Format("January 2, 2006")
@@ -56,14 +56,14 @@ func (g *ReportGenerator) addCoverPage() {
 
 	// Status
 	g.pdf.Ln(pdfSpacingSmall)
-	g.pdf.SetFont("Arial", "B", pdfFontSizeBody)
+	g.pdf.SetFont("B", pdfFontSizeBody)
 	statusColor := getStatusColor(g.survey.Status)
 	g.pdf.SetTextColor(statusColor[0], statusColor[1], statusColor[2])
 	g.pdf.CellFormat(0, pdfSpacingLarge, fmt.Sprintf("Status: %s", g.survey.Status), "", 1, "C", false, 0, "")
 
 	// Building info
 	g.pdf.Ln(pdfSpacingMajor)
-	g.pdf.SetFont("Arial", "", pdfFontSizeNormal)
+	g.pdf.SetFont("", pdfFontSizeNormal)
 	g.pdf.SetTextColor(pdfColorGrayMedium, pdfColorGrayMedium, pdfColorGrayMedium)
 
 	floorCount := len(g.survey.Floors)
@@ -99,11 +99,9 @@ func (g *ReportGenerator) addExecutiveSummary() {
 	)
 
 	// Key metrics table
-	g.pdf.Ln(pdfSpacingSection)
-	g.pdf.SetFont("Arial", "B", pdfFontSizeBody)
-	g.pdf.CellFormat(0, pdfSpacingLarge, "Key Metrics", "", 1, "L", false, 0, "")
+	g.addHeading("Key Metrics", pdfFontSizeBody, pdfSpacingSection)
 
-	g.pdf.SetFont("Arial", "", pdfFontSizeSmall)
+	g.pdf.SetFont("", pdfFontSizeSmall)
 	metrics := []struct {
 		label string
 		value string
@@ -121,11 +119,9 @@ func (g *ReportGenerator) addExecutiveSummary() {
 	}
 
 	// Signal distribution breakdown
-	g.pdf.Ln(pdfSpacingSection)
-	g.pdf.SetFont("Arial", "B", pdfFontSizeBody)
-	g.pdf.CellFormat(0, pdfSpacingLarge, "Signal Quality Distribution", "", 1, "L", false, 0, "")
+	g.addHeading("Signal Quality Distribution", pdfFontSizeBody, pdfSpacingSection)
 
-	g.pdf.SetFont("Arial", "", pdfFontSizeSmall)
+	g.pdf.SetFont("", pdfFontSizeSmall)
 	signalDist := []struct {
 		label   string
 		percent float64
@@ -168,7 +164,7 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 	g.addSectionHeader(fmt.Sprintf("Floor Analysis: %s", floor.Name))
 
 	// Floor info
-	g.pdf.SetFont("Arial", "", pdfFontSizeSmall)
+	g.pdf.SetFont("", pdfFontSizeSmall)
 	g.pdf.SetTextColor(pdfColorGrayMedium, pdfColorGrayMedium, pdfColorGrayMedium)
 	g.pdf.CellFormat(
 		0,
@@ -212,14 +208,10 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 
 	// Floor statistics
 	if measured := floor.MeasuredSamples(); len(measured) > 0 {
-		g.pdf.Ln(pdfSpacingSmall)
 		stats := calculateFloorStats(measured)
+		g.addHeading("Coverage Statistics", pdfFontSizeNormal, pdfSpacingSmall)
 
-		g.pdf.SetFont("Arial", "B", pdfFontSizeNormal)
-		g.pdf.SetTextColor(0, 0, 0)
-		g.pdf.CellFormat(0, pdfSpacingLarge, "Coverage Statistics", "", 1, "L", false, 0, "")
-
-		g.pdf.SetFont("Arial", "", pdfFontSizeSmall)
+		g.pdf.SetFont("", pdfFontSizeSmall)
 		floorMetrics := []struct {
 			label string
 			value string
@@ -237,11 +229,9 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 		// Channel usage summary
 		channels := channelUse(APInventory(measured))
 		if len(channels) > 0 {
-			g.pdf.Ln(pdfSpacingSmall)
-			g.pdf.SetFont("Arial", "B", pdfFontSizeNormal)
-			g.pdf.CellFormat(0, pdfSpacingLarge, "Wi-Fi Channels Detected", "", 1, "L", false, 0, "")
+			g.addHeading("Wi-Fi Channels Detected", pdfFontSizeNormal, pdfSpacingSmall)
 
-			g.pdf.SetFont("Arial", "", pdfFontSizeSmall)
+			g.pdf.SetFont("", pdfFontSizeSmall)
 			for _, ch := range channels {
 				g.pdf.CellFormat(
 					0,
@@ -260,7 +250,7 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 		g.addFloorAPTable(measured)
 	} else {
 		g.pdf.Ln(pdfSpacingSmall)
-		g.pdf.SetFont("Arial", "I", pdfFontSizeSmall)
+		g.pdf.SetFont("I", pdfFontSizeSmall)
 		g.pdf.SetTextColor(pdfColorGrayMuted, pdfColorGrayMuted, pdfColorGrayMuted)
 		g.pdf.CellFormat(0, pdfSpacingLarge, "No samples collected for this floor", "", 1, "L", false, 0, "")
 	}
@@ -300,12 +290,9 @@ func (g *ReportGenerator) addFloorAPTable(measured []*SamplePoint) {
 		return
 	}
 
-	g.pdf.Ln(pdfSpacingSmall)
-	g.pdf.SetFont("Arial", "B", pdfFontSizeNormal)
-	g.pdf.SetTextColor(0, 0, 0)
-	g.pdf.CellFormat(0, pdfSpacingLarge, "Access Points Heard", "", 1, "L", false, 0, "")
+	g.addHeading("Access Points Heard", pdfFontSizeNormal, pdfSpacingSmall)
 
-	g.pdf.SetFont("Arial", "B", pdfFontSizeTableHeader)
+	g.pdf.SetFont("B", pdfFontSizeTableHeader)
 	g.pdf.SetFillColor(pdfColorGrayTableBg, pdfColorGrayTableBg, pdfColorGrayTableBg)
 	headers := []struct {
 		text  string
@@ -325,11 +312,11 @@ func (g *ReportGenerator) addFloorAPTable(measured []*SamplePoint) {
 	}
 	g.pdf.Ln(-1)
 
-	g.pdf.SetFont("Arial", "", pdfFontSizeTiny)
+	g.pdf.SetFont("", pdfFontSizeTiny)
 	for _, ap := range aps {
 		ssid := "-"
 		if ap.SSID != "" {
-			ssid = truncateString(ap.SSID, pdfSSIDMaxLength)
+			ssid = ap.SSID
 		}
 		width := "-"
 		if ap.Width > 0 {
@@ -487,7 +474,7 @@ func (g *ReportGenerator) addFloorHeatmapPage(
 	g.addHeatmapKey(result.Scale, unit)
 
 	g.pdf.Ln(pdfSpacingTiny)
-	g.pdf.SetFont("Arial", "I", pdfFontSizeTiny)
+	g.pdf.SetFont("I", pdfFontSizeTiny)
 	g.pdf.SetTextColor(pdfColorGrayMedium, pdfColorGrayMedium, pdfColorGrayMedium)
 	g.pdf.MultiCell(0, pdfSpacingMedium, caption, "", "L", false)
 }
@@ -508,7 +495,7 @@ func (g *ReportGenerator) addHeatmapKey(scale ColorScale, unit string) {
 		label  = 22.0
 	)
 
-	g.pdf.SetFont("Arial", "", pdfFontSizeTiny)
+	g.pdf.SetFont("", pdfFontSizeTiny)
 	g.pdf.SetTextColor(pdfColorGrayMedium, pdfColorGrayMedium, pdfColorGrayMedium)
 	y := g.pdf.GetY()
 	left, _, _, _ := g.pdf.GetMargins()
@@ -550,7 +537,7 @@ func heatmapKeyLabels(stops []ColorStop) []string {
 // addFloorHeatmapUnavailable says why the map is missing, in place of it.
 func (g *ReportGenerator) addFloorHeatmapUnavailable(cause error) {
 	g.pdf.Ln(pdfSpacingSection)
-	g.pdf.SetFont("Arial", "I", pdfFontSizeSmall)
+	g.pdf.SetFont("I", pdfFontSizeSmall)
 	g.pdf.SetTextColor(pdfColorGrayMedium, pdfColorGrayMedium, pdfColorGrayMedium)
 	g.pdf.CellFormat(
 		0,
@@ -585,7 +572,7 @@ func (g *ReportGenerator) addRecommendations() {
 	recommendations := g.recommendations()
 
 	if len(recommendations) == 0 {
-		g.pdf.SetFont("Arial", "I", pdfFontSizeSmall)
+		g.pdf.SetFont("I", pdfFontSizeSmall)
 		g.pdf.SetTextColor(pdfColorGrayLight, pdfColorGrayLight, pdfColorGrayLight)
 		g.pdf.CellFormat(
 			0,
@@ -601,7 +588,7 @@ func (g *ReportGenerator) addRecommendations() {
 		return
 	}
 
-	g.pdf.SetFont("Arial", "", pdfFontSizeSmall)
+	g.pdf.SetFont("", pdfFontSizeSmall)
 	g.pdf.SetTextColor(0, 0, 0)
 
 	for i, rec := range recommendations {
@@ -609,7 +596,7 @@ func (g *ReportGenerator) addRecommendations() {
 		priority := getPriorityLabel(rec.Priority)
 
 		// Priority badge
-		g.pdf.SetFont("Arial", "B", pdfFontSizePriority)
+		g.pdf.SetFont("B", pdfFontSizePriority)
 		switch rec.Priority {
 		case PriorityHigh:
 			g.pdf.SetTextColor(priorityHighColorR, priorityHighColorG, priorityHighColorB)
@@ -621,17 +608,15 @@ func (g *ReportGenerator) addRecommendations() {
 		g.pdf.CellFormat(pdfSpacingPriority, pdfSpacingMedium, priority, "1", 0, "C", false, 0, "")
 
 		// Recommendation text
-		g.pdf.SetFont("Arial", "", pdfFontSizeSmall)
+		g.pdf.SetFont("", pdfFontSizeSmall)
 		g.pdf.SetTextColor(0, 0, 0)
 		g.pdf.MultiCell(0, pdfSpacingMedium, fmt.Sprintf(" %d. %s", i+1, rec.Text), "", "L", false)
 	}
 
 	// Implementation notes
-	g.pdf.Ln(pdfSpacingSection)
-	g.pdf.SetFont("Arial", "B", pdfFontSizeNormal)
-	g.pdf.CellFormat(0, pdfSpacingLarge, "Implementation Notes", "", 1, "L", false, 0, "")
+	g.addHeading("Implementation Notes", pdfFontSizeNormal, pdfSpacingSection)
 
-	g.pdf.SetFont("Arial", "", pdfFontSizeSmall)
+	g.pdf.SetFont("", pdfFontSizeSmall)
 	notes := []string{
 		"High priority items should be addressed within 1-2 weeks",
 		"Consider Wi-Fi 6/6E access points for improved capacity",
@@ -662,13 +647,13 @@ func (g *ReportGenerator) addRawDataAppendix() {
 
 	allSamples := g.survey.GetAllMeasuredSamples()
 	if len(allSamples) == 0 {
-		g.pdf.SetFont("Arial", "I", pdfFontSizeSmall)
+		g.pdf.SetFont("I", pdfFontSizeSmall)
 		g.pdf.CellFormat(0, pdfSpacingLarge, "No sample data collected", "", 1, "L", false, 0, "")
 		return
 	}
 
 	// Table header
-	g.pdf.SetFont("Arial", "B", pdfFontSizeTableHeader)
+	g.pdf.SetFont("B", pdfFontSizeTableHeader)
 	g.pdf.SetFillColor(pdfColorGrayTableBg, pdfColorGrayTableBg, pdfColorGrayTableBg)
 	headers := []struct {
 		text  string
@@ -690,7 +675,7 @@ func (g *ReportGenerator) addRawDataAppendix() {
 	g.pdf.Ln(-1)
 
 	// Table rows (limit samples per page section)
-	g.pdf.SetFont("Arial", "", pdfFontSizeTiny)
+	g.pdf.SetFont("", pdfFontSizeTiny)
 	maxSamples := min(len(allSamples), pdfMaxSamplesInTable)
 
 	for i := range maxSamples {
@@ -706,7 +691,7 @@ func (g *ReportGenerator) addRawDataAppendix() {
 			net := ps.Networks[0]
 			rssi = strconv.Itoa(net.Signal)
 			snr = snrCell(net.SNR)
-			ssid = truncateString(net.SSID, pdfSSIDMaxLength)
+			ssid = net.SSID
 			channel = strconv.Itoa(net.Channel)
 		}
 
@@ -733,7 +718,7 @@ func (g *ReportGenerator) addRawDataAppendix() {
 
 	if len(allSamples) > maxSamples {
 		g.pdf.Ln(pdfSpacingSmall)
-		g.pdf.SetFont("Arial", "I", pdfFontSizePriority)
+		g.pdf.SetFont("I", pdfFontSizePriority)
 		g.pdf.CellFormat(
 			0,
 			pdfSpacingMedium,
@@ -754,9 +739,9 @@ func (g *ReportGenerator) addRawDataAppendix() {
 // Helper methods
 
 func (g *ReportGenerator) addSectionHeader(title string) {
-	g.pdf.SetFont("Arial", "B", pdfFontSizeSectionHead)
+	g.pdf.SetFont("B", pdfFontSizeSectionHead)
 	g.pdf.SetTextColor(0, 0, 0)
-	g.pdf.CellFormat(0, pdfSpacingSectionTitle, title, "", 1, "L", false, 0, "")
+	g.pdf.MultiCell(0, pdfSpacingSectionTitle, title, "", "L", false)
 
 	// Underline
 	g.pdf.SetDrawColor(pdfColorGrayLine, pdfColorGrayLine, pdfColorGrayLine)
@@ -764,17 +749,28 @@ func (g *ReportGenerator) addSectionHeader(title string) {
 	g.pdf.Ln(pdfSpacingSmall)
 }
 
+// addHeading prints title below space, on the next page if this one has no room
+// for it and the first lines it is about.
+func (g *ReportGenerator) addHeading(title string, size, space float64) {
+	const firstLines = 3
+	g.pdf.KeepTogether(space + pdfSpacingLarge + firstLines*pdfSpacingNormal)
+	g.pdf.Ln(space)
+	g.pdf.SetFont("B", size)
+	g.pdf.SetTextColor(0, 0, 0)
+	g.pdf.CellFormat(0, pdfSpacingLarge, title, "", 1, "L", false, 0, "")
+}
+
 func (g *ReportGenerator) addStatCard(label, value, grade string) {
-	g.pdf.SetFont("Arial", "B", pdfFontSizeStatLabel)
+	g.pdf.SetFont("B", pdfFontSizeStatLabel)
 	g.pdf.SetTextColor(0, 0, 0)
 	g.pdf.CellFormat(0, pdfSpacingSection, label, "", 1, "L", false, 0, "")
 
-	g.pdf.SetFont("Arial", "B", pdfFontSizeStatValue)
+	g.pdf.SetFont("B", pdfFontSizeStatValue)
 	gradeColor := getGradeColor(grade)
 	g.pdf.SetTextColor(gradeColor[0], gradeColor[1], gradeColor[2])
 	g.pdf.CellFormat(pdfStatValueWidth, pdfSpacingMajor, value, "", 0, "L", false, 0, "")
 
-	g.pdf.SetFont("Arial", "B", pdfFontSizeStatGrade)
+	g.pdf.SetFont("B", pdfFontSizeStatGrade)
 	g.pdf.CellFormat(0, pdfSpacingMajor, grade, "", 1, "L", false, 0, "")
 }
 

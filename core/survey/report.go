@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/go-pdf/fpdf"
+	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc"
 )
 
 // PDF layout constants for spacing, margins, and positioning.
@@ -68,7 +68,6 @@ const (
 	pdfLineStartX        = 10  // Line drawing start X position
 	pdfLineEndX          = 200 // Line drawing end X position
 	pdfMaxSamplesInTable = 50  // Maximum samples to display in raw data table
-	pdfSSIDMaxLength     = 15  // Maximum SSID length before truncation
 
 	// Priority badge colors (RGB).
 	priorityHighColorR   = 220
@@ -157,7 +156,7 @@ func DefaultReportOptions() ReportOptions {
 type ReportGenerator struct {
 	survey  *Survey
 	options ReportOptions
-	pdf     *fpdf.Fpdf
+	pdf     *pdfdoc.Document
 }
 
 // NewReportGenerator creates a new report generator for the given survey.
@@ -175,7 +174,11 @@ func (g *ReportGenerator) Generate() ([]byte, error) {
 	}
 
 	// Initialize PDF
-	g.pdf = fpdf.New("P", "mm", "A4", "")
+	pdf, err := pdfdoc.New()
+	if err != nil {
+		return nil, err
+	}
+	g.pdf = pdf
 	g.pdf.SetAutoPageBreak(true, pdfPageBreakMargin)
 
 	// Add cover page

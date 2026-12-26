@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc/pdfdoctest"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 )
 
@@ -134,7 +135,7 @@ func TestReportCarriesThePredictionPages(t *testing.T) {
 		t.Fatalf("delta: %v", err)
 	}
 	// A wrapped caption prints one line per Tj; joining them restores the words.
-	text := strings.ReplaceAll(reportText(t, with), "\n", " ")
+	text := strings.Join(pdfdoctest.Text(t, with), " ")
 	for _, want := range []string{
 		"Predicted Signal 5 GHz: Ground",
 		"Prediction Error 5 GHz: Ground",

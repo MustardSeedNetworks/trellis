@@ -8,45 +8,16 @@ package api_test
 // rendered PDF, because the mapping is only fixed if the document says so.
 
 import (
-	"bytes"
-	"compress/zlib"
 	"context"
-	"io"
-	"regexp"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect/v2"
+	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc/pdfdoctest"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 )
-
-var (
-	pdfStream = regexp.MustCompile(`(?s)stream\r?\n(.*?)\r?\nendstream`)
-	pdfShown  = regexp.MustCompile(`\(((?:[^()\\]|\\.)*)\)\s*Tj`)
-)
-
-// reportText is every string the report's content streams print, in order.
-func reportText(t *testing.T, pdf []byte) string {
-	t.Helper()
-	var text strings.Builder
-	for _, m := range pdfStream.FindAllSubmatch(pdf, -1) {
-		r, err := zlib.NewReader(bytes.NewReader(m[1]))
-		if err != nil {
-			continue // not a deflated stream
-		}
-		content, err := io.ReadAll(r)
-		if err != nil {
-			continue // image data, not text
-		}
-		for _, shown := range pdfShown.FindAllSubmatch(content, -1) {
-			text.Write(shown[1])
-			text.WriteByte('\n')
-		}
-	}
-	return text.String()
-}
 
 // marginFloorSurvey walks a floor at -55 dBm with a 22 dB margin: clean
 // against either metric's default, short of a 25 dB SNR threshold.
@@ -86,7 +57,7 @@ func generateFindings(t *testing.T, options *surveyv1.ReportOptions) string {
 	if err != nil {
 		t.Fatalf("GenerateReport: %v", err)
 	}
-	return reportText(t, resp.GetPdf())
+	return strings.Join(pdfdoctest.Text(t, resp.GetPdf()), "\n")
 }
 
 func TestGenerateReport_AnalysesAtTheRequestedMetricAndThreshold(t *testing.T) {
