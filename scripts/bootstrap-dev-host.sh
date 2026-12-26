@@ -55,7 +55,7 @@ if [ "$(npm --version 2>/dev/null)" != "$NPM_VER" ]; then
   sudo /usr/local/bin/npm install -g "./${npm_tarball}"
 fi
 
-if ! goreleaser --version 2>/dev/null | grep -q "GitVersion:    ${GORELEASER_VER}"; then
+if ! grep -q "GitVersion:    ${GORELEASER_VER}" <<<"$(goreleaser --version 2>/dev/null)"; then
   echo "installing goreleaser ${GORELEASER_VER}"
   tarball="goreleaser_Linux_${gr_arch}.tar.gz"
   base="https://github.com/goreleaser/goreleaser/releases/download/v${GORELEASER_VER}"

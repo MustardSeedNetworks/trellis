@@ -108,7 +108,7 @@ repos:
   # pre-commit run ("Executable `docker` not found") instead of checking
   # anything. This one ships the binary through pip.
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1
+    rev: v0.12.0.1
     hooks:
       - id: shellcheck
         # --severity=warning: catches real bugs; info-level style suggestions
