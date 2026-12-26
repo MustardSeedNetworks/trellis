@@ -5,7 +5,6 @@ package api
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // Why a walk does not fit on a map, as LeftOutWalk names it.
@@ -272,9 +272,7 @@ func chosenWalks(chosen []*surveyv1.WalkChoice, mainFloorID string) ([]survey.Co
 		walks = append(walks, survey.CombinedWalk{SurveyID: walk.GetSurveyId(), FloorID: walk.GetFloorId(), Main: isMain})
 	}
 	if !found {
-		return nil, apierr.Invalid("main_floor_id",
-			"The main walk is not one of the walks on the map.",
-			"Add it to the map, or pick another main walk.")
+		return nil, i18n.Refuse(apierr.InvalidInput, i18n.RefusedMainWalkNotOnMap, nil).WithField("main_floor_id")
 	}
 	return walks, nil
 }
@@ -284,18 +282,15 @@ func chosenWalks(chosen []*surveyv1.WalkChoice, mainFloorID string) ([]survey.Co
 func combineError(err error) error {
 	if mismatch, ok := errors.AsType[*survey.PlanMismatchError](err); ok {
 		if errors.Is(err, survey.ErrDifferentScales) {
-			return apierr.Wrap(err, apierr.Precondition,
-				fmt.Sprintf("“%s” and “%s” give the same floor plan a different scale.", mismatch.First, mismatch.Second),
-				"Correct the scale of one of the floors, or leave one of the walks out.")
+			return i18n.Refuse(apierr.Precondition, i18n.RefusedWalksDifferInScale,
+				apierr.Values{"first": mismatch.First, "second": mismatch.Second}).WithCause(err)
 		}
-		return apierr.Wrap(err, apierr.Precondition,
-			fmt.Sprintf("“%s” and “%s” are not on the same floor plan.", mismatch.First, mismatch.Second),
-			"Leave one of the walks out.")
+		return i18n.Refuse(apierr.Precondition, i18n.RefusedWalksDifferInPlan,
+			apierr.Values{"first": mismatch.First, "second": mismatch.Second}).WithCause(err)
 	}
 	if empty, ok := errors.AsType[*survey.EmptyWalkError](err); ok {
-		return apierr.Wrap(err, apierr.Precondition,
-			fmt.Sprintf("“%s” has no readings.", empty.Name),
-			"Walk the floor first, or leave this walk out.")
+		return i18n.Refuse(apierr.Precondition, i18n.RefusedWalkWithoutReadings,
+			apierr.Values{"walk": empty.Name}).WithCause(err)
 	}
 	return toAPIError(err)
 }

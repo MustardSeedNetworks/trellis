@@ -9,6 +9,7 @@ import (
 
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
 	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // DaemonConfig is the effective, non-secret configuration the daemon reports
@@ -63,8 +64,7 @@ func (h *DaemonServiceHandler) GetConfig(
 
 // errNoRestart answers a daemon composed without a restart hook, which only a
 // test or a tool builds.
-var errNoRestart = apierr.New(apierr.Unavailable, "This Trellis cannot restart itself.",
-	"Restart it the way it was started: quit and reopen Trellis, or restart its service.")
+var errNoRestart = i18n.Refuse(apierr.Unavailable, i18n.RefusedRestartUnavailable, nil)
 
 // RestartDaemon restarts the daemon in place. The step-up and the session are
 // the gate's to check before this runs (cmd/trellisd lists it as a host

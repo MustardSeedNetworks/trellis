@@ -5,7 +5,6 @@ package api
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"runtime"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
 	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // outcomeNotRequired is the audit outcome of choosing an adapter that took no
@@ -161,60 +161,40 @@ func adapterMessages(adapters []captureadapter.AdapterState) []*daemonv1.Capture
 // approvals cannot be trusted.
 func (h *DaemonServiceHandler) adapterFailure(err error) error {
 	if capErr, ok := errors.AsType[*capture.CapabilityError](err); ok {
-		return apierr.Wrap(err, apierr.PermissionDenied,
-			fmt.Sprintf("Trellis does not have the Linux capabilities %s mode needs (%s).",
-				capErr.Mode, strings.Join(capErr.Missing, ", ")),
-			capture.CapabilityRemedy)
+		why := i18n.RefusedCapabilitiesMissingScan
+		if capErr.Mode == capture.ModeMonitor {
+			why = i18n.RefusedCapabilitiesMissingMonitor
+		}
+		return i18n.Refuse(apierr.PermissionDenied, why,
+			apierr.Values{"capabilities": strings.Join(capErr.Missing, ", ")}).WithCause(err)
 	}
 	if unsupported, ok := errors.AsType[*captureadapter.UnsupportedError](err); ok {
-		// Every platform scans, so a mode with no reason is monitor.
+		// Every platform scans, so a mode with no reason is monitor. The one
+		// reason there is, is macOS's.
 		if unsupported.Reason == "" {
-			return apierr.Wrap(err, apierr.Precondition,
-				"Monitor mode is available on Linux only.",
-				"Choose scan mode instead.").WithField("mode")
+			return i18n.Refuse(apierr.Precondition, i18n.RefusedMonitorModeLinuxOnly, nil).WithCause(err).WithField("mode")
 		}
-		return apierr.Wrap(err, apierr.Precondition,
-			fmt.Sprintf("Trellis cannot survey with %s: %s.", unsupported.Name, unsupported.Reason),
-			"Choose the adapter marked as detected automatically.").WithField("name")
+		return i18n.Refuse(apierr.Precondition, i18n.RefusedAdapterNotDefault,
+			apierr.Values{"adapter": unsupported.Name}).WithCause(err).WithField("name")
 	}
 	path := h.adapters.ApprovalsPath()
 	switch {
 	case errors.Is(err, captureadapter.ErrNotApproved):
-		return apierr.Wrap(err, apierr.InterfaceNotApproved,
-			"Trellis has not been allowed to survey with this adapter in this mode.",
-			"Choose it in Settings > Daemon > Wi-Fi adapter and confirm with your password.").WithField("name")
+		return i18n.Refuse(apierr.InterfaceNotApproved, i18n.RefusedAdapterNotApproved, nil).WithCause(err).WithField("name")
 	case errors.Is(err, captureadapter.ErrUnknownAdapter):
-		return apierr.Wrap(err, apierr.InterfaceNotFound,
-			"That Wi-Fi adapter is not on this host. It may have been unplugged.",
-			"Plug it back in, or pick another adapter from the list.").WithField("name")
+		return i18n.Refuse(apierr.InterfaceNotFound, i18n.RefusedAdapterMissing, nil).WithCause(err).WithField("name")
 	case errors.Is(err, captureadapter.ErrNoApproval):
-		return apierr.Wrap(err, apierr.NotFound,
-			"Trellis has no approval of this adapter to withdraw.",
-			"Reload the page to see which adapters are approved now.").WithField("name")
+		return i18n.Refuse(apierr.NotFound, i18n.RefusedAdapterApprovalMissing, nil).WithCause(err).WithField("name")
 	case errors.Is(err, captureadapter.ErrCannotRecord):
-		return apierr.Wrap(err, apierr.PermissionDenied,
-			"This Trellis cannot record adapter approvals in "+path+".",
-			cannotRecordHint(runtime.GOOS))
+		why := i18n.RefusedApprovalsNotRecorded
+		if runtime.GOOS == "windows" {
+			why = i18n.RefusedApprovalsNotRecordedWindows
+		}
+		return i18n.Refuse(apierr.PermissionDenied, why, apierr.Values{"path": path}).WithCause(err)
 	case errors.Is(err, ifpolicy.ErrUntrusted):
-		return apierr.Wrap(err, apierr.ConfigInvalid,
-			fmt.Sprintf("The adapter approvals file %s is not trusted, so no adapter is approved.", path),
-			fmt.Sprintf("Make it owned by the account Trellis runs as and writable only by it "+
-				"(`chmod go-w %s`), then retry.", path))
+		return i18n.Refuse(apierr.ConfigInvalid, i18n.RefusedApprovalsUntrusted, apierr.Values{"path": path}).WithCause(err)
 	case errors.Is(err, ifpolicy.ErrMalformed):
-		return apierr.Wrap(err, apierr.ConfigInvalid,
-			fmt.Sprintf("The adapter approvals file %s cannot be read, so no adapter is approved.", path),
-			"Fix or delete the line the daemon log names: each line is an adapter name, "+
-				"optionally followed by `monitor`.")
+		return i18n.Refuse(apierr.ConfigInvalid, i18n.RefusedApprovalsMalformed, apierr.Values{"path": path}).WithCause(err)
 	}
 	return toAPIError(err)
-}
-
-// cannotRecordHint is the next step for a daemon that cannot write approvals.
-// On Windows that is every survey session (ADR-0014); elsewhere it is a daemon
-// started as an account that does not own its data directory.
-func cannotRecordHint(goos string) string {
-	if goos == "windows" {
-		return "Survey with the adapter detected automatically: Trellis cannot approve another adapter on Windows yet."
-	}
-	return "Start Trellis as the account that owns its data directory, then choose the adapter again."
 }
