@@ -13,6 +13,7 @@ import {
   type SetupStatus,
 } from '@mustardseednetworks/auth-ui/firstrun';
 import { createSessionRefresh } from '@mustardseednetworks/auth-ui/refresh';
+import { CSRF_HEADER } from '@mustardseednetworks/auth-ui/session';
 import type { PasswordSignIn } from '@mustardseednetworks/auth-ui/signin';
 
 /**
@@ -51,9 +52,6 @@ export type Session =
   /** renewable: the access token lapsed, but the session can be renewed. */
   | { state: 'anonymous'; renewable: boolean }
   | { state: 'authenticated'; username: string };
-
-/** The header that carries the CSRF token, and the field the daemon names when it refuses it. */
-export const CSRF_HEADER = 'X-CSRF-Token';
 
 let csrfToken = '';
 
@@ -267,7 +265,7 @@ export async function withCurrentToken<T>(send: () => Promise<T>): Promise<T> {
   try {
     return await send();
   } catch (error) {
-    if (toApiError(error).field !== CSRF_HEADER) {
+    if (toApiError(error).field?.toLowerCase() !== CSRF_HEADER.toLowerCase()) {
       throw error;
     }
     if (csrfToken === sent) {

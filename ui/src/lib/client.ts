@@ -1,9 +1,10 @@
 import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 import { SessionUndecidedError } from '@mustardseednetworks/auth-ui/refresh';
+import { CSRF_HEADER } from '@mustardseednetworks/auth-ui/session';
 import { DaemonService } from '@/gen/trellis/daemon/v1/daemon_pb';
 import { SurveyService } from '@/gen/trellis/survey/v1/survey_pb';
-import { CSRF_HEADER, currentCsrfToken, withCurrentToken, withSession } from '@/lib/auth';
+import { currentCsrfToken, withCurrentToken, withSession } from '@/lib/auth';
 
 /**
  * resolveApiBaseUrl decides which host the UI talks to.

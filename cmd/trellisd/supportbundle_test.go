@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"encoding/json"
 	"encoding/pem"
@@ -21,9 +22,11 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/redact"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
+	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 )
 
 // The secret an operator's environment happens to carry, and one too short to
@@ -50,6 +53,27 @@ func testSources(t *testing.T, logFile string) bundleSources {
 			return daemonStatus{Errors: map[string]string{"instance": "no trellisd is running on this data directory"}}
 		},
 	}
+}
+
+// protectedDir is a data directory whose files a daemon trusts. On Windows that
+// takes a directory only administrators may write, below ones only they may replace.
+// Who may write the temp directory is up to the computer, so this one is made under
+// %ProgramData%.
+func protectedDir(t *testing.T) string {
+	t.Helper()
+	if runtime.GOOS != "windows" {
+		return t.TempDir()
+	}
+	service, err := apppaths.DataDir() // %ProgramData%\Trellis\data
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(filepath.Dir(filepath.Dir(service)), "trellis-test-"+rand.Text())
+	if err = securedir.Ensure(dir, securedir.Options{}); err != nil {
+		t.Fatalf("make a protected directory: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
 }
 
 // readBundle returns the members of the bundle at path, in archive order.
@@ -83,6 +107,7 @@ func TestWriteSupportBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := testSources(t, logFile)
+	src.dataDir = protectedDir(t)
 	for _, name := range update.NeverExported() {
 		writeFile(t, src.dataDir, name, bundleUndoneLog)
 	}
@@ -156,18 +181,8 @@ func TestWriteSupportBundle(t *testing.T) {
 	if config.Update == nil || config.Update.Mode == "" {
 		t.Errorf("config update = %+v, want the default update choice", config.Update)
 	}
-	// On Windows the approvals are trusted only under a directory no user may
-	// write, which a test's temp dir is not: the bundle records the refusal
-	// rather than leaving the field quietly empty.
-	wantErrors := 0
-	if runtime.GOOS == "windows" {
-		wantErrors = 1
-		if !strings.Contains(config.Errors["approvedAdapters"], "not trusted") {
-			t.Errorf("errors[approvedAdapters] = %q, want the untrusted-directory refusal", config.Errors["approvedAdapters"])
-		}
-	}
-	if len(config.Errors) != wantErrors {
-		t.Errorf("config errors = %v, want %d", config.Errors, wantErrors)
+	if len(config.Errors) != 0 {
+		t.Errorf("config errors = %v, want none", config.Errors)
 	}
 }
 

@@ -12,6 +12,11 @@ test.describe('fleet app switcher', () => {
       }),
     );
     await page.goto('/');
+    // The rail draws what an earlier page load heard, so that no button moves.
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('msn-fleet-siblings')))
+      .toContain('stem');
+    await page.reload();
 
     await page.getByTestId('rail-apps').click();
     const stem = page.getByTestId('rail-apps-stem');

@@ -19,6 +19,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1/daemonv1connect"
@@ -212,6 +213,42 @@ func TestGatedMuxRefusesEveryRPCWithoutTheCSRFToken(t *testing.T) {
 		}
 		if code := callWithSession(t, mux, procedure, cookies, csrf); code != "failed_precondition" {
 			t.Errorf("%s with a session and its CSRF token = %q, want the stub's \"failed_precondition\"", procedure, code)
+		}
+	}
+}
+
+// The page reads the new token and sends a request again only when the refusal names
+// the header: another tab renewed the session and left it with the old one's token.
+func TestGatedMuxNamesAStaleCSRFToken(t *testing.T) {
+	mux := gatedMux(t)
+	cookies, _ := loginThroughMux(t, mux)
+
+	for _, path := range []string{rpcProcedures(t)[0], "/api/v1/auth/step-up"} {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader("{}"))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(auth.HeaderCSRFToken, "another-sessions-token")
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+
+		// An RPC's refusal carries the field in a header, the other routes' in the body.
+		wire := rec.Body.String()
+		if meta := rec.Header().Get(apierr.ConnectMetaKey); meta != "" {
+			var err error
+			if wire, err = url.PathUnescape(meta); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var refused struct {
+			Field string `json:"field"`
+		}
+		if err := json.Unmarshal([]byte(wire), &refused); err != nil {
+			t.Fatalf("%s: %v (%q)", path, err, wire)
+		}
+		if rec.Code != http.StatusForbidden || !strings.EqualFold(refused.Field, csrf.HeaderName) {
+			t.Errorf("%s with a stale token = %d on %q, want 403 on %s", path, rec.Code, refused.Field, csrf.HeaderName)
 		}
 	}
 }
