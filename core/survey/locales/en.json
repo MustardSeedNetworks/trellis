@@ -1,0 +1,140 @@
+{
+  "accessPoints": {
+    "title": "Access Points Heard"
+  },
+  "advice": {
+    "rssi": {
+      "clean": "No significant dead zones detected. Wi-Fi coverage meets quality standards.",
+      "critical": "Critical coverage issues detected. Consider a complete Wi-Fi infrastructure redesign with additional access points.",
+      "excellent": "Excellent coverage. Maintain current access point placement and configuration.",
+      "fewSamples": "Limited sample data. Collect more samples for accurate analysis, especially in edge areas.",
+      "good": "Good coverage overall. Minor improvements may be beneficial in identified weak spots.",
+      "minorZones_one": "Found {{count}} minor weak area with signal between {{above}} and {{upTo}} dBm. Monitor this area during peak usage times.",
+      "minorZones_other": "Found {{count}} minor weak areas with signal between {{above}} and {{upTo}} dBm. Monitor these areas during peak usage times.",
+      "moderate": "Moderate coverage. Consider adding 1-2 access points to improve coverage in weak areas.",
+      "moderateZones_one": "Found {{count}} moderate dead zone with signal between {{above}} and {{upTo}} dBm. This area needs attention to ensure reliable connectivity.",
+      "moderateZones_other": "Found {{count}} moderate dead zones with signal between {{above}} and {{upTo}} dBm. These areas need attention to ensure reliable connectivity.",
+      "poor": "Poor overall coverage. Add 2-3 additional access points in strategic locations.",
+      "severeZones_one": "Found {{count}} severe dead zone with signal at or below {{upTo}} dBm. Prioritize this area for immediate AP placement.",
+      "severeZones_other": "Found {{count}} severe dead zones with signal at or below {{upTo}} dBm. Prioritize these areas for immediate AP placement."
+    },
+    "snr": {
+      "clean": "No significant noise problems detected. The signal-to-noise margin holds across this floor.",
+      "critical": "Critical noise problem: most of this floor has too little margin above the noise floor to hold a link. Find the source before adding radios — another access point on a noisy channel makes it worse.",
+      "excellent": "Excellent signal-to-noise. The noise floor stays well clear of the signal across this floor.",
+      "fewSamples": "Limited sample data. Collect more samples for accurate analysis, especially in edge areas.",
+      "good": "Good signal-to-noise. A few areas sit close to the margin; re-check them under load.",
+      "minorZones_one": "Found {{count}} area with a margin between {{above}} and {{upTo}} dB. Watch it during the hours the interference appears.",
+      "minorZones_other": "Found {{count}} areas with a margin between {{above}} and {{upTo}} dB. Watch these during the hours the interference appears.",
+      "moderate": "Moderate signal-to-noise. Check for co-channel neighbours and move the affected radios onto a quieter channel.",
+      "moderateZones_one": "Found {{count}} area with a margin between {{above}} and {{upTo}} dB. Voice and video will suffer here and data will retry; identify what shares the channel.",
+      "moderateZones_other": "Found {{count}} areas with a margin between {{above}} and {{upTo}} dB. Voice and video will suffer here and data will retry; identify what shares the channel.",
+      "poor": "Poor signal-to-noise over much of the floor. Sweep the band for non-Wi-Fi emitters and re-plan the channel assignment before changing AP placement.",
+      "severeZones_one": "Found {{count}} area with a margin at or below {{upTo}} dB. A link this close to the noise floor drops even where the signal is strong — locate the interferer.",
+      "severeZones_other": "Found {{count}} areas with a margin at or below {{upTo}} dB. A link this close to the noise floor drops even where the signal is strong — locate the interferer."
+    }
+  },
+  "channels": {
+    "name": "Channel {{channel}}",
+    "nameInBand": "Channel {{channel}} ({{band}})",
+    "title": "Wi-Fi Channels Detected",
+    "use_one": "{{name}}: {{count}} access point",
+    "use_other": "{{name}}: {{count}} access points"
+  },
+  "column": {
+    "band": "Band",
+    "best": "Best RSSI",
+    "channel": "Channel",
+    "median": "Median RSSI",
+    "samples": "Samples",
+    "time": "Time",
+    "width": "Width"
+  },
+  "cover": {
+    "generated": "Report Generated: {{date}}",
+    "size": "Floors: {{floors}} | Sample Points: {{points}}",
+    "status": "Status: {{status}}",
+    "surveyed": "Survey Date: {{date}}",
+    "title": "Wi-Fi Site Survey Report"
+  },
+  "distribution": {
+    "dead": "Dead (< -85 dBm)",
+    "excellent": "Excellent (> -50 dBm)",
+    "fair": "Fair (-65 to -75 dBm)",
+    "good": "Good (-50 to -65 dBm)",
+    "poor": "Poor (-75 to -85 dBm)",
+    "title": "Signal Quality Distribution"
+  },
+  "floor": {
+    "average": "Average Signal",
+    "plan": "Dimensions: {{width}} x {{height}} px",
+    "range": "Signal Range",
+    "rangeValue": "{{min}} to {{max}} dBm",
+    "scale": "Scale: {{scale}} m/px",
+    "score": "Coverage Score",
+    "size": "Level: {{level}} | Samples: {{samples}}",
+    "statistics": "Coverage Statistics",
+    "title": "Floor Analysis: {{floor}}",
+    "unwalked": "No samples collected for this floor",
+    "weak": "Weak Spots"
+  },
+  "maps": {
+    "caption_one": "{{map}} across {{count}} measured point, {{min}} to {{max}} {{unit}}.",
+    "caption_other": "{{map}} across {{count}} measured points, {{min}} to {{max}} {{unit}}.",
+    "download": "Download Throughput",
+    "failed": "Coverage map unavailable for this floor: it could not be drawn.",
+    "rssi": "Coverage Map",
+    "snr": "Signal to Noise",
+    "title": "{{map}}: {{floor}}",
+    "unmeasured": "Coverage map unavailable for this floor: its walk measured no signal strength.",
+    "upload": "Upload Throughput"
+  },
+  "notJudged": {
+    "failed": "Coverage could not be judged for this report.",
+    "unmeasured": "Coverage could not be judged: no {{metric}} was measured."
+  },
+  "prediction": {
+    "error": "Prediction Error {{band}}",
+    "errorCaption": "Predicted minus walked, over {{cells}} cells holding {{points}} walked points: mean absolute error {{mean}} dB, 95th percentile {{p95}} dB.",
+    "signal": "Predicted Signal {{band}}",
+    "signalCaption_one": "{{map}} from {{count}} placed AP, {{min}} to {{max}} dBm.",
+    "signalCaption_other": "{{map}} from {{count}} placed APs, {{min}} to {{max}} dBm."
+  },
+  "priority": {
+    "high": "HIGH",
+    "low": "LOW",
+    "medium": "MED"
+  },
+  "rawData": {
+    "more_one": "... and {{count}} more sample (truncated for readability)",
+    "more_other": "... and {{count}} more samples (truncated for readability)",
+    "none": "No sample data collected",
+    "title": "Appendix: Raw Sample Data"
+  },
+  "recommendations": {
+    "none": "No specific recommendations - Wi-Fi coverage meets quality standards.",
+    "notes": "Implementation Notes",
+    "resurvey": "Re-survey affected areas after implementing changes",
+    "soon": "High priority items should be addressed within 1-2 weeks",
+    "title": "Recommendations",
+    "verify": "Verify power levels and channel assignments after changes",
+    "wifi6": "Consider Wi-Fi 6/6E access points for improved capacity"
+  },
+  "status": {
+    "completed": "completed",
+    "created": "created",
+    "in_progress": "in progress",
+    "paused": "paused"
+  },
+  "summary": {
+    "average": "Average Signal Strength",
+    "dead": "Dead Zones Detected",
+    "maximum": "Maximum Signal",
+    "metrics": "Key Metrics",
+    "minimum": "Minimum Signal",
+    "points": "Total Sample Points",
+    "score": "Overall Coverage Score",
+    "title": "Executive Summary",
+    "weak": "Weak Coverage Areas"
+  }
+}

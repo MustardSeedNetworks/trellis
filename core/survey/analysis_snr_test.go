@@ -9,6 +9,7 @@ package survey_test
 // must disagree.
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -97,18 +98,17 @@ func TestDetectDeadZones_SNRAdviceIsAboutNoise(t *testing.T) {
 		t.Fatalf("SNR analysis: %v", err)
 	}
 
-	joined := strings.ToLower(adviceText(snr))
+	joined := strings.ToLower(adviceText(t, snr))
 	if !strings.Contains(joined, "noise") && !strings.Contains(joined, "interfer") {
 		t.Errorf("SNR advice says nothing about noise or interference: %q", joined)
 	}
 	if strings.Contains(joined, "dbm") {
 		t.Errorf("SNR advice quotes a dBm level, which is the RSSI analysis's unit: %q", joined)
 	}
-	for _, rec := range snr.Recommendations {
-		for _, other := range rssi.Recommendations {
-			if rec.Text == other.Text {
-				t.Errorf("SNR advice borrows the RSSI sentence %q", rec.Text)
-			}
+	signalAdvice := adviceTexts(t, survey.HeatmapRSSI, rssi.Recommendations)
+	for _, text := range adviceTexts(t, survey.HeatmapSNR, snr.Recommendations) {
+		if slices.Contains(signalAdvice, text) {
+			t.Errorf("SNR advice borrows the RSSI sentence %q", text)
 		}
 	}
 }

@@ -34,7 +34,7 @@ interface SurveyDetailProps {
 }
 
 export function SurveyDetail({ survey, onDeleted, onSelect }: SurveyDetailProps) {
-  const { t } = useTranslation(['common', 'pages']);
+  const { t, i18n } = useTranslation(['common', 'pages']);
   const coverageHref = {
     pathname: '/coverage',
     search: `?survey=${encodeURIComponent(survey.id)}`,
@@ -74,7 +74,10 @@ export function SurveyDetail({ survey, onDeleted, onSelect }: SurveyDetailProps)
       : undefined;
   const reportMutation = useMutation({
     mutationFn: async () => {
-      const reply = await surveyClient.generateReport({ surveyId: survey.id });
+      const reply = await surveyClient.generateReport({
+        surveyId: survey.id,
+        language: i18n.resolvedLanguage,
+      });
       // Reuse the tested bytes→data-URL path and trigger a browser download
       // via a transient anchor; no library needed for a one-shot PDF save.
       const link = document.createElement('a');

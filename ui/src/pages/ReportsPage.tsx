@@ -61,7 +61,7 @@ const DEFAULT_SECTIONS: Record<SectionKey, boolean> = {
 };
 
 export function ReportsPage() {
-  const { t } = useTranslation(['common', 'pages']);
+  const { t, i18n } = useTranslation(['common', 'pages']);
   const [searchParams, setSearchParams] = useSearchParams();
 
   /* Resolved here rather than in a module constant: a constant would freeze
@@ -110,6 +110,7 @@ export function ReportsPage() {
       }
       const reply = await surveyClient.generateReport({
         surveyId,
+        language: i18n.resolvedLanguage,
         options: {
           ...sections,
           companyName: companyName.trim(),

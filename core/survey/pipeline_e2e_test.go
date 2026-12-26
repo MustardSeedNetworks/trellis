@@ -138,7 +138,7 @@ func TestMeasuredSurveyPipelineEndToEnd(t *testing.T) {
 	}
 
 	// --- Stage 5: PDF report -----------------------------------------------
-	gen := survey.NewReportGenerator(svy, survey.DefaultReportOptions())
+	gen := survey.NewReportGenerator(svy, englishReport())
 	pdf, err := gen.Generate()
 	if err != nil {
 		t.Fatalf("report Generate: %v", err)

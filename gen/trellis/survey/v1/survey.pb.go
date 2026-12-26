@@ -3276,7 +3276,11 @@ type GenerateReportRequest struct {
 	SurveyId string                 `protobuf:"bytes,1,opt,name=survey_id,json=surveyId,proto3" json:"survey_id,omitempty"`
 	// What the report should contain. Absent means the engine's defaults:
 	// executive summary, recommendations and heatmaps, no raw-data appendix.
-	Options       *ReportOptions `protobuf:"bytes,2,opt,name=options,proto3" json:"options,omitempty"`
+	Options *ReportOptions `protobuf:"bytes,2,opt,name=options,proto3" json:"options,omitempty"`
+	// The language the report is written in, "en" or "es": that of whoever asks
+	// for it, because the service does not know it. A request without one is
+	// refused.
+	Language      string `protobuf:"bytes,3,opt,name=language,proto3" json:"language,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3323,6 +3327,13 @@ func (x *GenerateReportRequest) GetOptions() *ReportOptions {
 		return x.Options
 	}
 	return nil
+}
+
+func (x *GenerateReportRequest) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
 }
 
 // ReportOptions selects the report's sections and its cover-page branding.
@@ -6377,10 +6388,11 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\x0fdead_zone_count\x18\x02 \x01(\x05R\rdeadZoneCount\x12K\n" +
 	"\x0frecommendations\x18\x03 \x03(\v2!.trellis.survey.v1.CoverageAdviceR\x0frecommendations\x12\x16\n" +
 	"\x06metric\x18\x04 \x01(\tR\x06metric\x12\x1c\n" +
-	"\tthreshold\x18\x05 \x01(\x05R\tthreshold\"p\n" +
+	"\tthreshold\x18\x05 \x01(\x05R\tthreshold\"\x8c\x01\n" +
 	"\x15GenerateReportRequest\x12\x1b\n" +
 	"\tsurvey_id\x18\x01 \x01(\tR\bsurveyId\x12:\n" +
-	"\aoptions\x18\x02 \x01(\v2 .trellis.survey.v1.ReportOptionsR\aoptions\"\xb2\x02\n" +
+	"\aoptions\x18\x02 \x01(\v2 .trellis.survey.v1.ReportOptionsR\aoptions\x12\x1a\n" +
+	"\blanguage\x18\x03 \x01(\tR\blanguage\"\xb2\x02\n" +
 	"\rReportOptions\x12)\n" +
 	"\x10include_heatmaps\x18\x01 \x01(\bR\x0fincludeHeatmaps\x12(\n" +
 	"\x10include_raw_data\x18\x02 \x01(\bR\x0eincludeRawData\x127\n" +

@@ -106,7 +106,7 @@ func TestReportCarriesThePredictionPages(t *testing.T) {
 		t.Helper()
 		pdf, err := survey.NewReportGenerator(
 			&survey.Survey{ID: "s", Name: "Compared", Floors: []*survey.Floor{floor}},
-			survey.DefaultReportOptions(),
+			englishReport(),
 		).Generate()
 		if err != nil {
 			t.Fatalf("Generate: %v", err)

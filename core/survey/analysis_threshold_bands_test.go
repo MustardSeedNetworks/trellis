@@ -56,7 +56,7 @@ func TestRSSIRecommendationBandsDeriveFromThreshold(t *testing.T) {
 		t.Fatalf("DetectDeadZones: %v", err)
 	}
 
-	joined := adviceText(result)
+	joined := adviceText(t, result)
 
 	// The defect: bands written as absolutes, describing a band that cannot
 	// hold a sample taken against this threshold.
@@ -85,7 +85,7 @@ func TestRSSIRecommendationBandsAtTheDefaultThresholdAreUnchanged(t *testing.T) 
 		t.Fatalf("DetectDeadZones: %v", err)
 	}
 
-	joined := adviceText(result)
+	joined := adviceText(t, result)
 	for _, want := range []string{"-85", "-80"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("default-threshold band edge %s dBm is missing:\n%s", want, joined)
@@ -123,7 +123,7 @@ func TestSNRRecommendationBandsDeriveFromThreshold(t *testing.T) {
 		t.Fatalf("DetectDeadZones: %v", err)
 	}
 
-	joined := adviceText(result)
+	joined := adviceText(t, result)
 	for _, stale := range []string{"10 dB", "15 dB"} {
 		if strings.Contains(joined, stale) {
 			t.Errorf("recommendation names %s, a band no sample at threshold 30 falls in:\n%s",
@@ -145,7 +145,7 @@ func TestSNRRecommendationBandsDeriveFromThreshold(t *testing.T) {
 func TestReportRecommendationsUseTheOperatorsThreshold(t *testing.T) {
 	s := bandSurvey([]int{-52, -47, -42})
 
-	opts := survey.DefaultReportOptions()
+	opts := englishReport()
 	opts.Metric = survey.HeatmapRSSI
 	opts.Threshold = -40
 
@@ -160,10 +160,7 @@ func TestReportRecommendationsUseTheOperatorsThreshold(t *testing.T) {
 	// Assert on the findings the report itself will print, not on a separate
 	// call to the analysis — otherwise this passes just as well when the
 	// report goes back to generating recommendations of its own.
-	var texts []string
-	for _, rec := range survey.ExportReportRecommendations(s, opts) {
-		texts = append(texts, rec.Text)
-	}
+	texts := adviceTexts(t, opts.Metric, survey.ExportReportRecommendations(s, opts))
 	if len(texts) == 0 {
 		t.Fatal("the report printed no recommendations")
 	}
@@ -178,10 +175,16 @@ func TestReportRecommendationsUseTheOperatorsThreshold(t *testing.T) {
 }
 
 // adviceText is the analysis's advice, a sentence to a line.
-func adviceText(analysis *survey.DeadZoneAnalysis) string {
-	texts := make([]string, 0, len(analysis.Recommendations))
-	for _, rec := range analysis.Recommendations {
-		texts = append(texts, rec.Text)
+func adviceText(t *testing.T, analysis *survey.DeadZoneAnalysis) string {
+	t.Helper()
+	return strings.Join(adviceTexts(t, survey.HeatmapType(analysis.Metric), analysis.Recommendations), "\n")
+}
+
+func adviceTexts(t *testing.T, metric survey.HeatmapType, recs []survey.Recommendation) []string {
+	t.Helper()
+	texts, err := survey.ExportAdvice(metric, recs)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return strings.Join(texts, "\n")
+	return texts
 }

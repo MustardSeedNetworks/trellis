@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/reporttext"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
@@ -36,7 +37,7 @@ func TestNewReportGenerator(t *testing.T) {
 		ID:   "test-survey",
 		Name: "Test Survey",
 	}
-	opts := survey.DefaultReportOptions()
+	opts := englishReport()
 
 	gen := survey.NewReportGenerator(s, opts)
 	if gen == nil {
@@ -45,7 +46,7 @@ func TestNewReportGenerator(t *testing.T) {
 }
 
 func TestReportGenerator_Generate_NilSurvey(t *testing.T) {
-	opts := survey.DefaultReportOptions()
+	opts := englishReport()
 	gen := survey.NewReportGenerator(nil, opts)
 
 	_, err := gen.Generate()
@@ -69,6 +70,7 @@ func TestReportGenerator_Generate_EmptySurvey(t *testing.T) {
 		Floors:      []*survey.Floor{},
 	}
 	opts := survey.ReportOptions{
+		Language:                reporttext.English,
 		IncludeHeatmaps:         false,
 		IncludeRawData:          false,
 		IncludeRecommendations:  true,
@@ -100,6 +102,7 @@ func TestReportGenerator_Generate_WithCompanyName(t *testing.T) {
 		Floors:    []*survey.Floor{},
 	}
 	opts := survey.ReportOptions{
+		Language:                reporttext.English,
 		IncludeExecutiveSummary: true,
 		CompanyName:             "Acme Corp",
 	}
@@ -164,6 +167,7 @@ func TestReportGenerator_Generate_WithSamples(t *testing.T) {
 	}
 
 	opts := survey.ReportOptions{
+		Language:                reporttext.English,
 		IncludeHeatmaps:         true,
 		IncludeRawData:          true,
 		IncludeRecommendations:  true,
@@ -198,7 +202,7 @@ func TestReportGenerator_Generate_AllStatuses(t *testing.T) {
 				Floors:    []*survey.Floor{},
 			}
 
-			gen := survey.NewReportGenerator(s, survey.DefaultReportOptions())
+			gen := survey.NewReportGenerator(s, englishReport())
 			data, err := gen.Generate()
 			if err != nil {
 				t.Errorf("Failed for status %s: %v", status, err)
@@ -249,6 +253,7 @@ func TestReportGenerator_Generate_MultipleFloors(t *testing.T) {
 	}
 
 	opts := survey.ReportOptions{
+		Language:                reporttext.English,
 		IncludeExecutiveSummary: true,
 		IncludeRecommendations:  true,
 	}
@@ -289,6 +294,7 @@ func TestReportGenerator_Generate_FloorWithScale(t *testing.T) {
 	}
 
 	opts := survey.ReportOptions{
+		Language:        reporttext.English,
 		IncludeHeatmaps: true,
 	}
 
@@ -360,6 +366,7 @@ func TestReportGenerator_Generate_VariousSignalLevels(t *testing.T) {
 	}
 
 	opts := survey.ReportOptions{
+		Language:                reporttext.English,
 		IncludeExecutiveSummary: true,
 		IncludeRecommendations:  true,
 		IncludeRawData:          true,
@@ -405,6 +412,7 @@ func TestReportGenerator_Generate_LimitedSamples(t *testing.T) {
 	}
 
 	opts := survey.ReportOptions{
+		Language:               reporttext.English,
 		IncludeRecommendations: true,
 	}
 
@@ -450,6 +458,7 @@ func TestReportGenerator_Generate_ManySamplesForTruncation(t *testing.T) {
 	}
 
 	opts := survey.ReportOptions{
+		Language:       reporttext.English,
 		IncludeRawData: true,
 	}
 
@@ -493,6 +502,7 @@ func TestReportGenerator_Generate_LongSSIDTruncation(t *testing.T) {
 	}
 
 	opts := survey.ReportOptions{
+		Language:       reporttext.English,
 		IncludeRawData: true,
 	}
 
@@ -536,6 +546,7 @@ func TestReportGenerator_Generate_NoRecommendations(t *testing.T) {
 	}
 
 	opts := survey.ReportOptions{
+		Language:               reporttext.English,
 		IncludeRecommendations: true,
 	}
 
@@ -579,6 +590,7 @@ func TestReportGenerator_Generate_CriticalCoverage(t *testing.T) {
 	}
 
 	opts := survey.ReportOptions{
+		Language:               reporttext.English,
 		IncludeRecommendations: true,
 	}
 
@@ -635,6 +647,7 @@ func TestReportGenerator_Generate_MultipleChannels(t *testing.T) {
 	}
 
 	opts := survey.ReportOptions{
+		Language:                reporttext.English,
 		IncludeExecutiveSummary: true,
 	}
 
@@ -681,6 +694,7 @@ func TestReportGenerator_Generate_EmptyNetworks(t *testing.T) {
 	}
 
 	opts := survey.ReportOptions{
+		Language:       reporttext.English,
 		IncludeRawData: true,
 	}
 
@@ -705,7 +719,7 @@ func TestManager_GenerateReport(t *testing.T) {
 	}
 
 	// Generate report
-	data, err := m.GenerateReport(s.ID, survey.DefaultReportOptions())
+	data, err := m.GenerateReport(s.ID, englishReport())
 	if err != nil {
 		t.Fatalf("Failed to generate report: %v", err)
 	}
@@ -718,7 +732,7 @@ func TestManager_GenerateReport_SurveyNotFound(t *testing.T) {
 	tempDir := t.TempDir()
 	m := mustManager(t, tempDir, nil, nil, nil, nil)
 
-	_, err := m.GenerateReport("non-existent", survey.DefaultReportOptions())
+	_, err := m.GenerateReport("non-existent", englishReport())
 	if err == nil {
 		t.Error("Expected error for non-existent survey")
 	}

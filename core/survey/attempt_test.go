@@ -107,7 +107,7 @@ func TestAReportOnAFloorOfNothingButAttempts(t *testing.T) {
 	// statistic to state — but the report still has to be produced. Gating the
 	// map on "has points" rather than "has measurements" walks into a heatmap
 	// with no dimensions.
-	pdf, err := survey.NewReportGenerator(s, survey.DefaultReportOptions()).Generate()
+	pdf, err := survey.NewReportGenerator(s, englishReport()).Generate()
 	if err != nil {
 		t.Fatalf("GenerateReport on a floor of attempts: %v", err)
 	}

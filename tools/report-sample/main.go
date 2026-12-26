@@ -43,6 +43,7 @@ func sampleReport() ([]byte, error) {
 		Floors: []*survey.Floor{floor}, ActiveFloorID: floor.ID,
 	}
 	opts := survey.DefaultReportOptions()
+	opts.Language = "en"
 	opts.Threshold = -60
 	opts.IncludeExecutiveSummary = false
 	opts.IncludeRecommendations = false

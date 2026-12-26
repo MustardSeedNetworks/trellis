@@ -90,23 +90,23 @@ func TestGetStatusColor(t *testing.T) {
 	}
 }
 
-func TestGetPriorityLabel(t *testing.T) {
+func TestPriorityKey(t *testing.T) {
 	tests := []struct {
 		name     string
 		priority survey.RecommendationPriority
 		expected string
 	}{
-		{"high priority", survey.PriorityHigh, "HIGH"},
-		{"medium priority", survey.PriorityMedium, "MED"},
-		{"low priority", survey.PriorityLow, "LOW"},
-		{"unknown priority", survey.RecommendationPriority(99), "LOW"},
+		{"high priority", survey.PriorityHigh, "priority.high"},
+		{"medium priority", survey.PriorityMedium, "priority.medium"},
+		{"low priority", survey.PriorityLow, "priority.low"},
+		{"unknown priority", survey.RecommendationPriority(99), "priority.low"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := survey.ExportGetPriorityLabel(tt.priority)
+			result := survey.ExportPriorityKey(tt.priority)
 			if result != tt.expected {
-				t.Errorf("getPriorityLabel(%d) = %q, want %q", tt.priority, result, tt.expected)
+				t.Errorf("priorityKey(%d) = %q, want %q", tt.priority, result, tt.expected)
 			}
 		})
 	}

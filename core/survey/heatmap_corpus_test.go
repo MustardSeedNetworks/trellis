@@ -13,6 +13,7 @@ package survey_test
 import (
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
@@ -221,11 +222,10 @@ func TestAnalysisRunsOnAnImportedSurvey(t *testing.T) {
 		t.Error("the RSSI verdict and the demanding SNR one are identical — the metric did not reach the analysis")
 	}
 	// The advice must be the noise vocabulary, not the coverage one.
-	for _, rec := range snr.Recommendations {
-		for _, other := range analysis.Recommendations {
-			if rec.Text == other.Text {
-				t.Errorf("SNR analysis borrows the RSSI sentence %q", rec.Text)
-			}
+	signalAdvice := adviceTexts(t, survey.HeatmapRSSI, analysis.Recommendations)
+	for _, text := range adviceTexts(t, survey.HeatmapSNR, snr.Recommendations) {
+		if slices.Contains(signalAdvice, text) {
+			t.Errorf("SNR analysis borrows the RSSI sentence %q", text)
 		}
 	}
 

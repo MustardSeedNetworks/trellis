@@ -15,6 +15,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc"
 	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc/pdfdoctest"
+	"github.com/MustardSeedNetworks/roots/pkg/reporttext"
 )
 
 func printedHeatmapKey(t *testing.T, scale ColorScale, unit string) []string {
@@ -23,7 +24,11 @@ func printedHeatmapKey(t *testing.T, scale ColorScale, unit string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := &ReportGenerator{pdf: pdf}
+	words, err := reportWords(reporttext.English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &ReportGenerator{pdf: pdf, words: words}
 	g.pdf.AddPage()
 	g.addHeatmapKey(scale, unit)
 

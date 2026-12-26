@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/reporttext"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
@@ -516,6 +517,12 @@ func (h *SurveyServiceHandler) GenerateReport(
 		return nil, missing("survey_id")
 	}
 
+	language, err := reporttext.Parse(req.GetLanguage())
+	if err != nil {
+		return nil, apierr.Invalid("language",
+			"The request names no language a report can be written in.", "Pick en or es.")
+	}
+
 	svy, err := h.manager.GetSurvey(surveyID)
 	if err != nil {
 		return nil, toAPIError(err)
@@ -525,6 +532,7 @@ func (h *SurveyServiceHandler) GenerateReport(
 	if err != nil {
 		return nil, err
 	}
+	options.Language = language
 
 	pdf, err := survey.NewReportGenerator(svy, options).Generate()
 	if err != nil {

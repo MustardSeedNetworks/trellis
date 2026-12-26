@@ -1,6 +1,7 @@
 package survey_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -295,17 +296,8 @@ func TestDetectDeadZones_Recommendations(t *testing.T) {
 				return
 			}
 
-			found := false
-			for _, rec := range analysis.Recommendations {
-				if strings.Contains(strings.ToLower(rec.Text), strings.ToLower(tt.expectedKeyword)) {
-					found = true
-					break
-				}
-			}
-
-			if !found {
-				t.Errorf("Expected recommendation containing '%s', got: %v",
-					tt.expectedKeyword, adviceText(analysis))
+			if text := adviceText(t, analysis); !strings.Contains(strings.ToLower(text), strings.ToLower(tt.expectedKeyword)) {
+				t.Errorf("Expected recommendation containing '%s', got: %v", tt.expectedKeyword, text)
 			}
 		})
 	}
@@ -516,17 +508,15 @@ func TestGenerateRecommendations(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			recs := survey.ExportGenerateRecommendations(
-				survey.HeatmapRSSI, tt.deadZones, tt.coverageScore, tt.totalSamples,
+				tt.deadZones, tt.coverageScore, tt.totalSamples,
 				survey.DefaultThreshold)
 
 			if len(recs) < tt.minRecCount {
 				t.Errorf("Expected at least %d recommendations, got %d", tt.minRecCount, len(recs))
 			}
 
-			for _, rec := range recs {
-				if rec.Text == "" {
-					t.Error("Found empty recommendation")
-				}
+			if slices.Contains(adviceTexts(t, survey.HeatmapRSSI, recs), "") {
+				t.Error("Found empty recommendation")
 			}
 		})
 	}
