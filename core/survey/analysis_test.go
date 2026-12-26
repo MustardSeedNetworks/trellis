@@ -21,8 +21,8 @@ func TestDetectDeadZones_NilSurvey(t *testing.T) {
 
 func TestDetectDeadZones_NoSamples(t *testing.T) {
 	s := &survey.Survey{
-		ID:      "test-survey",
-		Samples: []*survey.SamplePoint{},
+		ID:     "test-survey",
+		Floors: []*survey.Floor{{Samples: []*survey.SamplePoint{}}},
 	}
 
 	_, err := survey.DetectDeadZones(s, survey.HeatmapRSSI, survey.DefaultThreshold, nil)
@@ -37,17 +37,19 @@ func TestDetectDeadZones_NoSamples(t *testing.T) {
 func TestDetectDeadZones_NoRSSISamples(t *testing.T) {
 	s := &survey.Survey{
 		ID: "test-survey",
-		Samples: []*survey.SamplePoint{
-			{
-				X:         100,
-				Y:         100,
-				Timestamp: time.Now(),
-				// Use a sample type that doesn't have RSSI-like data
-				SampleData: map[string]any{
-					"someField": "someValue",
+		Floors: []*survey.Floor{{
+			Samples: []*survey.SamplePoint{
+				{
+					X:         100,
+					Y:         100,
+					Timestamp: time.Now(),
+					// Use a sample type that doesn't have RSSI-like data
+					SampleData: map[string]any{
+						"someField": "someValue",
+					},
 				},
 			},
-		},
+		}},
 	}
 
 	_, err := survey.DetectDeadZones(s, survey.HeatmapRSSI, survey.DefaultThreshold, nil)
@@ -224,7 +226,7 @@ func TestDetectDeadZones_FloorPlanScaling(t *testing.T) {
 		createPassiveSamplePoint(100, 100, -88),
 		createPassiveSamplePoint(120, 120, -86), // ~28 pixels away diagonally, within ClusterRadius
 	})
-	s.FloorPlan = floorPlan
+	s.Floors[0].FloorPlan = floorPlan
 
 	analysis, err := detectDeadZonesHelper(t, s, survey.DefaultThreshold)
 	if err != nil {
@@ -538,7 +540,7 @@ func createTestSurveyWithSamples(samples []*survey.SamplePoint) *survey.Survey {
 		Name:       "Test Survey",
 		SurveyType: survey.TypePassive,
 		Status:     survey.StatusCompleted,
-		Samples:    samples,
+		Floors:     []*survey.Floor{{Samples: samples}},
 	}
 }
 

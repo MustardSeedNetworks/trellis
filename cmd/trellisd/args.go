@@ -30,7 +30,6 @@ const usageText = `Usage: trellisd [--version]
        trellisd install-ca [--cert FILE] [--uninstall|--print-fingerprint]
        trellisd backup [-o FILE] | trellisd restore ARCHIVE
        trellisd service install|start|stop|status|uninstall   (Windows only)
-       trellisd migrate-data [--from DIR]                      (Linux only)
        trellisd support-bundle [-o FILE]
 
 Serves the Trellis survey API over HTTPS. On first start it writes a one-time
@@ -47,7 +46,7 @@ Flags:
 // handleArgs settles the command line before the daemon starts. done reports
 // that the process must exit with code instead of serving: --version and
 // --help answer and leave, setup, open, update, version, backup, restore,
-// service, migrate-data and support-bundle run their command and leave, and
+// service and support-bundle run their command and leave, and
 // anything else is refused, because a mistyped flag that started a second
 // daemon would sit beside the running service.
 func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int, done bool) {
@@ -65,8 +64,6 @@ func handleArgs(args []string, stdin io.Reader, stdout, stderr io.Writer) (code 
 			return backupCommand(context.Background(), args[1:], stdout, stderr), true
 		case "restore":
 			return restoreCommand(context.Background(), args[1:], stdout, stderr), true
-		case "migrate-data":
-			return migrateDataCommand(args[1:], stdout, stderr), true
 		case "support-bundle":
 			return supportBundleCommand(context.Background(), args[1:], stdout, stderr), true
 		case "update":

@@ -130,7 +130,7 @@ test('claims a fresh daemon with the setup code, enrols an authenticator app, si
   // Settings > Account shows the authenticator app as on, and changes the
   // password. The change replaces this session, and the next RPC carries the
   // new session's CSRF token: the daemon's settings still load.
-  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   const settings = page.getByTestId('settings-drawer');
   await settings.getByRole('tab', { name: /account/i }).click();
   await expect(settings.getByTestId('account-totp-remove')).toBeVisible();
@@ -183,7 +183,7 @@ test('claims a fresh daemon with the setup code, enrols an authenticator app, si
   // Restart from Settings, on this daemon of the test's own: it signs everyone
   // out. A wrong password is refused at the step-up and keeps the session; the
   // right one restarts trellisd in place and the page lands on sign-in.
-  await page.getByTestId('sidebar').getByTestId('rail-settings').click();
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   await settings.getByRole('tab', { name: /daemon/i }).click();
   await settings.getByTestId('restart-trellis-open').click();
   const dialog = page.getByTestId('restart-trellis-dialog');

@@ -7,10 +7,11 @@
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
     "helpTitle": "Help: {{title}}",
+    "navigationMenu": "Navigation menu",
+    "navigationRail": "Navigation",
     "openHelp": "Open help for {{title}}",
     "openMenu": "Open menu",
-    "sections": "Trellis sections",
-    "skipToContent": "Skip to content",
+    "skipToContent": "Skip to main content",
     "switchToDarkTheme": "Switch to dark theme",
     "switchToLightTheme": "Switch to light theme"
   },

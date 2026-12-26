@@ -46,7 +46,7 @@ func TestUnmeasuredMetricIsDistinguishable(t *testing.T) {
 		t.Errorf("DetectFloorDeadZones(snr) = %v, want ErrMetricUnmeasured", err)
 	}
 
-	whole := &survey.Survey{ID: "s", FloorPlan: &survey.FloorPlan{Width: 200, Height: 200}, Samples: floor.Samples}
+	whole := &survey.Survey{ID: "s", Floors: []*survey.Floor{{FloorPlan: &survey.FloorPlan{Width: 200, Height: 200}, Samples: floor.Samples}}}
 	if _, err := survey.GenerateHeatmap(whole, config); !errors.Is(err, survey.ErrMetricUnmeasured) {
 		t.Errorf("GenerateHeatmap(snr) = %v, want ErrMetricUnmeasured", err)
 	}

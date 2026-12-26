@@ -44,31 +44,10 @@ and the service ran as `NT SERVICE\Trellis`.
    the Linux default of `apppaths.DataDir`, not only the unit's environment,
    so `trellisd setup` and the daemon open the same store. `TRELLIS_DATA_DIR`
    still overrides it, for development and tests.
-4. **The postinstall migrates one operator's surveys there** (§29).
-   - It moves the survey database (`surveys.db` and its `-wal`/`-shm`
-     journal) and nothing else. The operator account, TLS certificate, setup
-     state, recovery files and adapter approvals stay behind: they sat in a
-     directory the operator could write, and the system service must not adopt
-     credentials or approvals from one. The service starts unclaimed and the
-     operator claims it with its setup code, or runs `sudo trellisd setup`,
-     which writes as the `trellis` account.
-   - The postinstall migrates only when `/var/lib/trellis` has no survey database yet,
-     neither directory's instance lock is held (a live SQLite copy is not
-     consistent), and exactly one account has a survey database under
-     `~/.local/share/trellis`. Root cannot read another user's
-     `XDG_DATA_HOME`, so a store kept elsewhere is not found; the message names
-     the command that moves it.
-   - It refuses a link or anything but a regular file. It copies rather than
-     moves and leaves the source untouched; the copy is owned by `trellis` with
-     mode 0600, and replaces nothing until SQLite has read it.
-   - When it cannot choose or the copy fails, the service still starts, with an
-     empty database. `trellisd migrate-data --from DIR` replaces a database
-     that holds no surveys, keeping it as `surveys-replaced-<time>.db`, and
-     refuses one that holds any. The service starts rather than refusing because an
-     operator who wants neither home's surveys has nothing to resolve.
-   - It runs on every install and upgrade. While the service has no surveys
-     and a home does, it prints the commands again and copies nothing: the
-     operator may have deleted the service's surveys on purpose.
+4. **The service starts unclaimed.** The operator claims it with its setup code, or
+   runs `sudo trellisd setup`, which writes as the `trellis` account. Until 0.33 the
+   postinstall also copied one operator's surveys from the store that the old user
+   unit kept in their home (§29).
 5. **Removal stops and disables the unit. Purge deletes the account and
    `/var/lib/trellis`**; a plain remove keeps the surveys.
 

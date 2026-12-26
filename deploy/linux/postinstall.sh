@@ -1,6 +1,5 @@
 #!/bin/sh
-# Migrates an operator's surveys from the old user unit's store, then enables
-# and starts trellisd.service (ADR-0015), which prints the first-run link.
+# Enables and starts trellisd.service (ADR-0015), which prints the first-run link.
 # Nothing here needs a terminal step afterwards.
 #
 # dpkg passes a word ("configure"); rpm passes a number and runs the old
@@ -13,9 +12,6 @@ set -e
 if [ "${1:-}" = abort-remove ]; then
     exit 0
 fi
-
-/usr/bin/trellisd migrate-data ||
-    echo "Trellis could not migrate surveys from a home directory; see the message above." >&2
 
 echo "Trellis is installed as the trellisd service."
 case "$1" in

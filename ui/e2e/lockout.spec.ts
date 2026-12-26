@@ -25,7 +25,7 @@ test('five wrong passwords refuse the right one and leave open sessions alone', 
 }) => {
   await page.goto(ORIGIN);
   expect(await submit(page, E2E_PASSWORD)).toBe(200);
-  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await expect(page.getByTestId('sidebar-desktop')).toBeVisible();
 
   const intruder = await browser.newContext({ ignoreHTTPSErrors: true });
   const form = await intruder.newPage();
@@ -46,5 +46,5 @@ test('five wrong passwords refuse the right one and leave open sessions alone', 
 
   // The operator who was already in keeps working.
   await page.reload();
-  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await expect(page.getByTestId('sidebar-desktop')).toBeVisible();
 });

@@ -304,17 +304,11 @@ func paintHeatmap(
 // getHeatmapDimensions returns the dimensions for the heatmap.
 // Uses the active floor's floor plan in multi-floor surveys.
 func getHeatmapDimensions(survey *Survey) (int, int) {
-	// Check active floor first (multi-floor support)
 	if activeFloor := survey.GetActiveFloor(); activeFloor != nil {
 		if activeFloor.FloorPlan != nil && activeFloor.FloorPlan.Width > 0 &&
 			activeFloor.FloorPlan.Height > 0 {
 			return activeFloor.FloorPlan.Width, activeFloor.FloorPlan.Height
 		}
-	}
-
-	// Legacy fallback: check survey-level floor plan
-	if survey.FloorPlan != nil && survey.FloorPlan.Width > 0 && survey.FloorPlan.Height > 0 {
-		return survey.FloorPlan.Width, survey.FloorPlan.Height
 	}
 
 	// Fallback: calculate from sample points
@@ -438,14 +432,14 @@ func coverageThreshold(ht HeatmapType, threshold float64) float64 {
 	return threshold
 }
 
-// floorPlanOf returns the plan the heatmap is drawn on, preferring the active
-// floor and falling back to the survey's own plan, mirroring how the canvas
-// dimensions are chosen.
+// floorPlanOf returns the plan the heatmap is drawn on: the active floor's, if it
+// has one.
 func floorPlanOf(survey *Survey) *FloorPlan {
-	if activeFloor := survey.GetActiveFloor(); activeFloor != nil && activeFloor.FloorPlan != nil {
-		return activeFloor.FloorPlan
+	activeFloor := survey.GetActiveFloor()
+	if activeFloor == nil {
+		return nil
 	}
-	return survey.FloorPlan
+	return activeFloor.FloorPlan
 }
 
 // drawFloorPlan paints the plan across dst, scaling nothing: the canvas is

@@ -29,41 +29,29 @@
  * has no room for them.
  */
 
-import type { LucideIcon } from 'lucide-react';
-import { FileText, Radar, Signal, Waypoints } from 'lucide-react';
+import type { AppNavGroup } from '@mustardseednetworks/ui-shared/AppNav';
+import { productIcons } from '@mustardseednetworks/ui-shared/productIcons';
+import { Radar, Signal, Waypoints } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-
-export interface TrellisNavItem {
-  label: string;
-  path: string;
-  icon: LucideIcon;
-}
-
-export interface TrellisNavGroup {
-  /**
-   * Rendered with .kicker, and worn as the kicker over each member page's
-   * title. Only a group of two or more items has one: a header over a single
-   * link names nothing the link does not already say.
-   */
-  label?: string;
-  items: TrellisNavItem[];
-}
 
 /**
  * A hook rather than a constant because the labels are translated; resolving
  * them at module load would freeze the language chosen on first render. Keys
- * are literal so the key checker can see them.
+ * are literal so the key checker can see them. A group's label is also the
+ * kicker over each of its pages; this one has none.
  */
-export function useNavGroups(): TrellisNavGroup[] {
+export function useNavGroups(): AppNavGroup[] {
   const { t } = useTranslation('common');
 
   return [
     {
+      id: 'surveys',
+      label: '',
       items: [
         { label: t('nav.surveys'), path: '/', icon: Waypoints },
         { label: t('nav.coverage'), path: '/coverage', icon: Signal },
         { label: t('nav.live'), path: '/live', icon: Radar },
-        { label: t('nav.reports'), path: '/reports', icon: FileText },
+        { label: t('nav.reports'), path: '/reports', icon: productIcons.reports },
       ],
     },
   ];

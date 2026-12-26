@@ -1,5 +1,4 @@
-import '@fontsource-variable/manrope';
-import '@fontsource-variable/jetbrains-mono';
+import './fonts';
 import { takeSetupCode } from '@mustardseednetworks/auth-ui/firstrun';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';

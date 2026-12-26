@@ -8,6 +8,7 @@ import { NotFound as SharedNotFound } from '@mustardseednetworks/ui-shared/NotFo
 import { PageHeader } from '@mustardseednetworks/ui-shared/PageHeader';
 import { PageLoader } from '@mustardseednetworks/ui-shared/PageLoader';
 import { RightDrawer } from '@mustardseednetworks/ui-shared/RightDrawer';
+import { SkipLink } from '@mustardseednetworks/ui-shared/SkipLink';
 import { useBuildVersion } from '@mustardseednetworks/ui-shared/useBuildVersion';
 import { useConnectionStatus } from '@mustardseednetworks/ui-shared/useConnectionStatus';
 import type { ReactNode } from 'react';
@@ -18,7 +19,6 @@ import { PageErrorBoundary } from '@/components/ErrorBoundary';
 import { type PageConfig, usePages } from '@/pageRegistry';
 import { CommandPalette } from '@/ui/CommandPalette';
 import { DaemonUnreachable } from '@/ui/DaemonUnreachable';
-import { MobileNav } from '@/ui/MobileNav';
 import { SettingsDrawer } from '@/ui/SettingsDrawer';
 import { Sidebar } from '@/ui/Sidebar';
 
@@ -55,19 +55,7 @@ export function App() {
 
   return (
     <div className="flex h-screen flex-col bg-surface-base text-text-primary lg:flex-row">
-      <a
-        href="#main-content"
-        data-testid="skip-to-content"
-        className="fixed left-2 top-0 z-50 -translate-y-full rounded bg-surface-raised p-3 focus:translate-y-2"
-      >
-        {t('accessibility.skipToContent')}
-      </a>
-      <MobileNav
-        version={version}
-        connection={connection}
-        onOpenHelp={() => setHelpPath(path)}
-        onOpenSettings={() => setSettingsOpen(true)}
-      />
+      <SkipLink label={t('accessibility.skipToContent')} />
       <Sidebar
         version={version}
         connection={connection}
@@ -78,7 +66,7 @@ export function App() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden focus:outline-none"
       >
         {connection === 'disconnected' ? <DaemonUnreachable /> : null}
         <Routes>

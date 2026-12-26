@@ -79,7 +79,7 @@ func NewManager(
 	if err := os.MkdirAll(storagePath, 0o750); err != nil {
 		return nil, fmt.Errorf("create survey storage dir: %w", err)
 	}
-	db, err := openDB(filepath.Join(storagePath, "surveys.db"))
+	db, err := openDB(filepath.Join(storagePath, DatabaseName))
 	if err != nil {
 		return nil, err
 	}

@@ -318,30 +318,32 @@ func TestCalculateGridStats(t *testing.T) {
 
 func TestExtractSamplesFromSurvey(t *testing.T) {
 	s := &survey.Survey{
-		Samples: []*survey.SamplePoint{
-			{
-				X: 10,
-				Y: 20,
-				SampleData: &survey.PassiveSample{
-					Networks: []*wifi.ScannedNetwork{
-						{Signal: -55, SNR: 30},
+		Floors: []*survey.Floor{{
+			Samples: []*survey.SamplePoint{
+				{
+					X: 10,
+					Y: 20,
+					SampleData: &survey.PassiveSample{
+						Networks: []*wifi.ScannedNetwork{
+							{Signal: -55, SNR: 30},
+						},
+						UniqueBSSIDs: 5,
+						CoChannelAPs: 2,
 					},
-					UniqueBSSIDs: 5,
-					CoChannelAPs: 2,
+				},
+				{
+					X: 30,
+					Y: 40,
+					SampleData: &survey.PassiveSample{
+						Networks: []*wifi.ScannedNetwork{
+							{Signal: -65, SNR: 25},
+						},
+						UniqueBSSIDs: 3,
+						CoChannelAPs: 1,
+					},
 				},
 			},
-			{
-				X: 30,
-				Y: 40,
-				SampleData: &survey.PassiveSample{
-					Networks: []*wifi.ScannedNetwork{
-						{Signal: -65, SNR: 25},
-					},
-					UniqueBSSIDs: 3,
-					CoChannelAPs: 1,
-				},
-			},
-		},
+		}},
 	}
 
 	tests := []struct {

@@ -33,7 +33,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
-	"github.com/MustardSeedNetworks/trellis/internal/datamigrate"
 	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
 
@@ -98,10 +97,10 @@ const keyName = certDirName + "/" + httpserver.DefaultKeyFileName
 // replayed into a restored database, a journal left by the one it replaced
 // would corrupt it, and the note names a copy of that one.
 var surveyJournals = []string{
-	datamigrate.SurveyDB + "-wal",
-	datamigrate.SurveyDB + "-shm",
-	datamigrate.SurveyDB + "-journal",
-	datamigrate.SurveyDB + survey.UpgradingSuffix,
+	survey.DatabaseName + "-wal",
+	survey.DatabaseName + "-shm",
+	survey.DatabaseName + "-journal",
+	survey.DatabaseName + survey.UpgradingSuffix,
 }
 
 // manifestName is the archive's first member. It names the format, so an
@@ -245,15 +244,15 @@ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbu
 	for _, name := range names {
 		sources[name] = name
 	}
-	if _, ok := sources[datamigrate.SurveyDB]; ok {
+	if _, ok := sources[survey.DatabaseName]; ok {
 		snapshot := ".surveys-backup-" + rand.Text()
 		defer func() { _ = root.Remove(snapshot) }()
 		err = survey.Snapshot(ctx,
-			filepath.Join(root.Name(), datamigrate.SurveyDB), filepath.Join(root.Name(), snapshot))
+			filepath.Join(root.Name(), survey.DatabaseName), filepath.Join(root.Name(), snapshot))
 		if err != nil {
 			return err
 		}
-		sources[datamigrate.SurveyDB] = snapshot
+		sources[survey.DatabaseName] = snapshot
 	}
 	if err = checkLimits(root, names, sources, lim); err != nil {
 		return err
@@ -301,7 +300,7 @@ func checkLimits(root *os.Root, names []string, sources map[string]string, lim s
 // managed reports whether name, slash-separated and relative to the data
 // directory, is part of what a backup carries.
 func managed(name string) bool {
-	if name == datamigrate.SurveyDB || name == update.SettingsName {
+	if name == survey.DatabaseName || name == update.SettingsName {
 		return true
 	}
 	first, _, _ := strings.Cut(name, "/")
@@ -319,7 +318,7 @@ func hidden(name string) bool { return strings.HasPrefix(name, ".") }
 // Links and other non-regular files are skipped, never followed.
 func liveState(root *os.Root) ([]string, error) {
 	var names []string
-	for _, name := range []string{datamigrate.SurveyDB, update.SettingsName} {
+	for _, name := range []string{survey.DatabaseName, update.SettingsName} {
 		info, err := root.Lstat(name)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
@@ -472,7 +471,7 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 		}
 		restored = append(restored, entry.Name)
 		switch entry.Name {
-		case datamigrate.SurveyDB:
+		case survey.DatabaseName:
 			return stageSurveys(ctx, root, &swap, entry.Name, entry.Body)
 		case keyName:
 			return swap.WriteKey(root, entry.Name, entry.Body, trust)
@@ -484,8 +483,8 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 	// must not be taken for removed ones.
 	surveysOnly := isDatabase(body)
 	if surveysOnly {
-		restored = []string{datamigrate.SurveyDB}
-		err = stageSurveys(ctx, root, &swap, datamigrate.SurveyDB, body)
+		restored = []string{survey.DatabaseName}
+		err = stageSurveys(ctx, root, &swap, survey.DatabaseName, body)
 	} else {
 		err = supportbundle.Read(body, lim, stage)
 	}
@@ -552,11 +551,11 @@ func keepReplaced(ctx context.Context, root *os.Root) (kept string, undo func(),
 		}
 	}
 	suffixes := []string{"", "-wal"}
-	if _, countErr := survey.Count(ctx, filepath.Join(root.Name(), datamigrate.SurveyDB)); countErr != nil {
+	if _, countErr := survey.Count(ctx, filepath.Join(root.Name(), survey.DatabaseName)); countErr != nil {
 		suffixes = append(suffixes, "-journal")
 	}
 	for _, suffix := range suffixes {
-		err = root.Link(datamigrate.SurveyDB+suffix, kept+suffix)
+		err = root.Link(survey.DatabaseName+suffix, kept+suffix)
 		switch {
 		case err == nil:
 			linked = append(linked, kept+suffix)
