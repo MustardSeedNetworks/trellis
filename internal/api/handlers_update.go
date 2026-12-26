@@ -18,6 +18,7 @@ import (
 
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 	"github.com/MustardSeedNetworks/trellis/internal/updatepolicy"
 )
 
@@ -467,31 +468,20 @@ func rfc3339(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
-var errUpdatesOff = apierr.New(apierr.Conflict, "Updates are off.",
-	"Choose Check for updates, or Install automatically, in Settings > Updates.")
+var errUpdatesOff = i18n.Refuse(apierr.Conflict, i18n.RefusedUpdatesOff, nil)
 
-var errNoNewerRelease = apierr.New(apierr.Conflict, "No newer release is available.",
-	"Check for updates first; Install appears once a newer release is found.")
+var errNoNewerRelease = i18n.Refuse(apierr.Conflict, i18n.RefusedNoNewerRelease, nil)
 
-var errUpdateRequested = apierr.New(apierr.Conflict, "An update or roll back is already waiting.",
-	"Settings > Updates shows how it went once it has run. Then ask again.")
+var errUpdateRequested = i18n.Refuse(apierr.Conflict, i18n.RefusedUpdateAlreadyRequested, nil)
 
-var errRollbackPointChanged = apierr.New(apierr.Conflict, "Another update has run since this page was loaded.",
-	"Reload the page to see which version Trellis can roll back to now.")
+var errRollbackPointChanged = i18n.Refuse(apierr.Conflict, i18n.RefusedRollbackPointChanged, nil)
 
-var errRollbackWalkActive = apierr.New(apierr.Conflict, "A survey walk is in progress.",
-	"End the walk, then roll back.")
+var errRollbackWalkActive = i18n.Refuse(apierr.Conflict, i18n.RefusedRollbackDuringWalk, nil)
 
-var errNoRollbackPoint = apierr.New(apierr.Conflict, "There is no update to roll back.",
-	"Roll back is offered after an update this computer installed; Windows keeps no rollback point yet.")
+var errNoRollbackPoint = i18n.Refuse(apierr.Conflict, i18n.RefusedNoRollbackPoint, nil)
 
-var errDownloadInstead = apierr.New(apierr.Precondition, updatepolicy.DownloadInstead,
-	"Open the release page from Settings > Updates.")
-
-var errUpdateSettingsRefused = apierr.New(apierr.Precondition,
-	"The update settings need to be chosen again.",
-	"The saved settings were edited by hand or written by another version, so nothing calls out. "+
-		"Choose a mode in Settings > Updates, or run `trellisd update --mode off|check|automatic`; either replaces the file.")
+var errDownloadInstead = i18n.Refuse(apierr.Precondition, i18n.RefusedDownloadInstead,
+	apierr.Values{"url": updatepolicy.ReleasesURL})
 
 // settingsRefused reports a settings file that was read but refused for its
 // content, rather than not read at all. roots types only the mode error, so
@@ -502,21 +492,16 @@ func settingsRefused(err error) bool {
 
 func updateSettingsUnreadable(err error) error {
 	if settingsRefused(err) {
-		return apierr.Wrap(err, apierr.Precondition, errUpdateSettingsRefused.Message, errUpdateSettingsRefused.Hint)
+		return i18n.Refuse(apierr.Precondition, i18n.RefusedUpdateSettingsRefused, nil).WithCause(err)
 	}
 	return updateFileUnreadable(err)
 }
 
 // updateFileUnreadable is an update file the daemon could not read or write.
 func updateFileUnreadable(err error) error {
-	if e := classify.Cause(err); e != nil {
+	if e := osCause(err); e != nil {
 		return e
 	}
-	return apierr.Wrap(
-		fmt.Errorf("read the update files: %w", err),
-		apierr.Internal,
-		"The update settings or status could not be read.",
-		"The trellisd log names the file. Choose an update mode in Settings > Updates, or run "+
-			"`trellisd update --mode check` as root, to rewrite update.json.",
-	)
+	return i18n.Refuse(apierr.Internal, i18n.RefusedUpdateFilesUnreadable, nil).
+		WithCause(fmt.Errorf("read the update files: %w", err))
 }

@@ -78,7 +78,7 @@ func TestApproveCaptureAdapter(t *testing.T) {
 		{"approves monitor mode", linuxHost(), "wlan0", "monitor", "", ""},
 		{"refuses an adapter the host does not have", linuxHost(), "wlan7", "scan", apierr.InterfaceNotFound, ""},
 		{"refuses monitor mode off Linux", fakeHost{modes: []capture.Mode{capture.ModeScan}},
-			"wlan1", "monitor", apierr.Precondition, "Choose scan mode"},
+			"wlan1", "monitor", apierr.Precondition, "Choose OS scan"},
 		{"refuses an adapter the OS cannot scan with", linuxHost(), "en1", "scan", apierr.Precondition, ""},
 		{"refuses a missing capability and names the service", fakeHost{modes: linuxHost().modes, missing: noRaw},
 			"wlan1", "monitor", apierr.PermissionDenied, "trellisd service"},

@@ -7,13 +7,53 @@
     "message": "Este daemon no admite esa acción.",
     "hint": "Actualice Trellis para que el daemon y la interfaz tengan la misma versión y recargue la página."
   },
+  "adapter_approval_missing": {
+    "message": "No hay ningún permiso de este adaptador que retirar.",
+    "hint": "Recargue la página para ver qué adaptadores tienen permiso ahora."
+  },
+  "adapter_missing": {
+    "message": "Ese adaptador Wi-Fi no está en este equipo. Puede que se haya desconectado.",
+    "hint": "Vuelva a conectarlo o elija otro adaptador de la lista."
+  },
+  "adapter_not_approved": {
+    "message": "Trellis no tiene permiso para hacer estudios con este adaptador en este modo.",
+    "hint": "Elíjalo en Configuración > Daemon > Adaptador Wi-Fi y confírmelo con su contraseña."
+  },
+  "adapter_not_default": {
+    "message": "Trellis no puede hacer estudios con {{adapter}}: macOS solo escanea con el adaptador Wi-Fi predeterminado.",
+    "hint": "Elija el adaptador marcado como «Detectado automáticamente»."
+  },
   "already_walking": {
     "message": "El recorrido ya está en curso.",
     "hint": "No hace falta hacer nada: siga con el recorrido o páuselo antes."
   },
+  "approvals_malformed": {
+    "message": "No se puede leer el archivo de permisos de adaptadores {{path}}, así que ningún adaptador tiene permiso.",
+    "hint": "Corrija o elimine la línea que indica el registro del daemon: cada línea es el nombre de un adaptador, seguido opcionalmente de `monitor`."
+  },
+  "approvals_not_recorded": {
+    "message": "Este Trellis no puede guardar permisos de adaptadores en {{path}}.",
+    "hint": "Inicie Trellis con la cuenta propietaria de su directorio de datos y luego elija el adaptador de nuevo."
+  },
+  "approvals_not_recorded_windows": {
+    "message": "Este Trellis no puede guardar permisos de adaptadores en {{path}}.",
+    "hint": "Haga los estudios con el adaptador detectado automáticamente: en Windows, Trellis todavía no puede permitir otro."
+  },
+  "approvals_untrusted": {
+    "message": "El archivo de permisos de adaptadores {{path}} no es de confianza, así que ningún adaptador tiene permiso.",
+    "hint": "Haga que pertenezca a la cuenta con la que se ejecuta Trellis y que solo ella pueda escribir en él (`chmod go-w \"{{path}}\"`), y vuelva a intentarlo."
+  },
   "archive_entry_too_large": {
     "message": "El archivo del estudio contiene un elemento demasiado grande para importarlo.",
     "hint": "Exporte el estudio de nuevo o divídalo en archivos más pequeños."
+  },
+  "capabilities_missing_monitor": {
+    "message": "Trellis no tiene las capacidades de Linux que necesita el modo monitor ({{capabilities}}).",
+    "hint": "La unidad del servicio trellisd las concede. Use Trellis desde el servicio trellisd y no un trellisd iniciado a mano, y luego elija el adaptador de nuevo."
+  },
+  "capabilities_missing_scan": {
+    "message": "Trellis no tiene las capacidades de Linux que necesita el escaneo del sistema ({{capabilities}}).",
+    "hint": "La unidad del servicio trellisd las concede. Use Trellis desde el servicio trellisd y no un trellisd iniciado a mano, y luego elija el adaptador de nuevo."
   },
   "capture_denied_linux": {
     "message": "El sistema operativo no permite que Trellis lea los nombres de las redes Wi-Fi.",
@@ -47,6 +87,10 @@
     "message": "Los recorridos dan escalas distintas al mismo plano de planta.",
     "hint": "Corrija la escala de una de las plantas y luego combine los recorridos."
   },
+  "download_instead": {
+    "message": "Trellis en macOS no se actualiza solo: descargue la nueva versión de {{url}} e instálela sobre esta.",
+    "hint": "Abra la página de la versión desde Configuración > Actualizaciones."
+  },
   "floor_missing": {
     "message": "La planta no existe. Puede que se haya eliminado.",
     "hint": "Recargue el estudio y elija la planta de nuevo."
@@ -54,6 +98,10 @@
   "floor_name_empty": {
     "message": "La planta necesita un nombre.",
     "hint": "Escriba un nombre para la planta y guárdela."
+  },
+  "floor_plan_damaged": {
+    "message": "La imagen guardada del plano de planta está dañada.",
+    "hint": "Suba el plano de nuevo."
   },
   "floor_unscaled": {
     "message": "El plano de la planta no tiene escala, así que no se pueden predecir distancias.",
@@ -75,13 +123,25 @@
     "message": "El equipo donde se ejecuta Trellis no tiene iperf3 instalado.",
     "hint": "Descargue iperf3 para Windows de https://iperf.fr/iperf-download.php, ponga iperf3.exe en el PATH y reinicie Trellis."
   },
+  "iperf3_server_unreachable": {
+    "message": "La prueba de rendimiento no pudo contactar con el servidor iperf3.",
+    "hint": "Compruebe que el servidor iperf3 esté en ejecución (`iperf3 -s`) y que el equipo donde se ejecuta Trellis pueda acceder a él, y vuelva a intentarlo."
+  },
   "last_floor": {
     "message": "Un estudio debe conservar al menos una planta, así que la última no se puede eliminar.",
     "hint": "Añada antes otra planta o elimine el estudio entero."
   },
+  "main_walk_not_on_map": {
+    "message": "El recorrido principal no es uno de los recorridos del mapa.",
+    "hint": "Añádalo al mapa o elija otro recorrido principal."
+  },
   "metric_unmeasured": {
     "message": "Este estudio no midió la métrica elegida.",
     "hint": "Elija una métrica que el recorrido haya medido, como la intensidad de señal."
+  },
+  "monitor_mode_linux_only": {
+    "message": "El modo monitor solo está disponible en Linux.",
+    "hint": "Elija el escaneo del sistema."
   },
   "no_active_floor": {
     "message": "El estudio no tiene ninguna planta en la que registrar.",
@@ -99,6 +159,10 @@
     "message": "No se encontró ningún adaptador Wi-Fi en este equipo.",
     "hint": "Active el Wi-Fi o conecte un adaptador Wi-Fi y vuelva a intentarlo."
   },
+  "no_newer_release": {
+    "message": "No hay ninguna versión más reciente.",
+    "hint": "Elija antes «Buscar ahora»; el botón para instalar aparece cuando se encuentra una versión más reciente."
+  },
   "no_placements": {
     "message": "No hay ningún punto de acceso colocado en esta planta en la banda elegida.",
     "hint": "Coloque un punto de acceso en el plano o elija otra banda."
@@ -106,6 +170,10 @@
   "no_readings": {
     "message": "Ninguno de los recorridos del mapa tiene mediciones, así que no hay nada que dibujar.",
     "hint": "Añada al mapa un recorrido con mediciones o elimine el mapa."
+  },
+  "no_rollback_point": {
+    "message": "No hay ninguna actualización que revertir.",
+    "hint": "Se puede revertir después de una actualización que instaló este equipo; en Windows todavía no se guarda la versión anterior."
   },
   "no_scanner": {
     "message": "Este equipo no puede capturar Wi-Fi, así que no puede tomar mediciones.",
@@ -130,6 +198,22 @@
   "nothing_to_compare": {
     "message": "Durante el recorrido no se detectó ninguno de los puntos de acceso colocados en el plano, así que no hay nada que comparar.",
     "hint": "Compruebe que el BSSID de cada punto de acceso colocado coincida con el de uno detectado en el recorrido."
+  },
+  "os_access_denied": {
+    "message": "El servicio no puede acceder a {{path}}: permiso denegado.",
+    "hint": "Dé a la cuenta con la que se ejecuta el servicio acceso a esa ruta; compruébelo con `{{command}}`."
+  },
+  "os_not_found": {
+    "message": "{{path}} no existe.",
+    "hint": "Compruebe la ruta, o cree el archivo o la carpeta que indica."
+  },
+  "os_read_only": {
+    "message": "{{path}} está en un sistema de archivos de solo lectura.",
+    "hint": "Elija una ubicación en la que se pueda escribir, o vuelva a montar el sistema de archivos en modo de lectura y escritura."
+  },
+  "os_read_only_unnamed": {
+    "message": "La ubicación está en un sistema de archivos de solo lectura.",
+    "hint": "Elija una ubicación en la que se pueda escribir, o vuelva a montar el sistema de archivos en modo de lectura y escritura."
   },
   "placement_missing": {
     "message": "El punto de acceso colocado no existe. Puede que se haya eliminado.",
@@ -159,6 +243,18 @@
     "message": "El daemon no pudo leer la solicitud.",
     "hint": "Recargue la página para que la interfaz corresponda a este daemon y vuelva a intentarlo."
   },
+  "restart_unavailable": {
+    "message": "Este Trellis no puede reiniciarse solo.",
+    "hint": "Reinícielo como se inició: cierre Trellis y vuelva a abrirlo, o reinicie su servicio."
+  },
+  "rollback_during_walk": {
+    "message": "Hay un recorrido en curso.",
+    "hint": "Termine el recorrido y luego vuelva a la versión anterior."
+  },
+  "rollback_point_changed": {
+    "message": "Se ejecutó otra actualización después de cargar esta página.",
+    "hint": "Recargue la página para ver a qué versión puede volver Trellis ahora."
+  },
   "scan_aborted": {
     "message": "La radio Wi-Fi interrumpió el barrido antes de terminarlo, así que no se registró nada.",
     "hint": "Repita la medición. Si sigue ocurriendo, cierre los demás programas que usen este adaptador para escanear o cambiar de punto de acceso."
@@ -175,6 +271,10 @@
     "message": "La duración de la prueba de rendimiento está fuera del rango permitido.",
     "hint": "Escriba 0 para usar la predeterminada, o una duración que el formulario admita."
   },
+  "throughput_test_failed": {
+    "message": "La prueba de rendimiento no terminó.",
+    "hint": "Compruebe que el servidor iperf3 esté en ejecución (`iperf3 -s`) y que el equipo donde se ejecuta Trellis pueda acceder a él, y vuelva a intentarlo."
+  },
   "tx_power_range": {
     "message": "La potencia de transmisión está fuera de lo que puede emitir una radio Wi-Fi.",
     "hint": "Escriba una potencia de transmisión entre {{min}} y {{max}} dBm."
@@ -183,8 +283,36 @@
     "message": "Trellis no calcula predicciones para esa banda.",
     "hint": "Elija 2.4 GHz, 5 GHz o 6 GHz."
   },
+  "update_already_requested": {
+    "message": "Ya hay una actualización o una reversión en espera.",
+    "hint": "Cuando se haya ejecutado, Configuración > Actualizaciones muestra cómo fue. Entonces podrá pedir otra."
+  },
+  "update_files_unreadable": {
+    "message": "No se pudieron leer los ajustes o el estado de las actualizaciones.",
+    "hint": "El registro del daemon indica el archivo. Para reescribir update.json, elija un modo en Configuración > Actualizaciones o ejecute `trellisd update --mode check` como root."
+  },
   "update_installing": {
     "message": "Trellis está instalando una actualización, así que ahora no se puede iniciar un recorrido.",
     "hint": "Espere a que termine la actualización; Trellis se reinicia y entonces podrá iniciar el recorrido."
+  },
+  "update_settings_refused": {
+    "message": "Hay que elegir de nuevo los ajustes de actualización.",
+    "hint": "Los ajustes guardados se editaron a mano o los escribió otra versión, así que Trellis no se conecta a ningún servidor. Elija un modo en Configuración > Actualizaciones o ejecute `trellisd update --mode off|check|automatic`; cualquiera de las dos cosas reemplaza el archivo."
+  },
+  "updates_off": {
+    "message": "Las actualizaciones están desactivadas.",
+    "hint": "Elija «Buscar y avisar» o «Instalar automáticamente» en Configuración > Actualizaciones."
+  },
+  "walk_without_readings": {
+    "message": "«{{walk}}» no tiene mediciones.",
+    "hint": "Recorra antes la planta o deje fuera este recorrido."
+  },
+  "walks_differ_in_plan": {
+    "message": "«{{first}}» y «{{second}}» no están sobre el mismo plano de planta.",
+    "hint": "Deje fuera uno de los recorridos."
+  },
+  "walks_differ_in_scale": {
+    "message": "«{{first}}» y «{{second}}» dan escalas distintas al mismo plano de planta.",
+    "hint": "Corrija la escala de una de las plantas o deje fuera uno de los recorridos."
   }
 }

@@ -9,12 +9,14 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // int32Of narrows a measurement for the wire.
@@ -255,24 +257,19 @@ func (h *SurveyServiceHandler) transition(
 	return s, toAPIError(err)
 }
 
-// iperf3ServerHint is the next step for a test that did not reach its server.
-const iperf3ServerHint = "Check that the iperf3 server is running (`iperf3 -s`) and reachable from this host, then retry."
-
 // throughputError is an iperf3 run that failed. A condition the engine names
 // keeps its own sentence; a network failure the classifier recognises is the
 // server not answering; anything else did not complete for a reason the log
 // holds. The attempt is stored as a failed point either way.
 func throughputError(err error) error {
 	mapped := toAPIError(err)
-	e, ok := apierr.As(mapped)
-	switch {
-	case ok && e.Code == apierr.Unreachable:
-		return apierr.Wrap(err, apierr.Unreachable,
-			"The throughput test could not reach the iperf3 server.", iperf3ServerHint)
-	case ok:
+	if _, ok := apierr.As(mapped); ok {
 		return mapped
 	}
-	return apierr.Wrap(err, apierr.Unreachable, "The throughput test did not complete.", iperf3ServerHint)
+	if cause := classify.Cause(err); cause != nil && cause.Code == apierr.Unreachable {
+		return i18n.Refuse(apierr.Unreachable, i18n.RefusedIperf3ServerUnreachable, nil).WithCause(err)
+	}
+	return i18n.Refuse(apierr.Unreachable, i18n.RefusedThroughputTestFailed, nil).WithCause(err)
 }
 
 // scannedNetworkOf mirrors core/wifi.ScannedNetwork onto the wire type.

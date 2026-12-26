@@ -7,13 +7,53 @@
     "message": "This daemon does not support that action.",
     "hint": "Update Trellis so the daemon and the interface are the same version, then reload the page."
   },
+  "adapter_approval_missing": {
+    "message": "Trellis has no approval of this adapter to withdraw.",
+    "hint": "Reload the page to see which adapters are approved now."
+  },
+  "adapter_missing": {
+    "message": "That Wi-Fi adapter is not on this host. It may have been unplugged.",
+    "hint": "Plug it back in, or pick another adapter from the list."
+  },
+  "adapter_not_approved": {
+    "message": "Trellis has not been allowed to survey with this adapter in this mode.",
+    "hint": "Choose it in Settings > Daemon > Wi-Fi adapter and confirm with your password."
+  },
+  "adapter_not_default": {
+    "message": "Trellis cannot survey with {{adapter}}: macOS scans with the default Wi-Fi adapter only.",
+    "hint": "Choose the adapter marked as detected automatically."
+  },
   "already_walking": {
     "message": "The survey is already in progress.",
     "hint": "Nothing to do: keep walking, or pause it first."
   },
+  "approvals_malformed": {
+    "message": "The adapter approvals file {{path}} cannot be read, so no adapter is approved.",
+    "hint": "Fix or delete the line the daemon log names: each line is an adapter name, optionally followed by `monitor`."
+  },
+  "approvals_not_recorded": {
+    "message": "This Trellis cannot record adapter approvals in {{path}}.",
+    "hint": "Start Trellis as the account that owns its data directory, then choose the adapter again."
+  },
+  "approvals_not_recorded_windows": {
+    "message": "This Trellis cannot record adapter approvals in {{path}}.",
+    "hint": "Survey with the adapter detected automatically: Trellis cannot approve another adapter on Windows yet."
+  },
+  "approvals_untrusted": {
+    "message": "The adapter approvals file {{path}} is not trusted, so no adapter is approved.",
+    "hint": "Make it owned by the account Trellis runs as and writable only by it (`chmod go-w \"{{path}}\"`), then retry."
+  },
   "archive_entry_too_large": {
     "message": "The survey file holds an entry too large to import.",
     "hint": "Export the survey again, or split it into smaller files."
+  },
+  "capabilities_missing_monitor": {
+    "message": "Trellis does not have the Linux capabilities monitor mode needs ({{capabilities}}).",
+    "hint": "The trellisd service's unit grants these. Use Trellis from the trellisd service rather than a trellisd started by hand, then choose the adapter again."
+  },
+  "capabilities_missing_scan": {
+    "message": "Trellis does not have the Linux capabilities OS scan needs ({{capabilities}}).",
+    "hint": "The trellisd service's unit grants these. Use Trellis from the trellisd service rather than a trellisd started by hand, then choose the adapter again."
   },
   "capture_denied_linux": {
     "message": "The operating system has not allowed Trellis to read Wi-Fi network names.",
@@ -47,6 +87,10 @@
     "message": "The walks give the same floor plan a different scale.",
     "hint": "Correct the scale of one of the floors, then combine them."
   },
+  "download_instead": {
+    "message": "Trellis on macOS does not update itself: download the new release from {{url}} and install it over this one.",
+    "hint": "Open the release page from Settings > Updates."
+  },
   "floor_missing": {
     "message": "The floor does not exist. It may have been deleted.",
     "hint": "Reload the survey and pick the floor again."
@@ -54,6 +98,10 @@
   "floor_name_empty": {
     "message": "The floor needs a name.",
     "hint": "Enter a name for the floor, then save."
+  },
+  "floor_plan_damaged": {
+    "message": "The stored floor plan image is damaged.",
+    "hint": "Upload the floor plan again."
   },
   "floor_unscaled": {
     "message": "The floor plan has no scale, so distances cannot be predicted.",
@@ -75,13 +123,25 @@
     "message": "The host running Trellis does not have iperf3 installed.",
     "hint": "Download iperf3 for Windows from https://iperf.fr/iperf-download.php, put iperf3.exe on the PATH, then restart Trellis."
   },
+  "iperf3_server_unreachable": {
+    "message": "The throughput test could not reach the iperf3 server.",
+    "hint": "Check that the iperf3 server is running (`iperf3 -s`) and that the computer Trellis runs on can reach it, then retry."
+  },
   "last_floor": {
     "message": "A survey must keep at least one floor, so the last one cannot be deleted.",
     "hint": "Add another floor first, or delete the whole survey."
   },
+  "main_walk_not_on_map": {
+    "message": "The main walk is not one of the walks on the map.",
+    "hint": "Add it to the map, or pick another main walk."
+  },
   "metric_unmeasured": {
     "message": "This survey did not measure the selected metric.",
     "hint": "Pick a metric the walk measured, such as signal strength."
+  },
+  "monitor_mode_linux_only": {
+    "message": "Monitor mode is available on Linux only.",
+    "hint": "Choose OS scan instead."
   },
   "no_active_floor": {
     "message": "The survey has no floor to record on.",
@@ -99,6 +159,10 @@
     "message": "No Wi-Fi interface was found on this host.",
     "hint": "Turn Wi-Fi on, or connect a Wi-Fi adapter, then retry."
   },
+  "no_newer_release": {
+    "message": "No newer release is available.",
+    "hint": "Check for updates first; Install appears once a newer release is found."
+  },
   "no_placements": {
     "message": "No access point is placed on this floor in the selected band.",
     "hint": "Place an access point on the floor plan, or pick another band."
@@ -106,6 +170,10 @@
   "no_readings": {
     "message": "None of the map's walks has readings, so there is nothing to draw.",
     "hint": "Add a walk with readings to the map, or delete the map."
+  },
+  "no_rollback_point": {
+    "message": "There is no update to roll back.",
+    "hint": "Roll back is offered after an update this computer installed; Windows keeps no rollback point yet."
   },
   "no_scanner": {
     "message": "This host has no Wi-Fi capture backend, so it cannot take readings.",
@@ -130,6 +198,22 @@
   "nothing_to_compare": {
     "message": "No walked point heard any placed access point, so there is nothing to compare.",
     "hint": "Check that each placement's BSSID matches an access point the walk heard."
+  },
+  "os_access_denied": {
+    "message": "The service cannot access {{path}}: permission denied.",
+    "hint": "Give the account that the service runs as access to it; check with `{{command}}`."
+  },
+  "os_not_found": {
+    "message": "{{path}} does not exist.",
+    "hint": "Check the path, or create the file or directory it names."
+  },
+  "os_read_only": {
+    "message": "{{path}} is on a read-only file system.",
+    "hint": "Choose a writable location, or remount the file system read-write."
+  },
+  "os_read_only_unnamed": {
+    "message": "The location is on a read-only file system.",
+    "hint": "Choose a writable location, or remount the file system read-write."
   },
   "placement_missing": {
     "message": "The access point placement does not exist. It may have been deleted.",
@@ -159,6 +243,18 @@
     "message": "The daemon could not read the request.",
     "hint": "Reload the page so the interface matches this daemon, then retry."
   },
+  "restart_unavailable": {
+    "message": "This Trellis cannot restart itself.",
+    "hint": "Restart it the way it was started: quit and reopen Trellis, or restart its service."
+  },
+  "rollback_during_walk": {
+    "message": "A survey walk is in progress.",
+    "hint": "End the walk, then roll back."
+  },
+  "rollback_point_changed": {
+    "message": "Another update has run since this page was loaded.",
+    "hint": "Reload the page to see which version Trellis can roll back to now."
+  },
   "scan_aborted": {
     "message": "The Wi-Fi radio abandoned the scan before it finished, so nothing was recorded.",
     "hint": "Take the reading again. If it keeps happening, stop other programs that scan or roam on this adapter."
@@ -175,6 +271,10 @@
     "message": "The throughput test duration is out of range.",
     "hint": "Enter 0 for the default, or a duration the form allows."
   },
+  "throughput_test_failed": {
+    "message": "The throughput test did not complete.",
+    "hint": "Check that the iperf3 server is running (`iperf3 -s`) and that the computer Trellis runs on can reach it, then retry."
+  },
   "tx_power_range": {
     "message": "The transmit power is outside what a Wi-Fi radio can emit.",
     "hint": "Enter a transmit power between {{min}} and {{max}} dBm."
@@ -183,8 +283,36 @@
     "message": "The band is not one Trellis models.",
     "hint": "Pick 2.4 GHz, 5 GHz or 6 GHz."
   },
+  "update_already_requested": {
+    "message": "An update or roll back is already waiting.",
+    "hint": "Settings > Updates shows how it went once it has run. Then ask again."
+  },
+  "update_files_unreadable": {
+    "message": "The update settings or status could not be read.",
+    "hint": "The trellisd log names the file. Choose an update mode in Settings > Updates, or run `trellisd update --mode check` as root, to rewrite update.json."
+  },
   "update_installing": {
     "message": "Trellis is installing an update, so a walk cannot start now.",
     "hint": "Wait for the update to finish; Trellis restarts, and the walk can start then."
+  },
+  "update_settings_refused": {
+    "message": "The update settings need to be chosen again.",
+    "hint": "The saved settings were edited by hand or written by another version, so nothing calls out. Choose a mode in Settings > Updates, or run `trellisd update --mode off|check|automatic`; either replaces the file."
+  },
+  "updates_off": {
+    "message": "Updates are off.",
+    "hint": "Choose Check and notify, or Install automatically, in Settings > Updates."
+  },
+  "walk_without_readings": {
+    "message": "“{{walk}}” has no readings.",
+    "hint": "Walk the floor first, or leave this walk out."
+  },
+  "walks_differ_in_plan": {
+    "message": "“{{first}}” and “{{second}}” are not on the same floor plan.",
+    "hint": "Leave one of the walks out."
+  },
+  "walks_differ_in_scale": {
+    "message": "“{{first}}” and “{{second}}” give the same floor plan a different scale.",
+    "hint": "Correct the scale of one of the floors, or leave one of the walks out."
   }
 }

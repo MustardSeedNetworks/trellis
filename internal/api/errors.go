@@ -7,7 +7,6 @@ import (
 	"runtime"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
-	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
@@ -116,7 +115,7 @@ func toAPIError(err error) error {
 			return i18n.Refuse(d.code, d.why, d.values).WithCause(err)
 		}
 	}
-	if e := classify.Cause(err); e != nil {
+	if e := osCause(err); e != nil {
 		return e
 	}
 	return err
