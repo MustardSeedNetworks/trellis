@@ -80,6 +80,23 @@ func TestInstallCARecordsWhatTheServiceHadTrusted(t *testing.T) {
 	}
 }
 
+// A data directory that cannot be used is an error only for what needs the
+// certificate: an uninstall ends the recorded trust without it.
+func TestServiceCertificateOfARefusedDataDirectory(t *testing.T) {
+	refused := errors.New("the data directory is refused")
+	locator, source := serviceCertificate("", refused)
+	if source == nil {
+		t.Fatal("no source, so install-ca would look in the working directory")
+	}
+	opts := truststore.CAOptions{Product: "trellis", Locator: locator, Source: source, Cert: certOptions()}
+	if err := truststore.PrintFingerprint(io.Discard, opts); !errors.Is(err, refused) || !strings.Contains(err.Error(), refused.Error()) {
+		t.Errorf("PrintFingerprint = %v, want %v", err, refused)
+	}
+	if _, source = serviceCertificate(t.TempDir(), nil); source != nil {
+		t.Error("a usable data directory has a source of its own")
+	}
+}
+
 // Run as the operator, install-ca names the exact file for the sudo run,
 // because sudo would resolve the data directory against root's home.
 func TestInstallCAPrintsTheAdminCommandWithThePath(t *testing.T) {
