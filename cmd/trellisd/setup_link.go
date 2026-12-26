@@ -39,12 +39,10 @@ func installerSetupCLI(dataDir string) setupcode.CLI {
 			}
 			return credstore.ClaimedAt(paths.Store, credstore.Options{Trust: trust})
 		},
-		// A file written here under another account, as by hand, is open to that account,
-		// and the service refuses that.
+		// The service refuses files here that an administrator's own account can open.
+		// Trellis run by hand while no service is installed leaves such a certificate,
+		// and a backup moved here from another folder keeps the access it had there.
 		Repairs: serviceRepairs(dataDir,
-			func() ([]string, error) {
-				return securedir.RestoreAccess(paths.Store, credstore.Files(), securedir.Options{})
-			},
 			func() ([]string, error) { return securedir.RestoreArchives(dataDir, securedir.Options{}) },
 			func() ([]string, error) {
 				return httpserver.RestoreCertAccess(filepath.Join(dataDir, certDirName), securedir.Options{})
