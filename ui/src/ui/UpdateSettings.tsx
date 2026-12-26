@@ -430,10 +430,10 @@ function Progress({ status }: { status: UpdateStatus }) {
         return t('updates.outcomes.failed');
     }
   };
-  const attemptReason = ({ cause, process, error }: UpdateAttempt) => {
-    if (cause !== 'in_use') return error ? ` ${error}` : '';
-    return process
-      ? ` ${t('updates.outcomes.inUseProcess', { process: String(process) })}`
+  const attemptReason = (last: UpdateAttempt) => {
+    if (last.cause !== 'in_use') return last.error ? ` ${last.error}` : '';
+    return last.process
+      ? ` ${t('updates.outcomes.inUseProcess', { process: String(last.process) })}`
       : ` ${t('updates.outcomes.inUse')}`;
   };
   return (
