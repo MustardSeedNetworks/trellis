@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.33.2](https://github.com/MustardSeedNetworks/trellis/compare/v0.33.1...v0.33.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **coverage:** give the advice in the page's language ([#1518](https://github.com/MustardSeedNetworks/trellis/issues/1518)) ([0212daf](https://github.com/MustardSeedNetworks/trellis/commit/0212daf61c5c35d2f1c27584f20956af76750c48))
+* **install:** remove an earlier authority on windows too ([#1501](https://github.com/MustardSeedNetworks/trellis/issues/1501)) ([4636a41](https://github.com/MustardSeedNetworks/trellis/commit/4636a4171092d3cb7d42305c821a651e697ca4f6)), closes [#1500](https://github.com/MustardSeedNetworks/trellis/issues/1500)
+* **service:** say why the Windows service cannot open its log ([#1514](https://github.com/MustardSeedNetworks/trellis/issues/1514)) ([7849734](https://github.com/MustardSeedNetworks/trellis/commit/7849734df5b23df6637ae5f40ba31431bc698d40))
+* **setup:** clear the setup code when the account is made by command ([#1504](https://github.com/MustardSeedNetworks/trellis/issues/1504)) ([c2b664f](https://github.com/MustardSeedNetworks/trellis/commit/c2b664feef5ffb3829197f8b182d4eac047614ff))
+* **support:** say which code a support bundle could not read ([#1503](https://github.com/MustardSeedNetworks/trellis/issues/1503)) ([94a1139](https://github.com/MustardSeedNetworks/trellis/commit/94a113931f2dfe47235a550c5e1f8c1b7b9d73f0))
+* **survey:** count access points, not readings, in the report's channel list ([#1516](https://github.com/MustardSeedNetworks/trellis/issues/1516)) ([62a78f6](https://github.com/MustardSeedNetworks/trellis/commit/62a78f64ac4a4fab86c9b6a3a94512a4b2f1883e))
+* **survey:** refuse surveys that a later trellis has changed ([#1508](https://github.com/MustardSeedNetworks/trellis/issues/1508)) ([ffeeab7](https://github.com/MustardSeedNetworks/trellis/commit/ffeeab7dccefcd96cd0a1fa416b26b2971a109f2)), closes [#1505](https://github.com/MustardSeedNetworks/trellis/issues/1505)
+* **survey:** say that the check of the surveys' copy gets on ([#1510](https://github.com/MustardSeedNetworks/trellis/issues/1510)) ([bb5b1bf](https://github.com/MustardSeedNetworks/trellis/commit/bb5b1bf83d20666f3aec1e29b3bde65e27119c3e))
+* **tls:** a new host name keeps the certificate ([#1490](https://github.com/MustardSeedNetworks/trellis/issues/1490)) ([cac451d](https://github.com/MustardSeedNetworks/trellis/commit/cac451dba112f1cb37c3fa4284bc8e8a6bebd01c))
+
+
+### Tests
+
+* **ui:** give waits and tests the longer limits of the other products ([#1507](https://github.com/MustardSeedNetworks/trellis/issues/1507)) ([343ce17](https://github.com/MustardSeedNetworks/trellis/commit/343ce174328ad5eccec147b84384621c498c3e26))
+
+
+### Continuous Integration
+
+* move to .github 1.41.0 and split the Windows installer check ([#1520](https://github.com/MustardSeedNetworks/trellis/issues/1520)) ([4066000](https://github.com/MustardSeedNetworks/trellis/commit/406600022ebd74581cc50d6c610ad587b8d32fc9))
+
 ## [0.33.1](https://github.com/MustardSeedNetworks/trellis/compare/v0.33.0...v0.33.1) (2026-12-25)
 
 
