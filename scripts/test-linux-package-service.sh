@@ -107,6 +107,11 @@ for unit in "${units[@]}"; do
     *) echo "the stand-in for systemctl does not know $verb" >&2; exit 64 ;;
   esac
 done
+# Some versions remove the links and then fail where there is nothing to stop.
+if [ "$verb$now" = disableyes ] && [ ! -d "$TEST_ROOT/run/systemd/system" ]; then
+  echo "System has not been booted with systemd as init system (PID 1). Can't operate." >&2
+  exit 1
+fi
 EOF
 printf '#!/usr/bin/env bash\nexit 0\n' >"$TEST_ROOT/bin/true-stub"
 printf '#!/usr/bin/env bash\nexit 1\n' >"$TEST_ROOT/bin/firewall-cmd"
@@ -283,8 +288,10 @@ for way in deb rpm; do
   expect "$TRIGGER" new inactive
   expect "$BOOT" old inactive
 
-  name="$way: removing the package from an image disables the units"
+  name="$way: removing the package from an image disables the units, without an error"
+  : >"$TEST_ROOT/output"
   "${way}_remove" || fail "the removal failed"
+  ! grep -iE 'booted|error|warning' "$TEST_ROOT/output" >/dev/null || fail "the removal speaks of an error"
   for unit in "${UNITS[@]}"; do expect "$unit" disabled inactive; done
 
   name="$way: a system without systemctl gets the package all the same"
