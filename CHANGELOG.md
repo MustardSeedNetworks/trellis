@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.34.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.33.2...v0.34.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* drop what only versions before the system service needed ([#1528](https://github.com/MustardSeedNetworks/trellis/issues/1528))
+* **update:** keep the service on its own data directory and take roots 0.79.0 ([#1521](https://github.com/MustardSeedNetworks/trellis/issues/1521))
+
+### Features
+
+* **survey:** record which adapter took a reading ([#1512](https://github.com/MustardSeedNetworks/trellis/issues/1512)) ([c6b7e07](https://github.com/MustardSeedNetworks/trellis/commit/c6b7e07bc464576234337508dc2a86aa3f7517e8))
+* **ui:** show which update was undone, why, and what comes next ([#1531](https://github.com/MustardSeedNetworks/trellis/issues/1531)) ([779a0d2](https://github.com/MustardSeedNetworks/trellis/commit/779a0d27df886218c8c9caa721312504c14f99a4))
+* **ui:** use the shared rail and phone menu ([#1524](https://github.com/MustardSeedNetworks/trellis/issues/1524)) ([0db5919](https://github.com/MustardSeedNetworks/trellis/commit/0db591902a11420fa1986135b98c288921ed3597))
+* **update:** keep the service on its own data directory and take roots 0.79.0 ([#1521](https://github.com/MustardSeedNetworks/trellis/issues/1521)) ([d4e067c](https://github.com/MustardSeedNetworks/trellis/commit/d4e067c8ae32fa883a0ee3d67138c919f187915e))
+* **update:** say which update was undone and what it logged ([#1526](https://github.com/MustardSeedNetworks/trellis/issues/1526)) ([5aa33c0](https://github.com/MustardSeedNetworks/trellis/commit/5aa33c030e9458f9e6bc3dfe192021be7cca99e3))
+
+
+### Bug Fixes
+
+* **release:** leave the Linux service as the operator had it ([#1530](https://github.com/MustardSeedNetworks/trellis/issues/1530)) ([61c2061](https://github.com/MustardSeedNetworks/trellis/commit/61c20614a43d806b44929b73b6174dc1413a9794))
+* **survey:** keep the values on a floor plan readable and apart ([#1533](https://github.com/MustardSeedNetworks/trellis/issues/1533)) ([6d5c338](https://github.com/MustardSeedNetworks/trellis/commit/6d5c3385fe31d006b32d69e72642562f315aa4c6))
+
+
+### Code Refactoring
+
+* drop what only versions before the system service needed ([#1528](https://github.com/MustardSeedNetworks/trellis/issues/1528)) ([6d18e76](https://github.com/MustardSeedNetworks/trellis/commit/6d18e76963b877e079db257bb40a2a6b9de0b579))
+
 ## [0.33.2](https://github.com/MustardSeedNetworks/trellis/compare/v0.33.1...v0.33.2) (2026-12-26)
 
 
