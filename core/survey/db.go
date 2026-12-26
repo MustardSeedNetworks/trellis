@@ -47,15 +47,17 @@ func openDB(path string) (*sql.DB, error) {
 
 // Prepare brings the survey database in storagePath up to date, as opening it
 // does, and tells progress what takes long. It is for a daemon that somebody
-// is waiting for, before [NewManager].
-func Prepare(storagePath string, progress Progress) error {
+// is waiting for, before [NewManager]. mayGrow is asked first when the schema
+// changes, with how many bytes more the data may then take, the copy included;
+// on an error nothing is changed.
+func Prepare(storagePath string, progress Progress, mayGrow func(bytes uint64) error) error {
 	embedded, err := embeddedMigrations()
 	if err != nil {
 		return err
 	}
 	path := filepath.Join(storagePath, DatabaseName)
 	copier := newUpgradeCopier(path)
-	copier.progress = progress
+	copier.progress, copier.mayGrow = progress, mayGrow
 	conn, err := openWith(path, embedded, copier)
 	if err != nil {
 		return err
@@ -99,6 +101,9 @@ func migrate(ctx context.Context, conn *sql.DB, migrations fs.FS, copier upgrade
 	}
 	if current == known {
 		return copier.finished()
+	}
+	if err = copier.askToGrow(); err != nil {
+		return err
 	}
 	kept := ""
 	if current > 0 {

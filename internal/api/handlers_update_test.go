@@ -487,6 +487,9 @@ func (f updateFixture) plantUndone(t *testing.T, release string, cause update.Ca
 	t.Helper()
 	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
 	record := update.UndoneUpdate{Version: release, At: at, Reason: "it did not come up", Cause: cause, Until: until}
+	if cause == update.CauseNoRoom {
+		record.Room = 1 << 30
+	}
 	for name, v := range map[string]any{
 		update.UndoneName:    record,
 		update.UndoneLogName: map[string]any{"at": at, "lines": []string{"opening the surveys", "<b>out of memory</b>"}},
@@ -523,6 +526,14 @@ func TestUpdateStatusShowsAnUndoneRelease(t *testing.T) {
 		"is tried again": {
 			mode: update.ModeAutomatic, release: "1.1.0", cause: update.CauseFailed, until: passed,
 			want: &daemonv1.UndoneUpdate{Version: "1.1.0", Cause: "failed", Until: passed.Format(time.RFC3339)},
+		},
+		"waits for room": {
+			mode: update.ModeAutomatic, release: "1.1.0", cause: update.CauseNoRoom,
+			want: &daemonv1.UndoneUpdate{Version: "1.1.0", Cause: "no_room", Held: true, Room: 1 << 30},
+		},
+		"updates are off with no room": {
+			mode: update.ModeOff, release: "1.1.0", cause: update.CauseNoRoom,
+			want: &daemonv1.UndoneUpdate{Version: "1.1.0", Cause: "no_room"},
 		},
 		"updates are off": {
 			mode: update.ModeOff, release: "1.1.0", cause: update.CauseFailed, until: ahead,

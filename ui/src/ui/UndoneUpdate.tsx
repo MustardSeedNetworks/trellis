@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import type { UndoneUpdate as Undone } from '@/gen/trellis/daemon/v1/daemon_pb';
 import { daemonClient } from '@/lib/client';
+import { formatRoom } from '@/lib/format';
 
 const loadLog = async () => (await daemonClient.getUndoneUpdateLog({})).lines;
 
@@ -24,6 +25,7 @@ export function UndoneUpdate({ undone, mode }: { undone: Undone; mode: UndoneUpd
     start_limit: t('updates.undone.cause.start_limit', { version }),
     start_silent: t('updates.undone.cause.start_silent', { version }),
     cut_short: t('updates.undone.cause.cut_short', { version }),
+    no_room: t('updates.undone.cause.no_room', { version }),
     failed: t('updates.undone.cause.failed', { version }),
   };
   return (
@@ -34,6 +36,10 @@ export function UndoneUpdate({ undone, mode }: { undone: Undone; mode: UndoneUpd
         title: t('updates.undone.title', { version, time: local(undone.at) }),
         causes,
         waitsForNewer: t('updates.undone.waitsForNewer', { version }),
+        waitsForRoom: t('updates.undone.waitsForRoom', {
+          version,
+          size: formatRoom(Number(undone.room), locale),
+        }),
         waitsUntil: t('updates.undone.waitsUntil', { version, until: local(undone.until) }),
         triedAgain: t('updates.undone.triedAgain', { version }),
         onRequestOnly: t('updates.undone.onRequestOnly', { version }),

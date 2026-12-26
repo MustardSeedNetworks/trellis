@@ -670,14 +670,17 @@ type UndoneUpdate struct {
 	Version string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
 	// at is when it was undone (RFC 3339).
 	At string `protobuf:"bytes,2,opt,name=at,proto3" json:"at,omitempty"`
-	// cause is "start_limit", "start_silent", "cut_short" or "failed".
+	// cause is "start_limit", "start_silent", "cut_short", "no_room" or "failed".
 	Cause string `protobuf:"bytes,3,opt,name=cause,proto3" json:"cause,omitempty"`
 	// held is true while automatic runs leave the release alone. While updates
 	// are off nothing is held.
 	Held bool `protobuf:"varint,4,opt,name=held,proto3" json:"held,omitempty"`
 	// until is when the hold ends (RFC 3339), empty when it lasts until a newer
-	// release is out.
-	Until         string `protobuf:"bytes,5,opt,name=until,proto3" json:"until,omitempty"`
+	// release is out, or until there is room.
+	Until string `protobuf:"bytes,5,opt,name=until,proto3" json:"until,omitempty"`
+	// room is how many bytes have to be free before automatic updates try the
+	// release again, for the cause "no_room" while it is held; else 0.
+	Room          uint64 `protobuf:"varint,6,opt,name=room,proto3" json:"room,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -745,6 +748,13 @@ func (x *UndoneUpdate) GetUntil() string {
 		return x.Until
 	}
 	return ""
+}
+
+func (x *UndoneUpdate) GetRoom() uint64 {
+	if x != nil {
+		return x.Room
+	}
+	return 0
 }
 
 // UpdateAvailability is what the last check for a newer release found.
@@ -935,8 +945,11 @@ type UpdateAttempt struct {
 	Error       string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
 	// cut_short is true when it began and never ended, by a power failure say.
 	CutShort bool `protobuf:"varint,6,opt,name=cut_short,json=cutShort,proto3" json:"cut_short,omitempty"`
-	// cause is why it failed, as in UndoneUpdate, and empty when it did not.
-	Cause         string `protobuf:"bytes,7,opt,name=cause,proto3" json:"cause,omitempty"`
+	// cause is why it failed, as in UndoneUpdate, and empty when it did not. It can
+	// also be "in_use": another copy of Trellis had the data, so nothing was changed.
+	Cause string `protobuf:"bytes,7,opt,name=cause,proto3" json:"cause,omitempty"`
+	// process is that other copy's process, 0 when it is not known.
+	Process       int64 `protobuf:"varint,8,opt,name=process,proto3" json:"process,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1018,6 +1031,13 @@ func (x *UpdateAttempt) GetCause() string {
 		return x.Cause
 	}
 	return ""
+}
+
+func (x *UpdateAttempt) GetProcess() int64 {
+	if x != nil {
+		return x.Process
+	}
+	return 0
 }
 
 // UpdateRollbackPoint is the update a rollback undoes.
@@ -1948,13 +1968,14 @@ const file_trellis_daemon_v1_daemon_proto_rawDesc = "" +
 	"\n" +
 	"run_active\x18\t \x01(\bR\trunActive\x127\n" +
 	"\x06undone\x18\n" +
-	" \x01(\v2\x1f.trellis.daemon.v1.UndoneUpdateR\x06undone\"x\n" +
+	" \x01(\v2\x1f.trellis.daemon.v1.UndoneUpdateR\x06undone\"\x8c\x01\n" +
 	"\fUndoneUpdate\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x0e\n" +
 	"\x02at\x18\x02 \x01(\tR\x02at\x12\x14\n" +
 	"\x05cause\x18\x03 \x01(\tR\x05cause\x12\x12\n" +
 	"\x04held\x18\x04 \x01(\bR\x04held\x12\x14\n" +
-	"\x05until\x18\x05 \x01(\tR\x05until\"\x93\x02\n" +
+	"\x05until\x18\x05 \x01(\tR\x05until\x12\x12\n" +
+	"\x04room\x18\x06 \x01(\x04R\x04room\"\x93\x02\n" +
 	"\x12UpdateAvailability\x12\x1d\n" +
 	"\n" +
 	"checked_at\x18\x01 \x01(\tR\tcheckedAt\x12%\n" +
@@ -1968,7 +1989,7 @@ const file_trellis_daemon_v1_daemon_proto_rawDesc = "" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12!\n" +
 	"\fpublished_at\x18\x03 \x01(\tR\vpublishedAt\x12\x1c\n" +
-	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"\xc4\x01\n" +
+	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"\xde\x01\n" +
 	"\rUpdateAttempt\x12\x0e\n" +
 	"\x02at\x18\x01 \x01(\tR\x02at\x12\x18\n" +
 	"\aoutcome\x18\x02 \x01(\tR\aoutcome\x12!\n" +
@@ -1977,7 +1998,8 @@ const file_trellis_daemon_v1_daemon_proto_rawDesc = "" +
 	"to_version\x18\x04 \x01(\tR\ttoVersion\x12\x14\n" +
 	"\x05error\x18\x05 \x01(\tR\x05error\x12\x1b\n" +
 	"\tcut_short\x18\x06 \x01(\bR\bcutShort\x12\x14\n" +
-	"\x05cause\x18\a \x01(\tR\x05cause\"`\n" +
+	"\x05cause\x18\a \x01(\tR\x05cause\x12\x18\n" +
+	"\aprocess\x18\b \x01(\x03R\aprocess\"`\n" +
 	"\x13UpdateRollbackPoint\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1f\n" +
 	"\vreplaced_by\x18\x02 \x01(\tR\n" +

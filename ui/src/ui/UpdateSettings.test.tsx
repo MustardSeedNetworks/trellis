@@ -324,6 +324,7 @@ describe('UpdateSettings', () => {
     cause: 'failed',
     held: true,
     until: '',
+    room: 0n,
   };
   const showUndone = (over: Record<string, unknown> = {}, overStatus = {}) => {
     getUpdateStatus.mockResolvedValue({
@@ -341,6 +342,7 @@ describe('UpdateSettings', () => {
     ['start_limit', /the database is large.*Install it by hand/],
     ['start_silent', /stopped getting on while it updated its database/],
     ['cut_short', /cut off before 1\.1\.0 was running/],
+    ['no_room', /1\.1\.0 changed no data/],
     ['failed', /did not start as it should/],
   ])('says why an update was undone: %s', async (cause, text) => {
     getUndoneUpdateLog.mockResolvedValue({ lines: [] });
@@ -350,6 +352,12 @@ describe('UpdateSettings', () => {
 
   it.each([
     ['lasts until a newer release', {}, 'automatic', /until a newer release is out/],
+    [
+      'lasts until there is room',
+      { cause: 'no_room', room: 1_500_000_000n },
+      'automatic',
+      /again once .* has 1\.4 GB free/,
+    ],
     ['has a date', { until: '2026-12-21T03:10:00Z' }, 'automatic', /alone until .*2026/],
     ['is over', { held: false }, 'automatic', /next automatic update tries 1\.1\.0 again/],
     ['does not matter in Check', {}, 'check', /does not try 1\.1\.0 again by itself/],
@@ -382,6 +390,33 @@ describe('UpdateSettings', () => {
     expect(screen.queryByTestId('updates-last-attempt')).toBeNull();
     expect(screen.getByTestId('updates-install')).toBeEnabled();
   });
+
+  it.each([
+    [4711n, /\(process 4711\).*Stop that copy/],
+    [0n, /running on this computer, so its data.*Stop that copy/],
+  ])(
+    'names another copy that had the data, also beside an undone update: %s',
+    async (process, text) => {
+      getUndoneUpdateLog.mockResolvedValue({ lines: [] });
+      showUndone(
+        {},
+        {
+          lastAttempt: {
+            at: '2026-12-15T03:10:00Z',
+            outcome: 'failed',
+            fromVersion: '1.0.0',
+            toVersion: '1.1.0',
+            error: 'raw error',
+            cause: 'in_use',
+            process,
+          },
+        },
+      );
+      const attempt = await screen.findByTestId('updates-last-attempt');
+      expect(attempt).toHaveTextContent(text);
+      expect(attempt).not.toHaveTextContent('raw error');
+    },
+  );
 
   it('says why the log lines could not be loaded', async () => {
     getUndoneUpdateLog.mockRejectedValue(new Error('the file is damaged'));

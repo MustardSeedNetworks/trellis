@@ -3,9 +3,20 @@ import {
   bandLabel,
   bytesToDataUrl,
   formatCoverageScore,
+  formatRoom,
   formatSignal,
   reportFilename,
 } from '@/lib/format';
+
+describe('formatRoom', () => {
+  it.each([
+    [300 * 2 ** 20 + 1, 'en', '301 MB'],
+    [1.41 * 2 ** 30, 'en', '1.5 GB'],
+    [1.41 * 2 ** 30, 'es', '1,5 GB'],
+  ])('rounds %d bytes up', (bytes, locale, text) => {
+    expect(formatRoom(bytes, locale)).toBe(text);
+  });
+});
 
 describe('bytesToDataUrl', () => {
   it('encodes bytes as a base64 data URL with the given mime type', () => {

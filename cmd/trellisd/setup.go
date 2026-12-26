@@ -121,8 +121,8 @@ func claimAccount(ctx context.Context, username, password string, updates setupc
 		return err
 	}
 	defer func() { _ = lock.Release() }()
-	// Again, for what the service account can see. The updater does not take this
-	// lock yet, so an update can still have begun since.
+	// Again, for what the service account can see: an updater replaces the data only
+	// while nobody holds this lock, and may have done so just before.
 	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return err
 	}

@@ -232,6 +232,10 @@ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbu
 		return err
 	}
 	defer func() { _ = lock.Release() }()
+	// Again, now that no updater replaces the data under this process.
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return err
+	}
 
 	// Even its size is out of an administrator's reach when the Windows
 	// service keeps the TLS key to itself.

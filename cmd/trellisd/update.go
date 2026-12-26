@@ -161,6 +161,7 @@ func newUpdateCLI(stdout io.Writer) (update.CLI, error) {
 		Product:      updatepolicy.Product(),
 		Running:      version.Build().Version,
 		DataDir:      dataDir,
+		LockDir:      dataDir,
 		DataDirTrust: trust,
 		Blocked:      blocked,
 		ServiceDirs:  []string{dataDir}, // what verifyDataDir is given on Windows

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -244,6 +245,37 @@ func TestAnUpgradeCutOffPartWayKeepsTheCopyFromBeforeIt(t *testing.T) {
 	}
 }
 
+// neverAsked fails the test if a start with nothing to change asks for room.
+func neverAsked(t *testing.T) func(uint64) error {
+	return func(bytes uint64) error {
+		t.Errorf("asked for %d bytes with nothing to change", bytes)
+		return nil
+	}
+}
+
+func TestAnUpgradeAsksBeforeTheDataGrows(t *testing.T) {
+	path := oneSurvey(t)
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := content(t, filepath.Dir(path))
+	refused := errors.New("no room to undo it")
+	var asked uint64
+	asking := newUpgradeCopier(path)
+	asking.mayGrow = func(bytes uint64) error { asked = bytes; return refused }
+
+	if _, err = openWith(path, laterRelease(t, addsAColumn), asking); !errors.Is(err, refused) {
+		t.Fatalf("open = %v, want the refusal", err)
+	}
+	if want := 2 * uint64(max(info.Size(), 0)); asked != want {
+		t.Errorf("asked for %d bytes, want %d: the copy and the rewritten rows", asked, want)
+	}
+	if after := content(t, filepath.Dir(path)); !maps.Equal(after, before) {
+		t.Error("a refused upgrade changed the data directory")
+	}
+}
+
 func TestNoRoomForTheCopyChangesNothing(t *testing.T) {
 	path := oneSurvey(t)
 	info, err := os.Stat(path)
@@ -356,7 +388,7 @@ func TestAnUpgradeSaysWhatItIsDoing(t *testing.T) {
 	}
 
 	progress.steps = nil
-	if err = Prepare(filepath.Dir(oneSurvey(t)), progress); err != nil || len(progress.steps) != 0 {
+	if err = Prepare(filepath.Dir(oneSurvey(t)), progress, neverAsked(t)); err != nil || len(progress.steps) != 0 {
 		t.Errorf("Prepare = %v with steps %q, want a start with nothing to change to be silent", err, progress.steps)
 	}
 }

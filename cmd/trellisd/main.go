@@ -176,7 +176,7 @@ func run(parent context.Context) error {
 	}
 
 	// An update that was cut off can leave entries missing here, which would read
-	// as a new install.
+	// as a new install. Before the lock, so that a refusal leaves nothing there.
 	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return err
 	}
@@ -190,6 +190,11 @@ func run(parent context.Context) error {
 		return err
 	}
 	defer func() { _ = lock.Release() }()
+	// Again under the lock: an updater replaces the data only while nobody holds it,
+	// and would not see a start that is still before it.
+	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return err
+	}
 
 	// The operator account is what lifts the loopback gate. Read it before
 	// the survey store, the radio or the listener is opened, so an
@@ -219,7 +224,7 @@ func run(parent context.Context) error {
 
 	// Copying and changing a large database can take longer than an update waits
 	// for a release that says nothing.
-	if err := survey.Prepare(dataDir, lock); err != nil {
+	if err := survey.Prepare(dataDir, lock, func(bytes uint64) error { return checkUndoRoom(dataDir, bytes) }); err != nil {
 		return fmt.Errorf("open survey store %s: %w", dataDir, err)
 	}
 	manager, err := survey.NewManager(dataDir, nil, nil, newThroughputMeter(), nil)
@@ -258,7 +263,6 @@ func run(parent context.Context) error {
 		StartTrigger:     updatepolicy.StartTrigger,
 	})
 	manager.SetRunHold(updates.HoldRun)
-	go checker.Run(ctx)
 
 	surveyHandler := api.NewSurveyServiceHandler(manager)
 	readiness := &captureReadiness{ctx: ctx, radio: manager, handler: surveyHandler}
@@ -282,8 +286,6 @@ func run(parent context.Context) error {
 			manager.SetScanner(scanner)
 			readiness.use(err)
 		})
-	started.Store(adapters)
-	adapters.Start()
 	surveyHandler.SetPendingAdapter(adapters.Pending)
 
 	// Every RPC is authenticated and CSRF-checked, loopback included: there
@@ -358,7 +360,15 @@ func run(parent context.Context) error {
 	}
 
 	slog.Info("trellisd listening", "addr", boundAddr, "scheme", "https", "claimed", claimed)
-	serving := httpserver.Start(srv, ln)
+	serving, err := httpserver.Start(srv, ln)
+	if err != nil {
+		return err
+	}
+	// What can save something starts only now. Until Start has returned, an update
+	// that was cut off may replace the data without a copy.
+	go checker.Run(ctx)
+	started.Store(adapters)
+	adapters.Start()
 
 	// After Serve has the listener, so the page the browser asks for is served.
 	// Not after a restart: the operator's page is open and waiting for it.
@@ -399,6 +409,17 @@ func run(parent context.Context) error {
 		}
 		return nil
 	}
+}
+
+// checkUndoRoom refuses to change the surveys when an update to this version
+// could then not be undone, and tells the updater so.
+func checkUndoRoom(dataDir string, grows uint64) error {
+	running := version.Build().Version
+	err := updatepolicy.Product().CheckUndoRoom(dataDir, running, grows)
+	if refused, ok := errors.AsType[*update.NoRoomError](err); ok {
+		return errors.Join(err, update.RefuseForRoom(dataDir, running, refused))
+	}
+	return err
 }
 
 // resolveDataDir is TRELLIS_DATA_DIR, or the platform's default, made ready

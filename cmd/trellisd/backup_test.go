@@ -44,6 +44,9 @@ var excludedFiles = map[string]string{
 	captureadapter.SelectionFile:      "wlan0 monitor\n",
 	update.RequestName:                `{"requested":true}`,
 	update.StatusName:                 `{"outcome":"ok"}`,
+	"update-answered.json":            `{"version":"1.0.0"}`,
+	"update-held-room":                "room",
+	"update-room-asked.json":          "{}",
 	".surveys-backup-left-by-a-crash": "hidden",
 }
 

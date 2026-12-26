@@ -275,6 +275,8 @@
     "outcomes": {
       "failed": "la actualización falló",
       "held": "la versión más reciente se revirtió, así que espera a instalarse a petición",
+      "inUse": "Otra copia de Trellis se estaba ejecutando en este equipo, por lo que no se pudieron modificar sus datos. Detenga esa copia y vuelva a ejecutar la actualización. Las actualizaciones automáticas lo intentarán de nuevo la próxima vez.",
+      "inUseProcess": "Otra copia de Trellis se estaba ejecutando en este equipo (proceso {{process}}), por lo que no se pudieron modificar sus datos. Detenga esa copia y vuelva a ejecutar la actualización. Las actualizaciones automáticas lo intentarán de nuevo la próxima vez.",
       "installed": "actualizado de {{from}} a {{to}}",
       "reverted": "revertido a {{to}}",
       "rollbackRefused": "la vuelta a la versión anterior no se realizó",
@@ -302,9 +304,11 @@
         "start_limit": "{{version}} seguía actualizando su base de datos después de 30 minutos, así que Trellis volvió a la versión de antes, con sus datos. {{version}} no tenía ningún fallo: la base de datos es grande. Instálela a mano, donde nada limita el tiempo: detenga el servicio, instale el paquete, inicie Trellis y espere a que termine.",
         "start_silent": "{{version}} dejó de avanzar mientras actualizaba su base de datos, así que Trellis volvió a la versión de antes, con sus datos.",
         "cut_short": "La actualización se interrumpió antes de que {{version}} estuviera en marcha, por un corte de luz por ejemplo, así que Trellis volvió a la versión de antes, con sus datos.",
+        "no_room": "{{version}} no cambió ningún dato: este equipo no tenía suficiente espacio libre para deshacer la actualización en caso de que fallara.",
         "failed": "{{version}} no se inició como debía, así que Trellis volvió a la versión de antes, con sus datos."
       },
       "waitsForNewer": "Las actualizaciones automáticas omiten {{version}} hasta que salga una versión más reciente, aunque corrija un problema de seguridad. Instalar la prueba de inmediato.",
+      "waitsForRoom": "Las actualizaciones automáticas probarán {{version}} de nuevo cuando el disco de este equipo tenga {{size}} libres.",
       "waitsUntil": "Las actualizaciones automáticas omiten {{version}} hasta el {{until}}, aunque corrija un problema de seguridad. Instalar la prueba de inmediato.",
       "triedAgain": "La próxima actualización automática prueba {{version}} de nuevo. Instalar la prueba de inmediato.",
       "onRequestOnly": "Trellis no vuelve a probar {{version}} por sí solo. Instalar sí lo hace.",
