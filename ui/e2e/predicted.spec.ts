@@ -97,8 +97,18 @@ test.describe('at phone width', () => {
     const { box } = await centreOf(plan);
     await plan.click({ position: { x: box.width * 0.5, y: box.height * 0.5 } });
     await expect(page.getByTestId('heatmap-image')).toBeVisible();
-    await page.getByTestId('ap-marker').click();
+    // Pointing at the map shows a reading, which must not move the map: the click
+    // would miss the AP and place another.
+    const marker = page.getByTestId('ap-marker');
+    await page.mouse.move(0, 0);
+    await expect(page.getByTestId('heatmap-readout')).toContainText('Point at the surface');
+    const { box: resting } = await centreOf(marker);
+    await marker.hover();
+    await expect(page.getByTestId('heatmap-readout')).toContainText('dBm');
+    expect((await centreOf(marker)).box).toEqual(resting);
+    await marker.click();
     await expect(page.getByTestId('placement-editor')).toBeVisible();
+    await expect(marker).toHaveCount(1);
 
     for (const testId of ['heatmap-viewport', 'placement-panel', 'placement-delete']) {
       const control = await page.getByTestId(testId).boundingBox();

@@ -217,18 +217,6 @@ export function HeatmapSurface({
         <span className="figure text-xs text-text-muted" data-testid="zoom-level">
           {`${Math.round(zoom * 100)}%`}
         </span>
-
-        {/* Announced rather than only drawn: a value that exists solely as a
-            tooltip is invisible to a screen reader and to a keyboard user. */}
-        <output
-          aria-live="polite"
-          className="figure ml-auto text-xs text-text-secondary"
-          data-testid="heatmap-readout"
-        >
-          {source === undefined
-            ? readout
-            : t('pages:combined.readingFrom', { reading: readout, adapter: source })}
-        </output>
       </div>
 
       <div
@@ -248,6 +236,20 @@ export function HeatmapSurface({
         />
         {overlay}
       </div>
+
+      {/* Below the map: its text changes length as the pointer moves, and above
+          it a line more or less would move the map under the pointer.
+          Announced rather than only drawn: a value that exists solely as a
+          tooltip is invisible to a screen reader and to a keyboard user. */}
+      <output
+        aria-live="polite"
+        className="figure sticky bottom-0 z-10 block border-t border-hairline bg-surface-raised px-3 py-2 text-xs text-text-secondary"
+        data-testid="heatmap-readout"
+      >
+        {source === undefined
+          ? readout
+          : t('pages:combined.readingFrom', { reading: readout, adapter: source })}
+      </output>
     </section>
   );
 }
