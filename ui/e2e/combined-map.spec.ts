@@ -44,6 +44,11 @@ async function combine(page: Page, name: string) {
   await page.getByTestId('combine-name').fill(map);
   await page.getByTestId('combine-save').click();
   await expect(page.getByTestId('combined-map')).toContainText(map);
+  // The map and its findings load above the buttons on a phone and push them
+  // down, so a click before that can miss.
+  await expect(page.getByTestId('combined-adapter').first()).toBeVisible();
+  await expect(page.getByTestId('heatmap-image')).toBeVisible();
+  await expect(page.getByTestId('coverage-findings')).toContainText('Coverage score');
   return map;
 }
 
