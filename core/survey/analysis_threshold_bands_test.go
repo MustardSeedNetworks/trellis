@@ -41,7 +41,7 @@ func bandSurvey(signals []int) *survey.Survey {
 		Name:       "Band survey",
 		SurveyType: survey.TypePassive,
 		Status:     survey.StatusCompleted,
-		Samples:    samples,
+		Floors:     []*survey.Floor{{Samples: samples}},
 		UpdatedAt:  time.Now(),
 	}
 }
@@ -114,7 +114,7 @@ func TestSNRRecommendationBandsDeriveFromThreshold(t *testing.T) {
 		Name:       "SNR band survey",
 		SurveyType: survey.TypePassive,
 		Status:     survey.StatusCompleted,
-		Samples:    samples,
+		Floors:     []*survey.Floor{{Samples: samples}},
 		UpdatedAt:  time.Now(),
 	}
 

@@ -26,6 +26,9 @@ import (
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
+// DatabaseName is the survey database in the data directory.
+const DatabaseName = "surveys.db"
+
 // openDB opens the survey database at path and brings the schema up to date.
 // A database a later Trellis has changed is a [NewerError], and an existing one
 // is copied before its schema changes.
@@ -50,7 +53,7 @@ func Prepare(storagePath string, progress Progress) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(storagePath, "surveys.db")
+	path := filepath.Join(storagePath, DatabaseName)
 	copier := newUpgradeCopier(path)
 	copier.progress = progress
 	conn, err := openWith(path, embedded, copier)

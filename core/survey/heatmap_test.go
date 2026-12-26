@@ -57,9 +57,8 @@ func TestGenerateHeatmap_NilSurvey(t *testing.T) {
 
 func TestGenerateHeatmap_NoFloorPlan(t *testing.T) {
 	s := &survey.Survey{
-		ID:        "test",
-		FloorPlan: nil,
-		Samples:   []*survey.SamplePoint{},
+		ID:     "test",
+		Floors: []*survey.Floor{{Samples: []*survey.SamplePoint{}}},
 	}
 	config := survey.DefaultHeatmapConfig()
 	result, err := survey.GenerateHeatmap(s, config)
@@ -75,11 +74,13 @@ func TestGenerateHeatmap_NoFloorPlan(t *testing.T) {
 func TestGenerateHeatmap_NoSamples(t *testing.T) {
 	s := &survey.Survey{
 		ID: "test",
-		FloorPlan: &survey.FloorPlan{
-			Width:  100,
-			Height: 100,
-		},
-		Samples: []*survey.SamplePoint{},
+		Floors: []*survey.Floor{{
+			FloorPlan: &survey.FloorPlan{
+				Width:  100,
+				Height: 100,
+			},
+			Samples: []*survey.SamplePoint{},
+		}},
 	}
 	config := survey.DefaultHeatmapConfig()
 	result, err := survey.GenerateHeatmap(s, config)
@@ -326,10 +327,12 @@ func TestMapHeatmapTypeToValueType(t *testing.T) {
 
 func TestGetHeatmapDimensions_FloorPlan(t *testing.T) {
 	s := &survey.Survey{
-		FloorPlan: &survey.FloorPlan{
-			Width:  500,
-			Height: 300,
-		},
+		Floors: []*survey.Floor{{
+			FloorPlan: &survey.FloorPlan{
+				Width:  500,
+				Height: 300,
+			},
+		}},
 	}
 
 	width, height := survey.ExportGetHeatmapDimensions(s)
@@ -343,12 +346,13 @@ func TestGetHeatmapDimensions_FloorPlan(t *testing.T) {
 
 func TestGetHeatmapDimensions_FromSamples(t *testing.T) {
 	s := &survey.Survey{
-		FloorPlan: nil,
-		Samples: []*survey.SamplePoint{
-			{X: 100, Y: 50},
-			{X: 200, Y: 150},
-			{X: 50, Y: 200},
-		},
+		Floors: []*survey.Floor{{
+			Samples: []*survey.SamplePoint{
+				{X: 100, Y: 50},
+				{X: 200, Y: 150},
+				{X: 50, Y: 200},
+			},
+		}},
 	}
 
 	width, height := survey.ExportGetHeatmapDimensions(s)
@@ -363,8 +367,7 @@ func TestGetHeatmapDimensions_FromSamples(t *testing.T) {
 
 func TestGetHeatmapDimensions_NoData(t *testing.T) {
 	s := &survey.Survey{
-		FloorPlan: nil,
-		Samples:   []*survey.SamplePoint{},
+		Floors: []*survey.Floor{{Samples: []*survey.SamplePoint{}}},
 	}
 
 	width, height := survey.ExportGetHeatmapDimensions(s)
@@ -473,60 +476,62 @@ func createTestSurvey() *survey.Survey {
 	return &survey.Survey{
 		ID:   "test-survey",
 		Name: "Test Survey",
-		FloorPlan: &survey.FloorPlan{
-			Width:  100,
-			Height: 100,
-		},
-		Samples: []*survey.SamplePoint{
-			{
-				X:         10,
-				Y:         10,
-				Timestamp: time.Now(),
-				SampleData: &survey.PassiveSample{
-					Networks: []*wifi.ScannedNetwork{
-						{Signal: -55, SNR: 30},
+		Floors: []*survey.Floor{{
+			FloorPlan: &survey.FloorPlan{
+				Width:  100,
+				Height: 100,
+			},
+			Samples: []*survey.SamplePoint{
+				{
+					X:         10,
+					Y:         10,
+					Timestamp: time.Now(),
+					SampleData: &survey.PassiveSample{
+						Networks: []*wifi.ScannedNetwork{
+							{Signal: -55, SNR: 30},
+						},
+						UniqueBSSIDs: 5,
+						CoChannelAPs: 2,
 					},
-					UniqueBSSIDs: 5,
-					CoChannelAPs: 2,
+				},
+				{
+					X:         90,
+					Y:         10,
+					Timestamp: time.Now(),
+					SampleData: &survey.PassiveSample{
+						Networks: []*wifi.ScannedNetwork{
+							{Signal: -65, SNR: 25},
+						},
+						UniqueBSSIDs: 4,
+						CoChannelAPs: 3,
+					},
+				},
+				{
+					X:         10,
+					Y:         90,
+					Timestamp: time.Now(),
+					SampleData: &survey.PassiveSample{
+						Networks: []*wifi.ScannedNetwork{
+							{Signal: -60, SNR: 28},
+						},
+						UniqueBSSIDs: 3,
+						CoChannelAPs: 1,
+					},
+				},
+				{
+					X:         90,
+					Y:         90,
+					Timestamp: time.Now(),
+					SampleData: &survey.PassiveSample{
+						Networks: []*wifi.ScannedNetwork{
+							{Signal: -70, SNR: 20},
+						},
+						UniqueBSSIDs: 6,
+						CoChannelAPs: 4,
+					},
 				},
 			},
-			{
-				X:         90,
-				Y:         10,
-				Timestamp: time.Now(),
-				SampleData: &survey.PassiveSample{
-					Networks: []*wifi.ScannedNetwork{
-						{Signal: -65, SNR: 25},
-					},
-					UniqueBSSIDs: 4,
-					CoChannelAPs: 3,
-				},
-			},
-			{
-				X:         10,
-				Y:         90,
-				Timestamp: time.Now(),
-				SampleData: &survey.PassiveSample{
-					Networks: []*wifi.ScannedNetwork{
-						{Signal: -60, SNR: 28},
-					},
-					UniqueBSSIDs: 3,
-					CoChannelAPs: 1,
-				},
-			},
-			{
-				X:         90,
-				Y:         90,
-				Timestamp: time.Now(),
-				SampleData: &survey.PassiveSample{
-					Networks: []*wifi.ScannedNetwork{
-						{Signal: -70, SNR: 20},
-					},
-					UniqueBSSIDs: 6,
-					CoChannelAPs: 4,
-				},
-			},
-		},
+		}},
 	}
 }
 
@@ -540,32 +545,34 @@ func createTestSurveyWithThroughput() *survey.Survey {
 	return &survey.Survey{
 		ID:   "test-throughput",
 		Name: "Throughput Test",
-		FloorPlan: &survey.FloorPlan{
-			Width:  100,
-			Height: 100,
-		},
-		Samples: []*survey.SamplePoint{
-			{
-				X:         10,
-				Y:         10,
-				Timestamp: time.Now(),
-				SampleData: &survey.ThroughputSample{
-					RSSI:         -55,
-					DownloadMbps: 100,
-					UploadMbps:   50,
+		Floors: []*survey.Floor{{
+			FloorPlan: &survey.FloorPlan{
+				Width:  100,
+				Height: 100,
+			},
+			Samples: []*survey.SamplePoint{
+				{
+					X:         10,
+					Y:         10,
+					Timestamp: time.Now(),
+					SampleData: &survey.ThroughputSample{
+						RSSI:         -55,
+						DownloadMbps: 100,
+						UploadMbps:   50,
+					},
+				},
+				{
+					X:         90,
+					Y:         90,
+					Timestamp: time.Now(),
+					SampleData: &survey.ThroughputSample{
+						RSSI:         -70,
+						DownloadMbps: 50,
+						UploadMbps:   25,
+					},
 				},
 			},
-			{
-				X:         90,
-				Y:         90,
-				Timestamp: time.Now(),
-				SampleData: &survey.ThroughputSample{
-					RSSI:         -70,
-					DownloadMbps: 50,
-					UploadMbps:   25,
-				},
-			},
-		},
+		}},
 	}
 }
 

@@ -199,22 +199,6 @@ nfpms:
     # still records signal without it, and readiness names it when absent.
     recommends:
       - iperf3
-    # The package was named trellis through 0.25.0, and both names ship
-    # /usr/bin/trellisd, so this one has to take the old one's place. The bound
-    # is load-bearing: Fedora has an unrelated trellis (FPGA tools, 1.2.1) that
-    # an unversioned Obsoletes would uninstall, and a Provides would claim to
-    # be. nfpm writes `replaces` as Replaces in a deb and Obsoletes in an rpm.
-    # The deb also needs Conflicts, without which dpkg keeps the old package
-    # installed with its files taken over; an rpm Obsoletes already removes it.
-    overrides:
-      deb:
-        conflicts:
-          - trellis (<< 0.26.0)
-        replaces:
-          - trellis (<< 0.26.0)
-      rpm:
-        replaces:
-          - trellis < 0.26.0
     contents:
       - src: ./deploy/linux/trellisd.service
         dst: /usr/lib/systemd/system/trellisd.service
@@ -279,8 +263,7 @@ nfpms:
         file_info:
           mode: 0o644
     # The account is created before the files land, so /var/lib/trellis can be
-    # owned by it; the postinstall migrates a user-unit store and starts the
-    # service. rpm starts it in posttrans instead (see postinstall.sh).
+    # owned by it; the postinstall starts the service. rpm starts it in posttrans instead (see postinstall.sh).
     scripts:
       preinstall: ./deploy/linux/preinstall.sh
       postinstall: ./deploy/linux/postinstall.sh

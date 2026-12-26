@@ -13,14 +13,13 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
-	"github.com/MustardSeedNetworks/trellis/internal/datamigrate"
 )
 
 // changeSurveys does to the surveys what a later Trellis would: a copy, a
 // change of the schema, and a survey saved since.
 func changeSurveys(t *testing.T, dataDir string) (kept string) {
 	t.Helper()
-	path := filepath.Join(dataDir, datamigrate.SurveyDB)
+	path := filepath.Join(dataDir, survey.DatabaseName)
 	kept = path + ".before-upgrade-1-to-2-20261224T120000Z.db"
 	if err := survey.Snapshot(t.Context(), path, kept); err != nil {
 		t.Fatal(err)
@@ -57,18 +56,18 @@ func TestGoingBackFromSurveysALaterVersionChanged(t *testing.T) {
 	if !strings.Contains(out, filepath.Base(kept)) {
 		t.Errorf("the output does not name the copy:\n%s", out)
 	}
-	if tree(t, dataDir)[datamigrate.SurveyDB] != before[datamigrate.SurveyDB] {
+	if tree(t, dataDir)[survey.DatabaseName] != before[survey.DatabaseName] {
 		t.Error("the refused start changed the surveys")
 	}
 
-	note := datamigrate.SurveyDB + survey.UpgradingSuffix
+	note := survey.DatabaseName + survey.UpgradingSuffix
 	writeFile(t, dataDir, note, filepath.Base(kept))
 	t.Setenv("TRELLIS_DATA_DIR", dataDir)
 	var stdout, stderr strings.Builder
 	if code = restoreCommand(t.Context(), []string{kept}, &stdout, &stderr); code != exitOK {
 		t.Fatalf("restore the copy: exit code %d: %s", code, stderr.String())
 	}
-	for _, want := range []string{"restored " + datamigrate.SurveyDB, "removed " + note, "install it before you start Trellis"} {
+	for _, want := range []string{"restored " + survey.DatabaseName, "removed " + note, "install it before you start Trellis"} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("restore said %q, want %q in it", stdout.String(), want)
 		}
@@ -81,11 +80,11 @@ func TestGoingBackFromSurveysALaterVersionChanged(t *testing.T) {
 		t.Fatalf("replaced surveys = %q, %v; want the newer ones kept", replaced, err)
 	}
 	after := tree(t, dataDir)
-	if after[filepath.Base(replaced[0])] != before[datamigrate.SurveyDB] {
+	if after[filepath.Base(replaced[0])] != before[survey.DatabaseName] {
 		t.Error("the kept surveys are not the ones that were replaced")
 	}
 	for name := range maps.Keys(before) {
-		if managed(name) && name != datamigrate.SurveyDB && after[name] != before[name] {
+		if managed(name) && name != survey.DatabaseName && after[name] != before[name] {
 			t.Errorf("going back changed %s", name)
 		}
 	}
@@ -95,7 +94,7 @@ func TestRestoreRefusesADatabaseThatWasInUse(t *testing.T) {
 	dataDir := t.TempDir()
 	seedState(t, dataDir)
 	copied := filepath.Join(t.TempDir(), "surveys.db")
-	if err := survey.Snapshot(t.Context(), filepath.Join(dataDir, datamigrate.SurveyDB), copied); err != nil {
+	if err := survey.Snapshot(t.Context(), filepath.Join(dataDir, survey.DatabaseName), copied); err != nil {
 		t.Fatal(err)
 	}
 	before := tree(t, dataDir)
@@ -120,7 +119,7 @@ func TestRestoreRefusesADatabaseThatWasInUse(t *testing.T) {
 // does: half-changed, with the journal that undoes it beside them.
 func interruptWrite(t *testing.T, dataDir string) {
 	t.Helper()
-	path := filepath.Join(dataDir, datamigrate.SurveyDB)
+	path := filepath.Join(dataDir, survey.DatabaseName)
 	db, err := sql.Open("sqlite", "file:"+path)
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +130,7 @@ func interruptWrite(t *testing.T, dataDir string) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close() }()
-	committed := tree(t, dataDir)[datamigrate.SurveyDB]
+	committed := tree(t, dataDir)[survey.DatabaseName]
 	for _, statement := range []string{
 		"PRAGMA cache_size = 1",
 		"BEGIN IMMEDIATE",
@@ -159,7 +158,7 @@ func interruptWrite(t *testing.T, dataDir string) {
 			t.Fatal(err)
 		}
 	}
-	if tree(t, dataDir)[datamigrate.SurveyDB] == committed {
+	if tree(t, dataDir)[survey.DatabaseName] == committed {
 		t.Fatal("the write had not reached the database; the test proves nothing")
 	}
 }
@@ -167,7 +166,7 @@ func interruptWrite(t *testing.T, dataDir string) {
 func TestGoingBackKeepsSurveysAnUncleanStopLeft(t *testing.T) {
 	dataDir := t.TempDir()
 	seedState(t, dataDir)
-	path := filepath.Join(dataDir, datamigrate.SurveyDB)
+	path := filepath.Join(dataDir, survey.DatabaseName)
 	earlier := filepath.Join(t.TempDir(), "earlier.db")
 	if err := survey.Snapshot(t.Context(), path, earlier); err != nil {
 		t.Fatal(err)
