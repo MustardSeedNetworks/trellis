@@ -102,7 +102,15 @@ Assert-That ((Get-Acl $DataDir).Owner -notlike "*Administrators") "the refused d
 Remove-Item -LiteralPath $DataRoot -Recurse -Force
 
 # --- 2. Install -----------------------------------------------------------------------
+# Settings asks this before it saves a request: is the update task there and enabled?
+function Assert-Updater([string]$Expected) {
+    $env:TRELLIS_TEST_UPDATER = $Expected
+    & (Join-Path (Split-Path $Msi) "updatepolicy.test.exe") "-test.v" "-test.run" '^TestTheUpdaterOnThisHost$' | Out-Host
+    Assert-That ($LASTEXITCODE -eq 0) "Trellis finds its update task $Expected"
+}
+Assert-Updater "missing"
 Assert-Msi "/i" "the MSI installs"
+Assert-Updater "ready"
 Assert-TwoAce $DataRoot
 Assert-TwoAce $DataDir
 

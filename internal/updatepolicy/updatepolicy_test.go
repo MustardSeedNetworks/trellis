@@ -18,7 +18,7 @@ func TestProductIsValid(t *testing.T) {
 	}
 }
 
-// StartTrigger runs the task by name, and the update recognises an MSI install
+// The service starts the task by name, and the update recognises an MSI install
 // by its upgrade code and folder. A trellisd run by hand looks for the service by
 // name. So the MSI must be built with the same ones,
 // in the release and in the CI job that proves the MSI.

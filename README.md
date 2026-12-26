@@ -64,6 +64,7 @@ Installing a newer `.deb` or `.rpm` leaves the service as you set it: a running 
 the new version, and one you stopped, disabled or masked stays so. The update units you
 disabled stay disabled too. After you remove Trellis, the next install starts them all again.
 
+Automatic updates wait while the service is stopped or disabled.
 An update that you start with `sudo trellisd update` or in Settings starts a stopped service,
 and so does finishing one that was cut off. To keep the service down, use
 `sudo systemctl mask trellisd`.
@@ -327,6 +328,13 @@ out. Install still tries it at once. `update-undone-log.json` in the data
 directory holds up to five of the last lines that release logged (not on
 Windows). Backups and support bundles leave it out; do not send it to anyone who
 may not install updates.
+
+When Settings > Updates says that updates cannot be installed from the page, what
+starts the updater is missing, switched off or failed, so nothing would take the
+request. Trellis leaves none behind, and refuses to roll back the same way. If it is
+missing, install the newest package again. Otherwise the page shows the command for
+this computer, such as `sudo systemctl enable --now trellisd-update.path`.
+`sudo trellisd update` works either way.
 
 An update that was cut off is finished, or undone, whatever the update mode is: a
 trigger of its own runs `trellisd update --settle`, which installs no other

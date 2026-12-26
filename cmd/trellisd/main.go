@@ -265,7 +265,7 @@ func run(parent context.Context) error {
 		Running:          version.Build().Version,
 		Checker:          checker,
 		InstallSupported: updatepolicy.InstallSupported(runtime.GOOS),
-		StartTrigger:     updatepolicy.StartTrigger,
+		Starter:          update.NewStarter(updatepolicy.Product(), slog.Default()),
 	})
 	manager.SetRunHold(updates.HoldRun)
 

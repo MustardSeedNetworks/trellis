@@ -20,6 +20,7 @@ import {
 } from '@/lib/hostAction';
 import { SettingsFacts } from '@/ui/SettingsFacts';
 import { UndoneUpdate } from '@/ui/UndoneUpdate';
+import { UpdaterDown } from '@/ui/UpdaterDown';
 
 const STATUS_KEY = ['update-status'];
 
@@ -41,6 +42,15 @@ export function localTime(iso: string, locale: string): string {
   return iso === '' ? '' : new Date(iso).toLocaleString(locale);
 }
 
+const loadStatus = async () => (await daemonClient.getUpdateStatus({})).status;
+
+/** The status after a refusal, which may say why. The page shows the refusal without it. */
+const currentStatus = () =>
+  loadStatus().catch((error: unknown) => {
+    console.warn('no update status after a refusal', error);
+    return undefined;
+  });
+
 /** A host action waiting for the operator's password. */
 type Pending =
   | { kind: 'mode'; mode: Mode }
@@ -61,7 +71,7 @@ export function UpdateSettings() {
   const formId = useId();
   const query = useQuery({
     queryKey: STATUS_KEY,
-    queryFn: async () => (await daemonClient.getUpdateStatus({})).status,
+    queryFn: loadStatus,
     refetchInterval: (q) => (q.state.data?.pendingAction ? PENDING_POLL_MS : false),
   });
   const [pending, setPending] = useState<Pending | null>(null);
@@ -112,7 +122,14 @@ export function UpdateSettings() {
       close();
     } catch (error) {
       setPassword('');
-      setFailure(error);
+      const now = pending.kind === 'mode' ? undefined : await currentStatus();
+      if (now?.updater) {
+        // The notice on the page says the same, in the user's language, and what helps.
+        show(now);
+        close();
+      } else {
+        setFailure(error);
+      }
     } finally {
       setBusy(false);
     }
@@ -207,6 +224,9 @@ export function UpdateSettings() {
             </Button>
           </div>
           <ActionFailure error={checkFailure} data-testid="updates-check-failure" />
+          {status.updater && (status.rollback || status.availability?.available) ? (
+            <UpdaterDown down={status.updater} />
+          ) : null}
           {status.undone ? (
             <UndoneUpdate undone={status.undone} mode={isMode(status.mode) ? status.mode : 'off'} />
           ) : null}

@@ -316,6 +316,17 @@
       "logFailed": "No se pudieron cargar esas líneas del registro: {{reason}}"
     },
     "upToDate": "Trellis está actualizado.",
+    "updater": {
+      "again": "Después, inicie de nuevo ese componente:",
+      "failed": "El componente de Trellis que instala las actualizaciones no se inició ({{name}}). No se cambió nada.",
+      "log": "Para ver el motivo:",
+      "missing": "Falta el componente de Trellis que instala las actualizaciones ({{name}}). Vuelva a instalar el paquete más reciente de Trellis en el equipo de Trellis.",
+      "off": "El componente de Trellis que instala las actualizaciones está desactivado ({{name}}). Para activarlo:",
+      "powershell": "En PowerShell como administrador en el equipo de Trellis, ejecute:",
+      "retry": "Cuando esté resuelto, repita aquí la instalación o la vuelta a la versión anterior.",
+      "terminal": "En una terminal del equipo de Trellis, ejecute:",
+      "title": "En este momento no se pueden instalar actualizaciones desde esta página"
+    },
     "waitingForWalk": "Se ejecuta cuando termine el recorrido en curso."
   },
   "values": {
