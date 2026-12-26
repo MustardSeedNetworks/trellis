@@ -1,6 +1,8 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import babel from '@rolldown/plugin-babel';
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
+import { reactCompilerPreset } from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
@@ -15,6 +17,8 @@ const currentDir = dirname(fileURLToPath(import.meta.url));
 const NOT_YET_PASSING: string[] = [];
 
 export default defineConfig({
+  // The app ships compiled, and its callbacks are stable only that way.
+  plugins: [babel({ presets: [reactCompilerPreset()] })],
   /* aria-query is CommonJS and reached only through addon-a11y's runtime;
      left un-prebundled the browser runner dies on a missing named export
      before any story mounts. react-query is reached only from inside stories,
