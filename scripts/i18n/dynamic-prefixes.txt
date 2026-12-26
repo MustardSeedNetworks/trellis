@@ -3,5 +3,9 @@
 #
 # Trellis resolves its own keys literally — the page registry, the rail and the
 # report section list all write their keys out rather than building them from a
-# loop variable — so every entry here is a key the product supplies for a
-# shared module whose t() calls sit in node_modules, which the scan skips.
+# loop variable.
+
+# refusals.json — why the daemon refused a request, looked up by the text code
+# it sends: t(`refusals:${code}.message`). internal/i18n/refusals_test.go holds
+# the file to the daemon's closed list of codes.
+refusals:

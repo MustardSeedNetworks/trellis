@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package i18n holds what the daemon says in more than one language. The page reads the
+// same files.
+package i18n
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"sync"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+)
+
+// Refusal names a reason why the daemon refuses or fails a request. Every one has a
+// message and a hint in each refusals.json. The daemon sends the code and its values
+// beside the English text, and the page words it in its own language.
+type Refusal string
+
+// The refusals a person can meet.
+const (
+	RefusedAccessPointNotHeard  Refusal = "access_point_not_heard"
+	RefusedActionUnsupported    Refusal = "action_unsupported"
+	RefusedAlreadyWalking       Refusal = "already_walking"
+	RefusedArchiveEntryTooLarge Refusal = "archive_entry_too_large"
+	RefusedCaptureDeniedLinux   Refusal = "capture_denied_linux"
+	RefusedCaptureDeniedMacos   Refusal = "capture_denied_macos"
+	RefusedCaptureDeniedWindows Refusal = "capture_denied_windows"
+	RefusedCaptureUnsupported   Refusal = "capture_unsupported"
+	RefusedCombinedMapMissing   Refusal = "combined_map_missing"
+	RefusedCombinedMapNameEmpty Refusal = "combined_map_name_empty"
+	RefusedDifferentPlans       Refusal = "different_plans"
+	RefusedDifferentScales      Refusal = "different_scales"
+	RefusedFloorMissing         Refusal = "floor_missing"
+	RefusedFloorNameEmpty       Refusal = "floor_name_empty"
+	RefusedFloorUnscaled        Refusal = "floor_unscaled"
+	RefusedInternalFault        Refusal = "internal_fault"
+	RefusedIperf3MissingLinux   Refusal = "iperf3_missing_linux"
+	RefusedIperf3MissingMacos   Refusal = "iperf3_missing_macos"
+	RefusedIperf3MissingWindows Refusal = "iperf3_missing_windows"
+	RefusedLastFloor            Refusal = "last_floor"
+	RefusedMetricUnmeasured     Refusal = "metric_unmeasured"
+	RefusedNoActiveFloor        Refusal = "no_active_floor"
+	RefusedNoAddress            Refusal = "no_address"
+	RefusedNoFloorPlan          Refusal = "no_floor_plan"
+	RefusedNoInterface          Refusal = "no_interface"
+	RefusedNoPlacements         Refusal = "no_placements"
+	RefusedNoReadings           Refusal = "no_readings"
+	RefusedNoScanner            Refusal = "no_scanner"
+	RefusedNoThroughputMeter    Refusal = "no_throughput_meter"
+	RefusedNoThroughputTarget   Refusal = "no_throughput_target"
+	RefusedNotWalking           Refusal = "not_walking"
+	RefusedNothingToCombine     Refusal = "nothing_to_combine"
+	RefusedNothingToCompare     Refusal = "nothing_to_compare"
+	RefusedPlacementMissing     Refusal = "placement_missing"
+	RefusedPlacementOffPlan     Refusal = "placement_off_plan"
+	RefusedPlanSizeDiffers      Refusal = "plan_size_differs"
+	RefusedPredictedCombined    Refusal = "predicted_combined"
+	RefusedRadioFailed          Refusal = "radio_failed"
+	RefusedRequestTooLarge      Refusal = "request_too_large"
+	RefusedRequestUnreadable    Refusal = "request_unreadable"
+	RefusedScanAborted          Refusal = "scan_aborted"
+	RefusedStaleEdit            Refusal = "stale_edit"
+	RefusedSurveyMissing        Refusal = "survey_missing"
+	RefusedTestDurationRange    Refusal = "test_duration_range"
+	RefusedTxPowerRange         Refusal = "tx_power_range"
+	RefusedUnknownBand          Refusal = "unknown_band"
+	RefusedUpdateInstalling     Refusal = "update_installing"
+)
+
+// Text is what a refusal says.
+type Text struct {
+	Message string `json:"message"`
+	Hint    string `json:"hint"`
+}
+
+//go:embed locales/en/refusals.json
+var english embed.FS
+
+var texts = sync.OnceValues(func() (map[Refusal]Text, error) {
+	data, err := english.ReadFile("locales/en/refusals.json")
+	if err != nil {
+		return nil, err
+	}
+	var all map[Refusal]Text
+	return all, json.Unmarshal(data, &all)
+})
+
+var placeholder = regexp.MustCompile(`\{\{(\w+)\}\}`)
+
+func fill(text string, values apierr.Values) string {
+	return placeholder.ReplaceAllStringFunc(text, func(found string) string {
+		if value, ok := values[placeholder.FindStringSubmatch(found)[1]]; ok {
+			return fmt.Sprint(value)
+		}
+		return found
+	})
+}
+
+// Text is the refusal in English, with values in it.
+func (r Refusal) Text(values apierr.Values) (Text, error) {
+	all, err := texts()
+	if err != nil {
+		return Text{}, err
+	}
+	text, ok := all[r]
+	if !ok {
+		return Text{}, fmt.Errorf("the refusal %q has no text", r)
+	}
+	return Text{Message: fill(text.Message, values), Hint: fill(text.Hint, values)}, nil
+}
+
+// Refuse is the refusal why. It carries its text in English and the code from which the
+// page words it in its own language.
+func Refuse(code apierr.Code, why Refusal, values apierr.Values) *apierr.Error {
+	text, err := why.Text(values)
+	if err != nil {
+		// A test holds every code to its text.
+		return apierr.New(apierr.Internal, "The action failed on an internal fault.", "").WithCause(err)
+	}
+	return apierr.New(code, text.Message, text.Hint).WithText(string(why), values)
+}

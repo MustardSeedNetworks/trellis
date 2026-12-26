@@ -4,7 +4,6 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"runtime"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 	"github.com/MustardSeedNetworks/trellis/internal/throughput"
 )
 
@@ -29,128 +29,75 @@ func missing(field string) *apierr.Error {
 type domainError struct {
 	sentinel error
 	code     apierr.Code
-	message  string
-	hint     string
+	why      i18n.Refusal
+	values   apierr.Values
+}
+
+func iperf3Missing(goos string) i18n.Refusal {
+	switch goos {
+	case "darwin":
+		return i18n.RefusedIperf3MissingMacos
+	case "windows":
+		return i18n.RefusedIperf3MissingWindows
+	default:
+		return i18n.RefusedIperf3MissingLinux
+	}
+}
+
+func captureDenied(goos string) i18n.Refusal {
+	switch goos {
+	case "darwin":
+		return i18n.RefusedCaptureDeniedMacos
+	case "windows":
+		return i18n.RefusedCaptureDeniedWindows
+	default:
+		return i18n.RefusedCaptureDeniedLinux
+	}
 }
 
 // domainErrors is every engine condition an operator can act on. A wrapped
 // sentinel keeps its detail (the ID, the value refused) in the log; the
 // operator gets the sentence and the next step.
 var domainErrors = []domainError{
-	{survey.ErrSurveyNotFound, apierr.NotFound,
-		"The survey does not exist. It may have been deleted.",
-		"Go back to Surveys and pick it again."},
-	{survey.ErrFloorNotFound, apierr.NotFound,
-		"The floor does not exist. It may have been deleted.",
-		"Reload the survey and pick the floor again."},
-	{survey.ErrPlacementNotFound, apierr.NotFound,
-		"The access point placement does not exist. It may have been deleted.",
-		"Reload the floor and retry."},
-	{survey.ErrCombinedMapNotFound, apierr.NotFound,
-		"The combined map does not exist. It may have been deleted.",
-		"Reload the page and pick a map again."},
-	{survey.ErrCombinedMapNameEmpty, apierr.InvalidInput,
-		"The combined map needs a name.",
-		"Enter a name for the map, then save."},
-	{survey.ErrNothingToCombine, apierr.Precondition,
-		"A combined map needs at least two walks.",
-		"Pick two or more walks of this floor."},
-	{survey.ErrNoReadings, apierr.Precondition,
-		"None of the map's walks has readings, so there is nothing to draw.",
-		"Add a walk with readings to the map, or delete the map."},
-	{survey.ErrDifferentPlans, apierr.Precondition,
-		"The walks are not on the same floor plan.",
-		"Pick walks whose floors have the same plan image."},
-	{survey.ErrDifferentScales, apierr.Precondition,
-		"The walks give the same floor plan a different scale.",
-		"Correct the scale of one of the floors, then combine them."},
-	{survey.ErrPredictedCombined, apierr.Precondition,
-		"A combined map has no predicted layers.",
-		"Pick a measured layer, or open the floor of a single survey."},
-	{survey.ErrStaleEdit, apierr.Conflict,
-		"This was changed in another window after you opened it, so your change was not saved.",
-		"The current values are shown now. Check them, then make your change again."},
-	{survey.ErrAlreadyInProgress, apierr.Conflict,
-		"The survey is already in progress.",
-		"Nothing to do: keep walking, or pause it first."},
-	{survey.ErrNotWalking, apierr.Precondition,
-		"The survey is not in progress, so it cannot record readings.",
-		"Start or resume the survey, then retry."},
-	{survey.ErrNoActiveFloor, apierr.Precondition,
-		"The survey has no floor to record on.",
-		"Add a floor to the survey, then retry."},
-	{survey.ErrLastFloor, apierr.Precondition,
-		"A survey must keep at least one floor, so the last one cannot be deleted.",
-		"Add another floor first, or delete the whole survey."},
-	{survey.ErrFloorNameEmpty, apierr.InvalidInput,
-		"The floor needs a name.",
-		"Enter a name for the floor, then save."},
-	{survey.ErrNoFloorPlan, apierr.Precondition,
-		"The floor has no plan yet.",
-		"Upload a floor plan image for this floor, then retry."},
-	{survey.ErrPlanWouldStrandSamples, apierr.Precondition,
-		"Replacing the floor plan would strand the measurements taken on this floor: the new plan has different dimensions.",
-		"Upload a plan with the same width and height, or add a new floor for the new plan."},
-	{survey.ErrFloorUnscaled, apierr.Precondition,
-		"The floor plan has no scale, so distances cannot be predicted.",
-		"Calibrate the floor plan: mark two points and enter the distance between them."},
-	{survey.ErrNoPlacements, apierr.Precondition,
-		"No access point is placed on this floor in the selected band.",
-		"Place an access point on the floor plan, or pick another band."},
-	{survey.ErrNothingToCompare, apierr.Precondition,
-		"No walked point heard any placed access point, so there is nothing to compare.",
-		"Check that each placement's BSSID matches an access point the walk heard."},
-	{survey.ErrMetricUnmeasured, apierr.Precondition,
-		"This survey did not measure the selected metric.",
-		"Pick a metric the walk measured, such as signal strength."},
-	{survey.ErrBSSIDNotHeard, apierr.InvalidInput,
-		"No point on this floor heard the selected access point.",
-		"Pick an access point from the list for this floor."},
-	{survey.ErrUnknownBand, apierr.InvalidInput,
-		"The band is not one Trellis models.",
-		"Pick 2.4 GHz, 5 GHz or 6 GHz."},
-	{survey.ErrTxPowerRange, apierr.InvalidInput,
-		"The transmit power is outside what a Wi-Fi radio can emit.",
-		fmt.Sprintf("Enter a transmit power between %d and %d dBm.", survey.MinTxPowerDBm, survey.MaxTxPowerDBm)},
-	{survey.ErrPlacementOffPlan, apierr.InvalidInput,
-		"The access point is outside the floor plan.",
-		"Place it inside the plan's edges."},
-	{survey.ErrInvalidTestDuration, apierr.InvalidInput,
-		"The throughput test duration is out of range.",
-		"Enter 0 for the default, or a duration the form allows."},
-	{survey.ErrNoThroughputTarget, apierr.Precondition,
-		"No iperf3 server is set for this survey.",
-		"Enter the iperf3 server address in the survey's throughput settings."},
-	{survey.ErrNoThroughputMeter, apierr.Precondition,
-		"This daemon cannot measure throughput.",
-		"Run Trellis on a host where iperf3 is installed."},
-	{survey.ErrArchiveEntryTooLarge, apierr.InvalidInput,
-		"The survey file holds an entry too large to import.",
-		"Export the survey again, or split it into smaller files."},
-	{throughput.ErrNotInstalled, apierr.Precondition,
-		"The host running Trellis does not have iperf3 installed.",
-		throughput.InstallHint(runtime.GOOS)},
-	{throughput.ErrNoAddress, apierr.Precondition,
-		"The Wi-Fi interface has no IP address, so no throughput test can run.",
-		"Join the Wi-Fi network you are surveying, then retry."},
-	{update.ErrRunLockHeld, apierr.Conflict,
-		"Trellis is installing an update, so a walk cannot start now.",
-		"Wait for the update to finish; Trellis restarts, and the walk can start then."},
-	{survey.ErrNoScanner, apierr.Precondition,
-		"This host has no Wi-Fi capture backend, so it cannot take readings.",
-		"Import a survey file instead, or run Trellis on a host with a supported Wi-Fi adapter."},
-	{capture.ErrUnsupported, apierr.Precondition,
-		"Wi-Fi capture is not supported on this platform.",
-		"Import a survey file instead, or run Trellis on macOS, Linux or Windows."},
-	{capture.ErrNoInterface, apierr.InterfaceNotFound,
-		"No Wi-Fi interface was found on this host.",
-		"Turn Wi-Fi on, or connect a Wi-Fi adapter, then retry."},
-	{capture.ErrScanAborted, apierr.Unavailable,
-		"The Wi-Fi radio abandoned the scan before it finished, so nothing was recorded.",
-		"Take the reading again. If it keeps happening, stop other programs that scan or roam on this adapter."},
-	{capture.ErrPermission, apierr.PermissionDenied,
-		"The operating system has not allowed Trellis to read Wi-Fi network names.",
-		capture.PermissionRemedy},
+	{sentinel: survey.ErrSurveyNotFound, code: apierr.NotFound, why: i18n.RefusedSurveyMissing},
+	{sentinel: survey.ErrFloorNotFound, code: apierr.NotFound, why: i18n.RefusedFloorMissing},
+	{sentinel: survey.ErrPlacementNotFound, code: apierr.NotFound, why: i18n.RefusedPlacementMissing},
+	{sentinel: survey.ErrCombinedMapNotFound, code: apierr.NotFound, why: i18n.RefusedCombinedMapMissing},
+	{sentinel: survey.ErrCombinedMapNameEmpty, code: apierr.InvalidInput, why: i18n.RefusedCombinedMapNameEmpty},
+	{sentinel: survey.ErrNothingToCombine, code: apierr.Precondition, why: i18n.RefusedNothingToCombine},
+	{sentinel: survey.ErrNoReadings, code: apierr.Precondition, why: i18n.RefusedNoReadings},
+	{sentinel: survey.ErrDifferentPlans, code: apierr.Precondition, why: i18n.RefusedDifferentPlans},
+	{sentinel: survey.ErrDifferentScales, code: apierr.Precondition, why: i18n.RefusedDifferentScales},
+	{sentinel: survey.ErrPredictedCombined, code: apierr.Precondition, why: i18n.RefusedPredictedCombined},
+	{sentinel: survey.ErrStaleEdit, code: apierr.Conflict, why: i18n.RefusedStaleEdit},
+	{sentinel: survey.ErrAlreadyInProgress, code: apierr.Conflict, why: i18n.RefusedAlreadyWalking},
+	{sentinel: survey.ErrNotWalking, code: apierr.Precondition, why: i18n.RefusedNotWalking},
+	{sentinel: survey.ErrNoActiveFloor, code: apierr.Precondition, why: i18n.RefusedNoActiveFloor},
+	{sentinel: survey.ErrLastFloor, code: apierr.Precondition, why: i18n.RefusedLastFloor},
+	{sentinel: survey.ErrFloorNameEmpty, code: apierr.InvalidInput, why: i18n.RefusedFloorNameEmpty},
+	{sentinel: survey.ErrNoFloorPlan, code: apierr.Precondition, why: i18n.RefusedNoFloorPlan},
+	{sentinel: survey.ErrPlanWouldStrandSamples, code: apierr.Precondition, why: i18n.RefusedPlanSizeDiffers},
+	{sentinel: survey.ErrFloorUnscaled, code: apierr.Precondition, why: i18n.RefusedFloorUnscaled},
+	{sentinel: survey.ErrNoPlacements, code: apierr.Precondition, why: i18n.RefusedNoPlacements},
+	{sentinel: survey.ErrNothingToCompare, code: apierr.Precondition, why: i18n.RefusedNothingToCompare},
+	{sentinel: survey.ErrMetricUnmeasured, code: apierr.Precondition, why: i18n.RefusedMetricUnmeasured},
+	{sentinel: survey.ErrBSSIDNotHeard, code: apierr.InvalidInput, why: i18n.RefusedAccessPointNotHeard},
+	{sentinel: survey.ErrUnknownBand, code: apierr.InvalidInput, why: i18n.RefusedUnknownBand},
+	{sentinel: survey.ErrTxPowerRange, code: apierr.InvalidInput, why: i18n.RefusedTxPowerRange,
+		values: apierr.Values{"min": survey.MinTxPowerDBm, "max": survey.MaxTxPowerDBm}},
+	{sentinel: survey.ErrPlacementOffPlan, code: apierr.InvalidInput, why: i18n.RefusedPlacementOffPlan},
+	{sentinel: survey.ErrInvalidTestDuration, code: apierr.InvalidInput, why: i18n.RefusedTestDurationRange},
+	{sentinel: survey.ErrNoThroughputTarget, code: apierr.Precondition, why: i18n.RefusedNoThroughputTarget},
+	{sentinel: survey.ErrNoThroughputMeter, code: apierr.Precondition, why: i18n.RefusedNoThroughputMeter},
+	{sentinel: survey.ErrArchiveEntryTooLarge, code: apierr.InvalidInput, why: i18n.RefusedArchiveEntryTooLarge},
+	{sentinel: throughput.ErrNotInstalled, code: apierr.Precondition, why: iperf3Missing(runtime.GOOS)},
+	{sentinel: throughput.ErrNoAddress, code: apierr.Precondition, why: i18n.RefusedNoAddress},
+	{sentinel: update.ErrRunLockHeld, code: apierr.Conflict, why: i18n.RefusedUpdateInstalling},
+	{sentinel: survey.ErrNoScanner, code: apierr.Precondition, why: i18n.RefusedNoScanner},
+	{sentinel: capture.ErrUnsupported, code: apierr.Precondition, why: i18n.RefusedCaptureUnsupported},
+	{sentinel: capture.ErrNoInterface, code: apierr.InterfaceNotFound, why: i18n.RefusedNoInterface},
+	{sentinel: capture.ErrScanAborted, code: apierr.Unavailable, why: i18n.RefusedScanAborted},
+	{sentinel: capture.ErrPermission, code: apierr.PermissionDenied, why: captureDenied(runtime.GOOS)},
 }
 
 // toAPIError turns an engine error into the error an operator is shown. A
@@ -166,7 +113,7 @@ func toAPIError(err error) error {
 	}
 	for _, d := range domainErrors {
 		if errors.Is(err, d.sentinel) {
-			return apierr.Wrap(err, d.code, d.message, d.hint)
+			return i18n.Refuse(d.code, d.why, d.values).WithCause(err)
 		}
 	}
 	if e := classify.Cause(err); e != nil {
@@ -198,7 +145,5 @@ func importFailed(format, hint string) func(error) *apierr.Error {
 // radioFailed is a scan the Wi-Fi adapter did not complete for a reason the
 // engine does not name. The driver's text goes to the log, not the operator.
 func radioFailed(err error) *apierr.Error {
-	return apierr.Wrap(err, apierr.Unavailable,
-		"The Wi-Fi adapter did not complete the scan.",
-		"Check that Wi-Fi is turned on, then retry. The daemon log has the adapter's error under the request ID.")
+	return i18n.Refuse(apierr.Unavailable, i18n.RefusedRadioFailed, nil).WithCause(err)
 }

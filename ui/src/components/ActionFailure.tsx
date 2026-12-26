@@ -22,7 +22,8 @@ interface ActionFailureProps {
  * again; it is never a toast.
  *
  * A failure with no response at all is worded here rather than by roots,
- * so it names the daemon in the operator's language.
+ * so it names the daemon in the operator's language. A refusal the daemon gives
+ * a code for is worded by that code.
  */
 export function ActionFailure({
   error,
@@ -31,8 +32,8 @@ export function ActionFailure({
   className,
   'data-testid': testId,
 }: ActionFailureProps) {
-  const { t } = useTranslation('common');
-  const failure = failureOf(error);
+  const { t, i18n } = useTranslation('common');
+  const failure = failureOf(error, i18n.language);
   if (failure === null) {
     return null;
   }

@@ -1,0 +1,190 @@
+{
+  "access_point_not_heard": {
+    "message": "No point on this floor heard the selected access point.",
+    "hint": "Pick an access point from the list for this floor."
+  },
+  "action_unsupported": {
+    "message": "This daemon does not support that action.",
+    "hint": "Update Trellis so the daemon and the interface are the same version, then reload the page."
+  },
+  "already_walking": {
+    "message": "The survey is already in progress.",
+    "hint": "Nothing to do: keep walking, or pause it first."
+  },
+  "archive_entry_too_large": {
+    "message": "The survey file holds an entry too large to import.",
+    "hint": "Export the survey again, or split it into smaller files."
+  },
+  "capture_denied_linux": {
+    "message": "The operating system has not allowed Trellis to read Wi-Fi network names.",
+    "hint": "Trellis needs CAP_NET_ADMIN to scan. The trellisd service's unit grants these. Use Trellis from the trellisd service rather than a trellisd started by hand, then choose the adapter again."
+  },
+  "capture_denied_macos": {
+    "message": "The operating system has not allowed Trellis to read Wi-Fi network names.",
+    "hint": "Enable Trellis in System Settings > Privacy & Security > Location Services, and launch it as Trellis.app rather than running the binary directly."
+  },
+  "capture_denied_windows": {
+    "message": "The operating system has not allowed Trellis to read Wi-Fi network names.",
+    "hint": "Turn on Settings > Privacy & security > Location, and allow desktop apps to access your location."
+  },
+  "capture_unsupported": {
+    "message": "Wi-Fi capture is not supported on this platform.",
+    "hint": "Import a survey file instead, or run Trellis on macOS, Linux or Windows."
+  },
+  "combined_map_missing": {
+    "message": "The combined map does not exist. It may have been deleted.",
+    "hint": "Reload the page and pick a map again."
+  },
+  "combined_map_name_empty": {
+    "message": "The combined map needs a name.",
+    "hint": "Enter a name for the map, then save."
+  },
+  "different_plans": {
+    "message": "The walks are not on the same floor plan.",
+    "hint": "Pick walks whose floors have the same plan image."
+  },
+  "different_scales": {
+    "message": "The walks give the same floor plan a different scale.",
+    "hint": "Correct the scale of one of the floors, then combine them."
+  },
+  "floor_missing": {
+    "message": "The floor does not exist. It may have been deleted.",
+    "hint": "Reload the survey and pick the floor again."
+  },
+  "floor_name_empty": {
+    "message": "The floor needs a name.",
+    "hint": "Enter a name for the floor, then save."
+  },
+  "floor_unscaled": {
+    "message": "The floor plan has no scale, so distances cannot be predicted.",
+    "hint": "Calibrate the floor plan: mark two points and enter the distance between them."
+  },
+  "internal_fault": {
+    "message": "The action failed on an internal fault.",
+    "hint": "Retry once. If it fails again, report it with the request ID; the service log has the cause under request_id={{request}}"
+  },
+  "iperf3_missing_linux": {
+    "message": "The host running Trellis does not have iperf3 installed.",
+    "hint": "Install the iperf3 package, which Trellis's package recommends."
+  },
+  "iperf3_missing_macos": {
+    "message": "The host running Trellis does not have iperf3 installed.",
+    "hint": "Install it with `brew install iperf3`."
+  },
+  "iperf3_missing_windows": {
+    "message": "The host running Trellis does not have iperf3 installed.",
+    "hint": "Download iperf3 for Windows from https://iperf.fr/iperf-download.php, put iperf3.exe on the PATH, then restart Trellis."
+  },
+  "last_floor": {
+    "message": "A survey must keep at least one floor, so the last one cannot be deleted.",
+    "hint": "Add another floor first, or delete the whole survey."
+  },
+  "metric_unmeasured": {
+    "message": "This survey did not measure the selected metric.",
+    "hint": "Pick a metric the walk measured, such as signal strength."
+  },
+  "no_active_floor": {
+    "message": "The survey has no floor to record on.",
+    "hint": "Add a floor to the survey, then retry."
+  },
+  "no_address": {
+    "message": "The Wi-Fi interface has no IP address, so no throughput test can run.",
+    "hint": "Join the Wi-Fi network you are surveying, then retry."
+  },
+  "no_floor_plan": {
+    "message": "The floor has no plan yet.",
+    "hint": "Upload a floor plan image for this floor, then retry."
+  },
+  "no_interface": {
+    "message": "No Wi-Fi interface was found on this host.",
+    "hint": "Turn Wi-Fi on, or connect a Wi-Fi adapter, then retry."
+  },
+  "no_placements": {
+    "message": "No access point is placed on this floor in the selected band.",
+    "hint": "Place an access point on the floor plan, or pick another band."
+  },
+  "no_readings": {
+    "message": "None of the map's walks has readings, so there is nothing to draw.",
+    "hint": "Add a walk with readings to the map, or delete the map."
+  },
+  "no_scanner": {
+    "message": "This host has no Wi-Fi capture backend, so it cannot take readings.",
+    "hint": "Import a survey file instead, or run Trellis on a host with a supported Wi-Fi adapter."
+  },
+  "no_throughput_meter": {
+    "message": "This daemon cannot measure throughput.",
+    "hint": "Run Trellis on a host where iperf3 is installed."
+  },
+  "no_throughput_target": {
+    "message": "No iperf3 server is set for this survey.",
+    "hint": "Enter the iperf3 server address in the survey's throughput settings."
+  },
+  "not_walking": {
+    "message": "The survey is not in progress, so it cannot record readings.",
+    "hint": "Start or resume the survey, then retry."
+  },
+  "nothing_to_combine": {
+    "message": "A combined map needs at least two walks.",
+    "hint": "Pick two or more walks of this floor."
+  },
+  "nothing_to_compare": {
+    "message": "No walked point heard any placed access point, so there is nothing to compare.",
+    "hint": "Check that each placement's BSSID matches an access point the walk heard."
+  },
+  "placement_missing": {
+    "message": "The access point placement does not exist. It may have been deleted.",
+    "hint": "Reload the floor and retry."
+  },
+  "placement_off_plan": {
+    "message": "The access point is outside the floor plan.",
+    "hint": "Place it inside the plan's edges."
+  },
+  "plan_size_differs": {
+    "message": "Replacing the floor plan would strand the measurements taken on this floor: the new plan has different dimensions.",
+    "hint": "Upload a plan with the same width and height, or add a new floor for the new plan."
+  },
+  "predicted_combined": {
+    "message": "A combined map has no predicted layers.",
+    "hint": "Pick a measured layer, or open the floor of a single survey."
+  },
+  "radio_failed": {
+    "message": "The Wi-Fi adapter did not complete the scan.",
+    "hint": "Check that Wi-Fi is turned on, then retry. The daemon log has the adapter's error under the request ID."
+  },
+  "request_too_large": {
+    "message": "The request is larger than the daemon accepts.",
+    "hint": "Upload a smaller file: export one floor at a time, or reduce the floor plan image."
+  },
+  "request_unreadable": {
+    "message": "The daemon could not read the request.",
+    "hint": "Reload the page so the interface matches this daemon, then retry."
+  },
+  "scan_aborted": {
+    "message": "The Wi-Fi radio abandoned the scan before it finished, so nothing was recorded.",
+    "hint": "Take the reading again. If it keeps happening, stop other programs that scan or roam on this adapter."
+  },
+  "stale_edit": {
+    "message": "This was changed in another window after you opened it, so your change was not saved.",
+    "hint": "The current values are shown now. Check them, then make your change again."
+  },
+  "survey_missing": {
+    "message": "The survey does not exist. It may have been deleted.",
+    "hint": "Go back to Surveys and pick it again."
+  },
+  "test_duration_range": {
+    "message": "The throughput test duration is out of range.",
+    "hint": "Enter 0 for the default, or a duration the form allows."
+  },
+  "tx_power_range": {
+    "message": "The transmit power is outside what a Wi-Fi radio can emit.",
+    "hint": "Enter a transmit power between {{min}} and {{max}} dBm."
+  },
+  "unknown_band": {
+    "message": "The band is not one Trellis models.",
+    "hint": "Pick 2.4 GHz, 5 GHz or 6 GHz."
+  },
+  "update_installing": {
+    "message": "Trellis is installing an update, so a walk cannot start now.",
+    "hint": "Wait for the update to finish; Trellis restarts, and the walk can start then."
+  }
+}

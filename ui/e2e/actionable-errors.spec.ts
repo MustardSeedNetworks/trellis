@@ -45,6 +45,12 @@ test('a refused survey change stays beside the buttons with its next step and re
   await expect(failure.getByTestId('action-error-hint')).toContainText('keep walking');
   await expect(failure.getByTestId('action-error-request-id')).toHaveText(/^[A-Z2-7]{26}$/);
   // That it stays (not a toast) is SurveyLifecycle.test.tsx's, on a fake clock.
+
+  // The daemon's code comes with it, so the same refusal follows the page's language.
+  await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
+  await page.getByTestId('language-switcher').selectOption('es');
+  await expect(failure).toContainText('El recorrido ya está en curso.');
+  await expect(failure.getByTestId('action-error-hint')).toContainText('siga con el recorrido');
 });
 
 test('a denied capture names the OS setting to change', async ({ page }) => {

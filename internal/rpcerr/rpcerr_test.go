@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -21,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"google.golang.org/protobuf/types/known/emptypb"
 
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 	"github.com/MustardSeedNetworks/trellis/internal/rpcerr"
 )
 
@@ -202,6 +204,42 @@ func TestInterceptorShapesEveryFailure(t *testing.T) {
 			}
 			if tt.hidden != "" && (strings.Contains(got.message, tt.hidden) || strings.Contains(fmt.Sprint(got.meta), tt.hidden)) {
 				t.Errorf("raw text %q reached the client: %q %v", tt.hidden, got.message, got.meta)
+			}
+		})
+	}
+}
+
+// The page words a failure by its text code, so the code and its values have to
+// come through the header, and say in English what the daemon says.
+func TestInterceptorSendsTheTextCode(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		fail       error
+		wantCode   i18n.Refusal
+		wantValues map[string]any
+	}{
+		{"a refusal with values", i18n.Refuse(apierr.InvalidInput, i18n.RefusedTxPowerRange, apierr.Values{"min": -10, "max": 36}),
+			i18n.RefusedTxPowerRange, map[string]any{"min": -10.0, "max": 36.0}},
+		{"a request that cannot be read", connect.NewError(connect.CodeInvalidArgument, "bad JSON"), i18n.RefusedRequestUnreadable, nil},
+		{"an internal fault", errors.New("disk on fire"), i18n.RefusedInternalFault, map[string]any{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, _ := serve(t, func(connect.ServerStream) error { return tt.fail })
+			got := post(t, srv, "{}")
+			if tt.wantCode == i18n.RefusedInternalFault {
+				tt.wantValues["request"] = got.requestID
+			}
+			text, _ := got.meta["text"].(map[string]any)
+			values, _ := text["values"].(map[string]any)
+			if text["code"] != string(tt.wantCode) || !maps.Equal(values, tt.wantValues) {
+				t.Errorf("text = %v, want %s with %v", text, tt.wantCode, tt.wantValues)
+			}
+			want, err := tt.wantCode.Text(tt.wantValues)
+			if err != nil || got.message != want.Message || got.meta["hint"] != want.Hint {
+				t.Errorf("reply = %q / %q, want %+v (%v)", got.message, got.meta["hint"], want, err)
 			}
 		})
 	}

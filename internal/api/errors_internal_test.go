@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -45,6 +46,12 @@ func TestDomainErrorsAreActionable(t *testing.T) {
 			if e.Hint == "" && (!errors.Is(d.sentinel, capture.ErrPermission) || capture.PermissionRemedy != "") {
 				t.Errorf("%s has no next step", d.sentinel)
 			}
+			if strings.Contains(e.Message+e.Hint, "{{") {
+				t.Errorf("a value is missing in %q / %q", e.Message, e.Hint)
+			}
+			if e.Text == nil || e.Text.Code != string(d.why) {
+				t.Errorf("text = %+v, want the code %q for the page", e.Text, d.why)
+			}
 			if !errors.Is(e, d.sentinel) {
 				t.Errorf("the cause is not kept for the log")
 			}
@@ -78,6 +85,21 @@ func TestCaptureRemediesAreTheNextStep(t *testing.T) {
 				t.Errorf("hint = %q, want it to contain %q", e.Hint, tt.wantHint)
 			}
 		})
+	}
+}
+
+// Readiness and the command line say the same next step as the refusal.
+func TestPlatformHintsAreTheEnginesOwn(t *testing.T) {
+	t.Parallel()
+	for _, goos := range []string{"darwin", "linux", "windows"} {
+		text, err := iperf3Missing(goos).Text(nil)
+		if err != nil || text.Hint != throughput.InstallHint(goos) {
+			t.Errorf("%s: hint = %q, %v, want %q", goos, text.Hint, err, throughput.InstallHint(goos))
+		}
+	}
+	text, err := captureDenied(runtime.GOOS).Text(nil)
+	if err != nil || capture.PermissionRemedy != "" && text.Hint != capture.PermissionRemedy {
+		t.Errorf("hint = %q, %v, want %q", text.Hint, err, capture.PermissionRemedy)
 	}
 }
 
