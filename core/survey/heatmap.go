@@ -171,7 +171,7 @@ func GenerateHeatmap(survey *Survey, config HeatmapConfig) (*HeatmapResult, erro
 	// Determine dimensions
 	width, height := getHeatmapDimensions(survey)
 	if width == 0 || height == 0 {
-		return nil, errors.New("invalid dimensions: floor plan required")
+		return nil, ErrNothingToDraw
 	}
 
 	samples := ExtractSamplesFromSurvey(survey, mapHeatmapTypeToValueType(config.Type))
@@ -197,7 +197,7 @@ func GenerateFloorHeatmap(floor *Floor, config HeatmapConfig) (*HeatmapResult, e
 	}
 	width, height := floorDimensions(floor)
 	if width == 0 || height == 0 {
-		return nil, errors.New("invalid dimensions: floor plan or samples required")
+		return nil, ErrNothingToDraw
 	}
 
 	valueType := mapHeatmapTypeToValueType(config.Type)
@@ -219,7 +219,7 @@ func renderHeatmap(
 ) (*HeatmapResult, error) {
 	config = withHeatmapDefaults(config)
 	if len(samples) == 0 {
-		return nil, fmt.Errorf("no samples found for heatmap type: %s", config.Type)
+		return nil, fmt.Errorf("%w: %s", ErrNothingToDraw, config.Type)
 	}
 
 	// Create interpolator

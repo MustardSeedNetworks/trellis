@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"math"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -120,7 +121,7 @@ type AirMapperImportResult struct {
 func ParseAirMapperFile(data []byte) (*AirMapperFile, error) {
 	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return nil, fmt.Errorf("invalid zip archive: %w", err)
+		return nil, &InputError{Reason: ErrNotAirMapper, Cause: err}
 	}
 
 	result := &AirMapperFile{}
@@ -131,7 +132,7 @@ func ParseAirMapperFile(data []byte) (*AirMapperFile, error) {
 		ext := strings.ToLower(filepath.Ext(name))
 
 		switch {
-		case strings.HasSuffix(name, ".serial"):
+		case strings.HasSuffix(name, serialPart):
 			serial, parseErr := parseSerialFile(file)
 			if parseErr != nil {
 				return nil, fmt.Errorf("failed to parse .serial file: %w", parseErr)
@@ -141,7 +142,7 @@ func ParseAirMapperFile(data []byte) (*AirMapperFile, error) {
 		case ext == ".jpg" || ext == ".jpeg" || ext == ".png":
 			imgData, readErr := readZipFile(file)
 			if readErr != nil {
-				return nil, fmt.Errorf("failed to read floor plan image: %w", readErr)
+				return nil, partUnread(ext, readErr)
 			}
 			result.FloorPlan = imgData
 			result.FloorPlanFilename = filepath.Base(name)
@@ -152,7 +153,7 @@ func ParseAirMapperFile(data []byte) (*AirMapperFile, error) {
 		if strings.HasSuffix(strings.ToLower(name), ".surveyresult") {
 			payload, readErr := readZipFile(file)
 			if readErr != nil {
-				return nil, fmt.Errorf("read .SurveyResult: %w", readErr)
+				return nil, partUnread(surveyResultPart, readErr)
 			}
 			result.SurveyResult = payload
 		}
@@ -167,7 +168,7 @@ func ParseAirMapperFile(data []byte) (*AirMapperFile, error) {
 	// corpus.
 
 	if !floorPlanFound {
-		return nil, errors.New("no floor plan image found in archive")
+		return nil, ErrArchiveHasNoPlan
 	}
 
 	// A `.serial` states the plan it was written for. One archive in the
@@ -208,16 +209,45 @@ func foreignSerialReason(a *AirMapperFile) string {
 		config.Width, config.Height)
 }
 
+// The parts of an archive as a refusal names them: by their extension, because
+// a member's own name comes from the file.
+const (
+	serialPart       = ".serial"
+	surveyResultPart = ".SurveyResult"
+)
+
+func partUnread(part string, cause error) error {
+	return &InputError{Reason: ErrArchivePartUnread, Values: map[string]any{"part": part}, Cause: cause}
+}
+
+func partDamaged(part string, at int64, cause error) error {
+	return &InputError{Reason: ErrArchivePartDamaged, Values: map[string]any{"part": part, "byte": at}, Cause: cause}
+}
+
+// jsonOffset is the byte at which err says JSON is wrong.
+func jsonOffset(err error) (int64, bool) {
+	if syntax, ok := errors.AsType[*json.SyntaxError](err); ok {
+		return syntax.Offset, true
+	}
+	if mismatch, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
+		return mismatch.Offset, true
+	}
+	return 0, false
+}
+
 // parseSerialFile parses the .serial JSON file from an AirMapper archive.
 func parseSerialFile(file *zip.File) (*SerialMetadata, error) {
 	data, err := readZipFile(file)
 	if err != nil {
-		return nil, err
+		return nil, partUnread(serialPart, err)
 	}
 
 	var serial SerialMetadata
 	if unmarshalErr := json.Unmarshal(data, &serial); unmarshalErr != nil {
-		return nil, fmt.Errorf("invalid JSON in .serial file: %w", unmarshalErr)
+		if at, ok := jsonOffset(unmarshalErr); ok {
+			return nil, partDamaged(serialPart, at, unmarshalErr)
+		}
+		return nil, partUnread(serialPart, unmarshalErr)
 	}
 
 	return &serial, nil
@@ -294,7 +324,9 @@ func (a *AirMapperFile) ToImportResult() (*AirMapperImportResult, error) {
 		// ppf = pixels per foot
 		// We need meters per pixel = 1 / (ppf * 3.28084) = feet_per_pixel * feetToMeters
 		feetPerPixel := 1.0 / a.Serial.FloorPlanScalePpf
-		result.Calibration.ScaleM = feetPerPixel * feetToMeters
+		if scale := feetPerPixel * feetToMeters; !math.IsInf(scale, 0) {
+			result.Calibration.ScaleM = scale
+		}
 	} else {
 		// Unknown, not defaulted — see the nil-Serial branch above.
 		result.Warnings = append(result.Warnings,

@@ -313,8 +313,8 @@ message CaptureAdapter {
   // offered on Linux only.
   repeated CaptureAdapterMode modes = 4;
 
-  // unsupported_reason says why modes is empty: on macOS, an adapter other
-  // than the default cannot scan.
+  // unsupported_reason is the text code that says why modes is empty:
+  // "adapter_not_default" on macOS, where only the default adapter can scan.
   string unsupported_reason = 5;
 }
 

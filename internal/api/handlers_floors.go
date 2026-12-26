@@ -212,8 +212,7 @@ func (h *SurveyServiceHandler) SetFloorPlan(
 		return nil, err
 	}
 	if err := h.manager.SetFloorPlan(svy.ID, floor.ID, req.GetImage()); err != nil {
-		return nil, orElse(err, planRejected("The floor plan image was not accepted",
-			"Choose a PNG or JPEG image within the size limit, then upload it again."))
+		return nil, toAPIError(err)
 	}
 	return &surveyv1.SetFloorPlanResponse{
 		Floor: h.floorAfterChange(svy.ID, floor.ID),
@@ -234,8 +233,7 @@ func (h *SurveyServiceHandler) CalibrateFloorPlan(
 		survey.Position{X: int(req.GetX2()), Y: int(req.GetY2())},
 		req.GetMetres(),
 	); err != nil {
-		return nil, orElse(err, planRejected("The calibration was not accepted",
-			"Mark two different points on the plan and enter the real distance between them in metres."))
+		return nil, toAPIError(err)
 	}
 	return &surveyv1.CalibrateFloorPlanResponse{
 		Floor: h.floorAfterChange(svy.ID, floor.ID),
@@ -297,15 +295,6 @@ func (h *SurveyServiceHandler) floorAfterChange(surveyID, floorID string) *surve
 		return nil
 	}
 	return toFloor(svy.GetFloorByID(floorID), svy.GetActiveFloor())
-}
-
-// planRejected is a floor plan or calibration the engine refused for a reason
-// about the input itself: not an image, too large, two identical points. The
-// engine's reason is about what the operator supplied, so it is shown.
-func planRejected(what, hint string) func(error) *apierr.Error {
-	return func(err error) *apierr.Error {
-		return apierr.Wrap(err, apierr.InvalidInput, what+": "+err.Error()+".", hint)
-	}
 }
 
 // floorOf resolves the floor a request named, or the active floor when it

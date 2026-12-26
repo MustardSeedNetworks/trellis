@@ -6,8 +6,8 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/binary"
-	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -72,6 +72,10 @@ type AirMagnetFile struct {
 	// an operator drew on the plan, which is the same thing Trellis stores as
 	// an imported AP location.
 	APs []AirMagnetAP
+
+	// farX and farY are the furthest measured position, which is the size of
+	// the map: the export has no plan.
+	farX, farY int
 }
 
 // AirMagnetAP is one access point placement from the trailing configuration
@@ -101,15 +105,14 @@ type AirMagnetPoint struct {
 // ParseAirMagnetSVD reads an AirMagnet Survey .svd export.
 func ParseAirMagnetSVD(data []byte) (*AirMagnetFile, error) {
 	if len(data) > AirMagnetMaxBytes {
-		return nil, fmt.Errorf("AirMagnet file is too large: %d bytes, limit %d",
-			len(data), AirMagnetMaxBytes)
+		return nil, &InputError{Reason: ErrAirMagnetTooLarge, Values: map[string]any{"limit": AirMagnetMaxBytes >> 20}}
 	}
 	text, err := decodeAirMagnetText(data)
 	if err != nil {
 		return nil, err
 	}
 	if !strings.HasPrefix(text, airMagnetBanner) {
-		return nil, errors.New("not an AirMagnet survey export: the file does not open with " + airMagnetBanner)
+		return nil, ErrNotAirMagnet
 	}
 
 	file := &AirMagnetFile{Merged: strings.HasPrefix(text, airMagnetBanner+" Merged")}
@@ -127,11 +130,12 @@ func ParseAirMagnetSVD(data []byte) (*AirMagnetFile, error) {
 	// a measurement put a survey point at the event's timestamp, which the
 	// store's coordinate constraint refused, taking the whole import with it.
 	var measurement, section map[string]int
-	rows := 0
+	rows, lineNumber := 0, 0
 
 	scanner := bufio.NewScanner(strings.NewReader(text))
 	scanner.Buffer(make([]byte, 0, 64<<10), AirMagnetMaxBytes)
 	for scanner.Scan() {
+		lineNumber++
 		line := strings.TrimRight(scanner.Text(), "\r")
 		switch {
 		case line == "" || strings.HasPrefix(line, airMagnetBanner):
@@ -178,13 +182,15 @@ func ParseAirMagnetSVD(data []byte) (*AirMagnetFile, error) {
 
 		default:
 			if rows++; rows > airMagnetMaxRows {
-				return nil, fmt.Errorf("AirMagnet file has more than %d rows", airMagnetMaxRows)
+				return nil, &InputError{Reason: ErrAirMagnetTooLong, Values: map[string]any{"limit": airMagnetMaxRows}}
 			}
-			file.appendRow(splitAirMagnetRow(line), measurement)
+			if err := file.appendRow(splitAirMagnetRow(line), measurement); err != nil {
+				return nil, &InputError{Reason: err, Values: map[string]any{"line": lineNumber}}
+			}
 		}
 	}
 	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("read AirMagnet file: %w", err)
+		return nil, &InputError{Reason: ErrNotAirMagnet, Cause: err}
 	}
 
 	if err := file.validate(measurement); err != nil {
@@ -199,21 +205,17 @@ func ParseAirMagnetSVD(data []byte) (*AirMagnetFile, error) {
 func (f *AirMagnetFile) validate(columns map[string]int) error {
 	switch f.Type {
 	case "":
-		return errors.New("AirMagnet file declares no survey type")
+		return ErrAirMagnetNoType
 	case "virtual":
-		return errors.New(
-			"this is a virtual (planner) survey, not a measured walk: Trellis imports measured surveys only")
+		return ErrAirMagnetPlanner
 	}
 	if columns == nil {
-		return fmt.Errorf(
-			"AirMagnet file (app version %s) has no column header, so its layout is unknown",
-			f.versionForMessage())
+		return fmt.Errorf("%w (app version %s)", ErrAirMagnetNoHeader, f.versionForMessage())
 	}
 	for _, required := range []string{"Xpos", "Ypos", "SignalDBM", "AP"} {
 		if _, ok := columns[required]; !ok {
-			return fmt.Errorf(
-				"AirMagnet file (app version %s) has no %s column: this layout is not one Trellis can read",
-				f.versionForMessage(), required)
+			return &InputError{Reason: ErrAirMagnetNoColumn, Values: map[string]any{"column": required},
+				Cause: fmt.Errorf("app version %s", f.versionForMessage())}
 		}
 	}
 	return nil
@@ -244,8 +246,11 @@ func (f *AirMagnetFile) readMetadata(body string) {
 
 // appendRow adds one observation, either to the point that is already open or
 // as a new one. Rows arrive grouped by position, so comparing against the last
-// point is enough and keeps the import a single pass.
-func (f *AirMagnetFile) appendRow(fields []string, columns map[string]int) {
+// point is enough and keeps the import a single pass. A signal
+// no receiver reports is left out, and the point stays: a place that heard
+// nothing is uncovered. A position is refused if it would make the map larger
+// than a floor plan may be.
+func (f *AirMagnetFile) appendRow(fields []string, columns map[string]int) error {
 	value := airMagnetField(fields, columns)
 
 	x, xOK := airMagnetInt(value("Xpos"))
@@ -253,17 +258,29 @@ func (f *AirMagnetFile) appendRow(fields []string, columns map[string]int) {
 	if !xOK || !yOK {
 		// A row without a position cannot be placed on a map, and a placed
 		// guess would be a fabricated measurement.
-		return
+		return nil
 	}
 	observed := time.Time{}
-	if secs, ok := airMagnetInt(value("Time")); ok {
+	if secs, ok := airMagnetInt(value("Time")); ok && secs > 0 {
 		observed = time.Unix(int64(secs), 0).UTC()
 	}
 
 	signal, hasSignal := airMagnetInt(value("SignalDBM"))
 	bssid := value("AP")
 	if !hasSignal || bssid == "" {
-		return
+		return nil
+	}
+	f.farX, f.farY = max(f.farX, x), max(f.farY, y)
+	if checkFloorPlanPixels(f.farX+heatmapPaddingPixels, f.farY+heatmapPaddingPixels) != nil {
+		return ErrAirMagnetTooFar
+	}
+	if n := len(f.Points); n == 0 ||
+		f.Points[n-1].X != x || f.Points[n-1].Y != y ||
+		!f.Points[n-1].Observed.Equal(observed) {
+		f.Points = append(f.Points, AirMagnetPoint{X: x, Y: y, Observed: observed})
+	}
+	if signal >= 0 || signal < radioFloorDBm {
+		return nil
 	}
 	channel, _ := airMagnetInt(value("Channel"))
 	noise, hasNoise := airMagnetInt(value("NoiseDBM"))
@@ -277,20 +294,14 @@ func (f *AirMagnetFile) appendRow(fields []string, columns map[string]int) {
 		HTMode:    value("MediaType"),
 		LastSeen:  observed,
 	}
-	if hasNoise {
+	if hasNoise && noise < 0 && noise >= radioFloorDBm {
 		network.NoiseFloor = noise
 		network.SNR = signal - noise
 	}
 
-	if n := len(f.Points); n > 0 &&
-		f.Points[n-1].X == x && f.Points[n-1].Y == y &&
-		f.Points[n-1].Observed.Equal(observed) {
-		f.Points[n-1].Networks = append(f.Points[n-1].Networks, network)
-		return
-	}
-	f.Points = append(f.Points, AirMagnetPoint{
-		X: x, Y: y, Observed: observed, Networks: []*wifi.ScannedNetwork{network},
-	})
+	point := &f.Points[len(f.Points)-1]
+	point.Networks = append(point.Networks, network)
+	return nil
 }
 
 // sameColumns says whether two section headers are the one header, which is
@@ -353,7 +364,7 @@ func decodeAirMagnetText(data []byte) (string, error) {
 	case len(data) >= 2 && data[0] == 0xff && data[1] == 0xfe:
 		body := data[2:]
 		if len(body)%2 != 0 {
-			return "", errors.New("AirMagnet file ends mid-character: truncated UTF-16")
+			return "", ErrAirMagnetCutOff
 		}
 		units := make([]uint16, len(body)/2)
 		for i := range units {
@@ -366,7 +377,7 @@ func decodeAirMagnetText(data []byte) (string, error) {
 		fallthrough
 	default:
 		if !utf8.Valid(data) {
-			return "", errors.New("AirMagnet file is neither UTF-16 nor UTF-8 text")
+			return "", ErrNotAirMagnet
 		}
 		return string(data), nil
 	}
@@ -447,17 +458,15 @@ func airMagnetField(fields []string, columns map[string]int) func(string) string
 
 // airMagnetInt reads a field that may be written as an integer, as a float, or
 // as one of the placeholders the format uses for "not measured" ("", "*", "-1"
-// keeps its value: -1 is a real reading in the packet-count columns).
+// keeps its value: -1 is a real reading in the packet-count columns). A number
+// no column can hold is no measurement either.
 func airMagnetInt(s string) (int, bool) {
 	s = strings.Trim(strings.TrimSpace(s), "'")
 	if s == "" || s == "*" {
 		return 0, false
 	}
-	if v, err := strconv.Atoi(s); err == nil {
-		return v, true
-	}
 	f, err := strconv.ParseFloat(s, 64)
-	if err != nil {
+	if err != nil || math.IsNaN(f) || math.Abs(f) > math.MaxInt32 {
 		return 0, false
 	}
 	return int(f), true

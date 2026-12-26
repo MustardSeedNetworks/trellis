@@ -3,6 +3,10 @@
     "message": "Ninguna medición de esta planta detectó el punto de acceso elegido.",
     "hint": "Elija un punto de acceso de la lista de esta planta."
   },
+  "access_point_view_unsupported": {
+    "message": "Esta capa no se puede ver para un solo punto de acceso.",
+    "hint": "Elija la capa RSSI o SNR para ver un solo punto de acceso."
+  },
   "action_unsupported": {
     "message": "Este daemon no admite esa acción.",
     "hint": "Actualice Trellis para que el daemon y la interfaz tengan la misma versión y recargue la página."
@@ -22,6 +26,62 @@
   "adapter_not_default": {
     "message": "Trellis no puede hacer estudios con {{adapter}}: macOS solo escanea con el adaptador Wi-Fi predeterminado.",
     "hint": "Elija el adaptador marcado como «Detectado automáticamente»."
+  },
+  "airmagnet_column_missing": {
+    "message": "El archivo de AirMagnet no tiene la columna {{column}}.",
+    "hint": "Exporte el estudio con esa columna e importe el archivo nuevo."
+  },
+  "airmagnet_cut_off": {
+    "message": "El archivo de AirMagnet está incompleto: termina en mitad de un carácter.",
+    "hint": "Copie o exporte de nuevo el archivo e impórtelo."
+  },
+  "airmagnet_no_header": {
+    "message": "El archivo de AirMagnet no tiene una fila con los nombres de las columnas, así que Trellis no puede saber qué significan sus valores.",
+    "hint": "Exporte de nuevo el estudio medido desde AirMagnet Survey e importe el archivo nuevo."
+  },
+  "airmagnet_no_type": {
+    "message": "El archivo de AirMagnet no indica qué tipo de estudio contiene.",
+    "hint": "Exporte de nuevo el estudio medido desde AirMagnet Survey e importe el archivo nuevo."
+  },
+  "airmagnet_not_export": {
+    "message": "Este archivo no es una exportación de AirMagnet Survey.",
+    "hint": "Exporte el estudio medido desde AirMagnet Survey como archivo .svd e impórtelo."
+  },
+  "airmagnet_planner_survey": {
+    "message": "Este archivo es una simulación del planificador de AirMagnet, no un recorrido medido.",
+    "hint": "Trellis solo importa estudios medidos. Exporte uno desde AirMagnet Survey."
+  },
+  "airmagnet_point_too_far": {
+    "message": "La línea {{line}} del archivo de AirMagnet tiene un punto demasiado lejano para dibujarlo en un mapa.",
+    "hint": "Corrija o elimine esa línea, o exporte de nuevo el estudio."
+  },
+  "airmagnet_too_large": {
+    "message": "El archivo de AirMagnet ocupa más de {{limit}} MB.",
+    "hint": "Exporte el estudio en partes más pequeñas e importe cada una."
+  },
+  "airmagnet_too_many_rows": {
+    "message": "El archivo de AirMagnet tiene más de {{limit}} filas.",
+    "hint": "Exporte el estudio en partes más pequeñas e importe cada una."
+  },
+  "airmapper_no_plan": {
+    "message": "El archivo de AirMapper no contiene la imagen del plano.",
+    "hint": "Exporte el estudio desde AirMapper junto con su plano e impórtelo de nuevo."
+  },
+  "airmapper_not_archive": {
+    "message": "Este archivo no es de AirMapper o está dañado.",
+    "hint": "Elija un archivo .amp exportado desde NetAlly AirMapper."
+  },
+  "airmapper_part_damaged": {
+    "message": "El archivo de AirMapper está dañado: su parte {{part}} no se puede leer en el byte {{byte}}.",
+    "hint": "Exporte de nuevo el estudio desde AirMapper e importe el archivo nuevo."
+  },
+  "airmapper_part_unreadable": {
+    "message": "El archivo de AirMapper está dañado: no se puede leer su parte {{part}}.",
+    "hint": "Exporte de nuevo el estudio desde AirMapper e importe el archivo nuevo."
+  },
+  "airmapper_plan_unreadable": {
+    "message": "El plano del archivo de AirMapper no es una imagen PNG o JPEG, o está dañado.",
+    "hint": "Exporte de nuevo el estudio desde AirMapper e importe el archivo nuevo."
   },
   "already_walking": {
     "message": "El recorrido ya está en curso.",
@@ -46,6 +106,14 @@
   "archive_entry_too_large": {
     "message": "El archivo del estudio contiene un elemento demasiado grande para importarlo.",
     "hint": "Exporte el estudio de nuevo o divídalo en archivos más pequeños."
+  },
+  "calibration_distance_invalid": {
+    "message": "La distancia debe ser mayor que cero metros.",
+    "hint": "Escriba en metros la distancia real entre los dos puntos."
+  },
+  "calibration_same_point": {
+    "message": "Los dos puntos están en el mismo lugar del plano.",
+    "hint": "Marque dos puntos distintos y escriba la distancia real entre ellos."
   },
   "capabilities_missing_monitor": {
     "message": "Trellis no tiene las capacidades de Linux que necesita el modo monitor ({{capabilities}}).",
@@ -79,6 +147,10 @@
     "message": "El mapa combinado necesita un nombre.",
     "hint": "Escriba un nombre para el mapa y guárdelo."
   },
+  "dead_zones_unsupported": {
+    "message": "Esta capa no tiene análisis de zonas muertas.",
+    "hint": "Elija la capa RSSI o SNR."
+  },
   "different_plans": {
     "message": "Los recorridos no están sobre el mismo plano de planta.",
     "hint": "Elija recorridos cuyas plantas tengan la misma imagen de plano."
@@ -90,6 +162,10 @@
   "download_instead": {
     "message": "Trellis en macOS no se actualiza solo: descargue la nueva versión de {{url}} e instálela sobre esta.",
     "hint": "Abra la página de la versión desde Configuración > Actualizaciones."
+  },
+  "file_empty": {
+    "message": "No se subió ningún archivo o el archivo está vacío.",
+    "hint": "Elija de nuevo el archivo y vuelva a intentarlo."
   },
   "floor_missing": {
     "message": "La planta no existe. Puede que se haya eliminado.",
@@ -199,6 +275,10 @@
     "message": "Durante el recorrido no se detectó ninguno de los puntos de acceso colocados en el plano, así que no hay nada que comparar.",
     "hint": "Compruebe que el BSSID de cada punto de acceso colocado coincida con el de uno detectado en el recorrido."
   },
+  "nothing_to_draw": {
+    "message": "Esta planta no tiene nada que dibujar en la capa elegida.",
+    "hint": "Suba un plano o recorra algunos puntos de esta planta y vuelva a intentarlo."
+  },
   "os_access_denied": {
     "message": "El servicio no puede acceder a {{path}}: permiso denegado.",
     "hint": "Dé a la cuenta con la que se ejecuta el servicio acceso a esa ruta; compruébelo con `{{command}}`."
@@ -222,6 +302,18 @@
   "placement_off_plan": {
     "message": "El punto de acceso está fuera del plano de la planta.",
     "hint": "Colóquelo dentro de los bordes del plano."
+  },
+  "plan_image_too_large": {
+    "message": "La imagen del plano ocupa más de {{limit}} MB.",
+    "hint": "Guarde el plano como una imagen más pequeña y súbala de nuevo."
+  },
+  "plan_image_too_many_pixels": {
+    "message": "El plano mide {{width}} × {{height}} píxeles. Trellis puede dibujar {{limit}} megapíxeles como máximo.",
+    "hint": "Guarde el plano como una imagen más pequeña y vuelva a intentarlo."
+  },
+  "plan_image_unreadable": {
+    "message": "El plano no es una imagen PNG o JPEG, o está dañado.",
+    "hint": "Elija una imagen PNG o JPEG y súbala de nuevo."
   },
   "plan_size_differs": {
     "message": "Si se reemplaza el plano, las mediciones tomadas en esta planta dejarían de coincidir con él: el plano nuevo tiene otras dimensiones.",
@@ -266,6 +358,10 @@
   "survey_missing": {
     "message": "El estudio no existe. Puede que se haya eliminado.",
     "hint": "Vuelva a Estudios y elíjalo de nuevo."
+  },
+  "survey_name_empty": {
+    "message": "El estudio necesita un nombre.",
+    "hint": "Escriba un nombre y vuelva a intentarlo."
   },
   "test_duration_range": {
     "message": "La duración de la prueba de rendimiento está fuera del rango permitido.",

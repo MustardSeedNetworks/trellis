@@ -139,8 +139,8 @@ func TestListCaptureAdaptersMarksWhatNeedsApproval(t *testing.T) {
 			t.Errorf("%s needs approval = %v (listed %v), want %v", k, got, ok, v)
 		}
 	}
-	if en1 := resp.GetAdapters()[2]; len(en1.GetModes()) != 0 || en1.GetUnsupportedReason() == "" {
-		t.Errorf("en1 = %v, want it listed with no modes and its reason", en1)
+	if en1 := resp.GetAdapters()[2]; len(en1.GetModes()) != 0 || en1.GetUnsupportedReason() != "adapter_not_default" {
+		t.Errorf("en1 = %v, want it listed with no modes and the code of its reason", en1)
 	}
 }
 

@@ -10,7 +10,7 @@ package survey_test
 // The corpus is not committed: this repository is public and those files are
 // the vendor's own demo projects. Point the test at a directory:
 //
-//	TRELLIS_SVD_CORPUS=~/AirMagnet/DemoProjects go test ./core/survey/
+//	TRELLIS_SVD_CORPUS=/path/to/real/exports go test ./core/survey/
 //
 // The oracle is the file itself. Every row it holds is one BSS observation, so
 // the parsed networks must add up to the rows that carry a position and a

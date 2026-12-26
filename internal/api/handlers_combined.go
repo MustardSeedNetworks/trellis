@@ -140,7 +140,7 @@ func (h *SurveyServiceHandler) combinedHeatmap(
 	}
 	result, err := combined.Heatmap(config, bssid)
 	if err != nil {
-		return nil, layerError(err)
+		return nil, toAPIError(err)
 	}
 
 	parts := &surveyv1.CombinedMapParts{}
@@ -174,7 +174,7 @@ func (h *SurveyServiceHandler) combinedCoverage(
 	}
 	analysis, err := combined.DetectDeadZones(id, metric, threshold, bssid)
 	if err != nil {
-		return nil, layerError(err)
+		return nil, toAPIError(err)
 	}
 	return coverageReply(analysis), nil
 }

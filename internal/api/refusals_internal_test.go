@@ -39,9 +39,6 @@ var inEnglishOnly = []string{
 // notWordedYet is how many refusals of a file have no text code yet. A new one
 // is made by i18n.Refuse, so a number here only goes down.
 var notWordedYet = map[string]int{
-	"api/errors.go":            1,
-	"api/handlers_floors.go":   1,
-	"api/survey_service.go":    6,
 	"auth/gate.go":             1,
 	"auth/interceptor.go":      2,
 	"auth/passkey.go":          7,

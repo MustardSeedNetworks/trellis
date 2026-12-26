@@ -6,11 +6,13 @@ import (
 	"bytes"
 	"compress/zlib"
 	"encoding/binary"
+	"errors"
 	"hash/crc32"
 	"image"
 	"math"
-	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/trellis/core/survey"
 )
 
 // pngDeclaring builds a PNG whose IHDR declares a w*h RGBA canvas over an IDAT
@@ -98,10 +100,12 @@ func TestSetFloorPlanRefusesAnOversizedCanvas(t *testing.T) {
 	if err == nil {
 		t.Fatal("stored a 400-megapixel floor plan; want a refusal")
 	}
-	// The message carries both numbers, as the byte cap's does, or an operator
-	// cannot tell whether their own plan is near the limit.
-	if !strings.Contains(err.Error(), "400000000") || !strings.Contains(err.Error(), "pixel") {
-		t.Fatalf("refusal does not name the actual pixel count: %v", err)
+	// The refusal carries the size and the limit, or an operator cannot tell
+	// whether their own plan is near it.
+	input, ok := errors.AsType[*survey.InputError](err)
+	if !ok || !errors.Is(err, survey.ErrPlanTooManyPixels) ||
+		input.Values["width"] != 20000 || input.Values["height"] != 20000 || input.Values["limit"] != 64 {
+		t.Fatalf("refusal = %v, want its size and the limit", err)
 	}
 }
 

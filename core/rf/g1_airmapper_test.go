@@ -14,7 +14,7 @@ package rf_test
 // own metres-per-pixel scale, so no unit has to be assumed, and the placements
 // and the walk are in the same pixel space by construction.
 //
-//	TRELLIS_AMP_CORPUS=~/AirMapper/Survey go test ./core/rf/ -run G1AirMapper -v
+//	TRELLIS_AMP_CORPUS=/path/to/real/exports go test ./core/rf/ -run G1AirMapper -v
 //
 // Like the AirMagnet measurement, what this asserts on every run is narrower
 // than the gate: that the corpus still joins, and that calibration never makes

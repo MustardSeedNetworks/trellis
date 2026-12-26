@@ -3,6 +3,10 @@
     "message": "No point on this floor heard the selected access point.",
     "hint": "Pick an access point from the list for this floor."
   },
+  "access_point_view_unsupported": {
+    "message": "This layer has no reading for a single access point.",
+    "hint": "Pick the RSSI or SNR layer to view one access point."
+  },
   "action_unsupported": {
     "message": "This daemon does not support that action.",
     "hint": "Update Trellis so the daemon and the interface are the same version, then reload the page."
@@ -22,6 +26,62 @@
   "adapter_not_default": {
     "message": "Trellis cannot survey with {{adapter}}: macOS scans with the default Wi-Fi adapter only.",
     "hint": "Choose the adapter marked as detected automatically."
+  },
+  "airmagnet_column_missing": {
+    "message": "The AirMagnet file has no {{column}} column.",
+    "hint": "Export the survey with that column, then import the new file."
+  },
+  "airmagnet_cut_off": {
+    "message": "The AirMagnet file is incomplete: it ends in the middle of a character.",
+    "hint": "Copy or export the file again, then import it."
+  },
+  "airmagnet_no_header": {
+    "message": "The AirMagnet file has no row with column names, so Trellis cannot tell what its values mean.",
+    "hint": "Export the measured survey from AirMagnet Survey again, then import the new file."
+  },
+  "airmagnet_no_type": {
+    "message": "The AirMagnet file does not say which type of survey it holds.",
+    "hint": "Export the measured survey from AirMagnet Survey again, then import the new file."
+  },
+  "airmagnet_not_export": {
+    "message": "This is not an AirMagnet Survey export.",
+    "hint": "Export the measured survey from AirMagnet Survey as an .svd file, then import it."
+  },
+  "airmagnet_planner_survey": {
+    "message": "This file is a simulation from the AirMagnet planner, not a measured walk.",
+    "hint": "Trellis imports measured surveys only. Export one from AirMagnet Survey."
+  },
+  "airmagnet_point_too_far": {
+    "message": "Line {{line}} of the AirMagnet file has a point too far out to draw on a map.",
+    "hint": "Correct or remove that line, or export the survey again."
+  },
+  "airmagnet_too_large": {
+    "message": "The AirMagnet file is larger than {{limit}} MB.",
+    "hint": "Export the survey in smaller parts, then import each one."
+  },
+  "airmagnet_too_many_rows": {
+    "message": "The AirMagnet file has more than {{limit}} rows.",
+    "hint": "Export the survey in smaller parts, then import each one."
+  },
+  "airmapper_no_plan": {
+    "message": "The AirMapper file has no floor plan image.",
+    "hint": "Export the survey from AirMapper together with its floor plan, then import it again."
+  },
+  "airmapper_not_archive": {
+    "message": "This is not an AirMapper file, or it is damaged.",
+    "hint": "Choose an .amp file exported from NetAlly AirMapper."
+  },
+  "airmapper_part_damaged": {
+    "message": "The AirMapper file is damaged: its {{part}} part cannot be read at byte {{byte}}.",
+    "hint": "Export the survey from AirMapper again, then import the new file."
+  },
+  "airmapper_part_unreadable": {
+    "message": "The AirMapper file is damaged: its {{part}} part cannot be read.",
+    "hint": "Export the survey from AirMapper again, then import the new file."
+  },
+  "airmapper_plan_unreadable": {
+    "message": "The floor plan in the AirMapper file is not a PNG or JPEG image, or it is damaged.",
+    "hint": "Export the survey from AirMapper again, then import the new file."
   },
   "already_walking": {
     "message": "The survey is already in progress.",
@@ -46,6 +106,14 @@
   "archive_entry_too_large": {
     "message": "The survey file holds an entry too large to import.",
     "hint": "Export the survey again, or split it into smaller files."
+  },
+  "calibration_distance_invalid": {
+    "message": "The distance must be more than zero metres.",
+    "hint": "Enter the real distance between the two points in metres."
+  },
+  "calibration_same_point": {
+    "message": "The two points are at the same place on the plan.",
+    "hint": "Mark two different points and enter the real distance between them."
   },
   "capabilities_missing_monitor": {
     "message": "Trellis does not have the Linux capabilities monitor mode needs ({{capabilities}}).",
@@ -79,6 +147,10 @@
     "message": "The combined map needs a name.",
     "hint": "Enter a name for the map, then save."
   },
+  "dead_zones_unsupported": {
+    "message": "This layer has no dead-zone analysis.",
+    "hint": "Pick the RSSI or SNR layer."
+  },
   "different_plans": {
     "message": "The walks are not on the same floor plan.",
     "hint": "Pick walks whose floors have the same plan image."
@@ -90,6 +162,10 @@
   "download_instead": {
     "message": "Trellis on macOS does not update itself: download the new release from {{url}} and install it over this one.",
     "hint": "Open the release page from Settings > Updates."
+  },
+  "file_empty": {
+    "message": "No file was uploaded, or the file is empty.",
+    "hint": "Choose the file again, then retry."
   },
   "floor_missing": {
     "message": "The floor does not exist. It may have been deleted.",
@@ -199,6 +275,10 @@
     "message": "No walked point heard any placed access point, so there is nothing to compare.",
     "hint": "Check that each placement's BSSID matches an access point the walk heard."
   },
+  "nothing_to_draw": {
+    "message": "This floor has nothing to draw for the selected layer.",
+    "hint": "Upload a floor plan or walk some points on this floor, then retry."
+  },
   "os_access_denied": {
     "message": "The service cannot access {{path}}: permission denied.",
     "hint": "Give the account that the service runs as access to it; check with `{{command}}`."
@@ -222,6 +302,18 @@
   "placement_off_plan": {
     "message": "The access point is outside the floor plan.",
     "hint": "Place it inside the plan's edges."
+  },
+  "plan_image_too_large": {
+    "message": "The floor plan image is larger than {{limit}} MB.",
+    "hint": "Save the plan as a smaller image, then upload it again."
+  },
+  "plan_image_too_many_pixels": {
+    "message": "The floor plan is {{width}} × {{height}} pixels. The most Trellis can draw is {{limit}} megapixels.",
+    "hint": "Save the plan as a smaller image, then retry."
+  },
+  "plan_image_unreadable": {
+    "message": "The floor plan is not a PNG or JPEG image, or it is damaged.",
+    "hint": "Choose a PNG or JPEG image, then upload it again."
   },
   "plan_size_differs": {
     "message": "Replacing the floor plan would strand the measurements taken on this floor: the new plan has different dimensions.",
@@ -266,6 +358,10 @@
   "survey_missing": {
     "message": "The survey does not exist. It may have been deleted.",
     "hint": "Go back to Surveys and pick it again."
+  },
+  "survey_name_empty": {
+    "message": "The survey needs a name.",
+    "hint": "Enter a name, then retry."
   },
   "test_duration_range": {
     "message": "The throughput test duration is out of range.",

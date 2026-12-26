@@ -36,6 +36,20 @@ function inPageLanguage(failure: ApiError, language: string): ApiError {
 }
 
 /**
+ * refusalMessage is the text of a code that the daemon sends on its own; null
+ * for one this page does not know, or without a value the text names.
+ */
+export function refusalMessage(
+  code: string,
+  values: Record<string, unknown>,
+  language: string,
+): string | null {
+  return isRefusal(code) && fills(code, values)
+    ? i18n.t(`refusals:${code}.message`, { ...values, lng: language })
+    : null;
+}
+
+/**
  * failureOf normalises whatever a failed action threw (a ConnectError carrying
  * the daemon's Msn-Error metadata, a fetch that never got a response, an
  * ApiError already in hand) into the fleet's ApiError; null when nothing

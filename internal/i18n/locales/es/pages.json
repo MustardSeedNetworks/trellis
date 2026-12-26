@@ -35,14 +35,14 @@
     "title": "Seguridad de la cuenta",
     "totp": {
       "code": "Código de la aplicación",
-      "codeWrong": "Ese código no es correcto. Introduce el código que muestra la aplicación ahora.",
+      "codeWrong": "Ese código no es correcto. Introduzca el código que muestra la aplicación ahora.",
       "enabled": "Aplicación de autenticación añadida.",
       "heading": "Aplicación de autenticación",
-      "off": "Desactivada: el inicio de sesión solo pide tu contraseña.",
-      "on": "Activada: el inicio de sesión pide un código de tu aplicación de autenticación.",
+      "off": "Desactivada: el inicio de sesión solo pide su contraseña.",
+      "on": "Activada: el inicio de sesión pide un código de su aplicación de autenticación.",
       "remove": "Quitar la aplicación de autenticación",
       "removed": "Aplicación de autenticación quitada.",
-      "secret": "Escribe esta clave en tu aplicación de autenticación:",
+      "secret": "Escriba esta clave en su aplicación de autenticación:",
       "setUp": "Configurar una aplicación de autenticación",
       "verify": "Verificar"
     }
@@ -55,8 +55,8 @@
     "hostCommand": {
       "copied": "Copiado",
       "copy": "Copiar",
-      "powershell": "En el equipo donde se ejecuta Trellis, ejecuta esto en PowerShell como administrador:",
-      "terminal": "En el equipo donde se ejecuta Trellis, ejecuta esto en una terminal:"
+      "powershell": "En el equipo donde se ejecuta Trellis, ejecute esto en PowerShell como administrador:",
+      "terminal": "En el equipo donde se ejecuta Trellis, ejecute esto en una terminal:"
     },
     "newPassword": "Nueva contraseña",
     "passwordHint": "Al menos 12 caracteres. Una frase larga es más segura que una mezcla corta de símbolos."
@@ -287,20 +287,20 @@
     "weakSignalBody": "Una señal tan débil es donde caen las tasas y empiezan los saltos. Este adaptador no informa del ruido de fondo, así que el margen no se conoce."
   },
   "login": {
-    "checking": "Comprobando tu sesión…",
+    "checking": "Comprobando su sesión…",
     "daemonFault": "El daemon respondió con un error.",
     "errors": {
       "badRequest": "El daemon no pudo leer la solicitud de inicio de sesión.",
-      "badRequestHint": "Recarga la página y vuelve a intentarlo.",
+      "badRequestHint": "Recargue la página y vuelva a intentarlo.",
       "credentials": "El usuario y la contraseña no coinciden. Los fallos repetidos bloquean el inicio de sesión por un tiempo.",
       "fault": "El daemon no pudo completar el inicio de sesión.",
-      "faultHint": "Busca en el registro del daemon la línea con el ID de solicitud que se muestra aquí.",
+      "faultHint": "Busque en el registro del daemon la línea con el ID de solicitud que se muestra aquí.",
       "rateLimited": "Demasiados intentos de inicio de sesión desde esta dirección.",
-      "rateLimitedFor_one": "Demasiados intentos. Vuelve a intentarlo en {{count}} segundo.",
-      "rateLimitedFor_other": "Demasiados intentos. Vuelve a intentarlo en {{count}} segundos.",
+      "rateLimitedFor_one": "Demasiados intentos. Vuelva a intentarlo en {{count}} segundo.",
+      "rateLimitedFor_other": "Demasiados intentos. Vuelva a intentarlo en {{count}} segundos.",
       "requestId": "ID de solicitud: {{id}}."
     },
-    "forgot": "¿Olvidaste tu contraseña?",
+    "forgot": "¿Olvidó su contraseña?",
     "passkey": {
       "button": "Usar una llave de acceso",
       "cancelled": "No se usó ninguna llave de acceso. Inténtelo de nuevo o inicie sesión con su contraseña.",
@@ -308,7 +308,7 @@
       "unknown": "Esa llave de acceso no inicia sesión en este Trellis. Elija la llave que agregó aquí o inicie sesión con su contraseña."
     },
     "password": "Contraseña",
-    "sessionExpired": "Tu sesión caducó. Inicia sesión de nuevo.",
+    "sessionExpired": "Su sesión caducó. Inicie sesión de nuevo.",
     "signOut": "Cerrar sesión",
     "submit": "Iniciar sesión",
     "tagline": "Estudio y planificación de Wi-Fi",
@@ -316,11 +316,11 @@
     "totp": {
       "back": "Atrás",
       "code": "Código del autenticador",
-      "expired": "No se aceptó ese código o el inicio de sesión tardó demasiado. Inicia sesión de nuevo con tu contraseña y luego introduce el código que muestra la aplicación ahora.",
-      "intro": "Abre la aplicación de autenticación que configuraste para Trellis e introduce el código que muestra ahora.",
-      "invalid": "Ese código era incorrecto. Introduce tu contraseña y un código nuevo.",
+      "expired": "No se aceptó ese código o el inicio de sesión tardó demasiado. Inicie sesión de nuevo con su contraseña y luego introduzca el código que muestra la aplicación ahora.",
+      "intro": "Abra la aplicación de autenticación que configuró para Trellis e introduzca el código que muestra ahora.",
+      "invalid": "Ese código era incorrecto. Introduzca su contraseña y un código nuevo.",
       "submit": "Verificar",
-      "title": "Introduce el código del autenticador"
+      "title": "Introduzca el código del autenticador"
     },
     "trustCertificate": "¿El navegador avisa de que la conexión no es privada? Confía en el certificado de Trellis",
     "username": "Usuario"
@@ -338,15 +338,15 @@
   },
   "recovery": {
     "cancel": "Volver a iniciar sesión",
-    "done": "Contraseña restablecida. Inicia sesión con la nueva contraseña.",
+    "done": "Contraseña restablecida. Inicie sesión con la nueva contraseña.",
     "expires": "El token funciona hasta las {{time}}.",
-    "intro": "En el equipo que ejecuta Trellis, crea el archivo que pide un token de recuperación. En unos segundos Trellis escribe un token de un solo uso; léelo e introdúcelo abajo con una contraseña nueva. Restablecer la contraseña también elimina la aplicación de autenticación y cierra todas las sesiones.",
+    "intro": "En el equipo que ejecuta Trellis, cree el archivo que pide un token de recuperación. En unos segundos Trellis escribe un token de un solo uso; léalo e introdúzcalo abajo con una contraseña nueva. Restablecer la contraseña también elimina la aplicación de autenticación y cierra todas las sesiones.",
     "signIn": "Iniciar sesión",
     "statusFailed": "No se pudo consultar a Trellis el estado de la recuperación. Se vuelve a intentar.",
     "submit": "Restablecer contraseña",
-    "title": "Restablece tu contraseña",
+    "title": "Restablezca su contraseña",
     "token": "Token de recuperación",
-    "tokenInvalid": "Ese token de recuperación no es válido. Crea de nuevo el archivo de solicitud para obtener otro.",
+    "tokenInvalid": "Ese token de recuperación no es válido. Cree de nuevo el archivo de solicitud para obtener otro.",
     "usePasskey": "Usar una llave de acceso"
   },
   "reports": {
@@ -439,7 +439,7 @@
   },
   "signOutFailed": {
     "dismiss": "Descartar",
-    "message": "No se completó el cierre de sesión, así que tu sesión puede seguir activa. Inténtalo de nuevo o cierra el navegador."
+    "message": "No se completó el cierre de sesión, así que su sesión puede seguir activa. Inténtelo de nuevo o cierre el navegador."
   },
   "surveys": {
     "addFloor": "Añadir planta",
@@ -456,7 +456,7 @@
     "captureHint": "Sitúese donde quiera una muestra, haga clic en esa posición de la superficie y la radio toma la muestra allí. Un clic es una muestra.",
     "captureHintIdle": "Las muestras almacenadas en esta planta. Inicie el recorrido para capturar más.",
     "captureHintValues": "Donde no cabe un valor, haga clic en su punto o lleve el cursor hasta él con las flechas. Eso no toma ninguna muestra.",
-    "captureHintWalking": "En recorrido. La radio muestrea donde marcaste por última vez; haz clic o pulsa Intro para indicar que te has movido.",
+    "captureHintWalking": "En recorrido. La radio muestrea donde marcó por última vez; haga clic o pulse Intro para indicar que se ha movido.",
     "captureTitle": "Captura",
     "captured": "{{count}} redes en ({{x}}, {{y}}), la más fuerte {{signal}}",
     "capturing": "Explorando el espectro…",

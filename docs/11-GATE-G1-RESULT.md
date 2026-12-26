@@ -156,8 +156,8 @@ Re-running is one command per corpus; both corpora are the vendor's and neither
 is committed:
 
 ```bash
-TRELLIS_SVD_CORPUS=~/AirMagnet/DemoProjects go test ./core/rf/ -run G1 -v
-TRELLIS_AMP_CORPUS=~/AirMapper/Survey go test ./core/rf/ -run G1AirMapper -v
+TRELLIS_SVD_CORPUS=/path/to/real/exports go test ./core/rf/ -run G1 -v
+TRELLIS_AMP_CORPUS=/path/to/real/exports go test ./core/rf/ -run G1AirMapper -v
 ```
 
 ## Re-measurement on AirMapper ground truth (2026-09-07)

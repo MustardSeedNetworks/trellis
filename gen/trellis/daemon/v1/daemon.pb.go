@@ -1277,8 +1277,8 @@ type CaptureAdapter struct {
 	// modes are the modes this platform can read the adapter in. Monitor is
 	// offered on Linux only.
 	Modes []*CaptureAdapterMode `protobuf:"bytes,4,rep,name=modes,proto3" json:"modes,omitempty"`
-	// unsupported_reason says why modes is empty: on macOS, an adapter other
-	// than the default cannot scan.
+	// unsupported_reason is the text code that says why modes is empty:
+	// "adapter_not_default" on macOS, where only the default adapter can scan.
 	UnsupportedReason string `protobuf:"bytes,5,opt,name=unsupported_reason,json=unsupportedReason,proto3" json:"unsupported_reason,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache

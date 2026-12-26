@@ -14,6 +14,7 @@ import (
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 	"github.com/MustardSeedNetworks/trellis/internal/throughput"
 )
 
@@ -25,6 +26,9 @@ func TestDomainErrorsAreActionable(t *testing.T) {
 		t.Run(d.sentinel.Error(), func(t *testing.T) {
 			t.Parallel()
 			wrapped := fmt.Errorf("%w: detail-for-the-log", d.sentinel)
+			if placed := valuesOfInput(d.why); placed != nil {
+				wrapped = &survey.InputError{Reason: d.sentinel, Values: placed, Cause: errors.New("detail-for-the-log")}
+			}
 			e, ok := apierr.As(toAPIError(wrapped))
 			if !ok {
 				t.Fatalf("%v is not an operator error", wrapped)
@@ -56,6 +60,25 @@ func TestDomainErrorsAreActionable(t *testing.T) {
 				t.Errorf("the cause is not kept for the log")
 			}
 		})
+	}
+}
+
+// valuesOfInput is an example of the values that come with a refused file; nil
+// for a refusal that has none. TestARefusedFileNamesThePlace holds the engine
+// to them.
+func valuesOfInput(why i18n.Refusal) map[string]any {
+	switch why {
+	case i18n.RefusedAirMapperPartUnreadable, i18n.RefusedAirMapperPartDamaged:
+		return map[string]any{"part": ".serial", "byte": 1}
+	case i18n.RefusedAirMagnetColumnMissing:
+		return map[string]any{"column": "Xpos"}
+	case i18n.RefusedAirMagnetPointTooFar:
+		return map[string]any{"line": 1}
+	case i18n.RefusedAirMagnetTooLarge, i18n.RefusedAirMagnetTooManyRows,
+		i18n.RefusedPlanImageTooLarge, i18n.RefusedPlanImageTooManyPixels:
+		return map[string]any{"limit": 1, "width": 1, "height": 1}
+	default:
+		return nil
 	}
 }
 
@@ -121,7 +144,6 @@ func TestUnnamedFailures(t *testing.T) {
 		{"unknown fault", errors.New("sqlite: corrupt page 7"), nil, "", "", ""},
 		{"radio fault", errors.New("nl80211: EBUSY from driver"), radioFailed, apierr.Unavailable, "Wi-Fi adapter", "nl80211"},
 
-		{"bad import", errors.New("no position column"), importFailed("an AirMagnet survey", "Export it again."), apierr.InvalidInput, "no position column", ""},
 		{"sentinel beats fallback", fmt.Errorf("%w: x", survey.ErrNotWalking), radioFailed, apierr.Precondition, "not in progress", ""},
 	}
 	for _, tt := range tests {
