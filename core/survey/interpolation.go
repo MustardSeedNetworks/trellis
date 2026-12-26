@@ -243,8 +243,27 @@ func snrOrAbsent(snr float64) float64 {
 	return snr
 }
 
-// extractValue extracts the requested value from sample data.
+// signalOrAbsent tells a received signal from an unrecorded one: a throughput
+// test records none and leaves the field at zero. No radio receives at 0 dBm,
+// and read as a value it makes such a point the best coverage there is.
+func signalOrAbsent(signal float64) float64 {
+	if signal >= 0 {
+		return math.NaN()
+	}
+	return signal
+}
+
+// extractValue is the requested value of a sample, NaN if it has none.
 func extractValue(sampleData any, valueType string) float64 {
+	value := recordedValue(sampleData, valueType)
+	if valueType == string(HeatmapRSSI) || valueType == HeatmapAliasSignal {
+		return signalOrAbsent(value)
+	}
+	return value
+}
+
+// recordedValue is what a sample holds in the field of the requested value.
+func recordedValue(sampleData any, valueType string) float64 {
 	switch data := sampleData.(type) {
 	case *PassiveSample:
 		return extractPassiveValue(data, valueType)
