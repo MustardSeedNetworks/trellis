@@ -202,15 +202,9 @@ func TestLogoutEndsTheSession(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("the refresh cookie still renews after logout: %d", rec.Code)
 	}
-	// The browser would otherwise present the dead cookies on every load.
-	cleared := 0
-	for _, c := range rec.Result().Cookies() {
-		if c.MaxAge < 0 {
-			cleared++
-		}
-	}
-	if cleared != 2 {
-		t.Errorf("the refusal cleared %d cookies, want both", cleared)
+	// Another tab can have signed in meanwhile, and the tabs share the cookies.
+	if touched := rec.Result().Cookies(); len(touched) != 0 {
+		t.Errorf("the refusal touched the shared cookies: %v", touched)
 	}
 }
 
@@ -355,6 +349,18 @@ func TestSessionProbe(t *testing.T) {
 		s.cookies = slices.DeleteFunc(s.cookies, func(c *http.Cookie) bool { return c.Name != cookieRefresh })
 		if got := strings.TrimSpace(string(get(t, mux, "/api/v1/auth/session", s))); got != `{"claimed":true,"authenticated":false,"renewable":true}` {
 			t.Fatalf("lapsed probe = %s", got)
+		}
+	})
+
+	// A browser can keep the cookie of a session that has ended.
+	t.Run("claimed, session over", func(t *testing.T) {
+		t.Parallel()
+		_, mux := newGateMux(t)
+		_, s := login(t, mux, testUsername, testPassword)
+		logout(t, mux, s)
+		s.cookies = slices.DeleteFunc(s.cookies, func(c *http.Cookie) bool { return c.Name != cookieRefresh })
+		if got := strings.TrimSpace(string(get(t, mux, "/api/v1/auth/session", s))); got != `{"claimed":true,"authenticated":false}` {
+			t.Fatalf("probe with a dead cookie = %s", got)
 		}
 	})
 

@@ -48,7 +48,7 @@ const RECOVER_URL = '/api/v1/recovery/complete';
 /** What the daemon says about the caller: which screen to show. */
 export type Session =
   | { state: 'unclaimed' }
-  /** renewable: the access token lapsed, but there is a refresh token to try. */
+  /** renewable: the access token lapsed, but the session can be renewed. */
   | { state: 'anonymous'; renewable: boolean }
   | { state: 'authenticated'; username: string };
 
