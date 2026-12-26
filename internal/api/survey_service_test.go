@@ -382,7 +382,7 @@ func measuredSurvey(t *testing.T) (*api.SurveyServiceHandler, string) {
 	t.Helper()
 
 	manager := mustManager(t, t.TempDir(), scriptedScanner{networks: []wifi.ScannedNetwork{
-		{SSID: "lab", BSSID: "aa:bb:cc:00:00:01", Signal: -50, SNR: 45, Channel: 36, Frequency: 5180},
+		{SSID: "lab", BSSID: "aa:bb:cc:00:00:01", Signal: -50, SNR: 45, Channel: 36, Frequency: 5180, Associated: true},
 	}}, nil, fixedMeter{}, nil)
 	handler := api.NewSurveyServiceHandler(manager)
 

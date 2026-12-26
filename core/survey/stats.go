@@ -13,7 +13,10 @@ import (
 //
 //nolint:revive // Renaming to Stats would be a breaking API change
 type SurveyStats struct {
-	TotalSamples     int
+	TotalSamples int
+	// SignalSamples are the samples that measured a signal. Everything below is
+	// worked out from them and means nothing if there are none.
+	SignalSamples    int
 	AvgRSSI          int
 	MinRSSI          int
 	MaxRSSI          int
@@ -53,69 +56,58 @@ func measuredPoints(points []*SamplePoint) []*SamplePoint {
 
 func calculateSurveyStats(points []*SamplePoint) SurveyStats {
 	samples := measuredPoints(points)
-	stats := SurveyStats{
-		TotalSamples: len(samples),
-		MinRSSI:      0,
-		MaxRSSI:      minRSSIValue,
-	}
-
-	if len(samples) == 0 {
-		return stats
-	}
+	stats := SurveyStats{TotalSamples: len(samples)}
 
 	var sumRSSI int
 	var excellent, good, fair, poor, dead int
-
 	for _, sample := range samples {
-		ps := getPassiveSampleFromPoint(sample)
-		if ps == nil || len(ps.Networks) == 0 {
+		signal, ok := signalAt(sample)
+		if !ok {
 			continue
 		}
-
-		// Use best RSSI from networks in the passive sample
-		bestRSSI := minRSSIValue
-		for _, net := range ps.Networks {
-			if net.Signal > bestRSSI {
-				bestRSSI = net.Signal
-			}
+		if stats.SignalSamples == 0 {
+			stats.MinRSSI, stats.MaxRSSI = signal, signal
 		}
-
-		sumRSSI += bestRSSI
-		if bestRSSI > stats.MaxRSSI {
-			stats.MaxRSSI = bestRSSI
-		}
-		if bestRSSI < stats.MinRSSI || stats.MinRSSI == 0 {
-			stats.MinRSSI = bestRSSI
-		}
+		stats.SignalSamples++
+		stats.MinRSSI = min(stats.MinRSSI, signal)
+		stats.MaxRSSI = max(stats.MaxRSSI, signal)
+		sumRSSI += signal
 
 		switch {
-		case bestRSSI > ExcellentSignal:
+		case signal > ExcellentSignal:
 			excellent++
-		case bestRSSI > GoodSignal:
+		case signal > GoodSignal:
 			good++
-		case bestRSSI > FairSignal:
+		case signal > FairSignal:
 			fair++
-		case bestRSSI > PoorSignal:
+		case signal > PoorSignal:
 			poor++
 		default:
 			dead++
 		}
 	}
-
-	if len(samples) > 0 {
-		stats.AvgRSSI = sumRSSI / len(samples)
-		total := float64(len(samples))
-		stats.ExcellentPercent = float64(excellent) / total * percentMultiplier
-		stats.GoodPercent = float64(good) / total * percentMultiplier
-		stats.FairPercent = float64(fair) / total * percentMultiplier
-		stats.PoorPercent = float64(poor) / total * percentMultiplier
-		stats.DeadPercent = float64(dead) / total * percentMultiplier
-		stats.CoverageScore = stats.ExcellentPercent + stats.GoodPercent + (stats.FairPercent * fairCoverageWeight)
-		stats.WeakAreas = poor
-		stats.DeadZones = dead
+	if stats.SignalSamples == 0 {
+		return stats
 	}
 
+	stats.AvgRSSI = sumRSSI / stats.SignalSamples
+	total := float64(stats.SignalSamples)
+	stats.ExcellentPercent = float64(excellent) / total * percentMultiplier
+	stats.GoodPercent = float64(good) / total * percentMultiplier
+	stats.FairPercent = float64(fair) / total * percentMultiplier
+	stats.PoorPercent = float64(poor) / total * percentMultiplier
+	stats.DeadPercent = float64(dead) / total * percentMultiplier
+	stats.CoverageScore = stats.ExcellentPercent + stats.GoodPercent + (stats.FairPercent * fairCoverageWeight)
+	stats.WeakAreas = poor
+	stats.DeadZones = dead
 	return stats
+}
+
+// signalAt is the signal measured at a point, if one was: the one that the map
+// draws there.
+func signalAt(point *SamplePoint) (int, bool) {
+	signal := extractValue(point.SampleData, string(HeatmapRSSI))
+	return int(signal), !math.IsNaN(signal)
 }
 
 func calculateFloorStats(samples []*SamplePoint) SurveyStats {

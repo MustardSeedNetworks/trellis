@@ -110,9 +110,6 @@ const (
 	coverageGradeB        = 80  // Minimum score for grade B
 	coverageGradeC        = 70  // Minimum score for grade C
 	coverageGradeD        = 60  // Minimum score for grade D
-
-	// Signal strength constants.
-	minRSSIValue = -100 // Minimum RSSI value in dBm (worst possible signal)
 )
 
 // ReportOptions configures what sections to include in the survey report.
