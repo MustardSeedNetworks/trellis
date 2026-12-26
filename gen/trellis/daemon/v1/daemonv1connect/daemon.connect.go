@@ -63,6 +63,9 @@ const (
 	// DaemonServiceRequestUpdateRollbackProcedure is the procedure name of the DaemonService's
 	// RequestUpdateRollback RPC.
 	DaemonServiceRequestUpdateRollbackProcedure = "/trellis.daemon.v1.DaemonService/RequestUpdateRollback"
+	// DaemonServiceGetUndoneUpdateLogProcedure is the procedure name of the DaemonService's
+	// GetUndoneUpdateLog RPC.
+	DaemonServiceGetUndoneUpdateLogProcedure = "/trellis.daemon.v1.DaemonService/GetUndoneUpdateLog"
 )
 
 var (
@@ -143,6 +146,13 @@ var (
 			Procedure:  DaemonServiceRequestUpdateRollbackProcedure,
 		}
 	})
+	daemonServiceGetUndoneUpdateLogSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_trellis_daemon_v1_daemon_proto.Services().ByName("DaemonService").Methods().ByName("GetUndoneUpdateLog"),
+			Procedure:  DaemonServiceGetUndoneUpdateLogProcedure,
+		}
+	})
 )
 
 // DaemonServiceClient is a client for the trellis.daemon.v1.DaemonService service.
@@ -199,6 +209,10 @@ type DaemonServiceClient interface {
 	// and the state, from before the last update. It is refused during a walk,
 	// since it never waits for one. Needs a password step-up.
 	RequestUpdateRollback(context.Context, *v1.RequestUpdateRollbackRequest) (*v1.RequestUpdateRollbackResponse, error)
+	// GetUndoneUpdateLog reads the last lines that a release whose update was
+	// undone wrote to its log. No redaction is certain, so they are for the
+	// operator alone and are not part of the status.
+	GetUndoneUpdateLog(context.Context, *v1.GetUndoneUpdateLogRequest) (*v1.GetUndoneUpdateLogResponse, error)
 }
 
 // NewDaemonServiceClient constructs a client for the trellis.daemon.v1.DaemonService service.
@@ -261,6 +275,10 @@ type DaemonServiceHandler interface {
 	// and the state, from before the last update. It is refused during a walk,
 	// since it never waits for one. Needs a password step-up.
 	RequestUpdateRollback(context.Context, *v1.RequestUpdateRollbackRequest) (*v1.RequestUpdateRollbackResponse, error)
+	// GetUndoneUpdateLog reads the last lines that a release whose update was
+	// undone wrote to its log. No redaction is certain, so they are for the
+	// operator alone and are not part of the status.
+	GetUndoneUpdateLog(context.Context, *v1.GetUndoneUpdateLogRequest) (*v1.GetUndoneUpdateLogResponse, error)
 }
 
 // RegisterDaemonServiceHandler registers svc as the trellis.daemon.v1.DaemonService implementation
@@ -279,6 +297,7 @@ func RegisterDaemonServiceHandler(server *connect.Server, svc DaemonServiceHandl
 		connect.Method{Spec: daemonServiceCheckForUpdatesSpec(), Handler: adapter.checkForUpdates},
 		connect.Method{Spec: daemonServiceRequestUpdateInstallSpec(), Handler: adapter.requestUpdateInstall},
 		connect.Method{Spec: daemonServiceRequestUpdateRollbackSpec(), Handler: adapter.requestUpdateRollback},
+		connect.Method{Spec: daemonServiceGetUndoneUpdateLogSpec(), Handler: adapter.getUndoneUpdateLog},
 	)
 }
 
@@ -327,6 +346,10 @@ func (UnimplementedDaemonServiceHandler) RequestUpdateInstall(context.Context, *
 
 func (UnimplementedDaemonServiceHandler) RequestUpdateRollback(context.Context, *v1.RequestUpdateRollbackRequest) (*v1.RequestUpdateRollbackResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.RequestUpdateRollback is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) GetUndoneUpdateLog(context.Context, *v1.GetUndoneUpdateLogRequest) (*v1.GetUndoneUpdateLogResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "trellis.daemon.v1.DaemonService.GetUndoneUpdateLog is not implemented")
 }
 
 type daemonServiceClient struct {
@@ -416,6 +439,14 @@ func (c *daemonServiceClient) RequestUpdateInstall(ctx context.Context, req *v1.
 func (c *daemonServiceClient) RequestUpdateRollback(ctx context.Context, req *v1.RequestUpdateRollbackRequest) (*v1.RequestUpdateRollbackResponse, error) {
 	var res v1.RequestUpdateRollbackResponse
 	if err := c.client.CallUnary(ctx, daemonServiceRequestUpdateRollbackSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) GetUndoneUpdateLog(ctx context.Context, req *v1.GetUndoneUpdateLogRequest) (*v1.GetUndoneUpdateLogResponse, error) {
+	var res v1.GetUndoneUpdateLogResponse
+	if err := c.client.CallUnary(ctx, daemonServiceGetUndoneUpdateLogSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -549,6 +580,18 @@ func (h daemonServiceHandler) requestUpdateRollback(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.RequestUpdateRollback(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) getUndoneUpdateLog(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetUndoneUpdateLogRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetUndoneUpdateLog(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/redact"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
 )
 
@@ -30,6 +31,7 @@ import (
 const (
 	bundleSecret      = "tr3llis-s3cret-value"
 	bundleShortSecret = "short"
+	bundleUndoneLog   = "what an undone release logged"
 )
 
 func testSources(t *testing.T, logFile string) bundleSources {
@@ -81,6 +83,9 @@ func TestWriteSupportBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := testSources(t, logFile)
+	for _, name := range update.NeverExported() {
+		writeFile(t, src.dataDir, name, bundleUndoneLog)
+	}
 	path := filepath.Join(t.TempDir(), defaultBundleName(src.now))
 
 	if err := writeSupportBundle(t.Context(), path, src); err != nil {
@@ -109,6 +114,9 @@ func TestWriteSupportBundle(t *testing.T) {
 	for name, body := range members {
 		if strings.Contains(body, bundleSecret) {
 			t.Errorf("%s carries the secret value: %q", name, body)
+		}
+		if strings.Contains(body, bundleUndoneLog) {
+			t.Errorf("%s carries what an undone release logged: %q", name, body)
 		}
 	}
 	if !strings.Contains(members[memberLog], "short word "+bundleShortSecret) {

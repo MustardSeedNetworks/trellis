@@ -74,6 +74,11 @@ service DaemonService {
   // and the state, from before the last update. It is refused during a walk,
   // since it never waits for one. Needs a password step-up.
   rpc RequestUpdateRollback(RequestUpdateRollbackRequest) returns (RequestUpdateRollbackResponse);
+
+  // GetUndoneUpdateLog reads the last lines that a release whose update was
+  // undone wrote to its log. No redaction is certain, so they are for the
+  // operator alone and are not part of the status.
+  rpc GetUndoneUpdateLog(GetUndoneUpdateLogRequest) returns (GetUndoneUpdateLogResponse);
 }
 
 message GetUpdateStatusRequest {}
@@ -113,6 +118,14 @@ message RequestUpdateRollbackResponse {
   UpdateStatus status = 1;
 }
 
+message GetUndoneUpdateLogRequest {}
+
+message GetUndoneUpdateLogResponse {
+  // lines are oldest first, and none when none were kept, which is always so
+  // on Windows. Text a program wrote: render it as text.
+  repeated string lines = 1;
+}
+
 // UpdateStatus is everything Settings > Updates shows.
 message UpdateStatus {
   // mode is "off", "check" or "automatic", or empty when the saved settings
@@ -148,6 +161,29 @@ message UpdateStatus {
   // run_active reports a walk in progress, which an install waits for and which
   // refuses a rollback.
   bool run_active = 9;
+
+  // undone is a newer release whose update failed and was undone, unset when
+  // there is none.
+  UndoneUpdate undone = 10;
+}
+
+// UndoneUpdate is a newer release whose update failed and was undone.
+message UndoneUpdate {
+  string version = 1;
+
+  // at is when it was undone (RFC 3339).
+  string at = 2;
+
+  // cause is "start_limit", "start_silent", "cut_short" or "failed".
+  string cause = 3;
+
+  // held is true while automatic runs leave the release alone. While updates
+  // are off nothing is held.
+  bool held = 4;
+
+  // until is when the hold ends (RFC 3339), empty when it lasts until a newer
+  // release is out.
+  string until = 5;
 }
 
 // UpdateAvailability is what the last check for a newer release found.
@@ -208,6 +244,9 @@ message UpdateAttempt {
 
   // cut_short is true when it began and never ended, by a power failure say.
   bool cut_short = 6;
+
+  // cause is why it failed, as in UndoneUpdate, and empty when it did not.
+  string cause = 7;
 }
 
 // UpdateRollbackPoint is the update a rollback undoes.

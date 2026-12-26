@@ -215,6 +215,17 @@ func (h *DaemonServiceHandler) CheckForUpdates(
 	return &daemonv1.CheckForUpdatesResponse{Status: status}, nil
 }
 
+// GetUndoneUpdateLog reads what a release whose update was undone logged last.
+func (h *DaemonServiceHandler) GetUndoneUpdateLog(
+	context.Context, *daemonv1.GetUndoneUpdateLogRequest,
+) (*daemonv1.GetUndoneUpdateLogResponse, error) {
+	lines, err := update.LoadUndoneLog(h.updates.cfg.DataDir, h.updates.cfg.Running)
+	if err != nil {
+		return nil, updateFileUnreadable(err)
+	}
+	return &daemonv1.GetUndoneUpdateLogResponse{Lines: lines}, nil
+}
+
 // RequestUpdateInstall asks the root-owned trigger to install the newest
 // release. The request names no version: the verb resolves and verifies the
 // newest release itself, so the service account can ask for an install but
@@ -364,8 +375,11 @@ func (u *Updates) status(ctx context.Context) (*daemonv1.UpdateStatus, error) {
 		status.LastAttempt = &daemonv1.UpdateAttempt{
 			At: rfc3339(attempt.At), Outcome: string(attempt.Outcome),
 			FromVersion: attempt.From, ToVersion: attempt.To, Error: attempt.Error,
-			CutShort: attempt.CutShort(time.Now()),
+			CutShort: attempt.CutShort(time.Now()), Cause: string(attempt.Cause),
 		}
+	}
+	if status.Undone, err = u.undone(mode != "" && settings.CallsOut()); err != nil {
+		return nil, updateFileUnreadable(err)
 	}
 	pending, found, err := update.PendingRequest(u.cfg.DataDir)
 	if err != nil {
@@ -375,6 +389,20 @@ func (u *Updates) status(ctx context.Context) (*daemonv1.UpdateStatus, error) {
 		status.PendingAction = string(pending.Action)
 	}
 	return status, nil
+}
+
+func (u *Updates) undone(updatesOn bool) (*daemonv1.UndoneUpdate, error) {
+	undone, found, err := update.LoadUndoneUpdate(u.cfg.DataDir, u.cfg.Running)
+	if err != nil || !found {
+		return nil, err
+	}
+	out := &daemonv1.UndoneUpdate{
+		Version: undone.Version, At: rfc3339(undone.At), Cause: string(undone.Cause),
+	}
+	if updatesOn {
+		out.Held, out.Until = undone.Held(time.Now()), rfc3339(undone.Until)
+	}
+	return out, nil
 }
 
 // availability is the last check with the newer release's notes. A failure to
