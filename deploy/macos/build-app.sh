@@ -82,6 +82,7 @@ fi
 
 # The installed copy is the only uninstaller a .pkg user has.
 install -m 0755 "$SCRIPT_DIR/uninstall.sh" "$BUNDLE/Contents/Resources/uninstall.sh"
+install -m 0644 "$REPO_ROOT/LICENSE" "$BUNDLE/Contents/Resources/LICENSE"
 
 sed -e "s|<string>0\.0\.0</string>|<string>$VERSION</string>|g" \
     "$SCRIPT_DIR/app/Info.plist" > "$BUNDLE/Contents/Info.plist"
