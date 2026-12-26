@@ -1,0 +1,190 @@
+{
+  "access_point_not_heard": {
+    "message": "Ninguna medición de esta planta detectó el punto de acceso elegido.",
+    "hint": "Elija un punto de acceso de la lista de esta planta."
+  },
+  "action_unsupported": {
+    "message": "Este daemon no admite esa acción.",
+    "hint": "Actualice Trellis para que el daemon y la interfaz tengan la misma versión y recargue la página."
+  },
+  "already_walking": {
+    "message": "El recorrido ya está en curso.",
+    "hint": "No hace falta hacer nada: siga con el recorrido o páuselo antes."
+  },
+  "archive_entry_too_large": {
+    "message": "El archivo del estudio contiene un elemento demasiado grande para importarlo.",
+    "hint": "Exporte el estudio de nuevo o divídalo en archivos más pequeños."
+  },
+  "capture_denied_linux": {
+    "message": "El sistema operativo no permite que Trellis lea los nombres de las redes Wi-Fi.",
+    "hint": "Trellis necesita CAP_NET_ADMIN para escanear. La unidad del servicio trellisd concede este permiso. Use Trellis desde el servicio trellisd y no un trellisd iniciado a mano, y luego elija el adaptador de nuevo."
+  },
+  "capture_denied_macos": {
+    "message": "El sistema operativo no permite que Trellis lea los nombres de las redes Wi-Fi.",
+    "hint": "Active Trellis en Ajustes del Sistema > Privacidad y seguridad > Localización, y ábralo como Trellis.app en lugar de ejecutar el binario directamente."
+  },
+  "capture_denied_windows": {
+    "message": "El sistema operativo no permite que Trellis lea los nombres de las redes Wi-Fi.",
+    "hint": "En Configuración > Privacidad y seguridad > Ubicación, active la ubicación y permita que las aplicaciones de escritorio accedan a ella."
+  },
+  "capture_unsupported": {
+    "message": "La captura de Wi-Fi no es compatible con esta plataforma.",
+    "hint": "Importe un archivo de estudio o ejecute Trellis en macOS, Linux o Windows."
+  },
+  "combined_map_missing": {
+    "message": "El mapa combinado no existe. Puede que se haya eliminado.",
+    "hint": "Recargue la página y elija un mapa de nuevo."
+  },
+  "combined_map_name_empty": {
+    "message": "El mapa combinado necesita un nombre.",
+    "hint": "Escriba un nombre para el mapa y guárdelo."
+  },
+  "different_plans": {
+    "message": "Los recorridos no están sobre el mismo plano de planta.",
+    "hint": "Elija recorridos cuyas plantas tengan la misma imagen de plano."
+  },
+  "different_scales": {
+    "message": "Los recorridos dan escalas distintas al mismo plano de planta.",
+    "hint": "Corrija la escala de una de las plantas y luego combine los recorridos."
+  },
+  "floor_missing": {
+    "message": "La planta no existe. Puede que se haya eliminado.",
+    "hint": "Recargue el estudio y elija la planta de nuevo."
+  },
+  "floor_name_empty": {
+    "message": "La planta necesita un nombre.",
+    "hint": "Escriba un nombre para la planta y guárdela."
+  },
+  "floor_unscaled": {
+    "message": "El plano de la planta no tiene escala, así que no se pueden predecir distancias.",
+    "hint": "Calibre el plano: marque dos puntos y escriba la distancia entre ellos."
+  },
+  "internal_fault": {
+    "message": "La acción falló por un error interno.",
+    "hint": "Inténtelo una vez más. Si vuelve a fallar, comuníquelo e indique el ID de solicitud; la causa está en el registro del daemon, en la línea con request_id={{request}}"
+  },
+  "iperf3_missing_linux": {
+    "message": "El equipo donde se ejecuta Trellis no tiene iperf3 instalado.",
+    "hint": "Instale el paquete iperf3, que el paquete de Trellis recomienda."
+  },
+  "iperf3_missing_macos": {
+    "message": "El equipo donde se ejecuta Trellis no tiene iperf3 instalado.",
+    "hint": "Instálelo con `brew install iperf3`."
+  },
+  "iperf3_missing_windows": {
+    "message": "El equipo donde se ejecuta Trellis no tiene iperf3 instalado.",
+    "hint": "Descargue iperf3 para Windows de https://iperf.fr/iperf-download.php, ponga iperf3.exe en el PATH y reinicie Trellis."
+  },
+  "last_floor": {
+    "message": "Un estudio debe conservar al menos una planta, así que la última no se puede eliminar.",
+    "hint": "Añada antes otra planta o elimine el estudio entero."
+  },
+  "metric_unmeasured": {
+    "message": "Este estudio no midió la métrica elegida.",
+    "hint": "Elija una métrica que el recorrido haya medido, como la intensidad de señal."
+  },
+  "no_active_floor": {
+    "message": "El estudio no tiene ninguna planta en la que registrar.",
+    "hint": "Añada una planta al estudio y vuelva a intentarlo."
+  },
+  "no_address": {
+    "message": "El adaptador Wi-Fi no tiene dirección IP, así que no se puede hacer ninguna prueba de rendimiento.",
+    "hint": "Conéctese a la red Wi-Fi que está estudiando y vuelva a intentarlo."
+  },
+  "no_floor_plan": {
+    "message": "La planta aún no tiene plano.",
+    "hint": "Suba una imagen del plano de esta planta y vuelva a intentarlo."
+  },
+  "no_interface": {
+    "message": "No se encontró ningún adaptador Wi-Fi en este equipo.",
+    "hint": "Active el Wi-Fi o conecte un adaptador Wi-Fi y vuelva a intentarlo."
+  },
+  "no_placements": {
+    "message": "No hay ningún punto de acceso colocado en esta planta en la banda elegida.",
+    "hint": "Coloque un punto de acceso en el plano o elija otra banda."
+  },
+  "no_readings": {
+    "message": "Ninguno de los recorridos del mapa tiene mediciones, así que no hay nada que dibujar.",
+    "hint": "Añada al mapa un recorrido con mediciones o elimine el mapa."
+  },
+  "no_scanner": {
+    "message": "Este equipo no puede capturar Wi-Fi, así que no puede tomar mediciones.",
+    "hint": "Importe un archivo de estudio o ejecute Trellis en un equipo con un adaptador Wi-Fi compatible."
+  },
+  "no_throughput_meter": {
+    "message": "Este daemon no puede medir el rendimiento.",
+    "hint": "Ejecute Trellis en un equipo que tenga iperf3 instalado."
+  },
+  "no_throughput_target": {
+    "message": "Este estudio no tiene configurado ningún servidor iperf3.",
+    "hint": "Escriba la dirección del servidor iperf3 en «Destino de rendimiento», dentro del estudio."
+  },
+  "not_walking": {
+    "message": "El recorrido no está en curso, así que no se pueden registrar mediciones.",
+    "hint": "Inicie o reanude el recorrido y vuelva a intentarlo."
+  },
+  "nothing_to_combine": {
+    "message": "Un mapa combinado necesita al menos dos recorridos.",
+    "hint": "Elija dos o más recorridos de esta planta."
+  },
+  "nothing_to_compare": {
+    "message": "Durante el recorrido no se detectó ninguno de los puntos de acceso colocados en el plano, así que no hay nada que comparar.",
+    "hint": "Compruebe que el BSSID de cada punto de acceso colocado coincida con el de uno detectado en el recorrido."
+  },
+  "placement_missing": {
+    "message": "El punto de acceso colocado no existe. Puede que se haya eliminado.",
+    "hint": "Recargue la planta y vuelva a intentarlo."
+  },
+  "placement_off_plan": {
+    "message": "El punto de acceso está fuera del plano de la planta.",
+    "hint": "Colóquelo dentro de los bordes del plano."
+  },
+  "plan_size_differs": {
+    "message": "Si se reemplaza el plano, las mediciones tomadas en esta planta dejarían de coincidir con él: el plano nuevo tiene otras dimensiones.",
+    "hint": "Suba un plano con el mismo ancho y alto, o añada una planta para el plano nuevo."
+  },
+  "predicted_combined": {
+    "message": "Un mapa combinado no tiene capas de predicción.",
+    "hint": "Elija una capa medida o abra la planta de un solo estudio."
+  },
+  "radio_failed": {
+    "message": "El adaptador Wi-Fi no completó el barrido.",
+    "hint": "Compruebe que el Wi-Fi esté activado y vuelva a intentarlo. El error del adaptador está en el registro del daemon, en la línea con el ID de solicitud."
+  },
+  "request_too_large": {
+    "message": "La solicitud es más grande de lo que acepta el daemon.",
+    "hint": "Suba un archivo más pequeño: exporte las plantas de una en una o reduzca la imagen del plano."
+  },
+  "request_unreadable": {
+    "message": "El daemon no pudo leer la solicitud.",
+    "hint": "Recargue la página para que la interfaz corresponda a este daemon y vuelva a intentarlo."
+  },
+  "scan_aborted": {
+    "message": "La radio Wi-Fi interrumpió el barrido antes de terminarlo, así que no se registró nada.",
+    "hint": "Repita la medición. Si sigue ocurriendo, cierre los demás programas que usen este adaptador para escanear o cambiar de punto de acceso."
+  },
+  "stale_edit": {
+    "message": "Esto se cambió en otra ventana después de que usted lo abriera, así que su cambio no se guardó.",
+    "hint": "Ahora se muestran los valores actuales. Compruébelos y vuelva a hacer su cambio."
+  },
+  "survey_missing": {
+    "message": "El estudio no existe. Puede que se haya eliminado.",
+    "hint": "Vuelva a Estudios y elíjalo de nuevo."
+  },
+  "test_duration_range": {
+    "message": "La duración de la prueba de rendimiento está fuera del rango permitido.",
+    "hint": "Escriba 0 para usar la predeterminada, o una duración que el formulario admita."
+  },
+  "tx_power_range": {
+    "message": "La potencia de transmisión está fuera de lo que puede emitir una radio Wi-Fi.",
+    "hint": "Escriba una potencia de transmisión entre {{min}} y {{max}} dBm."
+  },
+  "unknown_band": {
+    "message": "Trellis no calcula predicciones para esa banda.",
+    "hint": "Elija 2.4 GHz, 5 GHz o 6 GHz."
+  },
+  "update_installing": {
+    "message": "Trellis está instalando una actualización, así que ahora no se puede iniciar un recorrido.",
+    "hint": "Espere a que termine la actualización; Trellis se reinicia y entonces podrá iniciar el recorrido."
+  }
+}

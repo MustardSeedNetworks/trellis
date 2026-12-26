@@ -1,6 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import i18n from '@/i18n';
 import { connectFailure } from '@/test/connectFailure';
 import { ActionFailure } from './ActionFailure';
 
@@ -11,7 +12,40 @@ const refusal = () =>
     requestId: 'req-1',
   });
 
+const refusedPower = (code: string, values: Record<string, number> = { min: -10, max: 36 }) =>
+  connectFailure("The daemon's own words.", Code.InvalidArgument, {
+    code: 'invalid_input',
+    hint: "The daemon's own hint.",
+    text: { code, values },
+  });
+
+afterEach(async () => {
+  await i18n.changeLanguage('en');
+});
+
 describe('ActionFailure', () => {
+  it('words a refusal by its code, and again when the language changes', async () => {
+    render(<ActionFailure error={refusedPower('tx_power_range')} />);
+    const hint = screen.getByTestId('action-error-hint');
+    expect(hint).toHaveTextContent('Enter a transmit power between -10 and 36 dBm.');
+
+    await act(() => i18n.changeLanguage('es'));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('La potencia de transmisión está fuera');
+    expect(hint).toHaveTextContent('Escriba una potencia de transmisión entre -10 y 36 dBm.');
+  });
+
+  it.each([
+    ['a code it does not know', refusedPower('from_a_newer_daemon')],
+    ['a text whose value did not come', refusedPower('tx_power_range', { min: -10 })],
+  ])("keeps the daemon's words for %s", async (_, error) => {
+    await i18n.changeLanguage('es');
+    render(<ActionFailure error={error} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent("The daemon's own words.");
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent("The daemon's own hint.");
+  });
+
   it('renders nothing while nothing has failed', () => {
     const { container } = render(<ActionFailure error={null} />);
     expect(container).toBeEmptyDOMElement();

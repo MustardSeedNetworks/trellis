@@ -13,10 +13,12 @@
 
 import type enCommon from '@locales/en/common.json';
 import type enPages from '@locales/en/pages.json';
+import type enRefusals from '@locales/en/refusals.json';
 
 export interface Translations {
   common: typeof enCommon;
   pages: typeof enPages;
+  refusals: typeof enRefusals;
 }
 
 declare module 'i18next' {

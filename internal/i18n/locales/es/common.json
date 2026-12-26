@@ -27,13 +27,13 @@
   },
   "backup": {
     "backUp": "Crear una copia",
-    "backUpIntro": "Ejecuta estos comandos en el equipo de Trellis. Trellis se detiene mientras se copia, para que la copia sea coherente.",
+    "backUpIntro": "Ejecute estos comandos en el equipo de Trellis. Trellis se detiene mientras se copia, para que la copia sea coherente.",
     "contents": "Una copia de seguridad contiene la cuenta del operador, el certificado TLS y su clave, la opción de actualizaciones y todos los estudios. Las aprobaciones de adaptadores Wi-Fi no se incluyen.",
-    "elevated": "Usa una ventana de Símbolo del sistema o PowerShell abierta con Ejecutar como administrador. La copia toma los permisos de la carpeta en la que se escribe: usa una que solo puedan leer los administradores.",
+    "elevated": "Use una ventana de Símbolo del sistema o PowerShell abierta con Ejecutar como administrador. La copia toma los permisos de la carpeta en la que se escribe: use una que solo puedan leer los administradores.",
     "restore": "Restaurar",
-    "restoreEffect": "El archivo se comprueba por completo antes de cambiar nada, y una restauración que falla lo deja todo como estaba. Se cierran todas las sesiones: vuelve a iniciar sesión con la cuenta de la copia.",
-    "restoreIntro": "Sustituye la cuenta, el certificado, la opción de actualizaciones y los estudios de este Trellis por los de la copia. Escribe el nombre del archivo de la copia en lugar de ARCHIVE.",
-    "secrets": "El archivo se escribe en la carpeta actual. Contiene las credenciales del operador y una clave privada: guárdalo como guardarías una contraseña.",
+    "restoreEffect": "El archivo se comprueba por completo antes de cambiar nada, y una restauración que falla lo deja todo como estaba. Se cierran todas las sesiones: vuelva a iniciar sesión con la cuenta de la copia.",
+    "restoreIntro": "Sustituye la cuenta, el certificado, la opción de actualizaciones y los estudios de este Trellis por los de la copia. Escriba el nombre del archivo de la copia en lugar de ARCHIVE.",
+    "secrets": "El archivo se escribe en la carpeta actual. Contiene las credenciales del operador y una clave privada: guárdelo como guardaría una contraseña.",
     "unreadable": "No se pudo leer en qué sistema se ejecuta Trellis: {{error}}"
   },
   "buttons": {
@@ -53,15 +53,15 @@
     },
     "monitorWarning": "El modo monitor desconecta {{adapter}} de su red en cada barrido, así que este equipo pierde esa conexión Wi-Fi mientras un estudio lo lee.",
     "none": "No se encontró ningún adaptador Wi-Fi en este equipo.",
-    "password": "Tu contraseña",
-    "passwordHint": "Permitir un adaptador cambia lo que puede hacer la radio de este equipo, así que confírmalo con tu contraseña.",
+    "password": "Su contraseña",
+    "passwordHint": "Permitir un adaptador cambia lo que puede hacer la radio de este equipo, así que confírmelo con su contraseña.",
     "title": "Adaptador Wi-Fi",
     "use": "Usar para {{mode}}",
     "useNeedsApproval": "Usar para {{mode}} (requiere permiso)",
     "what": "El adaptador con el que Trellis hace estudios. Un cambio se aplica al momento, sin reiniciar.",
     "withdraw": "Retirar permiso",
     "withdrawConfirm": "Retirar",
-    "withdrawHint": "Retirar un permiso cambia lo que puede hacer la radio de este equipo, así que confírmalo con tu contraseña.",
+    "withdrawHint": "Retirar un permiso cambia lo que puede hacer la radio de este equipo, así que confírmelo con su contraseña.",
     "withdrawTitle": "¿Retirar el permiso de {{adapter}}?",
     "withdrawWhat": "Trellis deja de hacer estudios con {{adapter}} hasta que se vuelva a permitir. Si está en uso, Trellis cambia al adaptador detectado automáticamente."
   },
@@ -76,8 +76,8 @@
     "switchLanguage": "Cambiar el idioma a {{language}}"
   },
   "connection": {
-    "unreachableBody": "Reintentando cada pocos segundos. Comprueba que trellisd esté en ejecución y que este dispositivo pueda alcanzarlo.",
-    "unreachableTitle": "No se puede contactar con el demonio de Trellis"
+    "unreachableBody": "Reintentando cada pocos segundos. Compruebe que trellisd esté en ejecución y que este dispositivo pueda alcanzarlo.",
+    "unreachableTitle": "No se puede contactar con el daemon de Trellis"
   },
   "emptyState": {
     "notFoundBody": "Trellis no tiene ninguna página en esta dirección. Puede ser una URL mal escrita o un enlace a una página que ya no existe.",
@@ -86,14 +86,14 @@
     "notFoundTitle": "Página no encontrada"
   },
   "errorBoundary": {
-    "description": "Algo de esta pantalla no se pudo dibujar. Recarga para empezar de nuevo o vuelve al inicio. Los estudios ya capturados los guarda el demonio y no se ven afectados.",
+    "description": "Algo de esta pantalla no se pudo dibujar. Recargue para empezar de nuevo o vuelva al inicio. Los estudios ya capturados los guarda el daemon y no se ven afectados.",
     "home": "Ir al inicio",
-    "pageDescription": "El resto de Trellis sigue funcionando. Vuelve a intentar esta página o recarga.",
+    "pageDescription": "El resto de Trellis sigue funcionando. Vuelva a intentar esta página o recargue.",
     "pageTitle": "Esta página no se pudo cargar",
     "reload": "Recargar",
     "retry": "Reintentar",
     "title": "Trellis encontró un error inesperado",
-    "updatedDescription": "Esta pestaña sigue ejecutando la versión anterior a la actualización, y los archivos de esa versión ya no existen. Recarga para abrir la página en la versión actual.",
+    "updatedDescription": "Esta pestaña sigue ejecutando la versión anterior a la actualización, y los archivos de esa versión ya no existen. Recargue para abrir la página en la versión actual.",
     "updatedTitle": "Trellis se actualizó"
   },
   "health": {
@@ -173,14 +173,14 @@
     "cancel": "Cancelar",
     "confirm": "Reiniciar",
     "open": "Reiniciar Trellis…",
-    "password": "Tu contraseña",
-    "passwordHint": "Reiniciar cambia el equipo donde se ejecuta Trellis, así que confírmalo con tu contraseña.",
+    "password": "Su contraseña",
+    "passwordHint": "Reiniciar cambia el equipo donde se ejecuta Trellis, así que confírmelo con su contraseña.",
     "restarting": "Reiniciando…",
-    "timedOut": "Trellis no volvió en 90 segundos. Comprueba que se está ejecutando y recarga esta página.",
+    "timedOut": "Trellis no volvió en 90 segundos. Compruebe que se está ejecutando y recargue esta página.",
     "title": "Reiniciar Trellis",
-    "waiting": "Esperando a que Trellis vuelva a arrancar. Después esta página te pedirá iniciar sesión.",
+    "waiting": "Esperando a que Trellis vuelva a arrancar. Después esta página le pedirá iniciar sesión.",
     "warning": "Reiniciar cierra la sesión de todos en Trellis y detiene un recorrido en curso. Los estudios guardados se conservan.",
-    "what": "Detén Trellis y vuelve a arrancarlo en su sitio, por ejemplo después de una actualización. Se cierra la sesión de todos."
+    "what": "Detenga Trellis y vuelva a arrancarlo en su sitio, por ejemplo después de una actualización. Se cierra la sesión de todos."
   },
   "settings": {
     "about": "Acerca de",
@@ -236,11 +236,11 @@
   "trustCertificate": {
     "downloadCrt": "Descargar certificado (.crt)",
     "downloadMacos": "Descargar para macOS",
-    "stepsLinux": "Linux: importa trellis.crt como autoridad de confianza en la configuración de certificados del navegador y recarga esta página.",
-    "stepsMacos": "macOS: abre el perfil descargado, apruébalo en Configuración del Sistema > General > Gestión de dispositivos (Perfiles) y recarga esta página.",
-    "stepsWindows": "Windows: abre trellis.crt, elige Instalar certificado > Equipo local > Entidades de certificación raíz de confianza y recarga esta página.",
+    "stepsLinux": "Linux: importe trellis.crt como autoridad de confianza en la configuración de certificados del navegador y recargue esta página.",
+    "stepsMacos": "macOS: abra el perfil descargado, apruébelo en Ajustes del Sistema > General > Gestión de dispositivos (Perfiles) y recargue esta página.",
+    "stepsWindows": "Windows: abra trellis.crt, elija Instalar certificado > Equipo local > Entidades de certificación raíz de confianza y recargue esta página.",
     "title": "Confiar en este certificado",
-    "what": "Instala el certificado de Trellis en el equipo desde el que navegas para que el navegador deje de avisar de que la conexión no es privada. No se ejecuta nada en el equipo de Trellis."
+    "what": "Instale el certificado de Trellis en el equipo desde el que navega para que el navegador deje de avisar de que la conexión no es privada. No se ejecuta nada en el equipo de Trellis."
   },
   "updates": {
     "available": "Trellis {{version}} está disponible",

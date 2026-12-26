@@ -6,6 +6,8 @@ interface MsnError {
   hint?: string;
   field?: string;
   requestId?: string;
+  /** What the page words the failure by, in its own language. */
+  text?: { code: string; values?: Record<string, string | number> };
 }
 
 /**

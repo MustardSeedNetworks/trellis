@@ -44,15 +44,17 @@ LAYERS: dict[str, tuple[str, ...]] = {
     "internal/apppaths": (),
     # macapp answers macOS for the app bundle and knows nothing of the daemon.
     "internal/macapp": (),
-    # rpcerr shapes failed RPCs and imports nothing in the module. The API
+    # i18n holds the daemon's refusals in the languages of the page.
+    "internal/i18n": (),
+    # rpcerr shapes failed RPCs. The API
     # and the auth gate return errors it shapes, and their tests serve through it.
-    "internal/rpcerr": (),
-    "internal/auth": ("internal/rpcerr",),
+    "internal/rpcerr": ("internal/i18n",),
+    "internal/auth": ("internal/i18n", "internal/rpcerr"),
     "internal/version": (),
     # updatepolicy is Trellis's update policy over roots pkg/update: the
     # product names and where an install can update itself.
     "internal/updatepolicy": (),
-    "internal/api": ("core", "gen", "internal/auth", "internal/capture", "internal/captureadapter", "internal/throughput", "internal/version", "internal/rpcerr", "internal/updatepolicy"),
+    "internal/api": ("core", "gen", "internal/auth", "internal/capture", "internal/captureadapter", "internal/i18n", "internal/throughput", "internal/version", "internal/rpcerr", "internal/updatepolicy"),
     "tools": ("core",),
     "cmd": ("core", "gen", "internal"),
 }

@@ -14,6 +14,8 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // Interceptor is the one place an RPC failure is logged and shaped
@@ -39,7 +41,11 @@ func Interceptor(logger *slog.Logger) connect.ServerInterceptor {
 				logger.DebugContext(ctx, "request ended by the client", "procedure", spec.Procedure)
 				return err
 			}
-			resolved, id := apierr.Resolve(ctx, logger.With("procedure", spec.Procedure), transportError(err))
+			failure := transportError(err)
+			resolved, id := apierr.Resolve(ctx, logger.With("procedure", spec.Procedure), failure)
+			if _, ok := apierr.As(failure); !ok {
+				resolved = resolved.WithText(string(i18n.RefusedInternalFault), apierr.Values{"request": id})
+			}
 			ce := connect.NewError(connect.Code(resolved.Code.ConnectCode()), resolved.Message).WithCause(err)
 			if info, ok := connect.CallInfoForServerContext(ctx); ok {
 				info.ResponseHeader().Set(apierr.ConnectMetaKey, resolved.ConnectMeta(id))
@@ -64,17 +70,11 @@ func transportError(err error) error {
 	}
 	switch ce.Code() {
 	case connect.CodeResourceExhausted:
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The request is larger than the daemon accepts.",
-			"Upload a smaller file: export one floor at a time, or reduce the floor plan image.")
+		return i18n.Refuse(apierr.InvalidInput, i18n.RefusedRequestTooLarge, nil).WithCause(err)
 	case connect.CodeInvalidArgument:
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The daemon could not read the request.",
-			"Reload the page so the interface matches this daemon, then retry.")
+		return i18n.Refuse(apierr.InvalidInput, i18n.RefusedRequestUnreadable, nil).WithCause(err)
 	case connect.CodeUnimplemented:
-		return apierr.Wrap(err, apierr.Precondition,
-			"This daemon does not support that action.",
-			"Update Trellis so the daemon and the interface are the same version, then reload the page.")
+		return i18n.Refuse(apierr.Precondition, i18n.RefusedActionUnsupported, nil).WithCause(err)
 	}
 	return err
 }

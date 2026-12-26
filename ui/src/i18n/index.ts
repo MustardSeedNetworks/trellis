@@ -12,8 +12,10 @@
  */
 import enCommon from '@locales/en/common.json';
 import enPages from '@locales/en/pages.json';
+import enRefusals from '@locales/en/refusals.json';
 import esCommon from '@locales/es/common.json';
 import esPages from '@locales/es/pages.json';
+import esRefusals from '@locales/es/refusals.json';
 import i18n from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
@@ -25,15 +27,15 @@ export const languages = [
 
 export type LanguageCode = (typeof languages)[number]['code'];
 
-export const namespaces = ['common', 'pages'] as const;
+export const namespaces = ['common', 'pages', 'refusals'] as const;
 
 export type Namespace = (typeof namespaces)[number];
 
 export const defaultNs: Namespace = 'common';
 
 const resources = {
-  en: { common: enCommon, pages: enPages },
-  es: { common: esCommon, pages: esPages },
+  en: { common: enCommon, pages: enPages, refusals: enRefusals },
+  es: { common: esCommon, pages: esPages, refusals: esRefusals },
 };
 
 i18n
