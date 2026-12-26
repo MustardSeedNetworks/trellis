@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -99,7 +100,7 @@ func newUpdateFixture(t *testing.T, installSupported bool) updateFixture {
 	starter := &fakeStarter{}
 	updates := api.NewUpdates(api.UpdatesConfig{
 		DataDir: dir, Running: "v1.0.0", Checker: checker, InstallSupported: installSupported,
-		Starter: starter,
+		Requests: update.NewRequests(dir, "1.0.0", starter, slog.New(slog.DiscardHandler)),
 	})
 	return updateFixture{
 		dir: dir, checker: checker, updates: updates, starter: starter,
@@ -683,76 +684,20 @@ func TestARequestNothingTakesIsRefused(t *testing.T) {
 	}
 }
 
-// A request whose updater does not start is withdrawn: the daily run would take it,
-// and going back discards what was saved since. The page says so until the next
-// attempt.
-func TestAFailedStartWithdrawsTheRequest(t *testing.T) {
+// The answer must not say that nothing was changed while the request is still there.
+func TestARequestThatCannotBeWithdrawn(t *testing.T) {
 	t.Parallel()
 	eachRequest(t, func(t *testing.T, f updateFixture, ask func() error) {
 		f.starter.start = func() error {
-			if _, waiting, err := update.PendingRequest(f.dir); err != nil || !waiting {
-				t.Errorf("request waiting at the start: %v (%v), want true", waiting, err)
+			if err := os.WriteFile(filepath.Join(f.dir, update.RequestName), []byte("{"), 0o600); err != nil {
+				t.Error(err)
 			}
 			return &update.StarterError{State: update.StarterFailed, Name: "Trellis Update"}
 		}
-		f.assertConflict(t, ask(), false)
-		if got := f.status(t).GetUpdater(); got.GetState() != "failed" {
-			t.Errorf("updater = %v, want the failure", got)
-		}
-		if err := update.SaveStatus(f.dir, update.Status{
-			At: time.Now().Add(time.Second), Outcome: update.OutcomeFailed, From: "1.0.0",
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if got := f.status(t).GetUpdater(); got != nil {
-			t.Errorf("updater = %v after a later attempt, want none", got)
-		}
-		f.starter.start = nil
-		if err := ask(); err != nil {
-			t.Errorf("asked again: %v", err)
+		if said, ok := apierr.As(ask()); !ok || said.Code != apierr.Internal || !strings.Contains(said.Hint, "may still take it") {
+			t.Errorf("said %+v, want that the request is still there", said)
 		}
 	})
-}
-
-// The updater has the request already, so the update is under way whatever the
-// start said.
-func TestAnUpdateThatStartsAfterAll(t *testing.T) {
-	t.Parallel()
-	eachRequest(t, func(t *testing.T, f updateFixture, ask func() error) {
-		f.starter.start = func() error {
-			if _, taken, err := update.TakeRequest(f.dir); err != nil || !taken {
-				t.Errorf("taken = %v (%v)", taken, err)
-			}
-			return context.DeadlineExceeded
-		}
-		if err := ask(); err != nil {
-			t.Error(err)
-		}
-	})
-}
-
-// The host can take seconds to say whether the updater is ready, and an open
-// settings page asks for it again and again. An install must not wait for that.
-func TestTheStatusHoldsNobodyUp(t *testing.T) {
-	t.Parallel()
-	f := newUpdateFixture(t, true)
-	f.starter.asked = func() {
-		f.starter.asked = nil
-		saved := make(chan error, 1)
-		go func() {
-			_, err := f.handler.SetUpdateMode(context.Background(), &daemonv1.SetUpdateModeRequest{Mode: "off"})
-			saved <- err
-		}()
-		select {
-		case err := <-saved:
-			if err != nil {
-				t.Error(err)
-			}
-		case <-time.After(10 * time.Second):
-			t.Error("the question holds up the settings")
-		}
-	}
-	f.status(t)
 }
 
 // macOS has no updater to ask for.

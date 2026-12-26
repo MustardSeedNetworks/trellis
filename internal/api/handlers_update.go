@@ -36,14 +36,6 @@ type UpdateChecker interface {
 	Changelog(ctx context.Context, target string) ([]release.Notes, error)
 }
 
-// UpdateStarter has the host's updater take the request in the data directory. Both
-// methods fail with a [*update.StarterError] if it would not, or did not.
-// *[update.Starter] is the daemon's.
-type UpdateStarter interface {
-	Check(ctx context.Context) error
-	Start(ctx context.Context) error
-}
-
 // UpdatesConfig is what the update surface needs from the daemon.
 type UpdatesConfig struct {
 	DataDir string
@@ -53,8 +45,8 @@ type UpdatesConfig struct {
 	// InstallSupported is false on macOS, where a newer release is
 	// downloaded rather than installed in place.
 	InstallSupported bool
-	// Starter is not asked where InstallSupported is false.
-	Starter UpdateStarter
+	// Requests leaves requests for the updater.
+	Requests *update.Requests
 }
 
 // Updates is the daemon's half of the in-place update, and the holder of the
@@ -63,12 +55,8 @@ type Updates struct {
 	cfg   UpdatesConfig
 	guard *update.RunGuard
 
-	// mu serialises the read-modify-write of the settings and request files.
+	// mu serialises the read-modify-write of the settings file.
 	mu sync.Mutex
-	// startFailure is why the updater did not start on the last request, and
-	// startFailed when. mu guards both.
-	startFailure *update.StarterError
-	startFailed  time.Time
 
 	holdsMu sync.Mutex
 	holds   int
@@ -110,7 +98,7 @@ func (u *Updates) HoldRun() (func(), error) {
 		last := u.holds == 0
 		u.holdsMu.Unlock()
 		if last {
-			u.reraiseRequest()
+			u.cfg.Requests.Raise(context.Background())
 		}
 	}), nil
 }
@@ -119,64 +107,6 @@ func (u *Updates) runActive() bool {
 	u.holdsMu.Lock()
 	defer u.holdsMu.Unlock()
 	return u.holds > 0
-}
-
-// reraiseRequest raises an install that waited for the last walk to end, so the
-// trigger that watches the file runs it now. The verb leaves it in place while a
-// walk holds the run lock. A rollback never waits: roots drops it and records
-// that as the last attempt.
-func (u *Updates) reraiseRequest() {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	waiting, raised, err := update.RaiseRequest(u.cfg.DataDir, u.cfg.Running)
-	switch {
-	case errors.Is(err, update.ErrRollbackRefused):
-		slog.Warn("a rollback was refused and does not wait", "event", "update.rollback_refused", "reason", err)
-		return
-	case err != nil:
-		slog.Warn("raise the waiting update request again", "event", "update.reraise_failed", "error", err)
-		return
-	case !raised:
-		return
-	}
-	slog.Info("the walk ended; the waiting update request runs now",
-		"event", "update.requested", "user", waiting.By, "action", string(waiting.Action))
-	ctx := context.Background()
-	if err = u.cfg.Starter.Check(ctx); err == nil {
-		err = u.cfg.Starter.Start(ctx)
-	}
-	if err != nil {
-		u.withdrawWaiting(err)
-	}
-}
-
-// withdrawWaiting takes back an install whose updater does not start: it would run
-// by surprise once the updater is back. Nobody waits for an answer here, so
-// Settings shows it as the last attempt. Callers hold mu.
-func (u *Updates) withdrawWaiting(cause error) {
-	_, withdrawn, err := update.TakeRequest(u.cfg.DataDir)
-	if err == nil && !withdrawn {
-		slog.Warn("the start of the updater failed, but it has the request",
-			"event", "update.start_unclear", "error", cause)
-		return
-	}
-	// The cause can hold what the system printed, which is for the log.
-	reason := "The updater does not start. The trellisd log says why."
-	if down, ok := errors.AsType[*update.StarterError](cause); ok {
-		reason = fmt.Sprintf("The updater does not start: %s is %s.", down.Name, down.State)
-	}
-	message := "the updater did not start; the request is withdrawn"
-	if err != nil {
-		message = "the updater did not start, and the request could not be withdrawn"
-		reason += " The request could not be withdrawn, so the updater's daily run may still take it."
-	}
-	slog.Error(message, "event", "update.trigger_failed", "error", errors.Join(cause, err))
-	if err = update.SaveStatus(u.cfg.DataDir, update.Status{
-		At: time.Now().UTC(), Outcome: update.OutcomeFailed,
-		From: strings.TrimPrefix(u.cfg.Running, "v"), Error: reason,
-	}); err != nil {
-		slog.Warn("save the failed update attempt", "event", "update.status_not_saved", "error", err)
-	}
 }
 
 // GetUpdateStatus reports what Settings > Updates shows.
@@ -283,8 +213,8 @@ func (h *DaemonServiceHandler) RequestUpdateInstall(
 		return nil, errNoNewerRelease
 	}
 	user := auth.Username(ctx)
-	if err := u.saveRequest(ctx, update.Request{Action: update.ActionInstall, By: user}); err != nil {
-		return nil, err
+	if err := u.cfg.Requests.Ask(ctx, update.Request{Action: update.ActionInstall, By: user}); err != nil {
+		return nil, requestRefusal(err)
 	}
 	slog.Info("update requested",
 		"event", "update.requested", "user", user,
@@ -321,10 +251,10 @@ func (h *DaemonServiceHandler) RequestUpdateRollback(
 		return nil, errRollbackWalkActive
 	}
 	user := auth.Username(ctx)
-	if err = u.saveRequest(ctx, update.Request{
+	if err = u.cfg.Requests.Ask(ctx, update.Request{
 		Action: update.ActionRollback, By: user, Version: point.Version,
 	}); err != nil {
-		return nil, err
+		return nil, requestRefusal(err)
 	}
 	slog.Info("update rollback requested",
 		"event", "update.rollback_requested", "user", user,
@@ -336,63 +266,24 @@ func (h *DaemonServiceHandler) RequestUpdateRollback(
 	return &daemonv1.RequestUpdateRollbackResponse{Status: status}, nil
 }
 
-// saveRequest leaves req for the updater, unless one waits already (it would be
-// lost) or nothing would take it, and starts the updater on it. If that fails it
-// withdraws the request: the updater's daily run would take one left behind, and a
-// rollback then discards everything saved since.
-func (u *Updates) saveRequest(ctx context.Context, req update.Request) error {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	_, waiting, err := update.PendingRequest(u.cfg.DataDir)
-	if err != nil {
-		return updateFileUnreadable(err)
-	}
-	if waiting {
-		return errUpdateRequested
-	}
-	// A browser that goes away must not stop the start halfway.
-	ctx = context.WithoutCancel(ctx)
-	u.startFailure = nil
-	if err = u.cfg.Starter.Check(ctx); err != nil {
-		return updaterDown(ctx, req, err)
-	}
-	req.Trigger, req.RequestedAt = update.TriggerRequest, time.Now().UTC()
-	if err = update.SaveRequest(u.cfg.DataDir, req); err != nil {
-		return updateFileUnreadable(err)
-	}
-	if err = u.cfg.Starter.Start(ctx); err == nil {
-		return nil
-	}
-	failed := time.Now()
-	_, withdrawn, takeErr := update.TakeRequest(u.cfg.DataDir)
+// requestRefusal words why an update request was not taken. The page has its own
+// texts for UpdateStatus.updater; these are for who calls the API.
+func requestRefusal(err error) error {
 	switch {
-	case takeErr != nil:
-		err = errors.Join(err, fmt.Errorf("withdraw the update request: %w", takeErr))
-		slog.ErrorContext(ctx, "the updater did not start",
-			"event", "update.trigger_failed", "user", req.By, "action", string(req.Action), "error", err)
+	case errors.Is(err, update.ErrRequestWaiting):
+		return errUpdateRequested
+	case errors.Is(err, update.ErrRequestKept):
 		return apierr.Wrap(err, apierr.Internal,
 			"The updater could not be started, and the request could not be withdrawn.",
 			"The updater's daily run may still take it. The trellisd log says why it could not be withdrawn.")
-	case !withdrawn:
-		slog.WarnContext(ctx, "the start of the updater failed, but it has the request",
-			"event", "update.start_unclear", "user", req.By, "action", string(req.Action), "error", err)
-		return nil
 	}
-	if down, ok := errors.AsType[*update.StarterError](err); ok {
-		u.startFailure, u.startFailed = down, failed
-	}
-	return updaterDown(ctx, req, err)
-}
-
-// updaterDown words why the updater does not take a request. The page has its own
-// texts for UpdateStatus.updater; these are for who calls the API.
-func updaterDown(ctx context.Context, req update.Request, err error) error {
-	slog.ErrorContext(ctx, "the updater does not start",
-		"event", "update.trigger_failed", "user", req.By, "action", string(req.Action), "error", err)
 	down, ok := errors.AsType[*update.StarterError](err)
 	if !ok {
-		return apierr.Wrap(err, apierr.Internal, "The updater could not be started. Nothing was changed.",
-			"The trellisd log says why.")
+		if e := classify.Cause(err); e != nil {
+			return e
+		}
+		return apierr.Wrap(err, apierr.Internal, "The update request could not be saved.",
+			"Check that the service account can write its data directory; the trellisd log names the file.")
 	}
 	var message, hint string
 	switch down.State {
@@ -409,46 +300,18 @@ func updaterDown(ctx context.Context, req update.Request, err error) error {
 	return apierr.Wrap(err, apierr.Conflict, fmt.Sprintf(message, down.Name), hint)
 }
 
-// updater is why the updater would not take a request now, or did not start on the
-// last one and has made no attempt since. The host can be slow to answer, so it is
-// asked without mu.
+// updater is what the page shows while the updater would not take a request.
 func (u *Updates) updater(ctx context.Context, last update.Status) *daemonv1.UpdaterDown {
 	if !u.cfg.InstallSupported {
 		return nil
 	}
-	down, ok := errors.AsType[*update.StarterError](u.cfg.Starter.Check(ctx))
-	if !ok {
-		down = u.failedStart(last)
-	}
+	down := u.cfg.Requests.Down(ctx, last)
 	if down == nil {
 		return nil
 	}
 	return &daemonv1.UpdaterDown{
 		State: string(down.State), Name: down.Name, Fix: down.Fix, Log: down.Log, Shell: string(down.Shell),
 	}
-}
-
-func (u *Updates) failedStart(last update.Status) *update.StarterError {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if last.At.After(u.startFailed) {
-		return nil
-	}
-	return u.startFailure
-}
-
-// dropExpiredRollback ends a rollback that nothing on the host took. Only the
-// daemon can say so then, and the page would call it waiting for good.
-func (u *Updates) dropExpiredRollback() error {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	err := update.DropExpiredRollback(u.cfg.DataDir, u.cfg.Running)
-	if errors.Is(err, update.ErrRollbackRefused) {
-		slog.Warn("a rollback was not started in time, and does not wait",
-			"event", "update.rollback_refused", "reason", err)
-		return nil
-	}
-	return err
 }
 
 // requireCallsOut refuses a check or an install while updates are off.
@@ -464,7 +327,8 @@ func (u *Updates) requireCallsOut() error {
 }
 
 func (u *Updates) status(ctx context.Context) (*daemonv1.UpdateStatus, error) {
-	if err := u.dropExpiredRollback(); err != nil {
+	// Only the daemon can say that nothing on the host took a rollback.
+	if err := u.cfg.Requests.DropExpiredRollback(ctx); err != nil {
 		return nil, updateFileUnreadable(err)
 	}
 	settings, err := update.LoadSettings(u.cfg.DataDir)

@@ -212,7 +212,7 @@ func TestNothingOpensHalfReplacedData(t *testing.T) {
 	t.Setenv(envDataDir, dataDir)
 	finish := "`sudo trellisd update`"
 	if runtime.GOOS == "windows" {
-		finish = "`trellisd update` in an elevated PowerShell"
+		finish = "`trellisd update` in PowerShell as administrator"
 	}
 
 	out, exitCode := runDaemon(t, dataDir, buildDaemon(t))
