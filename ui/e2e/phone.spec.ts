@@ -194,6 +194,9 @@ test('the phone menu keeps Tab inside, and Escape closes it', async ({ page }) =
     await page.keyboard.press(key);
     expect(await menu.evaluate((el) => el.contains(document.activeElement)), key).toBe(true);
   }
+  // Safari's Tab skips the links and is on an icon button now, whose tooltip
+  // takes the first Escape.
+  await menu.getByRole('link').first().focus();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(toggle).toBeFocused();

@@ -140,6 +140,47 @@ describe('CaptureSurface', () => {
     expect(capturePoint).not.toHaveBeenCalled();
   });
 
+  it('shows a value that has no room when its point is clicked, also on a finished survey', async () => {
+    listSamples.mockResolvedValue({
+      samples: [
+        sample(100, 80, -52, 1_000),
+        sample(130, 80, -61, 2_000),
+        sample(160, 80, -70, 3_000),
+      ],
+    });
+    renderSurface(false);
+    await screen.findAllByTestId('capture-pin');
+    expect(screen.queryByText('-61.0 dBm')).toBeNull();
+
+    const surface = screen.getByRole('button', { name: 'The samples stored for Head office.' });
+    fireEvent.click(surface, { detail: 1, clientX: 65, clientY: 40 });
+
+    expect(screen.getByText('-61.0 dBm')).toBeInTheDocument();
+    expect(capturePoint).not.toHaveBeenCalled();
+  });
+
+  it('stays usable when showing the only hidden value makes all of them fit', async () => {
+    listSamples.mockResolvedValue({
+      samples: [sample(610, 80, -52, 1_000), sample(760, 80, -61, 2_000)],
+    });
+    renderSurface(false);
+    await screen.findAllByTestId('capture-pin');
+    expect(screen.queryByText('-61.0 dBm')).toBeNull();
+
+    const surface = screen.getByTestId('capture-surface');
+    fireEvent.click(surface, { detail: 1, clientX: 380, clientY: 40 });
+
+    expect(screen.getByText('-52.0 dBm')).toBeInTheDocument();
+    expect(screen.getByText('-61.0 dBm')).toBeInTheDocument();
+    expect(surface).toBeEnabled();
+    expect(surface).toHaveFocus();
+    expect(
+      screen.getByText(
+        /Where a value has no room, click its point or move the cursor onto it with the arrow keys/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('maps a click through the viewBox and sends integer coordinates', async () => {
     capturePoint.mockResolvedValue(scan);
     renderSurface();
