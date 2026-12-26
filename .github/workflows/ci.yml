@@ -501,6 +501,10 @@ jobs:
             json-casing npm-deps output-escaping package-reachability playwright-pin
             token-discipline tsconfig-flags untracked-todo
 
+      - name: The Linux packages keep the service as the operator had it
+        if: ${{ !cancelled() }}
+        run: ./scripts/test-linux-package-service.sh
+
       # The inner loop's selection: a reverse dependency it misses is a test
       # that silently stops running between edits.
       - name: validate-touched selection

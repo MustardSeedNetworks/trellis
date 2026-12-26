@@ -230,6 +230,10 @@ nfpms:
         dst: /usr/share/trellis/start-service.sh
         file_info:
           mode: 0o755
+      - src: ./deploy/linux/service-units.sh
+        dst: /usr/share/trellis/service-units.sh
+        file_info:
+          mode: 0o644
       # The app-menu entry runs `trellisd open` (LS-TRL). Package-owned, so
       # removing the package removes it.
       - src: ./deploy/linux/trellis.desktop

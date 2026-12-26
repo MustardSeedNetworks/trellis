@@ -13,9 +13,9 @@ if [ "${1:-}" = abort-remove ]; then
     exit 0
 fi
 
-echo "Trellis is installed as the trellisd service, which starts with the computer."
+echo "Trellis is installed as the trellisd service."
 case "$1" in
 [0-9]*) ;;
-*) /usr/share/trellis/start-service.sh ;;
+*) /usr/share/trellis/start-service.sh "${2:-}" ;;
 esac
 exit 0

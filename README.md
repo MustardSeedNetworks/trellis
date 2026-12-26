@@ -60,6 +60,10 @@ The install prints the setup link, with its one-time code, to open in a browser
 on that computer; [first run](#first-run) explains the page. Run
 `sudo trellisd setup link` to print it again while Trellis is not set up.
 
+Installing a newer `.deb` or `.rpm` leaves the service as you set it: a running one runs
+the new version, and one you stopped, disabled or masked stays so. The update units you
+disabled stay disabled too. After you remove Trellis, the next install starts them all again.
+
 Removing the package keeps the surveys in `/var/lib/trellis`. To delete them too:
 
 ```bash
