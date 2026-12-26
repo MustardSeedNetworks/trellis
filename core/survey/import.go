@@ -4,7 +4,6 @@ package survey
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"image"
 	_ "image/jpeg" // register JPEG decoder for DecodeConfig
@@ -33,18 +32,27 @@ func (m *Manager) ImportAirMapper(name string, data []byte) (*Survey, error) {
 		return nil, fmt.Errorf("process AirMapper file: %w", err)
 	}
 	if len(ampFile.FloorPlan) == 0 {
-		return nil, errors.New("AirMapper file has no floor plan image")
+		return nil, ErrArchiveHasNoPlan
 	}
 
 	// Floor-plan pixel dimensions come from the image itself; the calibration
 	// only carries meters-per-pixel. DecodeConfig reads just the header.
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(ampFile.FloorPlan))
 	if err != nil {
-		return nil, fmt.Errorf("decode floor plan image: %w", err)
+		return nil, &InputError{Reason: ErrArchivePlanUnread, Cause: err}
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 {
+		return nil, ErrArchivePlanUnread
 	}
 	// An archive is an untrusted file from outside the product, so it gets the
 	// same pixel bound an operator's own upload does.
 	if err := checkFloorPlanPixels(cfg.Width, cfg.Height); err != nil {
+		return nil, err
+	}
+
+	// Read before the survey is created, so that a refused file leaves none.
+	points, err := ParseSurveyResult(ampFile.SurveyResult)
+	if err != nil {
 		return nil, err
 	}
 
@@ -75,27 +83,19 @@ func (m *Manager) ImportAirMapper(name string, data []byte) (*Survey, error) {
 	// with nothing on it: the parser read the .serial metadata and the image
 	// and dropped every observation, which for the reference corpus meant
 	// discarding 113,551 of them across twelve files.
-	if err := m.importMeasurements(svy.ID, ampFile.SurveyResult); err != nil {
+	if err := m.importMeasurements(svy.ID, points); err != nil {
 		return nil, err
 	}
 
 	return m.GetSurvey(svy.ID)
 }
 
-// importMeasurements decodes the .SurveyResult member and records each walk
-// position with everything observed from it.
+// importMeasurements records each walk position with everything observed from it.
 //
 // An archive with no measurement member is not an error: AirMapper writes one
 // only once a walk has produced data, so a plan-only export is a legitimate
 // thing to import. The survey simply arrives empty.
-func (m *Manager) importMeasurements(surveyID string, payload []byte) error {
-	if len(payload) == 0 {
-		return nil
-	}
-	points, err := ParseSurveyResult(payload)
-	if err != nil {
-		return fmt.Errorf("parse survey measurements: %w", err)
-	}
+func (m *Manager) importMeasurements(surveyID string, points []SurveyPointRecord) error {
 	if len(points) == 0 {
 		return nil
 	}
@@ -161,6 +161,9 @@ func importedAPLocations(in []APLocationData) []APLocation {
 	}
 	out := make([]APLocation, 0, len(in))
 	for _, ap := range in {
+		if math.Abs(ap.X) > math.MaxInt32 || math.Abs(ap.Y) > math.MaxInt32 {
+			continue // no place on any plan
+		}
 		out = append(out, APLocation{
 			ID:       uuid.New().String(),
 			X:        roundToInt(ap.X),

@@ -89,6 +89,27 @@ var domainErrors = []domainError{
 	{sentinel: survey.ErrNoThroughputTarget, code: apierr.Precondition, why: i18n.RefusedNoThroughputTarget},
 	{sentinel: survey.ErrNoThroughputMeter, code: apierr.Precondition, why: i18n.RefusedNoThroughputMeter},
 	{sentinel: survey.ErrArchiveEntryTooLarge, code: apierr.InvalidInput, why: i18n.RefusedArchiveEntryTooLarge},
+	{sentinel: survey.ErrNotAirMapper, code: apierr.InvalidInput, why: i18n.RefusedAirMapperNotArchive},
+	{sentinel: survey.ErrArchiveHasNoPlan, code: apierr.InvalidInput, why: i18n.RefusedAirMapperNoPlan},
+	{sentinel: survey.ErrArchivePlanUnread, code: apierr.InvalidInput, why: i18n.RefusedAirMapperPlanUnreadable},
+	{sentinel: survey.ErrArchivePartDamaged, code: apierr.InvalidInput, why: i18n.RefusedAirMapperPartDamaged},
+	{sentinel: survey.ErrArchivePartUnread, code: apierr.InvalidInput, why: i18n.RefusedAirMapperPartUnreadable},
+	{sentinel: survey.ErrNotAirMagnet, code: apierr.InvalidInput, why: i18n.RefusedAirMagnetNotExport},
+	{sentinel: survey.ErrAirMagnetCutOff, code: apierr.InvalidInput, why: i18n.RefusedAirMagnetCutOff},
+	{sentinel: survey.ErrAirMagnetTooLarge, code: apierr.InvalidInput, why: i18n.RefusedAirMagnetTooLarge},
+	{sentinel: survey.ErrAirMagnetTooLong, code: apierr.InvalidInput, why: i18n.RefusedAirMagnetTooManyRows},
+	{sentinel: survey.ErrAirMagnetNoType, code: apierr.InvalidInput, why: i18n.RefusedAirMagnetNoType},
+	{sentinel: survey.ErrAirMagnetPlanner, code: apierr.InvalidInput, why: i18n.RefusedAirMagnetPlannerSurvey},
+	{sentinel: survey.ErrAirMagnetNoHeader, code: apierr.InvalidInput, why: i18n.RefusedAirMagnetNoHeader},
+	{sentinel: survey.ErrAirMagnetNoColumn, code: apierr.InvalidInput, why: i18n.RefusedAirMagnetColumnMissing},
+	{sentinel: survey.ErrAirMagnetTooFar, code: apierr.InvalidInput, why: i18n.RefusedAirMagnetPointTooFar},
+	{sentinel: survey.ErrPlanEmpty, code: apierr.InvalidInput, why: i18n.RefusedFileEmpty},
+	{sentinel: survey.ErrPlanTooLarge, code: apierr.InvalidInput, why: i18n.RefusedPlanImageTooLarge},
+	{sentinel: survey.ErrPlanUnread, code: apierr.InvalidInput, why: i18n.RefusedPlanImageUnreadable},
+	{sentinel: survey.ErrPlanTooManyPixels, code: apierr.InvalidInput, why: i18n.RefusedPlanImageTooManyPixels},
+	{sentinel: survey.ErrCalibrationDistance, code: apierr.InvalidInput, why: i18n.RefusedCalibrationDistanceInvalid},
+	{sentinel: survey.ErrCalibrationSamePoints, code: apierr.InvalidInput, why: i18n.RefusedCalibrationSamePoint},
+	{sentinel: survey.ErrNothingToDraw, code: apierr.Precondition, why: i18n.RefusedNothingToDraw},
 	{sentinel: throughput.ErrNotInstalled, code: apierr.Precondition, why: iperf3Missing(runtime.GOOS)},
 	{sentinel: throughput.ErrNoAddress, code: apierr.Precondition, why: i18n.RefusedNoAddress},
 	{sentinel: update.ErrRunLockHeld, code: apierr.Conflict, why: i18n.RefusedUpdateInstalling},
@@ -112,7 +133,11 @@ func toAPIError(err error) error {
 	}
 	for _, d := range domainErrors {
 		if errors.Is(err, d.sentinel) {
-			return i18n.Refuse(d.code, d.why, d.values).WithCause(err)
+			values := d.values
+			if input, ok := errors.AsType[*survey.InputError](err); ok {
+				values = input.Values
+			}
+			return i18n.Refuse(d.code, d.why, values).WithCause(err)
 		}
 	}
 	if e := osCause(err); e != nil {
@@ -122,23 +147,14 @@ func toAPIError(err error) error {
 }
 
 // orElse is toAPIError with a fallback for an error nothing recognised, for
-// the calls whose every unknown failure has one known meaning (a file that
-// did not parse, a scan the radio did not finish).
+// the calls whose every unknown failure has one known meaning: a scan that the
+// radio did not finish.
 func orElse(err error, fallback func(error) *apierr.Error) error {
 	mapped := toAPIError(err)
 	if _, ok := apierr.As(mapped); ok {
 		return mapped
 	}
 	return fallback(err)
-}
-
-// importFailed is a file the importer could not read. The parser's reason is
-// about the file the operator chose, so it is the useful part of the message.
-func importFailed(format, hint string) func(error) *apierr.Error {
-	return func(err error) *apierr.Error {
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The file could not be imported as "+format+": "+err.Error()+".", hint)
-	}
 }
 
 // radioFailed is a scan the Wi-Fi adapter did not complete for a reason the

@@ -27,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
@@ -101,6 +102,14 @@ type SurveyPointRecord struct {
 type decoder struct {
 	buf []byte
 	pos int
+	// base is where buf starts in the whole payload, so that a fault in a
+	// nested message is named by its place in the file.
+	base int
+}
+
+// nested reads the message that d has just returned as payload.
+func (d *decoder) nested(payload []byte) *decoder {
+	return &decoder{buf: payload, base: d.base + d.pos - len(payload)}
 }
 
 func (d *decoder) done() bool { return d.pos >= len(d.buf) }
@@ -125,9 +134,18 @@ func (d *decoder) varint() (uint64, error) {
 	}
 }
 
-// next returns the next field's number and payload, stepping over wire types
+// next is the next field; a fault carries its place in the file.
+func (d *decoder) next() (field int, payload []byte, val uint64, err error) {
+	field, _, payload, val, err = d.read()
+	if err != nil {
+		return 0, nil, 0, partDamaged(surveyResultPart, int64(d.base+d.pos), err)
+	}
+	return field, payload, val, nil
+}
+
+// read returns the next field's number and payload, stepping over wire types
 // this reader does not model.
-func (d *decoder) next() (field int, wire int, payload []byte, val uint64, err error) {
+func (d *decoder) read() (field int, wire int, payload []byte, val uint64, err error) {
 	key, err := d.varint()
 	if err != nil {
 		return 0, 0, nil, 0, err
@@ -189,6 +207,10 @@ func signedDBm(v uint64) int {
 	return int(signed)
 }
 
+// textOf is payload as text. A network name is any bytes, and the API's
+// messages hold UTF-8 only.
+func textOf(payload []byte) string { return strings.ToValidUTF8(string(payload), "\uFFFD") }
+
 // invalidDBm marks a reading outside any receiver's range, so callers drop the
 // observation rather than store a number that means nothing.
 const invalidDBm = 1
@@ -209,14 +231,14 @@ func ParseSurveyResult(data []byte) ([]SurveyPointRecord, error) {
 	var points []SurveyPointRecord
 	d := &decoder{buf: data}
 	for !d.done() {
-		field, _, payload, _, err := d.next()
+		field, payload, _, err := d.next()
 		if err != nil {
 			return nil, err
 		}
 		if field != frTopPoint || payload == nil {
 			continue
 		}
-		point, err := parsePoint(payload)
+		point, err := parsePoint(d.nested(payload))
 		if err != nil {
 			return nil, err
 		}
@@ -225,11 +247,10 @@ func ParseSurveyResult(data []byte) ([]SurveyPointRecord, error) {
 	return points, nil
 }
 
-func parsePoint(data []byte) (SurveyPointRecord, error) {
+func parsePoint(d *decoder) (SurveyPointRecord, error) {
 	var p SurveyPointRecord
-	d := &decoder{buf: data}
 	for !d.done() {
-		field, _, payload, val, err := d.next()
+		field, payload, val, err := d.next()
 		if err != nil {
 			return p, err
 		}
@@ -244,7 +265,7 @@ func parsePoint(data []byte) (SurveyPointRecord, error) {
 			if payload == nil {
 				continue
 			}
-			n, obsErr := parseObservation(payload)
+			n, obsErr := parseObservation(d.nested(payload))
 			if obsErr != nil {
 				return p, obsErr
 			}
@@ -255,7 +276,7 @@ func parsePoint(data []byte) (SurveyPointRecord, error) {
 			if payload == nil {
 				continue
 			}
-			a, activeErr := parseActive(payload)
+			a, activeErr := parseActive(d.nested(payload))
 			if activeErr != nil {
 				return p, activeErr
 			}
@@ -267,25 +288,27 @@ func parsePoint(data []byte) (SurveyPointRecord, error) {
 	return p, nil
 }
 
-func parseObservation(data []byte) (*wifi.ScannedNetwork, error) {
+func parseObservation(d *decoder) (*wifi.ScannedNetwork, error) {
 	n := &wifi.ScannedNetwork{}
-	d := &decoder{buf: data}
 	for !d.done() {
-		field, _, payload, val, err := d.next()
+		field, payload, val, err := d.next()
 		if err != nil {
 			return nil, err
 		}
 		switch field {
 		case frObsBSSID:
-			n.BSSID = string(payload)
+			n.BSSID = textOf(payload)
 		case frObsSSID:
-			n.SSID = string(payload)
+			n.SSID = textOf(payload)
 		case frObsChannel:
 			n.Channel, n.Frequency = decodeChannel(smallNonNegative(val))
 		case frObsRSSI:
 			n.Signal = signedDBm(val)
 		case frObsNoise:
-			n.NoiseFloor = signedDBm(val)
+			// Zero is "not measured", as a radio that reports no noise leaves it.
+			if noise := signedDBm(val); noise < 0 {
+				n.NoiseFloor = noise
+			}
 		case frObsTime:
 			n.LastSeen = msToTime(val)
 		}
@@ -310,34 +333,32 @@ func parseObservation(data []byte) (*wifi.ScannedNetwork, error) {
 // parseActive reads the connected-AP measurement an active walk records.
 // Field 1 of the enclosing message describes the local interface — address,
 // gateway, DNS — which the survey domain does not model, so it is skipped.
-func parseActive(data []byte) (*ActiveSample, error) {
-	d := &decoder{buf: data}
+func parseActive(d *decoder) (*ActiveSample, error) {
 	for !d.done() {
-		field, _, payload, _, err := d.next()
+		field, payload, _, err := d.next()
 		if err != nil {
 			return nil, err
 		}
 		if field != frActiveAssoc || payload == nil {
 			continue
 		}
-		return parseAssociation(payload)
+		return parseAssociation(d.nested(payload))
 	}
 	return nil, nil
 }
 
-func parseAssociation(data []byte) (*ActiveSample, error) {
+func parseAssociation(d *decoder) (*ActiveSample, error) {
 	a := &ActiveSample{}
-	d := &decoder{buf: data}
 	for !d.done() {
-		field, _, payload, val, err := d.next()
+		field, payload, val, err := d.next()
 		if err != nil {
 			return nil, err
 		}
 		switch field {
 		case frAssocSSID:
-			a.SSID = string(payload)
+			a.SSID = textOf(payload)
 		case frAssocBSSID:
-			a.BSSID = string(payload)
+			a.BSSID = textOf(payload)
 		case frAssocRSSI:
 			a.RSSI = signedDBm(val)
 		case frAssocChan:

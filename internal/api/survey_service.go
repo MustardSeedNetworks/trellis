@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1/surveyv1connect"
 	"github.com/MustardSeedNetworks/trellis/internal/capture"
 	"github.com/MustardSeedNetworks/trellis/internal/captureadapter"
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // SurveyServiceHandler implements surveyv1connect.SurveyServiceHandler by
@@ -94,14 +95,12 @@ func (h *SurveyServiceHandler) ImportAirMapper(
 	}
 	data := req.GetAmpData()
 	if len(data) == 0 {
-		return nil, apierr.Invalid("amp_data", "No file was uploaded.",
-			"Choose an AirMapper .amp file, then import it.")
+		return nil, i18n.Refuse(apierr.InvalidInput, i18n.RefusedFileEmpty, nil).WithField("amp_data")
 	}
 
 	svy, err := h.manager.ImportAirMapper(name, data)
 	if err != nil {
-		return nil, orElse(err, importFailed("an AirMapper survey",
-			"Choose an .amp file exported from NetAlly AirMapper, then import it again."))
+		return nil, toAPIError(err)
 	}
 
 	return &surveyv1.ImportAirMapperResponse{
@@ -121,18 +120,12 @@ func (h *SurveyServiceHandler) ImportAirMagnet(
 	}
 	data := req.GetSvdData()
 	if len(data) == 0 {
-		return nil, apierr.Invalid("svd_data", "No file was uploaded.",
-			"Choose an AirMagnet Survey .svd export, then import it.")
+		return nil, i18n.Refuse(apierr.InvalidInput, i18n.RefusedFileEmpty, nil).WithField("svd_data")
 	}
 
 	svy, err := h.manager.ImportAirMagnet(name, data)
 	if err != nil {
-		// Every parse failure here is a statement about the file the caller
-		// sent — the wrong format, a planner simulation, a layout with no
-		// position column — so it belongs to the request, and the message
-		// carries the reason to the operator uploading it.
-		return nil, orElse(err, importFailed("an AirMagnet survey",
-			"Export the measured survey from AirMagnet Survey as an .svd file, then import it again."))
+		return nil, toAPIError(err)
 	}
 
 	return &surveyv1.ImportAirMagnetResponse{
@@ -260,9 +253,7 @@ func (h *SurveyServiceHandler) GetHeatmap(
 	config.Band = req.GetBand()
 
 	if req.Bssid != nil && !survey.SupportsPerAPView(config.Type) {
-		return nil, apierr.Invalid("metric",
-			fmt.Sprintf("The %s layer has no per-access-point reading.", config.Type),
-			fmt.Sprintf("Pick the %s or %s layer to view one access point.", survey.HeatmapRSSI, survey.HeatmapSNR))
+		return nil, i18n.Refuse(apierr.InvalidInput, i18n.RefusedAccessPointViewUnsupported, nil).WithField("metric")
 	}
 	if err := oneSubject(req.GetSurveyId(), req.GetCombinedMapId()); err != nil {
 		return nil, err
@@ -295,7 +286,7 @@ func (h *SurveyServiceHandler) GetHeatmap(
 
 	result, err := survey.GenerateFloorHeatmap(floor, config)
 	if err != nil {
-		return nil, layerError(err)
+		return nil, toAPIError(err)
 	}
 
 	return heatmapReply(result, heard), nil
@@ -415,25 +406,9 @@ func coverageMetric(name string) (survey.HeatmapType, error) {
 	}
 	metric := survey.HeatmapType(name)
 	if !survey.SupportsCoverageAnalysis(metric) {
-		return "", apierr.Invalid("metric",
-			fmt.Sprintf("The %s layer has no dead-zone analysis.", name),
-			fmt.Sprintf("Pick the %s or %s layer.", survey.HeatmapRSSI, survey.HeatmapSNR))
+		return "", i18n.Refuse(apierr.InvalidInput, i18n.RefusedDeadZonesUnsupported, nil).WithField("metric")
 	}
 	return metric, nil
-}
-
-// layerError maps a failure to draw or analyse one layer of a floor. A metric
-// the walk never measured — SNR from a radio that reports no noise figure — is
-// a true statement about the survey, which is what a precondition is for, and
-// lets a client say so without reading the message (#607). A prediction on a
-// floor with no scale or no placement is the same kind of statement, and so is
-// a floor with neither a plan nor a walked point to draw.
-func layerError(err error) error {
-	return orElse(err, func(err error) *apierr.Error {
-		return apierr.Wrap(err, apierr.Precondition,
-			"This floor has nothing to draw for the selected layer.",
-			"Upload a floor plan or walk some points on this floor, then retry.")
-	})
 }
 
 // GetCoverage runs dead-zone detection over one floor's measured samples.
@@ -483,7 +458,7 @@ func (h *SurveyServiceHandler) GetCoverage(
 
 	analysis, err := survey.DetectFloorDeadZones(svy.ID, floor, metric, threshold, nil)
 	if err != nil {
-		return nil, layerError(err)
+		return nil, toAPIError(err)
 	}
 
 	return coverageReply(analysis), nil
@@ -620,4 +595,4 @@ func captureStatusOf(status *survey.CaptureStatus) *surveyv1.CaptureStatus {
 }
 
 // surveyNameRequired is a survey created or imported without a name.
-var surveyNameRequired = apierr.Invalid("name", "The survey needs a name.", "Enter a name, then retry.")
+var surveyNameRequired = i18n.Refuse(apierr.InvalidInput, i18n.RefusedSurveyNameEmpty, nil).WithField("name")

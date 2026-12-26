@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import type { CaptureAdapter } from '@/gen/trellis/daemon/v1/daemon_pb';
 import { daemonClient } from '@/lib/client';
+import { refusalMessage } from '@/lib/failure';
 import { approveCaptureAdapter, stepUp, withdrawCaptureAdapterApproval } from '@/lib/hostAction';
 
 const ADAPTERS_KEY = ['capture-adapters'];
@@ -28,7 +29,7 @@ type Choice =
  * password too. A choice applies at once, without a restart.
  */
 export function CaptureAdapters() {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
   const queryClient = useQueryClient();
   const formId = useId();
   const query = useQuery({
@@ -142,7 +143,13 @@ export function CaptureAdapters() {
                 ) : null}
               </div>
               {adapter.unsupportedReason ? (
-                <p className="text-xs text-text-muted">{adapter.unsupportedReason}</p>
+                <p className="text-xs text-text-muted">
+                  {refusalMessage(
+                    adapter.unsupportedReason,
+                    { adapter: adapter.label },
+                    i18n.language,
+                  )}
+                </p>
               ) : null}
               <div className="flex flex-wrap items-center gap-2">
                 {adapter.modes.map((m) =>

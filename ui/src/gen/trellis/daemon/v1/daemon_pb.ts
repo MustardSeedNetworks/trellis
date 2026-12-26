@@ -687,8 +687,8 @@ export type CaptureAdapter = Message<"trellis.daemon.v1.CaptureAdapter"> & {
   modes: CaptureAdapterMode[];
 
   /**
-   * unsupported_reason says why modes is empty: on macOS, an adapter other
-   * than the default cannot scan.
+   * unsupported_reason is the text code that says why modes is empty:
+   * "adapter_not_default" on macOS, where only the default adapter can scan.
    *
    * @generated from field: string unsupported_reason = 5;
    */

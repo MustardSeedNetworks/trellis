@@ -2,7 +2,35 @@
 
 package survey
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+)
+
+// InputError is a file or a value from outside that the engine refuses. Reason
+// is a sentinel; Values say where the fault is or which limit applies, and never
+// hold what the file says.
+type InputError struct {
+	Reason error
+	Values map[string]any
+	Cause  error
+}
+
+func (e *InputError) Error() string {
+	text := e.Reason.Error()
+	for _, name := range slices.Sorted(maps.Keys(e.Values)) {
+		text += fmt.Sprintf(" (%s: %v)", name, e.Values[name])
+	}
+	if e.Cause != nil {
+		text += ": " + e.Cause.Error()
+	}
+	return text
+}
+
+// Unwrap makes errors.Is find the reason and the cause.
+func (e *InputError) Unwrap() []error { return []error{e.Reason, e.Cause} }
 
 // Sentinel errors the manager returns so callers can classify failures with
 // errors.Is rather than matching on message text. The API layer gives each
@@ -45,4 +73,35 @@ var (
 	ErrAlreadyInProgress = errors.New("survey already in progress")
 	// ErrNoActiveFloor is returned when a reading has no floor to land on.
 	ErrNoActiveFloor = errors.New("survey has no floor to record on")
+	// ErrNothingToDraw is returned for a layer of a floor with neither a plan
+	// nor a reading to draw it from.
+	ErrNothingToDraw = errors.New("nothing to draw for this layer")
+)
+
+// What an imported file can have wrong with it.
+var (
+	ErrNotAirMapper       = errors.New("not an AirMapper archive")
+	ErrArchiveHasNoPlan   = errors.New("no floor plan image in the archive")
+	ErrArchivePlanUnread  = errors.New("the archive's floor plan is not a PNG or JPEG image")
+	ErrArchivePartUnread  = errors.New("a part of the archive cannot be read")
+	ErrArchivePartDamaged = errors.New("a part of the archive is damaged")
+	ErrNotAirMagnet       = errors.New("not an AirMagnet survey export")
+	ErrAirMagnetCutOff    = errors.New("the AirMagnet file ends in the middle of a character")
+	ErrAirMagnetTooLarge  = errors.New("the AirMagnet file is too large")
+	ErrAirMagnetTooLong   = errors.New("the AirMagnet file has too many rows")
+	ErrAirMagnetNoType    = errors.New("the AirMagnet file declares no survey type")
+	ErrAirMagnetPlanner   = errors.New("a virtual (planner) survey, not a measured walk")
+	ErrAirMagnetNoHeader  = errors.New("the AirMagnet file has no column header")
+	ErrAirMagnetNoColumn  = errors.New("the AirMagnet file lacks a column")
+	ErrAirMagnetTooFar    = errors.New("the AirMagnet file has a point too far out to draw")
+)
+
+// What a floor plan or its calibration can have wrong with it.
+var (
+	ErrPlanEmpty             = errors.New("the floor plan is empty")
+	ErrPlanTooLarge          = errors.New("the floor plan is too large")
+	ErrPlanUnread            = errors.New("the floor plan is not a PNG or JPEG image")
+	ErrPlanTooManyPixels     = errors.New("the floor plan has too many pixels")
+	ErrCalibrationDistance   = errors.New("the calibration distance must be positive")
+	ErrCalibrationSamePoints = errors.New("calibration needs two different points")
 )

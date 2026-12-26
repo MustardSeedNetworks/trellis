@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '@/i18n';
 import { resetCsrfToken } from '@/lib/auth';
 import { connectFailure } from '@/test/connectFailure';
 import { CaptureAdapters } from './CaptureAdapters';
@@ -54,7 +55,7 @@ const before = {
       name: 'en1',
       label: 'en1',
       autoDetected: false,
-      unsupportedReason: 'macOS scans with the default Wi-Fi adapter only',
+      unsupportedReason: 'adapter_not_default',
       modes: [],
     },
   ],
@@ -106,6 +107,18 @@ describe('CaptureAdapters', () => {
       'macOS scans with the default Wi-Fi adapter only',
     );
     expect(screen.queryByTestId('capture-adapter-wlan1-withdraw')).not.toBeInTheDocument();
+  });
+
+  it('says in Spanish why an adapter cannot be chosen', async () => {
+    await i18n.changeLanguage('es');
+    try {
+      renderPicker();
+      expect(await screen.findByTestId('capture-adapter-en1')).toHaveTextContent(
+        'Trellis no puede hacer estudios con en1: macOS solo escanea con el adaptador Wi-Fi predeterminado.',
+      );
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('asks to allow an unapproved adapter, steps up and approves it', async () => {

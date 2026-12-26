@@ -144,7 +144,11 @@ func adapterMessages(adapters []captureadapter.AdapterState) []*daemonv1.Capture
 	out := make([]*daemonv1.CaptureAdapter, 0, len(adapters))
 	for _, a := range adapters {
 		msg := &daemonv1.CaptureAdapter{
-			Name: a.Name, Label: a.Label, AutoDetected: a.AutoDetected, UnsupportedReason: a.Unsupported,
+			Name: a.Name, Label: a.Label, AutoDetected: a.AutoDetected,
+		}
+		if a.Unsupported != "" {
+			// The one reason there is; a choice of the adapter is refused with it.
+			msg.UnsupportedReason = string(i18n.RefusedAdapterNotDefault)
 		}
 		for _, m := range a.Modes {
 			msg.Modes = append(msg.Modes, &daemonv1.CaptureAdapterMode{

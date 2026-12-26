@@ -65,7 +65,7 @@ type Adapter struct {
 	// Modes are the modes this platform can read the adapter in; empty
 	// when it cannot read it at all.
 	Modes []Mode
-	// Unsupported says why Modes is empty.
+	// Unsupported says why Modes is empty, for the log.
 	Unsupported string
 }
 

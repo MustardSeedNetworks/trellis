@@ -48,9 +48,8 @@ func checkFloorPlanPixels(width, height int) error {
 		return nil // dimension validity is the caller's own check
 	}
 	if pixels := int64(width) * int64(height); pixels > maxFloorPlanPixels {
-		return fmt.Errorf(
-			"floor plan is %dx%d = %d pixels, over the %d-pixel limit",
-			width, height, pixels, maxFloorPlanPixels)
+		return &InputError{Reason: ErrPlanTooManyPixels, Values: map[string]any{
+			"width": width, "height": height, "limit": maxFloorPlanPixels >> 20}}
 	}
 	return nil
 }
@@ -69,21 +68,20 @@ func checkFloorPlanPixels(width, height int) error {
 // noticed.
 func (m *Manager) SetFloorPlan(surveyID, floorID string, imageData []byte) error {
 	if len(imageData) == 0 {
-		return errors.New("floor plan is empty")
+		return ErrPlanEmpty
 	}
 	if len(imageData) > maxFloorPlanBytes {
-		return fmt.Errorf("floor plan is %d bytes, over the %d-byte limit",
-			len(imageData), maxFloorPlanBytes)
+		return &InputError{Reason: ErrPlanTooLarge, Values: map[string]any{"limit": maxFloorPlanBytes >> 20}}
 	}
 
-	config, format, err := image.DecodeConfig(bytes.NewReader(imageData))
+	config, _, err := image.DecodeConfig(bytes.NewReader(imageData))
 	if err != nil {
 		// Stored anyway, it would be served to a browser that renders nothing:
 		// a plan that silently is not there.
-		return fmt.Errorf("floor plan is not a PNG or JPEG image: %w", err)
+		return &InputError{Reason: ErrPlanUnread, Cause: err}
 	}
 	if config.Width <= 0 || config.Height <= 0 {
-		return fmt.Errorf("%s floor plan has no dimensions", format)
+		return ErrPlanUnread
 	}
 	if err := checkFloorPlanPixels(config.Width, config.Height); err != nil {
 		return err
@@ -156,13 +154,13 @@ func (m *Manager) CalibrateFloorPlan(
 	from, to Position,
 	metres float64,
 ) error {
-	if metres <= 0 {
-		return fmt.Errorf("calibration distance %v must be positive", metres)
+	if metres <= 0 || math.IsNaN(metres) || math.IsInf(metres, 0) {
+		return fmt.Errorf("%w, not %v", ErrCalibrationDistance, metres)
 	}
 
 	pixels := math.Hypot(float64(to.X-from.X), float64(to.Y-from.Y))
 	if pixels == 0 {
-		return errors.New("calibration needs two different points")
+		return ErrCalibrationSamePoints
 	}
 
 	m.mu.Lock()

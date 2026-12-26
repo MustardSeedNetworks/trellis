@@ -10,7 +10,7 @@ package rf_test
 // the vendor's demo projects. Point the test at a directory and run it with
 // -v to print the table that docs/11-GATE-G1-RESULT.md records:
 //
-//	TRELLIS_SVD_CORPUS=~/AirMagnet/DemoProjects go test ./core/rf/ -run G1 -v
+//	TRELLIS_SVD_CORPUS=/path/to/real/exports go test ./core/rf/ -run G1 -v
 //
 // What it asserts on every run is narrower than the gate itself: that the
 // corpus still joins placements to measurements at all (the BSSID column in an
