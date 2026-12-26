@@ -7,13 +7,10 @@
  * stays in that metric's own unit.
  */
 import { Code, ConnectError } from '@connectrpc/connect';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectFailure } from '@/test/connectFailure';
-import { CoveragePage } from './CoveragePage';
+import { heatmapReply, renderPage, survey } from '@/test/coveragePage.mock';
 
 const listSurveys = vi.fn();
 const listFloors = vi.fn();
@@ -21,6 +18,7 @@ const getHeatmap = vi.fn();
 const getCoverage = vi.fn();
 const getFloorPlanImage = vi.fn();
 const listAPPlacements = vi.fn();
+const listCombinedMaps = vi.fn();
 
 vi.mock('@/lib/client', () => ({
   surveyClient: {
@@ -30,6 +28,7 @@ vi.mock('@/lib/client', () => ({
     getCoverage: (req: unknown) => getCoverage(req),
     getFloorPlanImage: (req: unknown) => getFloorPlanImage(req),
     listAPPlacements: (req: unknown) => listAPPlacements(req),
+    listCombinedMaps: (req: unknown) => listCombinedMaps(req),
   },
 }));
 
@@ -39,49 +38,6 @@ function chooseMetric(name: string) {
   const option = within(select).getByRole('option', { name });
   fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } });
 }
-
-function renderPage(initialPath = '/coverage') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  function wrapper({ children }: { children: ReactNode }) {
-    return (
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[initialPath]}>{children}</MemoryRouter>
-      </QueryClientProvider>
-    );
-  }
-  return render(<CoveragePage />, { wrapper });
-}
-
-const survey = {
-  id: 'svy-1',
-  name: 'Head office',
-  status: 'complete',
-  floorCount: 1,
-  sampleCount: 42,
-  hasFloorPlan: true,
-};
-
-/** A 1x1 PNG's first bytes are enough: the page only encodes what it is given. */
-const heatmapReply = {
-  png: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
-  width: 400,
-  height: 300,
-  min: -91.2,
-  max: -41.5,
-  sampleCount: 42,
-  metric: 'rssi',
-  /* 2x2 grid of 200 px cells over the 400x300 image, so a page test that
-     renders the surface has something coherent to read from. */
-  grid: [-52, -61, -70, -84],
-  gridCols: 2,
-  gridRows: 2,
-  cellSize: 200,
-  legend: [
-    { value: -100, color: '#808080' },
-    { value: -75, color: '#ffcc00' },
-    { value: -30, color: '#22aa55' },
-  ],
-};
 
 beforeEach(() => {
   listSurveys.mockReset();
@@ -94,6 +50,8 @@ beforeEach(() => {
   getCoverage.mockResolvedValue({ coverageScore: 82.4, deadZoneCount: 2, recommendations: [] });
   getFloorPlanImage.mockResolvedValue({ image: heatmapReply.png, width: 400, height: 300 });
   listAPPlacements.mockResolvedValue({ placements: [] });
+  listCombinedMaps.mockReset();
+  listCombinedMaps.mockResolvedValue({ maps: [] });
 });
 
 describe('CoveragePage', () => {

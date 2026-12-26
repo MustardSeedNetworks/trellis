@@ -76,7 +76,11 @@ export function SurveysPage() {
       )}
 
       {selectedSurvey ? (
-        <SurveyDetail survey={selectedSurvey} onDeleted={() => setSelectedId(undefined)} />
+        <SurveyDetail
+          survey={selectedSurvey}
+          onDeleted={() => setSelectedId(undefined)}
+          onSelect={setSelectedId}
+        />
       ) : null}
     </div>
   );

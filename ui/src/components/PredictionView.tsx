@@ -76,7 +76,7 @@ export function PredictionView({
   async function refresh() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: placementsKey }),
-      queryClient.invalidateQueries({ queryKey: ['heatmap', surveyId, 'predicted_rssi'] }),
+      queryClient.invalidateQueries({ queryKey: ['heatmap', surveyId, floorId, 'predicted_rssi'] }),
     ]);
   }
 

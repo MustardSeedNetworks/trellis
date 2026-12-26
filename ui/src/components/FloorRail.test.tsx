@@ -17,6 +17,9 @@ const createFloor = vi.fn();
 const setActiveFloor = vi.fn();
 const updateFloor = vi.fn();
 const deleteFloor = vi.fn();
+const createSurvey = vi.fn();
+const listCombinedMaps = vi.fn();
+const onWalkAgain = vi.fn();
 
 vi.mock('@/lib/client', () => ({
   surveyClient: {
@@ -24,6 +27,8 @@ vi.mock('@/lib/client', () => ({
     setActiveFloor: (req: unknown) => setActiveFloor(req),
     updateFloor: (req: unknown) => updateFloor(req),
     deleteFloor: (req: unknown) => deleteFloor(req),
+    createSurvey: (req: unknown) => createSurvey(req),
+    listCombinedMaps: (req: unknown) => listCombinedMaps(req),
   },
 }));
 
@@ -46,10 +51,16 @@ function renderRail(rows = floors) {
   function wrapper({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
-  return render(<FloorRail surveyId="svy-9" floors={rows} />, { wrapper });
+  return render(
+    <FloorRail surveyId="svy-9" surveyName="Office" floors={rows} onWalkAgain={onWalkAgain} />,
+    { wrapper },
+  );
 }
 
 beforeEach(() => {
+  createSurvey.mockReset();
+  onWalkAgain.mockReset();
+  listCombinedMaps.mockResolvedValue({ maps: [] });
   createFloor.mockReset();
   setActiveFloor.mockReset();
   updateFloor.mockReset();
@@ -140,6 +151,8 @@ describe('FloorRail', () => {
     fireEvent.click(screen.getByTestId('rename-floor-flr-2'));
     rerender(
       <FloorRail
+        surveyName="Office"
+        onWalkAgain={onWalkAgain}
         surveyId="svy-9"
         floors={floors.map((floor) =>
           floor.id === 'flr-2' ? { ...floor, name: 'Cellar', revision: 'rev-later' } : floor,
@@ -244,5 +257,42 @@ describe('FloorRail', () => {
 
     // The handler refuses it; a button that can only fail is worse than none.
     expect(screen.queryByTestId('delete-floor-flr-1')).not.toBeInTheDocument();
+  });
+
+  it('names the combined maps that lose the floor before it is deleted', async () => {
+    const walk = { surveyId: 'svy-9', floorId: 'flr-2' };
+    listCombinedMaps.mockResolvedValue({
+      maps: [
+        { name: 'Both laptops', walks: [walk] },
+        { name: 'Upstairs', walks: [{ surveyId: 'svy-9', floorId: 'flr-1' }] },
+      ],
+    });
+    renderRail();
+
+    fireEvent.click(await screen.findByTestId('delete-floor-flr-2'));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog).toHaveTextContent('lose this walk: Both laptops.'));
+    expect(dialog).not.toHaveTextContent('Upstairs');
+  });
+
+  it('starts another walk on the plan of a floor, and opens it', async () => {
+    createSurvey.mockResolvedValue({ survey: { id: 'svy-10' } });
+    renderRail();
+
+    /* The basement has no plan, so there is nothing to walk again on. */
+    expect(screen.queryByTestId('walk-again-flr-2')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('walk-again-flr-1'));
+    const name = await screen.findByLabelText('Name of the new survey');
+    expect(name).toHaveValue('Office, walked again');
+    fireEvent.change(name, { target: { value: ' Office, card 2 ' } });
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Create survey' }),
+    );
+
+    await waitFor(() => expect(onWalkAgain).toHaveBeenCalledWith('svy-10'));
+    expect(createSurvey).toHaveBeenCalledWith({
+      name: 'Office, card 2',
+      sameFloorAs: { surveyId: 'svy-9', floorId: 'flr-1' },
+    });
   });
 });

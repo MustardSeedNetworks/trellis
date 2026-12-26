@@ -29,9 +29,11 @@ import { surveyStatusLabel, surveyStatusTone } from '@/lib/surveyStatus';
 interface SurveyDetailProps {
   survey: SurveySummary;
   onDeleted: () => void;
+  /** Opens another survey in place of this one. */
+  onSelect: (surveyId: string) => void;
 }
 
-export function SurveyDetail({ survey, onDeleted }: SurveyDetailProps) {
+export function SurveyDetail({ survey, onDeleted, onSelect }: SurveyDetailProps) {
   const { t } = useTranslation(['common', 'pages']);
   const coverageHref = {
     pathname: '/coverage',
@@ -117,7 +119,12 @@ export function SurveyDetail({ survey, onDeleted }: SurveyDetailProps) {
       </div>
 
       <div className="border-t border-hairline pt-6">
-        <FloorRail surveyId={survey.id} floors={floorsQuery.data?.floors ?? []} />
+        <FloorRail
+          surveyId={survey.id}
+          surveyName={survey.name}
+          floors={floorsQuery.data?.floors ?? []}
+          onWalkAgain={onSelect}
+        />
       </div>
 
       {activeFloor ? (
