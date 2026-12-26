@@ -245,16 +245,6 @@ func (h *SurveyServiceHandler) GetHeatmap(
 	_ context.Context,
 	req *surveyv1.GetHeatmapRequest,
 ) (*surveyv1.GetHeatmapResponse, error) {
-	surveyID := req.GetSurveyId()
-	if surveyID == "" {
-		return nil, missing("survey_id")
-	}
-
-	svy, err := h.manager.GetSurvey(surveyID)
-	if err != nil {
-		return nil, toAPIError(err)
-	}
-
 	config := survey.DefaultHeatmapConfig()
 	// The domain owns the vocabulary, including the aliases and the fallback
 	// for a metric it does not know. This used to test for "snr" and send
@@ -267,6 +257,26 @@ func (h *SurveyServiceHandler) GetHeatmap(
 	config.Threshold = req.GetThreshold()
 	config.Band = req.GetBand()
 
+	if req.Bssid != nil && !survey.SupportsPerAPView(config.Type) {
+		return nil, apierr.Invalid("metric",
+			fmt.Sprintf("The %s layer has no per-access-point reading.", config.Type),
+			fmt.Sprintf("Pick the %s or %s layer to view one access point.", survey.HeatmapRSSI, survey.HeatmapSNR))
+	}
+	if err := oneSubject(req.GetSurveyId(), req.GetCombinedMapId()); err != nil {
+		return nil, err
+	}
+	if id := req.GetCombinedMapId(); id != "" {
+		return h.combinedHeatmap(id, config, req.GetBssid())
+	}
+
+	surveyID := req.GetSurveyId()
+	if surveyID == "" {
+		return nil, missing("survey_id")
+	}
+	svy, err := h.manager.GetSurvey(surveyID)
+	if err != nil {
+		return nil, toAPIError(err)
+	}
 	floor, err := floorOf(svy, req.GetFloorId())
 	if err != nil {
 		return nil, err
@@ -276,11 +286,6 @@ func (h *SurveyServiceHandler) GetHeatmap(
 	heard := survey.APInventory(floor.Samples)
 
 	if req.Bssid != nil {
-		if !survey.SupportsPerAPView(config.Type) {
-			return nil, apierr.Invalid("metric",
-				fmt.Sprintf("The %s layer has no per-access-point reading.", config.Type),
-				fmt.Sprintf("Pick the %s or %s layer to view one access point.", survey.HeatmapRSSI, survey.HeatmapSNR))
-		}
 		if floor, err = apView(floor, req.GetBssid()); err != nil {
 			return nil, err
 		}
@@ -291,6 +296,10 @@ func (h *SurveyServiceHandler) GetHeatmap(
 		return nil, layerError(err)
 	}
 
+	return heatmapReply(result, heard), nil
+}
+
+func heatmapReply(result *survey.HeatmapResult, heard []survey.APSighting) *surveyv1.GetHeatmapResponse {
 	return &surveyv1.GetHeatmapResponse{
 		Png:          result.Image,
 		Width:        int32(result.Width),
@@ -306,7 +315,7 @@ func (h *SurveyServiceHandler) GetHeatmap(
 		CellSize:     int32Of(result.CellSize),
 		AccessPoints: heardAccessPoints(heard),
 		Calibrations: apCalibrations(result.Calibrations),
-	}, nil
+	}
 }
 
 func apCalibrations(in []survey.APCalibration) []*surveyv1.APCalibration {
@@ -424,16 +433,6 @@ func (h *SurveyServiceHandler) GetCoverage(
 	_ context.Context,
 	req *surveyv1.GetCoverageRequest,
 ) (*surveyv1.GetCoverageResponse, error) {
-	surveyID := req.GetSurveyId()
-	if surveyID == "" {
-		return nil, missing("survey_id")
-	}
-
-	svy, err := h.manager.GetSurvey(surveyID)
-	if err != nil {
-		return nil, toAPIError(err)
-	}
-
 	metric, err := coverageMetric(req.GetMetric())
 	if err != nil {
 		return nil, err
@@ -446,7 +445,21 @@ func (h *SurveyServiceHandler) GetCoverage(
 	if req.Threshold != nil {
 		threshold = int(req.GetThreshold())
 	}
+	if err := oneSubject(req.GetSurveyId(), req.GetCombinedMapId()); err != nil {
+		return nil, err
+	}
+	if id := req.GetCombinedMapId(); id != "" {
+		return h.combinedCoverage(id, metric, threshold, req.GetBssid())
+	}
 
+	surveyID := req.GetSurveyId()
+	if surveyID == "" {
+		return nil, missing("survey_id")
+	}
+	svy, err := h.manager.GetSurvey(surveyID)
+	if err != nil {
+		return nil, toAPIError(err)
+	}
 	// Coverage is scored per floor, like the heatmap beside it: a whole-survey
 	// score would answer a question about the building while the picture on
 	// screen shows one storey.
@@ -465,13 +478,17 @@ func (h *SurveyServiceHandler) GetCoverage(
 		return nil, layerError(err)
 	}
 
+	return coverageReply(analysis), nil
+}
+
+func coverageReply(analysis *survey.DeadZoneAnalysis) *surveyv1.GetCoverageResponse {
 	return &surveyv1.GetCoverageResponse{
 		CoverageScore:   analysis.CoverageScore,
 		DeadZoneCount:   int32(len(analysis.DeadZones)),
 		Recommendations: coverageAdvice(analysis.Recommendations),
 		Metric:          analysis.Metric,
 		Threshold:       int32(analysis.Threshold),
-	}, nil
+	}
 }
 
 // coverageAdvice is recs without the report's English sentences.

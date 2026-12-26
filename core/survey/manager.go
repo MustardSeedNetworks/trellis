@@ -126,18 +126,35 @@ func (m *Manager) Ping(ctx context.Context) error {
 func (m *Manager) CreateSurvey(name, description, iface string, surveyType Type) (*Survey, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.createSurvey(name, description, iface, surveyType, &Floor{Name: "Floor 1", Level: 1})
+}
 
-	now := time.Now()
-
-	// Create default first floor
-	defaultFloor := &Floor{
-		ID:        uuid.New().String(),
-		Name:      "Floor 1",
-		Level:     1,
-		Samples:   make([]*SamplePoint, 0),
-		CreatedAt: now,
-		UpdatedAt: now,
+// CreateSurveyOfFloor creates a survey to walk a floor again: its floor has the
+// name, level, plan and scale of the given one and no readings, so the two
+// walks can be combined.
+func (m *Manager) CreateSurveyOfFloor(
+	name, description, iface string, surveyType Type, surveyID, floorID string,
+) (*Survey, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	given, _, err := m.walksOf([]CombinedWalk{{SurveyID: surveyID, FloorID: floorID}})
+	if err != nil {
+		return nil, err
 	}
+	floor := given[0].Floor
+	if floor.FloorPlan == nil {
+		return nil, ErrNoFloorPlan
+	}
+	plan := *floor.FloorPlan
+	return m.createSurvey(name, description, iface, surveyType, &Floor{Name: floor.Name, Level: floor.Level, FloorPlan: &plan})
+}
+
+// createSurvey stores a new survey with one floor. The caller holds m.mu.
+func (m *Manager) createSurvey(name, description, iface string, surveyType Type, first *Floor) (*Survey, error) {
+	now := time.Now()
+	first.ID = uuid.New().String()
+	first.Samples = make([]*SamplePoint, 0)
+	first.CreatedAt, first.UpdatedAt = now, now
 
 	survey := &Survey{
 		ID:            uuid.New().String(),
@@ -148,8 +165,8 @@ func (m *Manager) CreateSurvey(name, description, iface string, surveyType Type)
 		CreatedAt:     now,
 		UpdatedAt:     now,
 		Interface:     iface,
-		Floors:        []*Floor{defaultFloor},
-		ActiveFloorID: defaultFloor.ID,
+		Floors:        []*Floor{first},
+		ActiveFloorID: first.ID,
 	}
 
 	m.surveys[survey.ID] = survey
