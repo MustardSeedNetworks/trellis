@@ -16,7 +16,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
@@ -70,8 +70,8 @@ func TestTrustAddsNoAccountInTheServiceDirectory(t *testing.T) {
 	}
 }
 
-// No service runs over a user's own directory, so setup reset leaves the sign-in
-// files there as they are.
+// No service runs over a user's own directory, so setup reset leaves the certificate
+// there as it is.
 func TestSetupResetKeepsAUsersOwnAccess(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(envDataDir, dir)
@@ -79,20 +79,16 @@ func TestSetupResetKeepsAUsersOwnAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := auth.PathsFor(dir).Store
-	if err = securedir.Ensure(store, trust); err != nil {
+	certs := filepath.Join(dir, certDirName)
+	cert, key := filepath.Join(certs, httpserver.DefaultCertFileName), filepath.Join(certs, httpserver.DefaultKeyFileName)
+	if _, err = httpserver.EnsureCertificate(nil, cert, key, httpserver.CertOptions{Dir: trust}); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range credstore.Files() {
-		if err = securedir.WriteFile(filepath.Join(store, name), nil, trust); err != nil {
-			t.Fatal(err)
-		}
-	}
-	before := access(t, store)
+	before := access(t, certs)
 	if status := setupInstallerCommand(t.Context(), setupResetVerb, nil, io.Discard, os.Stderr); status != 0 {
 		t.Fatalf("setup reset ended with %d", status)
 	}
-	if after := access(t, store); after != before {
+	if after := access(t, certs); after != before {
 		t.Errorf("setup reset changed the access from\n%s\nto\n%s", before, after)
 	}
 }

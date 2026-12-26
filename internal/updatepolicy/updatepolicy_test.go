@@ -19,7 +19,8 @@ func TestProductIsValid(t *testing.T) {
 }
 
 // StartTrigger runs the task by name, and the update recognises an MSI install
-// by its upgrade code and folder, so the MSI must be built with the same ones,
+// by its upgrade code and folder. A trellisd run by hand looks for the service by
+// name. So the MSI must be built with the same ones,
 // in the release and in the CI job that proves the MSI.
 func TestInstallerMatchesThePolicy(t *testing.T) {
 	t.Parallel()
@@ -28,6 +29,7 @@ func TestInstallerMatchesThePolicy(t *testing.T) {
 		"update-task-name: " + updatepolicy.WindowsUpdateTask + "\n",
 		"upgrade-code: " + pkg.UpgradeCode + "\n",
 		"install-dir-name: " + pkg.InstallDir + "\n",
+		"service-name: " + updatepolicy.Product().WindowsService + "\n",
 	}
 	for _, workflow := range []string{"release.yml", "ci.yml"} {
 		raw, err := os.ReadFile("../../.github/workflows/" + workflow)

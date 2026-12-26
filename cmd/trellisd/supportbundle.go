@@ -176,7 +176,7 @@ type bundleManifest struct {
 // meant to keep or a link planted to redirect the write. A failed write
 // removes what it created.
 func writeSupportBundle(ctx context.Context, path string, src bundleSources) (err error) {
-	f, err := securedir.CreateFile(path)
+	f, err := securedir.CreateFile(path, serviceDirs())
 	if err != nil {
 		return err
 	}

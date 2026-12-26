@@ -9,6 +9,8 @@ Description=Trellis - install a newer release (scheduled or requested)
 Documentation=https://github.com/MustardSeedNetworks/trellis#updating
 After=network-online.target
 Wants=network-online.target
+# Not while the disk that this data is on is missing.
+RequiresMountsFor=/var/lib/trellis
 
 [Service]
 Type=oneshot
