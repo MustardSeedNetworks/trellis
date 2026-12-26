@@ -18,14 +18,15 @@ import (
 
 type fakeHelper struct {
 	networks []wifi.ScannedNetwork
+	receiver wifi.Receiver
 	err      error
 	consent  capture.Consent
 	adapter  atomic.Value
 }
 
-func (f *fakeHelper) Scan(_ context.Context, adapter string) ([]wifi.ScannedNetwork, error) {
+func (f *fakeHelper) Scan(_ context.Context, adapter string) (wifi.Sweep, error) {
 	f.adapter.Store(adapter)
-	return f.networks, f.err
+	return wifi.Sweep{Networks: f.networks, Receiver: f.receiver}, f.err
 }
 
 func (f *fakeHelper) Consent() capture.Consent { return f.consent }
@@ -112,16 +113,21 @@ func TestScanAndConsentRoundTrip(t *testing.T) {
 	seen := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
 	helper := &fakeHelper{
 		networks: []wifi.ScannedNetwork{{SSID: "Office", BSSID: "aa:bb:cc:dd:ee:ff", Signal: -52, Channel: 36, LastSeen: seen}},
+		receiver: wifi.Receiver{Model: "Wi-Fi 7 BE200", Mode: "scan", HardwareAddr: "00:11:22:33:44:55"},
 		consent:  capture.ConsentGranted,
 	}
 	srv := serve(t, helper, accept)
 
-	networks, err := srv.Scan(t.Context(), "{GUID}")
+	sweep, err := srv.Scan(t.Context(), "{GUID}")
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
+	networks := sweep.Networks
 	if len(networks) != 1 || networks[0].SSID != "Office" || !networks[0].LastSeen.Equal(seen) {
 		t.Errorf("networks = %+v", networks)
+	}
+	if sweep.Receiver != helper.receiver {
+		t.Errorf("receiver = %+v, want %+v", sweep.Receiver, helper.receiver)
 	}
 	if got := helper.adapter.Load(); got != "{GUID}" {
 		t.Errorf("helper scanned %v, want {GUID}", got)
@@ -230,12 +236,12 @@ func TestTimedOutRequestDropsTheHelper(t *testing.T) {
 
 type slowHelper struct{ block chan struct{} }
 
-func (s slowHelper) Scan(ctx context.Context, _ string) ([]wifi.ScannedNetwork, error) {
+func (s slowHelper) Scan(ctx context.Context, _ string) (wifi.Sweep, error) {
 	select {
 	case <-s.block:
 	case <-ctx.Done():
 	}
-	return nil, nil
+	return wifi.Sweep{}, nil
 }
 
 func (slowHelper) Consent() capture.Consent { return capture.ConsentGranted }
@@ -281,13 +287,13 @@ type gatedHelper struct {
 	started, release chan struct{}
 }
 
-func (g *gatedHelper) Scan(ctx context.Context, _ string) ([]wifi.ScannedNetwork, error) {
+func (g *gatedHelper) Scan(ctx context.Context, _ string) (wifi.Sweep, error) {
 	close(g.started)
 	select {
 	case <-g.release:
 	case <-ctx.Done():
 	}
-	return nil, nil
+	return wifi.Sweep{}, nil
 }
 
 func (*gatedHelper) Consent() capture.Consent { return capture.ConsentDenied }

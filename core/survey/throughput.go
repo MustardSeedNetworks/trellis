@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
 
 // Conditions a caller of MeasureThroughput can act on. They are separate
@@ -101,7 +103,7 @@ func (m *Manager) MeasureThroughput(
 	// Tagged before the test rather than after: the association is what the
 	// measurement is about, and reading it first means a roam mid-test is
 	// visible as a mismatch rather than silently attributed to the new AP.
-	ssid, bssid, rssi := m.association(ctx)
+	ssid, bssid, rssi, receiver := m.association(ctx)
 
 	// Outside the radio lock. A test runs for seconds in each direction, and
 	// holding the scanner across it would stall a live view and any walk for
@@ -123,27 +125,28 @@ func (m *Manager) MeasureThroughput(
 	}
 
 	sample.SSID, sample.BSSID, sample.RSSI = ssid, bssid, rssi
-	if err := m.AddSample(surveyID, x, y, &sample); err != nil {
+	if err := m.addReading(surveyID, x, y, &sample, receiver); err != nil {
 		return nil, err
 	}
 	return &sample, nil
 }
 
-// association is the AP this host is joined to, from a scan.
+// association is the AP this host is joined to, from a scan, and the receiver
+// that is joined to it.
 //
 // A scan that fails, or a host that is not associated, leaves the reading
 // untagged rather than failing the measurement: the throughput number is real
 // either way, and refusing to store it because the tag is missing would lose a
 // measurement over its label. Windows never reports an association (#294).
-func (m *Manager) association(ctx context.Context) (ssid, bssid string, rssi int) {
-	networks, err := m.Scan(ctx)
+func (m *Manager) association(ctx context.Context) (ssid, bssid string, rssi int, receiver *wifi.Receiver) {
+	sweep, err := m.Scan(ctx)
 	if err != nil {
-		return "", "", 0
+		return "", "", 0, nil
 	}
-	for i := range networks {
-		if networks[i].Associated {
-			return networks[i].SSID, networks[i].BSSID, networks[i].Signal
+	for _, network := range sweep.Networks {
+		if network.Associated {
+			return network.SSID, network.BSSID, network.Signal, &sweep.Receiver
 		}
 	}
-	return "", "", 0
+	return "", "", 0, nil
 }

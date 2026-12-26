@@ -147,7 +147,7 @@ func (h *fakeHost) Open(name string, mode capture.Mode) (survey.Scanner, error) 
 // scanner is the backend a fake host opened, identified by what it reads.
 type scanner struct{ reads Entry }
 
-func (scanner) Scan(context.Context) ([]wifi.ScannedNetwork, error) { return nil, nil }
+func (scanner) Scan(context.Context) (wifi.Sweep, error) { return wifi.Sweep{}, nil }
 
 // recorder keeps what the controller installed.
 type recorder struct {

@@ -72,6 +72,6 @@ type helperScanner struct {
 	adapter string
 }
 
-func (s helperScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s helperScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	return s.srv.Scan(ctx, s.adapter)
 }

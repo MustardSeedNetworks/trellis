@@ -128,17 +128,17 @@ func (h *SurveyServiceHandler) Scan(
 	ctx context.Context,
 	_ *surveyv1.ScanRequest,
 ) (*surveyv1.ScanResponse, error) {
-	networks, err := h.manager.Scan(ctx)
+	sweep, err := h.manager.Scan(ctx)
 	if err != nil {
 		return nil, orElse(err, radioFailed)
 	}
 
 	reply := &surveyv1.ScanResponse{
-		Networks:  make([]*surveyv1.ScannedNetwork, len(networks)),
+		Networks:  make([]*surveyv1.ScannedNetwork, len(sweep.Networks)),
 		ScannedAt: timestamppb.New(time.Now().UTC()),
 	}
-	for i := range networks {
-		reply.Networks[i] = scannedNetworkOf(&networks[i])
+	for i := range sweep.Networks {
+		reply.Networks[i] = scannedNetworkOf(&sweep.Networks[i])
 	}
 	return reply, nil
 }

@@ -22,15 +22,15 @@ type scriptedScanner struct {
 	calls    int
 }
 
-func (s *scriptedScanner) Scan(ctx context.Context) ([]wifi.ScannedNetwork, error) {
+func (s *scriptedScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	s.calls++
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	if s.err != nil {
-		return nil, s.err
+		return wifi.Sweep{}, s.err
 	}
-	return s.networks, nil
+	return wifi.Sweep{Networks: s.networks}, nil
 }
 
 // airspace is deliberately not in signal order: CapturePoint must sort it, and
@@ -203,10 +203,11 @@ func TestScanReadsTheAirspaceWithoutRecordingIt(t *testing.T) {
 	scanner := &scriptedScanner{networks: airspace()}
 	mgr, id := startedSurvey(t, scanner)
 
-	networks, err := mgr.Scan(context.Background())
+	sweep, err := mgr.Scan(context.Background())
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
+	networks := sweep.Networks
 	if len(networks) != len(airspace()) {
 		t.Fatalf("networks = %d, want %d", len(networks), len(airspace()))
 	}
@@ -274,7 +275,7 @@ type overlapDetectingScanner struct {
 	overlaps atomic.Int32
 }
 
-func (s *overlapDetectingScanner) Scan(context.Context) ([]wifi.ScannedNetwork, error) {
+func (s *overlapDetectingScanner) Scan(context.Context) (wifi.Sweep, error) {
 	if s.inFlight.Add(1) > 1 {
 		s.overlaps.Add(1)
 	}
@@ -282,5 +283,5 @@ func (s *overlapDetectingScanner) Scan(context.Context) ([]wifi.ScannedNetwork, 
 	// concurrent caller to be inside the window if nothing keeps it out.
 	time.Sleep(time.Millisecond)
 	s.inFlight.Add(-1)
-	return airspace(), nil
+	return wifi.Sweep{Networks: airspace()}, nil
 }

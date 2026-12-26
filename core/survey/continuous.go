@@ -401,19 +401,15 @@ func (m *Manager) captureIfFresh(
 	capture *continuousCapture,
 	at Position,
 ) error {
-	networks, err := m.Scan(ctx)
+	sweep, err := m.Scan(ctx)
 	if err != nil {
 		return fmt.Errorf("sweep for %s: %w", surveyID, err)
 	}
-	if !capture.freshSweep(networks) {
+	if !capture.freshSweep(sweep.Networks) {
 		return nil
 	}
 
-	sample := &PassiveSample{Networks: make([]*wifi.ScannedNetwork, len(networks))}
-	for i := range networks {
-		sample.Networks[i] = &networks[i]
-	}
-	return m.AddSample(surveyID, at.X, at.Y, sample)
+	return m.addReading(surveyID, at.X, at.Y, passiveSample(sweep.Networks), &sweep.Receiver)
 }
 
 // captureEnded records why a loop stopped itself.

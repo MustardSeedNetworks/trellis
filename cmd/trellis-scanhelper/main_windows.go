@@ -74,10 +74,10 @@ func installLogger() func() {
 // scanner answers the service with this user's own scans.
 type scanner struct{}
 
-func (scanner) Scan(ctx context.Context, adapter string) ([]wifi.ScannedNetwork, error) {
+func (scanner) Scan(ctx context.Context, adapter string) (wifi.Sweep, error) {
 	backend, err := capture.New(adapter)
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	return backend.Scan(ctx)
 }

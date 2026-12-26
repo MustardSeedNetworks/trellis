@@ -45,13 +45,21 @@ func TestLiveScan(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	networks, err := scanner.Scan(ctx)
+	sweep, err := scanner.Scan(ctx)
 	if err != nil {
 		if errors.Is(err, ErrPermission) {
 			t.Fatalf("scan was refused or redacted: %v", err)
 		}
 		t.Fatalf("Scan: %v", err)
 	}
+	receiver := sweep.Receiver
+	t.Logf("receiver %q %q, driver %q %q, firmware %q, permanent address known: %t", receiver.Name, receiver.Model,
+		receiver.Driver, receiver.DriverVersion, receiver.Firmware, receiver.HardwareAddr != "")
+	if receiver.Name == "" || receiver.Model == "" || receiver.Mode != string(ModeScan) {
+		t.Error("the sweep does not say what made it")
+	}
+
+	networks := sweep.Networks
 	if len(networks) == 0 {
 		t.Fatal("scan returned no networks; expected at least one on a host with a radio")
 	}
@@ -176,7 +184,7 @@ func TestLiveScanCadence(t *testing.T) {
 
 	for len(latencies) < cadenceSamples {
 		before := time.Now()
-		networks, err := scanner.Scan(ctx)
+		sweep, err := scanner.Scan(ctx)
 		if err != nil {
 			if errors.Is(err, context.DeadlineExceeded) {
 				break
@@ -185,7 +193,7 @@ func TestLiveScanCadence(t *testing.T) {
 		}
 		latencies = append(latencies, time.Since(before))
 
-		current := signalFingerprint(networks)
+		current := signalFingerprint(sweep.Networks)
 		if len(latencies) > 1 && current != previous {
 			fresh++
 		}

@@ -72,9 +72,12 @@ type Request struct {
 // Response is the helper's answer.
 type Response struct {
 	Networks []wifi.ScannedNetwork `json:"networks,omitempty"`
-	Consent  capture.Consent       `json:"consent,omitempty"`
-	Error    string                `json:"error,omitempty"`
-	Kind     string                `json:"kind,omitempty"`
+	Receiver wifi.Receiver         `json:"receiver,omitzero"`
+	// HardwareAddr is the receiver's, which its own JSON leaves out.
+	HardwareAddr string          `json:"hardwareAddr,omitempty"`
+	Consent      capture.Consent `json:"consent,omitempty"`
+	Error        string          `json:"error,omitempty"`
+	Kind         string          `json:"kind,omitempty"`
 }
 
 // Server is the service's end: it keeps the newest verified helper and sends
@@ -169,15 +172,16 @@ func (s *Server) drop(conn *helperConn) {
 }
 
 // Scan asks the helper to scan adapter.
-func (s *Server) Scan(ctx context.Context, adapter string) ([]wifi.ScannedNetwork, error) {
+func (s *Server) Scan(ctx context.Context, adapter string) (wifi.Sweep, error) {
 	resp, err := s.do(ctx, Request{Op: OpScan, Adapter: adapter})
 	if err != nil {
-		return nil, err
+		return wifi.Sweep{}, err
 	}
 	if resp.Error != "" {
-		return nil, replyError(resp)
+		return wifi.Sweep{}, replyError(resp)
 	}
-	return resp.Networks, nil
+	resp.Receiver.HardwareAddr = resp.HardwareAddr
+	return wifi.Sweep{Networks: resp.Networks, Receiver: resp.Receiver}, nil
 }
 
 // Consent asks the helper for the user's Location consent. While a scan holds
@@ -255,7 +259,7 @@ func replyError(resp Response) error {
 
 // Handler is what the helper does with a request.
 type Handler interface {
-	Scan(ctx context.Context, adapter string) ([]wifi.ScannedNetwork, error)
+	Scan(ctx context.Context, adapter string) (wifi.Sweep, error)
 	Consent() capture.Consent
 }
 
@@ -283,11 +287,14 @@ func answer(ctx context.Context, h Handler, req Request) Response {
 	case OpConsent:
 		return Response{Consent: h.Consent()}
 	case OpScan:
-		networks, err := h.Scan(ctx, req.Adapter)
+		sweep, err := h.Scan(ctx, req.Adapter)
 		if err != nil {
 			return Response{Error: err.Error(), Kind: kindOf(err), Consent: h.Consent()}
 		}
-		return Response{Networks: networks, Consent: h.Consent()}
+		return Response{
+			Networks: sweep.Networks, Receiver: sweep.Receiver, HardwareAddr: sweep.Receiver.HardwareAddr,
+			Consent: h.Consent(),
+		}
 	default:
 		return Response{Error: fmt.Sprintf("unknown operation %q", req.Op), Consent: h.Consent()}
 	}

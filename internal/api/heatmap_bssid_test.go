@@ -33,12 +33,12 @@ type walkScanner struct {
 	scans [][]wifi.ScannedNetwork
 }
 
-func (s *walkScanner) Scan(context.Context) ([]wifi.ScannedNetwork, error) {
+func (s *walkScanner) Scan(context.Context) (wifi.Sweep, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := s.scans[0]
 	s.scans = s.scans[1:]
-	return next, nil
+	return wifi.Sweep{Networks: next}, nil
 }
 
 // twoAPFloorSurvey walks four points west to east. The west AP is strong at
