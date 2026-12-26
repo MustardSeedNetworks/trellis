@@ -272,7 +272,7 @@ func (h *DaemonServiceHandler) RequestUpdateRollback(
 	if !u.cfg.InstallSupported {
 		return nil, errDownloadInstead
 	}
-	point, found, err := update.LoadRollbackPoint(u.cfg.DataDir)
+	point, found, err := update.LoadRollbackPoint(u.cfg.DataDir, u.cfg.Running)
 	switch {
 	case err != nil:
 		return nil, updateFileUnreadable(err)
@@ -358,7 +358,7 @@ func (u *Updates) status(ctx context.Context) (*daemonv1.UpdateStatus, error) {
 	if avail, ok := u.cfg.Checker.Last(); ok && mode != "" && settings.CallsOut() {
 		status.Availability = u.availability(ctx, avail)
 	}
-	point, found, err := update.LoadRollbackPoint(u.cfg.DataDir)
+	point, found, err := update.LoadRollbackPoint(u.cfg.DataDir, u.cfg.Running)
 	if err != nil {
 		return nil, updateFileUnreadable(err)
 	}

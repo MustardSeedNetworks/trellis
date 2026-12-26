@@ -292,6 +292,20 @@ func TestRequestUpdateRollback(t *testing.T) {
 			t.Fatalf("code = %q, want conflict", code)
 		}
 	})
+	t.Run("another release was installed by hand since", func(t *testing.T) {
+		t.Parallel()
+		f := newUpdateFixture(t, true)
+		f.keepRollbackPointOf(t, "0.9.5")
+		resp, err := f.handler.GetUpdateStatus(t.Context(), &daemonv1.GetUpdateStatusRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if point := resp.GetStatus().GetRollback(); point != nil {
+			t.Errorf("the status offers to go back to %q", point.GetVersion())
+		}
+		_, err = f.handler.RequestUpdateRollback(t.Context(), rollbackTo("0.9.0"))
+		f.assertConflict(t, err, false)
+	})
 	t.Run("a rollback point, with updates off", func(t *testing.T) {
 		t.Parallel()
 		f := newUpdateFixture(t, true)
@@ -349,7 +363,12 @@ func rollbackTo(version string) *daemonv1.RequestUpdateRollbackRequest {
 
 func (f updateFixture) keepRollbackPoint(t *testing.T) {
 	t.Helper()
-	point := `{"version":"0.9.0","replacedBy":"1.0.0","at":"2026-12-01T00:00:00Z"}`
+	f.keepRollbackPointOf(t, "1.0.0")
+}
+
+func (f updateFixture) keepRollbackPointOf(t *testing.T, replacedBy string) {
+	t.Helper()
+	point := `{"version":"0.9.0","replacedBy":"` + replacedBy + `","at":"2026-12-01T00:00:00Z"}`
 	if err := os.WriteFile(filepath.Join(f.dir, update.RollbackName), []byte(point), 0o600); err != nil {
 		t.Fatal(err)
 	}

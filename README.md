@@ -382,7 +382,7 @@ password again. These steps still use a terminal:
 | `trellisd setup ...` | Only for headless or scripted installs. The setup page is the normal path. |
 | `trellisd support-bundle [-o FILE]` | Writes a support bundle (platform, build, settings, the running daemon's status and the end of its log, credentials removed) to send with a support request. Nothing is uploaded; review the file first. On Linux, attach `journalctl -u trellisd` output as well. |
 | `trellisd update --source ...` | Only to update from a mirror or an air-gapped directory. The release source is not a browser setting. |
-| `trellisd backup [-o FILE]` | Archives the operator account, the TLS pair, the update choice and the surveys to an owner-only file. It runs with the daemon stopped, so the copy is consistent. |
+| `trellisd backup [-o FILE]` | Archives the operator account, the TLS pair, the update choice and the surveys to an owner-only file. It runs with the daemon stopped, so the copy is consistent. Do not copy the data directory with hard links (`cp -al`) instead: Trellis does not start while such a copy exists, and names the file. |
 | `trellisd restore FILE` | Puts a backup's state back, with the daemon stopped, and lists each file it restored or removed. Wi-Fi adapter approvals are not in a backup; Settings asks for them again. It also takes the copy of the surveys that an update keeps. |
 | Uninstalling (`sudo .../uninstall.sh` on macOS, Settings > Apps on Windows, the package manager on Linux) | A running Trellis cannot remove its own files, and removing the certificate trust the installer added needs administrator rights. |
 
