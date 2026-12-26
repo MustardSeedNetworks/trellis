@@ -138,3 +138,39 @@ func TestAReportInNoLanguageOfOursIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// A walk that measured no signal has no score. "0 %" and the worst grade would
+// be a judgement that nobody made.
+func TestAReportWithoutASignalGivesNoGrade(t *testing.T) {
+	t.Parallel()
+	floor := &survey.Floor{ID: "f", Name: "Zyx", Samples: []*survey.SamplePoint{throughputPoint(10, 0), throughputPoint(20, 0)}}
+	s := &survey.Survey{ID: "s", Name: "Zyx", Status: survey.StatusCompleted, Floors: []*survey.Floor{floor}}
+	text := reportIn(t, reporttext.English, s, survey.HeatmapRSSI)
+	said := 0
+	for _, line := range text {
+		if line == "Coverage could not be judged: no RSSI was measured." {
+			said++
+		}
+		if slices.ContainsFunc([]string{"Score", "Average", "Distribution", "Dead", "standards"}, func(judgement string) bool {
+			return strings.Contains(line, judgement)
+		}) {
+			t.Errorf("the report judges coverage: %q", line)
+		}
+	}
+	if said != 3 {
+		t.Errorf("the reason is given %d times, want in the summary, for the floor and in place of advice:\n%s", said, strings.Join(text, "\n"))
+	}
+}
+
+func TestAnUnknownChannelIsADash(t *testing.T) {
+	t.Parallel()
+	heard := passivePoint(10, &wifi.ScannedNetwork{SSID: "Zyx", BSSID: "aa:bb:cc:00:00:01", Signal: -50, SNR: 30})
+	s := &survey.Survey{ID: "s", Name: "Zyx", Floors: []*survey.Floor{{ID: "f", Samples: []*survey.SamplePoint{heard}}}}
+	text := strings.Join(reportIn(t, reporttext.English, s, survey.HeatmapRSSI), "|")
+	// Band, channel and width of the access point, and the channel of the sample.
+	for _, want := range []string{"|Zyx|-|-|-|1|", "|30|Zyx|-|"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the report does not say %q: %s", want, text)
+		}
+	}
+}

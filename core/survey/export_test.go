@@ -164,7 +164,8 @@ func ExportGetStatusColor(status Status) []int {
 // ExportReportRecommendations exports the findings the PDF report prints, so a
 // test can assert on them without decoding a compressed PDF.
 func ExportReportRecommendations(s *Survey, opts ReportOptions) []Recommendation {
-	return NewReportGenerator(s, opts).recommendations()
+	advice, _ := NewReportGenerator(s, opts).recommendations()
+	return advice
 }
 
 // ExportPriorityKey exports priorityKey for testing.

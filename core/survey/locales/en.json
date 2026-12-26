@@ -89,6 +89,10 @@
     "unmeasured": "Coverage map unavailable for this floor: its walk measured no signal strength.",
     "upload": "Upload Throughput"
   },
+  "notJudged": {
+    "failed": "Coverage could not be judged for this report.",
+    "unmeasured": "Coverage could not be judged: no {{metric}} was measured."
+  },
   "prediction": {
     "error": "Prediction Error {{band}}",
     "errorCaption": "Predicted minus walked, over {{cells}} cells holding {{points}} walked points: mean absolute error {{mean}} dB, 95th percentile {{p95}} dB.",

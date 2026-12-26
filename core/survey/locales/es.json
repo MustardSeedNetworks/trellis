@@ -89,6 +89,10 @@
     "unmeasured": "No hay mapa de cobertura de esta planta: el recorrido no midió la intensidad de la señal.",
     "upload": "Velocidad de subida"
   },
+  "notJudged": {
+    "failed": "No se pudo evaluar la cobertura para este informe.",
+    "unmeasured": "No se pudo evaluar la cobertura: no se midió {{metric}}."
+  },
   "prediction": {
     "error": "Error de predicción en {{band}}",
     "errorCaption": "Valor previsto menos valor medido, en {{cells}} celdas con {{points}} puntos medidos: error absoluto medio {{mean}} dB, percentil 95 {{p95}} dB.",

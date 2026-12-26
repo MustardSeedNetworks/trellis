@@ -95,8 +95,15 @@ func (g *ReportGenerator) addExecutiveSummary() {
 	allSamples := g.survey.GetAllMeasuredSamples()
 	stats := calculateSurveyStats(allSamples)
 
-	// Coverage score card
 	g.pdf.Ln(pdfSpacingSmall)
+	if stats.SignalSamples == 0 {
+		g.pdf.SetFont("", pdfFontSizeSmall)
+		g.addMetricRow(g.words.Say("summary.points"), g.words.Int(stats.TotalSamples))
+		g.addNoSignal()
+		return
+	}
+
+	// Coverage score card
 	g.addStatCard(
 		g.words.Say("summary.score"),
 		g.words.Percent(stats.CoverageScore, 0),
@@ -220,21 +227,10 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 		stats := calculateFloorStats(measured)
 		g.addHeading(g.words.Say("floor.statistics"), pdfFontSizeNormal, pdfSpacingSmall)
 
-		g.pdf.SetFont("", pdfFontSizeSmall)
-		floorMetrics := []struct {
-			label string
-			value string
-		}{
-			{g.words.Say("floor.score"), g.words.Percent(stats.CoverageScore, 0)},
-			{g.words.Say("floor.average"), g.dbm(stats.AvgRSSI)},
-			{g.words.Say("floor.range"), g.words.Say(
-				"floor.rangeValue", "min", g.words.Int(stats.MinRSSI), "max", g.words.Int(stats.MaxRSSI),
-			)},
-			{g.words.Say("floor.weak"), g.words.Int(stats.WeakAreas)},
-		}
-
-		for _, m := range floorMetrics {
-			g.addMetricRow(m.label, m.value)
+		if stats.SignalSamples == 0 {
+			g.addNoSignal()
+		} else {
+			g.addFloorStats(stats)
 		}
 
 		// Channel usage summary
@@ -278,6 +274,26 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 	}
 }
 
+// addFloorStats prints how well a floor is covered.
+func (g *ReportGenerator) addFloorStats(stats SurveyStats) {
+	g.pdf.SetFont("", pdfFontSizeSmall)
+	floorMetrics := []struct {
+		label string
+		value string
+	}{
+		{g.words.Say("floor.score"), g.words.Percent(stats.CoverageScore, 0)},
+		{g.words.Say("floor.average"), g.dbm(stats.AvgRSSI)},
+		{g.words.Say("floor.range"), g.words.Say(
+			"floor.rangeValue", "min", g.words.Int(stats.MinRSSI), "max", g.words.Int(stats.MaxRSSI),
+		)},
+		{g.words.Say("floor.weak"), g.words.Int(stats.WeakAreas)},
+	}
+
+	for _, m := range floorMetrics {
+		g.addMetricRow(m.label, m.value)
+	}
+}
+
 // channelLine is ch as the report prints it.
 func (g *ReportGenerator) channelLine(ch ChannelUse) string {
 	name := g.words.Say("channels.name", "channel", strconv.Itoa(ch.Channel))
@@ -285,6 +301,27 @@ func (g *ReportGenerator) channelLine(ch ChannelUse) string {
 		name = g.words.Say("channels.nameInBand", "channel", strconv.Itoa(ch.Channel), "band", g.band(ch.Band))
 	}
 	return g.words.Count("channels.use", ch.APs, "name", name)
+}
+
+// addNoSignal stands where the coverage of points without a signal would be
+// judged: a score of nothing reads as the worst there is.
+func (g *ReportGenerator) addNoSignal() {
+	g.addReason(g.words.Say("notJudged.unmeasured", "metric", strings.ToUpper(string(HeatmapRSSI))))
+}
+
+// addNotJudged says why there is no advice.
+func (g *ReportGenerator) addNotJudged(cause error) {
+	if errors.Is(cause, ErrMetricUnmeasured) {
+		g.addReason(g.words.Say("notJudged.unmeasured", "metric", strings.ToUpper(string(g.options.Metric))))
+		return
+	}
+	g.addReason(g.words.Say("notJudged.failed"))
+}
+
+func (g *ReportGenerator) addReason(text string) {
+	g.pdf.SetFont("I", pdfFontSizeSmall)
+	g.pdf.SetTextColor(pdfColorGrayMedium, pdfColorGrayMedium, pdfColorGrayMedium)
+	g.pdf.MultiCell(0, pdfSpacingMedium, text, "", "L", false)
 }
 
 // dbm is a signal strength.
@@ -341,7 +378,7 @@ func (g *ReportGenerator) addFloorAPTable(measured []*SamplePoint) {
 			{ap.BSSID, apColBSSIDWidth, "L"},
 			{ssid, apColSSIDWidth, "L"},
 			{g.band(ap.Band), apColBandWidth, "C"},
-			{strconv.Itoa(ap.Channel), apColChannelWidth, "C"},
+			{channelCell(ap.Channel), apColChannelWidth, "C"},
 			{width, apColWidthWidth, "C"},
 			{strconv.Itoa(ap.Samples), apColSamplesWidth, "C"},
 			{strconv.Itoa(ap.BestRSSI), apColRSSIWidth, "C"},
@@ -588,12 +625,12 @@ func (g *ReportGenerator) addFloorHeatmapUnavailable(cause error) {
 // Coverage page shows, against the operator's metric and threshold. The report
 // used to run a parallel generator of its own that never saw a threshold, so
 // every PDF said "-85 dBm" however the survey had actually been analysed.
-func (g *ReportGenerator) recommendations() []Recommendation {
+func (g *ReportGenerator) recommendations() ([]Recommendation, error) {
 	analysis, err := DetectDeadZones(g.survey, g.options.Metric, g.options.Threshold, nil)
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	return analysis.Recommendations
+	return analysis.Recommendations, nil
 }
 
 // advice is what rec leads to, in words.
@@ -614,7 +651,13 @@ func (g *ReportGenerator) addRecommendations() {
 	g.pdf.AddPage()
 	g.addSectionHeader(g.words.Say("recommendations.title"))
 
-	recommendations := g.recommendations()
+	recommendations, err := g.recommendations()
+	if err != nil {
+		// Without a judgement there is no advice, and "nothing to recommend"
+		// would read as good coverage.
+		g.addNotJudged(err)
+		return
+	}
 
 	if len(recommendations) == 0 {
 		g.pdf.SetFont("I", pdfFontSizeSmall)
@@ -676,7 +719,15 @@ func (g *ReportGenerator) addRecommendations() {
 	}
 }
 
-// addRawDataAppendix adds the raw data appendix section.
+// channelCell is a channel number, or "-" for a network that was heard without
+// one.
+func channelCell(channel int) string {
+	if channel == 0 {
+		return "-"
+	}
+	return strconv.Itoa(channel)
+}
+
 // snrCell prints a point's SNR, or "-" when its capture measured no noise
 // floor and core carries the SNR as 0.
 func snrCell(snr int) string {
@@ -686,6 +737,7 @@ func snrCell(snr int) string {
 	return strconv.Itoa(snr)
 }
 
+// addRawDataAppendix adds the raw data appendix section.
 func (g *ReportGenerator) addRawDataAppendix() {
 	g.pdf.AddPage()
 	g.addSectionHeader(g.words.Say("rawData.title"))
@@ -737,7 +789,7 @@ func (g *ReportGenerator) addRawDataAppendix() {
 			rssi = strconv.Itoa(net.Signal)
 			snr = snrCell(net.SNR)
 			ssid = net.SSID
-			channel = strconv.Itoa(net.Channel)
+			channel = channelCell(net.Channel)
 		}
 
 		g.pdf.CellFormat(tableColIndexWidth, pdfSpacingMedium, strconv.Itoa(i+1), "1", 0, "C", false, 0, "")
