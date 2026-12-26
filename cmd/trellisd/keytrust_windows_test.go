@@ -129,7 +129,7 @@ func TestAUserSetsUpTheirOwnDirectory(t *testing.T) {
 		if _, err := os.ReadDir(service); err == nil {
 			t.Fatal("the user can read the service's directory, so this proves nothing")
 		}
-		own := t.TempDir()
+		own := userFolder(t)
 		t.Setenv(envDataDir, own)
 		var stdout, stderr bytes.Buffer
 		code := setupCommand(t.Context(), []string{"--password-stdin"}, strings.NewReader(testPassword), &stdout, &stderr)
@@ -140,4 +140,16 @@ func TestAUserSetsUpTheirOwnDirectory(t *testing.T) {
 			t.Errorf("no account in the user's own directory: %v", err)
 		}
 	})
+}
+
+// userFolder is a folder in this user's profile. The usual one for temporary files can be
+// below a folder for administrators only. It comes before any t.TempDir of the test.
+func userFolder(t *testing.T) string {
+	t.Helper()
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMP", cache)
+	return t.TempDir()
 }
