@@ -322,6 +322,25 @@ owner-only archive does.
 
 A point without a receiver was imported, or is older than this record.
 
+## When a scan misses an access point
+
+One scan can miss even a strong access point. On a Linux laptop, 40 scans from
+one spot missed a 2.4 GHz access point above -60 dBm in 13 of 126 cases, and
+twice in a row in 2 of 112; on 5 GHz in none of 152. So a single point is
+scanned again, at most twice, when an access point that the same adapter heard
+at -70 dBm or stronger at the nearest point is missing. In 100 points from one
+spot, that left 1 miss in 584 on 2.4 GHz and none in 392 on 5 GHz and above; the
+first scan alone missed 17 of 531 and 9 of 370. A continuous walk has no second
+scan, because the operator is moving: there, and in surveys that were imported
+or taken with an earlier version, a missed scan shows as a dark spot on that
+access point's map.
+
+On Linux a scan's result holds only what that scan heard, and the joined access
+point. The kernel's list keeps entries for a while longer, which could hide a
+place that an access point does not reach. On Windows and macOS Trellis cannot
+tell yet: an access point that the system remembers from a place nearby can still
+count as heard, and the map can then show it a little beyond where it reaches.
+
 ## What is honest to claim
 
 - Coverage survey (RSSI, SNR, channel, band, width, security per BSS): **yes**,

@@ -18,6 +18,7 @@ import { connectFailure } from '@/test/connectFailure';
 import { CaptureSurface, SURFACE_HEIGHT, SURFACE_WIDTH } from './CaptureSurface';
 
 const capturePoint = vi.fn();
+const getSurvey = vi.fn();
 const listSamples = vi.fn();
 const startContinuousCapture = vi.fn();
 const stopContinuousCapture = vi.fn();
@@ -26,6 +27,7 @@ const measureThroughput = vi.fn();
 vi.mock('@/lib/client', () => ({
   surveyClient: {
     capturePoint: (req: unknown) => capturePoint(req),
+    getSurvey: (req: unknown) => getSurvey(req),
     listSamples: (req: unknown) => listSamples(req),
     startContinuousCapture: (req: unknown) => startContinuousCapture(req),
     stopContinuousCapture: (req: unknown) => stopContinuousCapture(req),
@@ -94,6 +96,8 @@ const halfScale = {
 
 beforeEach(() => {
   capturePoint.mockReset();
+  getSurvey.mockReset();
+  getSurvey.mockResolvedValue({ survey: { scanningAgain: false } });
   listSamples.mockReset();
   startContinuousCapture.mockReset();
   stopContinuousCapture.mockReset();
@@ -235,6 +239,29 @@ describe('CaptureSurface', () => {
     finish(scan);
     await screen.findByText(/networks at/);
     expect(capturePoint).toHaveBeenCalledTimes(1);
+  });
+
+  it('says when it scans the same place again, and asks only while it scans', async () => {
+    getSurvey.mockResolvedValue({ survey: { scanningAgain: true } });
+    let finish: (value: typeof scan) => void = () => {};
+    capturePoint.mockImplementation(
+      () =>
+        new Promise<typeof scan>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderSurface();
+    expect(getSurvey).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('capture-surface'), { clientX: 10, clientY: 10, detail: 1 });
+    await screen.findByText(
+      /^Scanning again: an access point heard well at the nearest point was missing/,
+    );
+    expect(getSurvey).toHaveBeenCalledWith({ id: 'svy-9' });
+
+    finish(scan);
+    await screen.findByText(/networks at/);
+    expect(screen.queryByText(/^Scanning again/)).not.toBeInTheDocument();
   });
 
   it('names a failed capture with the service message', async () => {

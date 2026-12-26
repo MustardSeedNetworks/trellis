@@ -37,6 +37,7 @@ const WEAK_DBM = -75;
 
 /** How often the stored points are re-read while a continuous capture runs. */
 const WALK_POLL_MS = 2000;
+const SCAN_POLL_MS = 500;
 
 /** Arrow keys move the keyboard cursor by this much; with Shift, five times it. */
 const KEY_STEP = 10;
@@ -158,6 +159,16 @@ export function CaptureSurface({
         queryClient.invalidateQueries({ queryKey: ['floors', surveyId] }),
       ]);
     },
+  });
+
+  // Asked only while a point is being taken: the daemon may scan the place again,
+  // and the operator has to stay there.
+  const scanQuery = useQuery({
+    queryKey: ['scanning-again', surveyId, captureMutation.submittedAt],
+    queryFn: () => surveyClient.getSurvey({ id: surveyId }),
+    enabled: captureMutation.isPending,
+    refetchInterval: SCAN_POLL_MS,
+    gcTime: 0,
   });
 
   const walkMutation = useMutation({
@@ -329,7 +340,9 @@ export function CaptureSurface({
         : capturing
           ? t('pages:surveys.walkingAt', { x: capture.x, y: capture.y, count: pins.length })
           : captureMutation.isPending
-            ? t('pages:surveys.capturing')
+            ? scanQuery.data?.survey?.scanningAgain
+              ? t('pages:surveys.capturingAgain')
+              : t('pages:surveys.capturing')
             : captured && capturedAt
               ? t('pages:surveys.captured', {
                   count: captured.networks.length,

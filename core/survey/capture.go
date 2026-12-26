@@ -62,6 +62,11 @@ func (m *Manager) CapturePoint(ctx context.Context, surveyID string, x, y int) (
 		return nil, fmt.Errorf("scan at (%d,%d): %w", x, y, err)
 	}
 
+	m.rescan(ctx, scanner, surveyID, x, y, &sweep)
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("scan at (%d,%d): %w", x, y, err)
+	}
+
 	sample := passiveSample(sweep.Networks)
 	// AddSample aggregates the sample on the way in, which is what sorts
 	// Networks strongest-first and makes Networks[0] the AP serving this point

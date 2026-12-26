@@ -50,8 +50,11 @@ type SurveySummary struct {
 	// walked passively.
 	IperfServer     string `protobuf:"bytes,8,opt,name=iperf_server,json=iperfServer,proto3" json:"iperf_server,omitempty"`
 	TestDurationSec int32  `protobuf:"varint,9,opt,name=test_duration_sec,json=testDurationSec,proto3" json:"test_duration_sec,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// CapturePoint is scanning the same place again, because the first scan missed
+	// an access point that the nearest point heard well.
+	ScanningAgain bool `protobuf:"varint,10,opt,name=scanning_again,json=scanningAgain,proto3" json:"scanning_again,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SurveySummary) Reset() {
@@ -145,6 +148,13 @@ func (x *SurveySummary) GetTestDurationSec() int32 {
 		return x.TestDurationSec
 	}
 	return 0
+}
+
+func (x *SurveySummary) GetScanningAgain() bool {
+	if x != nil {
+		return x.ScanningAgain
+	}
+	return false
 }
 
 type ImportAirMapperRequest struct {
@@ -6176,7 +6186,7 @@ var File_trellis_survey_v1_survey_proto protoreflect.FileDescriptor
 
 const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\n" +
-	"\x1etrellis/survey/v1/survey.proto\x12\x11trellis.survey.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd1\x02\n" +
+	"\x1etrellis/survey/v1/survey.proto\x12\x11trellis.survey.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf8\x02\n" +
 	"\rSurveySummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -6187,7 +6197,9 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\x0ehas_floor_plan\x18\x06 \x01(\bR\fhasFloorPlan\x12?\n" +
 	"\acapture\x18\a \x01(\v2 .trellis.survey.v1.CaptureStatusH\x00R\acapture\x88\x01\x01\x12!\n" +
 	"\fiperf_server\x18\b \x01(\tR\viperfServer\x12*\n" +
-	"\x11test_duration_sec\x18\t \x01(\x05R\x0ftestDurationSecB\n" +
+	"\x11test_duration_sec\x18\t \x01(\x05R\x0ftestDurationSec\x12%\n" +
+	"\x0escanning_again\x18\n" +
+	" \x01(\bR\rscanningAgainB\n" +
 	"\n" +
 	"\b_capture\"G\n" +
 	"\x16ImportAirMapperRequest\x12\x12\n" +
