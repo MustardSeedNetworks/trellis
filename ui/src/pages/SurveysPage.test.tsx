@@ -210,7 +210,7 @@ describe('SurveysPage report download', () => {
 
       await waitFor(() => expect(clicks).toHaveLength(1));
       expect(generateReport).toHaveBeenCalledTimes(1);
-      expect(generateReport).toHaveBeenCalledWith({ surveyId: 'svy-2' });
+      expect(generateReport).toHaveBeenCalledWith({ surveyId: 'svy-2', language: 'en' });
       expect(clicks[0]?.href).toMatch(/^data:application\/pdf/);
       expect(clicks[0]?.download).toMatch(/temporary-site/i);
     } finally {

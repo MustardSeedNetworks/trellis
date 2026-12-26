@@ -145,7 +145,7 @@ func TestSNRRecommendationBandsDeriveFromThreshold(t *testing.T) {
 func TestReportRecommendationsUseTheOperatorsThreshold(t *testing.T) {
 	s := bandSurvey([]int{-52, -47, -42})
 
-	opts := survey.DefaultReportOptions()
+	opts := englishReport()
 	opts.Metric = survey.HeatmapRSSI
 	opts.Threshold = -40
 

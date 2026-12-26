@@ -517,6 +517,12 @@ func (h *SurveyServiceHandler) GenerateReport(
 		return nil, missing("survey_id")
 	}
 
+	language, err := reporttext.Parse(req.GetLanguage())
+	if err != nil {
+		return nil, apierr.Invalid("language",
+			"The request names no language a report can be written in.", "Pick en or es.")
+	}
+
 	svy, err := h.manager.GetSurvey(surveyID)
 	if err != nil {
 		return nil, toAPIError(err)
@@ -526,6 +532,7 @@ func (h *SurveyServiceHandler) GenerateReport(
 	if err != nil {
 		return nil, err
 	}
+	options.Language = language
 
 	pdf, err := survey.NewReportGenerator(svy, options).Generate()
 	if err != nil {
@@ -553,13 +560,6 @@ func reportOptions(opts *surveyv1.ReportOptions) (survey.ReportOptions, error) {
 	if err != nil {
 		return survey.ReportOptions{}, err
 	}
-	language := reporttext.English
-	if name := opts.GetLanguage(); name != "" {
-		if language, err = reporttext.Parse(name); err != nil {
-			return survey.ReportOptions{}, apierr.Invalid("language",
-				"A report cannot be written in this language.", "Pick en or es.")
-		}
-	}
 	return survey.ReportOptions{
 		IncludeHeatmaps:         opts.GetIncludeHeatmaps(),
 		IncludeRawData:          opts.GetIncludeRawData(),
@@ -568,7 +568,6 @@ func reportOptions(opts *surveyv1.ReportOptions) (survey.ReportOptions, error) {
 		CompanyName:             opts.GetCompanyName(),
 		Metric:                  metric,
 		Threshold:               int(opts.GetThreshold()),
-		Language:                language,
 	}, nil
 }
 

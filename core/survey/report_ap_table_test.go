@@ -54,7 +54,7 @@ func TestReportListsEveryAccessPointHeardOnTheFloor(t *testing.T) {
 		CreatedAt: time.Now(), Floors: []*survey.Floor{floor},
 	}
 
-	pdf, err := survey.NewReportGenerator(s, survey.DefaultReportOptions()).Generate()
+	pdf, err := survey.NewReportGenerator(s, englishReport()).Generate()
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestReportCountsTheAccessPointsOfAChannel(t *testing.T) {
 		"Access Points Heard",
 	}, "\n")
 	for range 10 {
-		pdf, err := survey.NewReportGenerator(s, survey.DefaultReportOptions()).Generate()
+		pdf, err := survey.NewReportGenerator(s, englishReport()).Generate()
 		if err != nil {
 			t.Fatalf("Generate: %v", err)
 		}

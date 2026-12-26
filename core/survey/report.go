@@ -143,17 +143,14 @@ type ReportOptions struct {
 	Metric    HeatmapType `json:"metric,omitempty"`
 	Threshold int         `json:"threshold,omitempty"`
 
-	// Language is the language of whoever asks for the report, English for a
-	// caller that names none.
+	// Language is the language of whoever asks for the report. A report
+	// without one is refused.
 	Language reporttext.Language `json:"language,omitempty"`
 }
 
-// withDefaults supplies the analysis layer, its level and the language where
-// the caller named none.
+// withDefaults supplies the analysis layer and its level where the caller named
+// none.
 func (o ReportOptions) withDefaults() ReportOptions {
-	if o.Language == "" {
-		o.Language = reporttext.English
-	}
 	if o.Metric == "" {
 		o.Metric = HeatmapRSSI
 	}
@@ -163,7 +160,8 @@ func (o ReportOptions) withDefaults() ReportOptions {
 	return o
 }
 
-// DefaultReportOptions returns sensible defaults for report generation.
+// DefaultReportOptions returns sensible defaults for report generation. The
+// language is the caller's to add.
 func DefaultReportOptions() ReportOptions {
 	return ReportOptions{
 		IncludeHeatmaps:         true,
@@ -172,7 +170,6 @@ func DefaultReportOptions() ReportOptions {
 		IncludeExecutiveSummary: true,
 		Metric:                  HeatmapRSSI,
 		Threshold:               DefaultThreshold,
-		Language:                reporttext.English,
 	}
 }
 

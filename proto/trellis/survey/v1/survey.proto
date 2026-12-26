@@ -682,6 +682,10 @@ message GenerateReportRequest {
   // What the report should contain. Absent means the engine's defaults:
   // executive summary, recommendations and heatmaps, no raw-data appendix.
   ReportOptions options = 2;
+  // The language the report is written in, "en" or "es": that of whoever asks
+  // for it, because the service does not know it. A request without one is
+  // refused.
+  string language = 3;
 }
 
 // ReportOptions selects the report's sections and its cover-page branding.
@@ -705,9 +709,6 @@ message ReportOptions {
   // -75 dBm or 20 dB; neither is a threshold anyone surveys to.
   string metric = 6;
   int32 threshold = 7;
-  // The language the report is written in, "en" or "es": that of whoever asks
-  // for it, because the service does not know it. Empty means English.
-  string language = 8;
 }
 
 message GenerateReportResponse {

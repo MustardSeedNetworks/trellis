@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/pdfdoc/pdfdoctest"
+	"github.com/MustardSeedNetworks/roots/pkg/reporttext"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
@@ -25,7 +26,7 @@ func printedReport(t *testing.T, name string) []string {
 			Samples: []*survey.SamplePoint{passivePoint(10, network), passivePoint(20, network)},
 		}},
 	}
-	options := survey.DefaultReportOptions()
+	options := englishReport()
 	options.IncludeRawData = true
 	options.CompanyName = name
 	pdf, err := survey.NewReportGenerator(s, options).Generate()
@@ -128,7 +129,7 @@ func TestReportSurvivesAnEmojiInEveryName(t *testing.T) {
 		ID: emoji, Name: emoji, Description: emoji, Interface: emoji, Status: emoji, CreatedAt: time.Now(),
 		Floors: []*survey.Floor{floor, {ID: "f2", Name: emoji}},
 	}
-	options := survey.DefaultReportOptions()
+	options := englishReport()
 	options.IncludeRawData = true
 	options.CompanyName = emoji
 	pdf, err := survey.NewReportGenerator(s, options).Generate()
@@ -172,7 +173,7 @@ func TestReportLeavesNoHeadingAlone(t *testing.T) {
 				BSSID: "aa:bb:cc:00:00:01", Signal: -50, Channel: 36, Frequency: 5180,
 			})},
 		}}}
-		pdf, err := survey.NewReportGenerator(s, survey.ReportOptions{IncludeRecommendations: true}).Generate()
+		pdf, err := survey.NewReportGenerator(s, survey.ReportOptions{IncludeRecommendations: true, Language: reporttext.English}).Generate()
 		if err != nil {
 			t.Fatal(err)
 		}

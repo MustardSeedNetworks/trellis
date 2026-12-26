@@ -110,12 +110,12 @@ export function ReportsPage() {
       }
       const reply = await surveyClient.generateReport({
         surveyId,
+        language: i18n.resolvedLanguage,
         options: {
           ...sections,
           companyName: companyName.trim(),
           metric,
           threshold: thresholds[metric],
-          language: i18n.resolvedLanguage,
         },
       });
       // Reuse the tested bytes→data-URL path and trigger a browser download

@@ -8,6 +8,7 @@ import (
 	"math"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-pdf/fpdf"
@@ -281,7 +282,7 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 func (g *ReportGenerator) channelLine(ch ChannelUse) string {
 	name := g.words.Say("channels.name", "channel", strconv.Itoa(ch.Channel))
 	if ch.Band != "" {
-		name = g.words.Say("channels.nameInBand", "channel", strconv.Itoa(ch.Channel), "band", ch.Band)
+		name = g.words.Say("channels.nameInBand", "channel", strconv.Itoa(ch.Channel), "band", g.band(ch.Band))
 	}
 	return g.words.Count("channels.use", ch.APs, "name", name)
 }
@@ -339,7 +340,7 @@ func (g *ReportGenerator) addFloorAPTable(measured []*SamplePoint) {
 		}{
 			{ap.BSSID, apColBSSIDWidth, "L"},
 			{ssid, apColSSIDWidth, "L"},
-			{ap.Band, apColBandWidth, "C"},
+			{g.band(ap.Band), apColBandWidth, "C"},
 			{strconv.Itoa(ap.Channel), apColChannelWidth, "C"},
 			{width, apColWidthWidth, "C"},
 			{strconv.Itoa(ap.Samples), apColSamplesWidth, "C"},
@@ -404,6 +405,17 @@ func (g *ReportGenerator) addFloorLayers(floor *Floor) {
 	g.addFloorPrediction(floor)
 }
 
+// band is a radio band as the reader writes its number: "2.4 GHz", "2,4 GHz".
+func (g *ReportGenerator) band(name string) string {
+	number, unit, _ := strings.Cut(name, " ")
+	_, decimals, _ := strings.Cut(number, ".")
+	value, err := strconv.ParseFloat(number, 64)
+	if err != nil {
+		return name
+	}
+	return g.words.Number(value, len(decimals)) + " " + unit
+}
+
 // predictionBands is the order a floor's predictions are printed in.
 var predictionBands = []string{"2.4 GHz", "5 GHz", "6 GHz"}
 
@@ -425,13 +437,13 @@ func (g *ReportGenerator) addFloorPrediction(floor *Floor) {
 		if err != nil {
 			continue
 		}
-		title := g.words.Say("prediction.signal", "band", band)
+		title := g.words.Say("prediction.signal", "band", g.band(band))
 		g.addFloorHeatmapPage(floor, title, "dBm", predicted, g.words.Count(
 			"prediction.signalCaption", len(predicted.Calibrations), "map", title,
 			"min", g.words.Number(predicted.Stats.Min, 0), "max", g.words.Number(predicted.Stats.Max, 0),
 		))
 		e := delta.PredictionError
-		g.addFloorHeatmapPage(floor, g.words.Say("prediction.error", "band", band), "dB", delta, g.words.Say(
+		g.addFloorHeatmapPage(floor, g.words.Say("prediction.error", "band", g.band(band)), "dB", delta, g.words.Say(
 			"prediction.errorCaption", "cells", g.words.Int(e.Cells), "points", g.words.Int(delta.SampleCount),
 			"mean", g.words.Number(e.MeanAbsDB, 1), "p95", g.words.Number(e.P95AbsDB, 1),
 		))

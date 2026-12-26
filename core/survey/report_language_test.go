@@ -28,6 +28,13 @@ func TestBothLanguagesHaveTheSameReportTexts(t *testing.T) {
 	reporttexttest.SameTexts(t, english, spanish)
 }
 
+// englishReport is the report a survey gets by default, in English.
+func englishReport() survey.ReportOptions {
+	options := survey.DefaultReportOptions()
+	options.Language = reporttext.English
+	return options
+}
+
 // everySection is a survey whose reports print every text but those of another
 // outcome: a floor with a prediction, weak zones and more points than the
 // appendix lists, a floor no signal was measured on, and one nobody walked.
@@ -96,8 +103,8 @@ func TestAReportWritesNumbersAndDatesAsItsLanguageDoes(t *testing.T) {
 	t.Parallel()
 	s := everySection(survey.StatusCompleted)
 	for language, want := range map[reporttext.Language][]string{
-		reporttext.English: {"Survey Date: March 9, 2026", "Scale: 0.05 m/px", "Status: completed"},
-		reporttext.Spanish: {"Fecha del estudio: 9 de marzo de 2026", "Escala: 0,05 m/px", "Estado: completado"},
+		reporttext.English: {"Survey Date: March 9, 2026", "Scale: 0.05 m/px", "Status: completed", "Channel 6 (2.4 GHz): 1 access point"},
+		reporttext.Spanish: {"Fecha del estudio: 9 de marzo de 2026", "Escala: 0,05 m/px", "Estado: completado", "Canal 6 (2,4 GHz): 1 punto de acceso"},
 	} {
 		text := reportIn(t, language, s, survey.HeatmapRSSI)
 		for _, line := range want {
@@ -108,12 +115,23 @@ func TestAReportWritesNumbersAndDatesAsItsLanguageDoes(t *testing.T) {
 	}
 }
 
-func TestAReportInAnotherLanguageIsRefused(t *testing.T) {
+func TestABandIsWrittenAsItsLanguageWritesNumbers(t *testing.T) {
 	t.Parallel()
-	options := survey.DefaultReportOptions()
-	options.Language = "../en"
-	if _, err := survey.NewReportGenerator(everySection(survey.StatusCreated), options).Generate(); !errors.Is(
-		err, reporttext.ErrLanguage) {
-		t.Errorf("got %v, want %v", err, reporttext.ErrLanguage)
+	for _, line := range reportIn(t, reporttext.Spanish, everySection(survey.StatusCompleted), survey.HeatmapRSSI) {
+		if strings.Contains(line, "2.4") {
+			t.Errorf("the Spanish report says %q", line)
+		}
+	}
+}
+
+func TestAReportInNoLanguageOfOursIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, language := range []reporttext.Language{"", "fr", "../en"} {
+		options := survey.DefaultReportOptions()
+		options.Language = language
+		_, err := survey.NewReportGenerator(everySection(survey.StatusCreated), options).Generate()
+		if !errors.Is(err, reporttext.ErrLanguage) {
+			t.Errorf("%q: got %v, want %v", language, err, reporttext.ErrLanguage)
+		}
 	}
 }

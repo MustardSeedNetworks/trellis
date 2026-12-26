@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
-	"github.com/MustardSeedNetworks/roots/pkg/reporttext"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
 )
 
@@ -65,22 +64,6 @@ func TestReportOptions(t *testing.T) {
 
 		if got.CompanyName != "Mustard Seed Networks" {
 			t.Errorf("CompanyName = %q, want it carried through", got.CompanyName)
-		}
-	})
-
-	t.Run("the language reaches the report", func(t *testing.T) {
-		t.Parallel()
-		for name, want := range map[string]reporttext.Language{
-			"": reporttext.English, "en": reporttext.English, "es": reporttext.Spanish,
-		} {
-			got, err := reportOptions(&surveyv1.ReportOptions{Language: name})
-			if err != nil || got.Language != want {
-				t.Errorf("%q gave %q, %v, want %q", name, got.Language, err, want)
-			}
-		}
-		_, err := reportOptions(&surveyv1.ReportOptions{Language: "fr"})
-		if e, ok := apierr.As(err); !ok || e.Code != apierr.InvalidInput || e.Field != "language" {
-			t.Errorf("err = %v, want invalid_input on language", err)
 		}
 	})
 

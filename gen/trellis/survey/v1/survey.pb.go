@@ -3276,7 +3276,11 @@ type GenerateReportRequest struct {
 	SurveyId string                 `protobuf:"bytes,1,opt,name=survey_id,json=surveyId,proto3" json:"survey_id,omitempty"`
 	// What the report should contain. Absent means the engine's defaults:
 	// executive summary, recommendations and heatmaps, no raw-data appendix.
-	Options       *ReportOptions `protobuf:"bytes,2,opt,name=options,proto3" json:"options,omitempty"`
+	Options *ReportOptions `protobuf:"bytes,2,opt,name=options,proto3" json:"options,omitempty"`
+	// The language the report is written in, "en" or "es": that of whoever asks
+	// for it, because the service does not know it. A request without one is
+	// refused.
+	Language      string `protobuf:"bytes,3,opt,name=language,proto3" json:"language,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3325,6 +3329,13 @@ func (x *GenerateReportRequest) GetOptions() *ReportOptions {
 	return nil
 }
 
+func (x *GenerateReportRequest) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
 // ReportOptions selects the report's sections and its cover-page branding.
 //
 // core/survey has supported these since the generator was written; the API
@@ -3345,11 +3356,8 @@ type ReportOptions struct {
 	// GetCoverage takes: "rssi" (the default when empty) or "snr", and a
 	// threshold in that metric's unit. Zero means the metric's own default,
 	// -75 dBm or 20 dB; neither is a threshold anyone surveys to.
-	Metric    string `protobuf:"bytes,6,opt,name=metric,proto3" json:"metric,omitempty"`
-	Threshold int32  `protobuf:"varint,7,opt,name=threshold,proto3" json:"threshold,omitempty"`
-	// The language the report is written in, "en" or "es": that of whoever asks
-	// for it, because the service does not know it. Empty means English.
-	Language      string `protobuf:"bytes,8,opt,name=language,proto3" json:"language,omitempty"`
+	Metric        string `protobuf:"bytes,6,opt,name=metric,proto3" json:"metric,omitempty"`
+	Threshold     int32  `protobuf:"varint,7,opt,name=threshold,proto3" json:"threshold,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3431,13 +3439,6 @@ func (x *ReportOptions) GetThreshold() int32 {
 		return x.Threshold
 	}
 	return 0
-}
-
-func (x *ReportOptions) GetLanguage() string {
-	if x != nil {
-		return x.Language
-	}
-	return ""
 }
 
 type GenerateReportResponse struct {
@@ -6387,10 +6388,11 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\x0fdead_zone_count\x18\x02 \x01(\x05R\rdeadZoneCount\x12K\n" +
 	"\x0frecommendations\x18\x03 \x03(\v2!.trellis.survey.v1.CoverageAdviceR\x0frecommendations\x12\x16\n" +
 	"\x06metric\x18\x04 \x01(\tR\x06metric\x12\x1c\n" +
-	"\tthreshold\x18\x05 \x01(\x05R\tthreshold\"p\n" +
+	"\tthreshold\x18\x05 \x01(\x05R\tthreshold\"\x8c\x01\n" +
 	"\x15GenerateReportRequest\x12\x1b\n" +
 	"\tsurvey_id\x18\x01 \x01(\tR\bsurveyId\x12:\n" +
-	"\aoptions\x18\x02 \x01(\v2 .trellis.survey.v1.ReportOptionsR\aoptions\"\xce\x02\n" +
+	"\aoptions\x18\x02 \x01(\v2 .trellis.survey.v1.ReportOptionsR\aoptions\x12\x1a\n" +
+	"\blanguage\x18\x03 \x01(\tR\blanguage\"\xb2\x02\n" +
 	"\rReportOptions\x12)\n" +
 	"\x10include_heatmaps\x18\x01 \x01(\bR\x0fincludeHeatmaps\x12(\n" +
 	"\x10include_raw_data\x18\x02 \x01(\bR\x0eincludeRawData\x127\n" +
@@ -6398,8 +6400,7 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\x19include_executive_summary\x18\x04 \x01(\bR\x17includeExecutiveSummary\x12!\n" +
 	"\fcompany_name\x18\x05 \x01(\tR\vcompanyName\x12\x16\n" +
 	"\x06metric\x18\x06 \x01(\tR\x06metric\x12\x1c\n" +
-	"\tthreshold\x18\a \x01(\x05R\tthreshold\x12\x1a\n" +
-	"\blanguage\x18\b \x01(\tR\blanguage\"*\n" +
+	"\tthreshold\x18\a \x01(\x05R\tthreshold\"*\n" +
 	"\x16GenerateReportResponse\x12\x10\n" +
 	"\x03pdf\x18\x01 \x01(\fR\x03pdf\"\xac\x01\n" +
 	"\x13CreateSurveyRequest\x12\x12\n" +

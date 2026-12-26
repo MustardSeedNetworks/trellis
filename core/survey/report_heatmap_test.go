@@ -74,7 +74,7 @@ func TestReportEmbedsTheCoverageMap(t *testing.T) {
 	mgr := surveyWithPlan(t, "Mapped")
 	id := onlySurveyID(t, mgr)
 
-	withMap, err := mgr.GenerateReport(id, survey.DefaultReportOptions())
+	withMap, err := mgr.GenerateReport(id, englishReport())
 	if err != nil {
 		t.Fatalf("GenerateReport: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestReportEmbedsTheCoverageMap(t *testing.T) {
 
 	// The option has to mean something. Turning it off is the control: same
 	// survey, same statistics, no map.
-	opts := survey.DefaultReportOptions()
+	opts := englishReport()
 	opts.IncludeHeatmaps = false
 	withoutMap, err := mgr.GenerateReport(id, opts)
 	if err != nil {
@@ -125,7 +125,7 @@ func TestReportSurvivesAFloorItCannotMap(t *testing.T) {
 	if err := mgr.AddSample(svy.ID, 5, 5, &survey.PassiveSample{Networks: nets}); err != nil {
 		t.Fatalf("AddSample: %v", err)
 	}
-	pdf, err := mgr.GenerateReport(svy.ID, survey.DefaultReportOptions())
+	pdf, err := mgr.GenerateReport(svy.ID, englishReport())
 	if err != nil {
 		t.Fatalf("GenerateReport: %v", err)
 	}
@@ -160,7 +160,7 @@ func TestReportMapsAFloorWithNoPlan(t *testing.T) {
 		}
 	}
 
-	pdf, err := mgr.GenerateReport(svy.ID, survey.DefaultReportOptions())
+	pdf, err := mgr.GenerateReport(svy.ID, englishReport())
 	if err != nil {
 		t.Fatalf("GenerateReport: %v", err)
 	}
@@ -178,7 +178,7 @@ func TestReportDrawsEveryLayerTheFloorMeasured(t *testing.T) {
 	mgr := surveyWithPlan(t, "Layered")
 	id := onlySurveyID(t, mgr)
 
-	signalOnly, err := mgr.GenerateReport(id, survey.DefaultReportOptions())
+	signalOnly, err := mgr.GenerateReport(id, englishReport())
 	if err != nil {
 		t.Fatalf("GenerateReport: %v", err)
 	}
@@ -198,7 +198,7 @@ func TestReportDrawsEveryLayerTheFloorMeasured(t *testing.T) {
 		}
 	}
 
-	layered, err := mgr.GenerateReport(id, survey.DefaultReportOptions())
+	layered, err := mgr.GenerateReport(id, englishReport())
 	if err != nil {
 		t.Fatalf("GenerateReport after throughput: %v", err)
 	}
@@ -215,7 +215,7 @@ func TestReportDrawsEveryLayerTheFloorMeasured(t *testing.T) {
 func TestReportMapsEachFloorOfAMultiFloorSurvey(t *testing.T) {
 	mgr := surveyWithPlan(t, "Two floors")
 	id := onlySurveyID(t, mgr)
-	oneFloor, err := mgr.GenerateReport(id, survey.DefaultReportOptions())
+	oneFloor, err := mgr.GenerateReport(id, englishReport())
 	if err != nil {
 		t.Fatalf("GenerateReport: %v", err)
 	}
@@ -239,7 +239,7 @@ func TestReportMapsEachFloorOfAMultiFloorSurvey(t *testing.T) {
 		}
 	}
 
-	twoFloors, err := mgr.GenerateReport(id, survey.DefaultReportOptions())
+	twoFloors, err := mgr.GenerateReport(id, englishReport())
 	if err != nil {
 		t.Fatalf("GenerateReport two floors: %v", err)
 	}

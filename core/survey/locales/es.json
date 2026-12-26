@@ -1,6 +1,6 @@
 {
   "accessPoints": {
-    "title": "Puntos de acceso captados"
+    "title": "Puntos de acceso detectados"
   },
   "advice": {
     "rssi": {
@@ -45,20 +45,20 @@
     "band": "Banda",
     "best": "Mejor RSSI",
     "channel": "Canal",
-    "median": "RSSI mediano",
+    "median": "Mediana RSSI",
     "samples": "Muestras",
     "time": "Hora",
     "width": "Ancho"
   },
   "cover": {
     "generated": "Informe generado: {{date}}",
-    "size": "Plantas: {{floors}} | Puntos de muestra: {{points}}",
+    "size": "Plantas: {{floors}} | Puntos medidos: {{points}}",
     "status": "Estado: {{status}}",
     "surveyed": "Fecha del estudio: {{date}}",
-    "title": "Informe de estudio Wi-Fi"
+    "title": "Informe del estudio Wi-Fi"
   },
   "distribution": {
-    "dead": "Nula (< -85 dBm)",
+    "dead": "Zona muerta (< -85 dBm)",
     "excellent": "Excelente (> -50 dBm)",
     "fair": "Aceptable (de -65 a -75 dBm)",
     "good": "Buena (de -50 a -65 dBm)",
@@ -90,9 +90,9 @@
     "upload": "Velocidad de subida"
   },
   "prediction": {
-    "error": "Error de predicción {{band}}",
+    "error": "Error de predicción en {{band}}",
     "errorCaption": "Valor previsto menos valor medido, en {{cells}} celdas con {{points}} puntos medidos: error absoluto medio {{mean}} dB, percentil 95 {{p95}} dB.",
-    "signal": "Señal prevista {{band}}",
+    "signal": "Señal prevista en {{band}}",
     "signalCaption_one": "{{map}} a partir de {{count}} AP colocado, de {{min}} a {{max}} dBm.",
     "signalCaption_other": "{{map}} a partir de {{count}} AP colocados, de {{min}} a {{max}} dBm."
   },
@@ -111,7 +111,7 @@
     "none": "Sin recomendaciones específicas: la cobertura Wi-Fi cumple los estándares de calidad.",
     "notes": "Notas de implementación",
     "resurvey": "Vuelva a medir las zonas afectadas después de aplicar los cambios",
-    "soon": "Atienda los elementos de prioridad alta en un plazo de 1 a 2 semanas",
+    "soon": "Atienda las recomendaciones de prioridad alta en un plazo de 1 a 2 semanas",
     "title": "Recomendaciones",
     "verify": "Compruebe la potencia y la asignación de canales después de los cambios",
     "wifi6": "Considere puntos de acceso Wi-Fi 6/6E para aumentar la capacidad"
@@ -119,8 +119,8 @@
   "status": {
     "completed": "completado",
     "created": "creado",
-    "in_progress": "en curso",
-    "paused": "en pausa"
+    "in_progress": "en recorrido",
+    "paused": "pausado"
   },
   "summary": {
     "average": "Intensidad media de la señal",
@@ -128,7 +128,7 @@
     "maximum": "Señal máxima",
     "metrics": "Métricas principales",
     "minimum": "Señal mínima",
-    "points": "Total de puntos de muestra",
+    "points": "Total de puntos medidos",
     "score": "Puntuación general de cobertura",
     "title": "Resumen ejecutivo",
     "weak": "Zonas de cobertura débil"

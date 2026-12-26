@@ -160,7 +160,7 @@ describe('ReportsPage', () => {
       fireEvent.click(await readyButton());
 
       await waitFor(() => expect(generateReport).toHaveBeenCalled());
-      expect(generateReport.mock.calls[0]?.[0].options.language).toBe('es');
+      expect(generateReport.mock.calls[0]?.[0].language).toBe('es');
     } finally {
       await i18n.changeLanguage('en');
     }
