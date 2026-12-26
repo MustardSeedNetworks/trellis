@@ -14,6 +14,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
 	"github.com/MustardSeedNetworks/roots/pkg/ratelimit"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
 )
 
 // maxAuthBody bounds an auth request body. Credentials are small; anything
@@ -53,6 +54,9 @@ var (
 			"If the password is lost, use Forgot password.", maxFailures, int(lockDuration.Minutes())))
 	errSessionEnded = apierr.New(apierr.Unauthenticated,
 		"Your session has ended.", "Sign in again.")
+	errAccountUnread = apierr.New(apierr.Unavailable,
+		"The daemon could not read its account store just now.",
+		"Try again in a moment. If this goes on, restart Trellis.")
 	errSessionRenewed = apierr.New(apierr.Conflict,
 		"Another tab has just renewed this session.", "Try again.")
 	errClaimed = apierr.New(apierr.Conflict,
@@ -112,9 +116,21 @@ func policyRefusal(field string, err error) *apierr.Error {
 	return nil
 }
 
+// sessionRefusal answers a session that did not pass. One whose account could
+// not be read goes on, so it is no 401, which the page takes for its end.
+func sessionRefusal(err error) *apierr.Error {
+	if errors.Is(err, session.ErrUnavailable) {
+		return errAccountUnread.WithCause(err)
+	}
+	return errSessionEnded.WithCause(err)
+}
+
 // fault is a failure of the daemon's own: the store, the session keys. The
 // next step is the log line the request ID finds.
 func (g *Gate) fault(err error, message string) *apierr.Error {
+	if errors.Is(err, session.ErrUnavailable) {
+		return errAccountUnread.WithCause(err)
+	}
 	return apierr.Wrap(err, apierr.Internal, message, g.faultHint)
 }
 

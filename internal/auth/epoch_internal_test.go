@@ -3,9 +3,12 @@
 package auth
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
 )
 
 // Sessions are bound per account: only the account's own name gets its
@@ -20,7 +23,14 @@ func TestAccountEpochIsTheAccountsOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	epoch := accountEpoch(store)
+	epoch := func(name string) uint64 {
+		t.Helper()
+		got, err := accountEpoch(store)(t.Context(), name)
+		if err != nil {
+			t.Fatalf("epoch(%q): %v", name, err)
+		}
+		return got
+	}
 	if got := epoch("surveyor"); got != 0 {
 		t.Fatalf("epoch on an unclaimed store = %d, want 0", got)
 	}
@@ -34,6 +44,20 @@ func TestAccountEpochIsTheAccountsOnly(t *testing.T) {
 	for _, name := range []string{"Surveyor", "admin", ""} {
 		if got := epoch(name); got != 0 {
 			t.Errorf("epoch(%q) = %d, want 0", name, got)
+		}
+	}
+}
+
+// An RPC refused because the account could not be read must not look like the
+// end of the session.
+func TestRefusalOfAnUnreadableAccount(t *testing.T) {
+	t.Parallel()
+	for err, want := range map[error]apierr.Code{
+		session.ErrUnavailable: apierr.Unavailable,
+		ErrUnauthenticated:     apierr.Unauthenticated,
+	} {
+		if e, ok := errors.AsType[*apierr.Error](refusal(err)); !ok || e.Code != want {
+			t.Errorf("refusal(%v) = %+v, want code %q", err, e, want)
 		}
 	}
 }

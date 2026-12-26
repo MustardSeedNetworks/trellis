@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -99,7 +100,7 @@ func TestPasswordChangeSignInAgain(t *testing.T) {
 	t.Cleanup(tokensOff.Stop)
 	g.passwords.Sessions, err = session.New(session.Config{
 		Key: key, Issuer: sessionIssuer, CookiePrefix: cookiePrefix, Lifetime: SessionLifetime,
-		Epoch: func(string) uint64 { return 0 }, CSRF: tokensOff,
+		Epoch: func(context.Context, string) (uint64, error) { return 0, nil }, CSRF: tokensOff,
 	})
 	if err != nil {
 		t.Fatal(err)
