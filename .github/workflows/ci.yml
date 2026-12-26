@@ -377,7 +377,7 @@ jobs:
       contents: read
     uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
-      playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      playwright-image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
 
   # Merge-queue UI gate (UI-C-GATE-FLEET): every Storybook story's controls
   # and titles on the shared scale, and screenshots of the key survey and
@@ -390,7 +390,7 @@ jobs:
       contents: read
     uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
-      playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      playwright-image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       snapshot-dir: e2e-visual/__screenshots__
       update-snapshots: ${{ github.event_name == 'workflow_dispatch' && inputs.update-snapshots }}
 
@@ -426,7 +426,7 @@ jobs:
       skip-drafts: false
       backend-result: ${{ needs.backend.result }}
       frontend-result: ${{ needs.frontend.result }}
-      playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      playwright-image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       ui-artifact: frontend-dist
       fetch-depth: 0
       build-daemon: true
