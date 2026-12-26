@@ -104,6 +104,13 @@ func gatedMuxAndGate(t *testing.T) (*http.ServeMux, *auth.Gate) {
 func gatedMuxWithChecks(t *testing.T, checks ...api.HealthCheck) (*http.ServeMux, *auth.Gate) {
 	t.Helper()
 
+	return gatedMuxWithUI(t, http.NotFoundHandler(), checks...)
+}
+
+// gatedMuxWithUI is gatedMuxWithChecks with the page's handler given.
+func gatedMuxWithUI(t *testing.T, ui http.Handler, checks ...api.HealthCheck) (*http.ServeMux, *auth.Gate) {
+	t.Helper()
+
 	gate := claimedGate(t)
 	siblings, err := fleet.NewDirectory(fleet.Trellis)
 	if err != nil {
@@ -115,7 +122,7 @@ func gatedMuxWithChecks(t *testing.T, checks ...api.HealthCheck) (*http.ServeMux
 		daemon:         daemonv1connect.UnimplementedDaemonServiceHandler{},
 		tlsFingerprint: func() string { return "" },
 		gate:           gate,
-		ui:             http.NotFoundHandler(),
+		ui:             ui,
 		readiness:      http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }),
 		siblings:       siblings,
 		health:         api.NewHealth(version.Build, time.Now(), checks...),
@@ -662,6 +669,43 @@ func TestUpdateHostActions(t *testing.T) {
 	} {
 		if got := slices.Contains(hostActions, procedure); got != want {
 			t.Errorf("%s is a host action: %v, want %v", procedure, got, want)
+		}
+	}
+}
+
+// TestGatedMuxAnswersAnUnknownAPIAddressWith404 gives the mux a page that
+// answers everything, as the built UI does for its own routes.
+func TestGatedMuxAnswersAnUnknownAPIAddressWith404(t *testing.T) {
+	page := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html></html>"))
+	})
+	mux, _ := gatedMuxWithUI(t, page)
+
+	methods := []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
+	for _, address := range []string{"/api/", "/api/v1/nosuchthing", "/api/v2/auth/session", "/api/v1/auth/login/extra"} {
+		for _, method := range methods {
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), method, address, nil))
+			var body struct {
+				Message string `json:"message"`
+				Code    string `json:"code"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Errorf("%s %s: not JSON: %q", method, address, rec.Body.String())
+				continue
+			}
+			if rec.Code != http.StatusNotFound || body.Message == "" || body.Code != "not_found" {
+				t.Errorf("%s %s = %d %+v, want 404 with a reason", method, address, rec.Code, body)
+			}
+		}
+	}
+
+	for address, want := range map[string]int{"/coverage": http.StatusOK, "/api/v1/setup/status": http.StatusOK} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, address, nil))
+		if rec.Code != want {
+			t.Errorf("GET %s = %d, want %d", address, rec.Code, want)
 		}
 	}
 }
