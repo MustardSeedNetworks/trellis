@@ -279,6 +279,20 @@ jobs:
           checks: release-go
           args: dist
 
+      - name: Find the license in every package
+        shell: bash
+        run: |
+          for package in dist/*.{tar.gz,zip,deb,rpm}; do
+            case "$package" in
+              *.deb) files=$(dpkg-deb -c "$package") ;;
+              *) files=$(bsdtar -tf "$package") ;;
+            esac
+            if ! grep -qE '(^|/)LICENSE$' <<<"$files"; then
+              echo "::error::$package has no LICENSE"
+              exit 1
+            fi
+          done
+
       - name: Hand the darwin archive and checksums to macos-pkg
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -511,6 +525,7 @@ jobs:
           app="$(find "${expanded}" -type d -name Trellis.app)"
           test "$(echo "${app}" | wc -l)" -eq 1
           test -f "${app}/Contents/Resources/Trellis.icns"
+          cmp LICENSE "${app}/Contents/Resources/LICENSE"
           # The payload is /Applications and nothing else: the app component's
           # scripts stop a running daemon and link the command into
           # /usr/local/bin, no launchd job, no port. The trust component carries no payload, only the
