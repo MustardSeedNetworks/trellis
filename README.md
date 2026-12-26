@@ -68,6 +68,9 @@ An update that you start with `sudo trellisd update` or in Settings starts a sto
 and so does finishing one that was cut off. To keep the service down, use
 `sudo systemctl mask trellisd`.
 
+Installed into a system image, the service starts at the first boot. To keep it down there,
+use `systemctl mask trellisd` in the image: the first boot may enable a disabled unit again.
+
 Removing the package keeps the surveys in `/var/lib/trellis`. To delete them too:
 
 ```bash

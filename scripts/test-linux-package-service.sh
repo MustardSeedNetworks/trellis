@@ -17,6 +17,7 @@ TRIGGER=trellisd-update.path
 BOOT=trellisd-update-boot.timer
 UNITS=("$SERVICE" "$TIMER" "$TRIGGER" "$BOOT")
 UNIT_DIR="$TEST_ROOT/usr/lib/systemd/system"
+PRESET="$REPO_ROOT/deploy/linux/80-trellisd.preset"
 
 # Copies the scripts with every path of the host moved under TEST_ROOT. One that is
 # left would act on this machine, so the test stops before it runs any.
@@ -231,6 +232,10 @@ for way in deb rpm; do
   expect "$TIMER" new active
   expect "$TRIGGER" new inactive
   expect "$BOOT" new active
+
+  name="$way: the preset names what a first install enables, and nothing else"
+  diff <(ls "$TEST_ROOT/systemd/enabled") <(grep -v '^#' "$PRESET" | sed 's/^enable //' | sort) >>"$TEST_ROOT/output" ||
+    fail "$PRESET differs"
 
   name="$way: installing again after a removal is a first install"
   empty
