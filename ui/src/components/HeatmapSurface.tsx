@@ -250,7 +250,7 @@ export function HeatmapSurface({
           {`${Math.round(zoom * 100)}%`}
         </span>
 
-        <div className="figure ml-auto grid text-right text-xs text-text-secondary">
+        <div className="figure ml-auto grid text-xs sm:text-right text-text-secondary">
           {longest.map((text) => (
             <span key={text} aria-hidden="true" className="invisible col-start-1 row-start-1">
               {text}
