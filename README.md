@@ -155,8 +155,8 @@ socket. Turn on Settings > Privacy & security > Location and allow desktop
 apps; `GetCaptureCapability` reports whether it is on. The service runs only the
 `trellisd.exe` in `C:\Program Files\Trellis`: `trellisd service install`
 refuses any other copy. To give the service `TRELLIS_ADDR`, `TRELLIS_DATA_DIR`
-or `TRELLIS_TLS_*`, set them in an elevated shell and run `trellisd service
-install`: they are copied into the service, and it keeps the values it already
+or `TRELLIS_TLS_*`, set them in a terminal opened as administrator and run
+`trellisd service install`: they are copied into the service, and it keeps the values it already
 has for any the shell leaves unset. An update or a rollback in Settings >
 Updates keeps them, and so does installing a newer MSI. None of them is a secret, since a service's
 environment is readable by every local user. A
@@ -165,9 +165,9 @@ and an unclaimed daemon binds loopback only. It will not start if its data
 directory is not owned by
 SYSTEM or Administrators, grants write access to anyone else, or is a junction.
 The data directory is `%ProgramData%\Trellis\data` for the service and every
-`trellisd` command alike, with no environment needed. Only an elevated prompt
-may use it: elsewhere `trellisd` stops with "Run as Administrator". An elevated
-command creates it, and `%ProgramData%\Trellis\logs`, for SYSTEM and
+`trellisd` command alike, with no environment needed. Only a terminal opened as
+administrator may use it; in any other `trellisd` stops and says so. A command
+run as an administrator creates it, and `%ProgramData%\Trellis\logs`, for SYSTEM and
 Administrators alone when it is missing; the service creates only the log
 directory. If the service does not start, the reason is in that log, and in
 Event Viewer under Windows Logs > Application, source `Trellis`.

@@ -47,8 +47,8 @@ func openHints(goos string) fleet.Hints {
 	switch goos {
 	case "windows":
 		return fleet.Hints{
-			Start:     "Start it from an elevated prompt with `trellisd service start`, then run `trellisd open` again.",
-			InstallCA: "Trust Trellis's certificate with `trellisd install-ca` in an elevated prompt, then run `trellisd open` again.",
+			Start:     "Start it with `trellisd service start` in a terminal opened as administrator, then run `trellisd open` again.",
+			InstallCA: "Trust Trellis's certificate with `trellisd install-ca` in a terminal opened as administrator, then run `trellisd open` again.",
 		}
 	case "darwin":
 		return fleet.Hints{

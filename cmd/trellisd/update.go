@@ -28,8 +28,8 @@ const updateUsage = `Usage: trellisd update [--source SOURCE]
        trellisd update --scheduled
        trellisd update --settle
 
-Installs the newest Trellis release in place, or sets the update mode. Run it
-as root (an elevated Administrator prompt on Windows). Settings > Updates does
+Installs the newest Trellis release in place, or sets the update mode. It needs
+an administrator. Settings > Updates does
 the same from the browser.
 
 Modes:
@@ -66,7 +66,8 @@ Sources:
   github                     the GitHub releases of Trellis (default)
   https://mirror/trellis     a mirror laid out as <base>/vX.Y.Z/<asset>, naming
                              its newest tag in <base>/latest
-  /srv/trellis-releases      an air-gapped directory with the same layout
+  /srv/trellis-releases      an air-gapped directory with the same layout,
+                             on Windows for example C:\trellis-releases
 
 Flags:
 `

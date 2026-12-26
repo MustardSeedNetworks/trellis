@@ -41,8 +41,8 @@ const backupUsage = `Usage: trellisd backup [-o FILE]
 Archives Trellis's state: the operator account, the TLS certificate and key,
 the update choice and the survey database. Run it with the same
 TRELLIS_DATA_DIR the daemon uses, while the daemon is stopped: it takes the
-lock the daemon holds and refuses while the daemon runs. On Linux, run it as
-root for the service (sudo systemctl stop trellisd first).
+lock the daemon holds and refuses while the daemon runs. For the installed
+service, stop it first and run this as an administrator.
 
 The archive holds credentials and a private key, so only you and this host's
 administrators can open it, whatever folder it is written to, and it never
@@ -56,8 +56,9 @@ const restoreUsage = `Usage: trellisd restore ARCHIVE
 
 Replaces Trellis's state with an archive written by "trellisd backup", and
 lists each file it restored or removed. Run it with the same TRELLIS_DATA_DIR
-the daemon uses, while the daemon is stopped; on Linux, as root for the service
-(sudo systemctl stop trellisd first). It writes as the trellis account.
+the daemon uses, while the daemon is stopped. For the installed service, stop it
+first and run this as an administrator. On Linux it writes as the trellis
+account.
 
 The archive is read and checked in full before any file changes: its format,
 every name in it, its checksum and the survey database. A refused archive
