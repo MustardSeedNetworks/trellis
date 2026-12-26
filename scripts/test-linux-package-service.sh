@@ -243,6 +243,14 @@ for way in deb rpm; do
   expect "$BOOT" old active
   expect_starts 1 "$BOOT"
 
+  name="$way: a first install leaves a timer that is masked alone, without a word"
+  empty
+  touch "$TEST_ROOT/systemd/masked/$BOOT"
+  do_it "${way}_first"
+  expect "$BOOT" disabled inactive
+  expect_starts 0 "$BOOT"
+  ! grep -F "$BOOT" "$TEST_ROOT/output" >/dev/null || fail "the install speaks of the timer"
+
   name="$way: a timer that was only stopped stays stopped"
   installed
   state "$BOOT" inactive

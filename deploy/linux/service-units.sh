@@ -47,7 +47,9 @@ keep_unit() {
 restart_timer() {
     [ -d /run/systemd/system ] || return 0
     case "$(noted "$1")" in
-        "" | "enabled active") ;;
+        "enabled active") ;;
+        # New, but masked since an earlier installation: a purge leaves that too.
+        "") systemctl is-enabled --quiet "$1" 2>/dev/null || return 0 ;;
         "enabled inactive")
             [ "$(systemctl show -p ActiveEnterTimestampMonotonic --value "$1")" = 0 ] || return 0
             ;;
