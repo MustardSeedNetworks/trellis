@@ -86,14 +86,14 @@ func TestWriteSupportBundle(t *testing.T) {
 	for _, name := range update.NeverExported() {
 		writeFile(t, src.dataDir, name, bundleUndoneLog)
 	}
-	path := filepath.Join(t.TempDir(), defaultBundleName(src.now))
-
-	if err := writeSupportBundle(t.Context(), path, src); err != nil {
+	t.Chdir(t.TempDir())
+	path, err := writeSupportBundle(t.Context(), "", src)
+	if err != nil {
 		t.Fatalf("writeSupportBundle: %v", err)
 	}
 
-	if filepath.Base(path) != "trellis-support-20261221T101500Z.tar.gz" {
-		t.Errorf("default name = %q", filepath.Base(path))
+	if path != "trellis-support-20261221T101500Z.tar.gz" {
+		t.Errorf("default name = %q", path)
 	}
 	// Windows has no permission bits to assert; the file's ACL is inherited.
 	if runtime.GOOS != "windows" {
@@ -184,7 +184,7 @@ func TestWriteSupportBundleRecordsWhatIsMissing(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "bundle.tar.gz")
-			if err := writeSupportBundle(t.Context(), path, testSources(t, tc.logFile)); err != nil {
+			if _, err := writeSupportBundle(t.Context(), path, testSources(t, tc.logFile)); err != nil {
 				t.Fatalf("writeSupportBundle: %v", err)
 			}
 			names, members := readBundle(t, path)
@@ -216,7 +216,7 @@ func TestWriteSupportBundleRefusesAnExistingFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("keep me"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeSupportBundle(t.Context(), path, testSources(t, "")); err == nil {
+	if _, err := writeSupportBundle(t.Context(), path, testSources(t, "")); err == nil {
 		t.Fatal("writeSupportBundle over an existing file succeeded")
 	}
 	if got, err := os.ReadFile(path); err != nil || string(got) != "keep me" {

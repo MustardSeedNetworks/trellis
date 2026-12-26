@@ -213,7 +213,7 @@ func TestNothingOpensHalfReplacedData(t *testing.T) {
 	if exitCode != exitNeedsOperator || !strings.Contains(out, finish) {
 		t.Errorf("start: exit code %d, output:\n%s\nwant 78 and the command that finishes the update", exitCode, out)
 	}
-	if _, err := writeBackup(t.Context(), filepath.Join(t.TempDir(), "b.tar.gz")); !errors.Is(err, update.ErrStateMixed) {
+	if _, _, err := writeBackup(t.Context(), filepath.Join(t.TempDir(), "b.tar.gz")); !errors.Is(err, update.ErrStateMixed) {
 		t.Errorf("backup = %v, want ErrStateMixed", err)
 	}
 	code, _, stderr := runSetup(t, "", "--generate-password", "--updates", "off")
@@ -236,7 +236,7 @@ func TestCommandsRefuseAnUnfinishedUpdate(t *testing.T) {
 	writeFile(t, dataDir, update.SettingsName, `{"mode":"off","source":"github"}`)
 	t.Setenv(envDataDir, dataDir)
 	archive := filepath.Join(t.TempDir(), "b.tar.gz")
-	if _, err := writeBackup(t.Context(), archive); err != nil {
+	if _, _, err := writeBackup(t.Context(), archive); err != nil {
 		t.Fatal(err)
 	}
 	staging := filepath.Join(filepath.Dir(dataDir), ".trellisd-update-TEST")

@@ -21,6 +21,8 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"testing/synctest"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
@@ -518,7 +520,7 @@ func TestBackupUnderARunningDaemonLeavesNoArchive(t *testing.T) {
 	// A destination that cannot be created tells the two orders apart:
 	// creating the archive first fails on the path instead of naming the daemon.
 	output := filepath.Join(t.TempDir(), "absent", "backup.tar.gz")
-	_, err = writeBackup(t.Context(), output)
+	_, _, err = writeBackup(t.Context(), output)
 	if _, held := errors.AsType[*instance.HeldError](err); !held {
 		t.Fatalf("writeBackup under a running daemon = %v, want HeldError", err)
 	}
@@ -657,6 +659,33 @@ func TestBackupCommandWritesAnOwnerOnlyArchiveOnce(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "restored update.json") {
 		t.Errorf("restore printed %q, want the file it restored", stdout.String())
+	}
+}
+
+// The clock stands still in the test: only a sleep would move it.
+func TestTwoArchivesInTheSameSecond(t *testing.T) {
+	for command, prefix := range map[string]string{"backup": "trellis-backup-", "support-bundle": "trellis-support-"} {
+		t.Run(command, func(t *testing.T) {
+			dataDir := t.TempDir()
+			t.Setenv(envDataDir, dataDir)
+			writeFile(t, dataDir, update.SettingsName, `{"mode":"off","source":"github"}`)
+			t.Chdir(t.TempDir())
+			synctest.Test(t, func(t *testing.T) {
+				stem := prefix + time.Now().UTC().Format("20060102T150405Z")
+				for _, want := range []string{stem + ".tar.gz", stem + "-2.tar.gz", stem + "-3.tar.gz"} {
+					var stdout, stderr bytes.Buffer
+					if code, _ := handleArgs([]string{command}, nil, &stdout, &stderr); code != exitOK {
+						t.Fatalf("%s = %d, stderr %q", command, code, stderr.String())
+					}
+					if !strings.Contains(stdout.String(), want) {
+						t.Errorf("printed %q, want it to name %s", stdout.String(), want)
+					}
+					if info, err := os.Stat(want); err != nil || info.Size() == 0 {
+						t.Errorf("%s: %v, %v; want an archive", want, info, err)
+					}
+				}
+			})
+		})
 	}
 }
 
