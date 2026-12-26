@@ -684,8 +684,8 @@ export type GetHeatmapRequest = Message<"trellis.survey.v1.GetHeatmapRequest"> &
   band: string;
 
   /**
-   * Combined map to draw in place of a survey's floor; survey_id and floor_id
-   * are then ignored. It has no predicted layers.
+   * Combined map to draw in place of a survey's floor. A request that names a
+   * survey too is refused. It has no predicted layers.
    *
    * @generated from field: string combined_map_id = 7;
    */
@@ -1554,8 +1554,8 @@ export type GetCoverageRequest = Message<"trellis.survey.v1.GetCoverageRequest">
   bssid?: string | undefined;
 
   /**
-   * Combined map to analyse in place of a survey's floor; survey_id and
-   * floor_id are then ignored. Each place counts once, by the adapter it
+   * Combined map to analyse in place of a survey's floor. A request that names
+   * a survey too is refused. Each place counts once, by the adapter it
    * belongs to.
    *
    * @generated from field: string combined_map_id = 6;

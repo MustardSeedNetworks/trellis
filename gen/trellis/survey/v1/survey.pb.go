@@ -1370,8 +1370,8 @@ type GetHeatmapRequest struct {
 	// "5 GHz" or "6 GHz", as a placement states its band. Required for those
 	// metrics, ignored by the others. A placement that states no band is drawn on every band.
 	Band string `protobuf:"bytes,6,opt,name=band,proto3" json:"band,omitempty"`
-	// Combined map to draw in place of a survey's floor; survey_id and floor_id
-	// are then ignored. It has no predicted layers.
+	// Combined map to draw in place of a survey's floor. A request that names a
+	// survey too is refused. It has no predicted layers.
 	CombinedMapId string `protobuf:"bytes,7,opt,name=combined_map_id,json=combinedMapId,proto3" json:"combined_map_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3037,8 +3037,8 @@ type GetCoverageRequest struct {
 	// the dead zones are this AP's. A BSSID no point on the floor heard is
 	// refused.
 	Bssid *string `protobuf:"bytes,5,opt,name=bssid,proto3,oneof" json:"bssid,omitempty"`
-	// Combined map to analyse in place of a survey's floor; survey_id and
-	// floor_id are then ignored. Each place counts once, by the adapter it
+	// Combined map to analyse in place of a survey's floor. A request that names
+	// a survey too is refused. Each place counts once, by the adapter it
 	// belongs to.
 	CombinedMapId string `protobuf:"bytes,6,opt,name=combined_map_id,json=combinedMapId,proto3" json:"combined_map_id,omitempty"`
 	unknownFields protoimpl.UnknownFields

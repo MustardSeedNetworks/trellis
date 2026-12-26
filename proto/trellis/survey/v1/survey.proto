@@ -395,8 +395,8 @@ message GetHeatmapRequest {
   // "5 GHz" or "6 GHz", as a placement states its band. Required for those
   // metrics, ignored by the others. A placement that states no band is drawn on every band.
   string band = 6;
-  // Combined map to draw in place of a survey's floor; survey_id and floor_id
-  // are then ignored. It has no predicted layers.
+  // Combined map to draw in place of a survey's floor. A request that names a
+  // survey too is refused. It has no predicted layers.
   string combined_map_id = 7;
 }
 
@@ -646,8 +646,8 @@ message GetCoverageRequest {
   // the dead zones are this AP's. A BSSID no point on the floor heard is
   // refused.
   optional string bssid = 5;
-  // Combined map to analyse in place of a survey's floor; survey_id and
-  // floor_id are then ignored. Each place counts once, by the adapter it
+  // Combined map to analyse in place of a survey's floor. A request that names
+  // a survey too is refused. Each place counts once, by the adapter it
   // belongs to.
   string combined_map_id = 6;
 }
