@@ -200,6 +200,21 @@ describe('CoveragePage with a combined map', () => {
     expect(screen.queryByTestId('combined-change')).not.toBeInTheDocument();
   });
 
+  it('offers to combine walks only on a floor that has a plan', async () => {
+    listCombinedMaps.mockResolvedValue({ maps: [] });
+    listSurveys.mockResolvedValue({ surveys: [{ ...survey, floorCount: 2 }] });
+    listFloors.mockResolvedValue({
+      floors: [
+        { id: 'flr-1', name: 'Ground', level: 0, isActive: true, hasFloorPlan: false },
+        { id: 'flr-2', name: 'Upper', level: 1, isActive: false, hasFloorPlan: true },
+      ],
+    });
+    renderPage('/coverage?survey=svy-1&floor=flr-2');
+    expect(await screen.findByTestId('combine-open')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('coverage-floor'), { target: { value: '' } });
+    await waitFor(() => expect(screen.queryByTestId('combine-open')).toBeNull());
+  });
+
   it('makes a map from the walks chosen, and opens it', async () => {
     listCombinedMaps.mockResolvedValue({ maps: [] });
     const scaled = walkOf('3', 'Other scale', 9);

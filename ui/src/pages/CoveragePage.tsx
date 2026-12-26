@@ -126,6 +126,14 @@ export function CoveragePage() {
       ? requestedFloorId
       : '';
 
+  /* Walks are combined on the plan they share, so a floor walked without one
+     has nothing to combine. */
+  const shownFloor =
+    floorCount > 1
+      ? floors.find((floor) => (floorId === '' ? floor.isActive : floor.id === floorId))
+      : listedSurvey;
+  const onPlan = shownFloor?.hasFloorPlan === true;
+
   let subject: CoverageSubject | undefined;
   if (combined) {
     subject = { combinedMapId: mapId };
@@ -390,7 +398,7 @@ export function CoveragePage() {
           </FormField>
         ) : null}
 
-        {!combined && surveyId !== undefined && walked ? (
+        {!combined && surveyId !== undefined && walked && onPlan ? (
           <Button onClick={() => setCombining(true)} data-testid="combine-open">
             {t('pages:combined.combine')}
           </Button>
