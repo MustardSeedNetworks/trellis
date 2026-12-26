@@ -2,6 +2,7 @@ package survey_test
 
 import (
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
@@ -53,5 +54,42 @@ func TestStatisticsAreOfThePointsThatMeasuredASignal(t *testing.T) {
 	}
 	if stats != want {
 		t.Errorf("got  %+v\nwant %+v", stats, want)
+	}
+}
+
+// A scan can list a network without its signal. It is not the strongest one
+// there, and the others at that point still count.
+func TestANetworkWithoutASignalHidesNoOther(t *testing.T) {
+	t.Parallel()
+	mixed := func() []*wifi.ScannedNetwork {
+		return []*wifi.ScannedNetwork{
+			{BSSID: "aa:bb:cc:00:00:01", Signal: 0, SNR: 90, Channel: 1, Frequency: 2412},
+			{BSSID: "aa:bb:cc:00:00:02", Signal: -70, SNR: 20, Channel: 6, Frequency: 2437},
+			{BSSID: "aa:bb:cc:00:00:03", Signal: -60, SNR: 30, Channel: 36, Frequency: 5180},
+		}
+	}
+	taken := &survey.PassiveSample{Networks: mixed()}
+	taken.CalculateAggregations()
+	for name, sample := range map[string]*survey.PassiveSample{"as listed": {Networks: mixed()}, "as stored": taken} {
+		points := []*survey.SamplePoint{{X: 10, Y: 10, SampleData: sample}, {X: 90, Y: 90, SampleData: sample}}
+		floor := &survey.Floor{ID: "f", FloorPlan: &survey.FloorPlan{Width: 100, Height: 100}, Samples: points}
+		for metric, want := range map[survey.HeatmapType]float64{survey.HeatmapRSSI: -60, survey.HeatmapSNR: 30} {
+			result, err := survey.GenerateFloorHeatmap(floor, survey.HeatmapConfig{Type: metric})
+			if err != nil {
+				t.Errorf("%s, %s: %v", name, metric, err)
+				continue
+			}
+			if result.SampleCount != 2 || math.Abs(result.Stats.Min-want) > 0.01 || math.Abs(result.Stats.Max-want) > 0.01 {
+				t.Errorf("%s, %s: %d points from %v to %v, want 2 at %v",
+					name, metric, result.SampleCount, result.Stats.Min, result.Stats.Max, want)
+			}
+		}
+		stats := survey.ExportCalculateSurveyStats(points)
+		if stats.SignalSamples != 2 || stats.AvgRSSI != -60 || stats.MaxRSSI != -60 {
+			t.Errorf("%s: statistics %+v, want 2 points at -60 dBm", name, stats)
+		}
+	}
+	if taken.UniqueBSSIDs != 2 || taken.CoChannelAPs != 1 || taken.Networks[0].Signal != -60 {
+		t.Errorf("the stored sample is %+v, the first network %+v", taken, taken.Networks[0])
 	}
 }

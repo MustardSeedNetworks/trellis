@@ -86,6 +86,17 @@ type PassiveSample struct {
 	AdjChannelAPs int `json:"adjChannelAPs"` // Number of APs on adjacent channels (±1-2 from strongest)
 }
 
+// strongest is the network with the strongest signal, nil if none has one.
+func (p *PassiveSample) strongest() *wifi.ScannedNetwork {
+	var found *wifi.ScannedNetwork
+	for _, network := range p.Networks {
+		if network.Signal < 0 && (found == nil || network.Signal > found.Signal) {
+			found = network
+		}
+	}
+	return found
+}
+
 // CalculateAggregations sorts Networks strongest-signal-first and computes the
 // aggregated statistics from them. Call it after populating the Networks field,
 // on every path that produces a PassiveSample — import and reload alike.
@@ -93,6 +104,9 @@ type PassiveSample struct {
 // The sort is not cosmetic: Networks[0] is what the heatmap, coverage analysis,
 // and report read as "the AP serving this point", so this method is the one
 // place that establishes that ordering.
+//
+// A network the scan gave no signal for is left out, as in monitor mode and on
+// import: kept at 0 dBm it would sort to the front, a strong AP nobody heard.
 //
 // The function calculates:
 //   - Unique SSIDs and BSSIDs for network density metrics
@@ -102,6 +116,8 @@ type PassiveSample struct {
 //
 // Handles nil or empty networks array gracefully.
 func (p *PassiveSample) CalculateAggregations() {
+	p.Networks = slices.DeleteFunc(p.Networks, func(n *wifi.ScannedNetwork) bool { return n.Signal >= 0 })
+
 	// Signals are negative dBm, so descending Signal is strongest-first. BSSID
 	// breaks ties so a point with two equally strong APs reloads identically.
 	slices.SortFunc(p.Networks, func(a, b *wifi.ScannedNetwork) int {

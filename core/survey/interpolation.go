@@ -292,10 +292,15 @@ func extractPassiveValue(data *PassiveSample, valueType string) float64 {
 
 	switch valueType {
 	case string(HeatmapRSSI), HeatmapAliasSignal:
-		// Return strongest signal (first network, sorted by signal)
-		return float64(data.Networks[0].Signal)
+		if network := data.strongest(); network != nil {
+			return float64(network.Signal)
+		}
+		return math.NaN()
 	case string(HeatmapSNR):
-		return snrOrAbsent(float64(data.Networks[0].SNR))
+		if network := data.strongest(); network != nil {
+			return snrOrAbsent(float64(network.SNR))
+		}
+		return math.NaN()
 	case "density", "ap_count":
 		return float64(data.UniqueBSSIDs)
 	case "interference", "cochannel":

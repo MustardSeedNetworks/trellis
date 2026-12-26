@@ -61,7 +61,7 @@ func calculateSurveyStats(points []*SamplePoint) SurveyStats {
 	var sumRSSI int
 	var excellent, good, fair, poor, dead int
 	for _, sample := range samples {
-		signal, ok := strongestSignal(sample)
+		signal, ok := signalAt(sample)
 		if !ok {
 			continue
 		}
@@ -103,20 +103,11 @@ func calculateSurveyStats(points []*SamplePoint) SurveyStats {
 	return stats
 }
 
-// strongestSignal is the strongest signal measured at a point, if one was.
-func strongestSignal(point *SamplePoint) (int, bool) {
-	passive := getPassiveSampleFromPoint(point)
-	if passive == nil {
-		signal := extractValue(point.SampleData, string(HeatmapRSSI))
-		return int(signal), !math.IsNaN(signal)
-	}
-	strongest, heard := 0, false
-	for _, network := range passive.Networks {
-		if network.Signal < 0 && (!heard || network.Signal > strongest) {
-			strongest, heard = network.Signal, true
-		}
-	}
-	return strongest, heard
+// signalAt is the signal measured at a point, if one was: the one that the map
+// draws there.
+func signalAt(point *SamplePoint) (int, bool) {
+	signal := extractValue(point.SampleData, string(HeatmapRSSI))
+	return int(signal), !math.IsNaN(signal)
 }
 
 func calculateFloorStats(samples []*SamplePoint) SurveyStats {
