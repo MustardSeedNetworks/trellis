@@ -106,32 +106,51 @@ func (m *Manager) DeleteCombinedMap(id string) error {
 	return nil
 }
 
+// openedMap is a stored map with its walks put together, all from one moment.
+type openedMap struct {
+	stored  *CombinedMap
+	floor   *CombinedFloor
+	walks   []Walk
+	leftOut []LeftOutWalk
+}
+
 // OpenCombinedMap puts the walks of a stored map together. A walk whose plan is not
 // the one that most of them share is left out and returned beside the map.
 func (m *Manager) OpenCombinedMap(id string) (*CombinedFloor, []LeftOutWalk, error) {
+	opened, err := m.openCombinedMap(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	return opened.floor, opened.leftOut, nil
+}
+
+func (m *Manager) openCombinedMap(id string) (*openedMap, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	stored, err := m.loadCombinedMap(id)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	walks, mainFloor, err := m.walksOf(stored.Walks)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
+	opened := &openedMap{stored: stored, walks: walks}
 	plan := sharedPlan(walks, mainFloor)
 	var fit []Walk
-	var leftOut []LeftOutWalk
 	for _, walk := range walks {
 		if reason := samePlan(plan, walk.Floor.FloorPlan); reason != nil {
-			leftOut = append(leftOut, LeftOutWalk{Walk: walk, Reason: reason})
+			opened.leftOut = append(opened.leftOut, LeftOutWalk{Walk: walk, Reason: reason})
 			continue
 		}
 		fit = append(fit, walk)
 	}
-	combined, err := Combine(fit, mainFloor)
-	return combined, leftOut, err
+	opened.floor, err = Combine(fit, mainFloor)
+	if err != nil {
+		return nil, err
+	}
+	return opened, nil
 }
 
 // sharedPlan is the plan that most of the walks are on: when one floor's plan is

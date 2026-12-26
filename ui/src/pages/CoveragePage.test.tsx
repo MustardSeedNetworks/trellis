@@ -348,6 +348,12 @@ describe('CoveragePage', () => {
       getHeatmap.mockResolvedValue({ ...heatmapReply, accessPoints });
     });
 
+    /** The list with the floor's access points in it; it is shown before they are known. */
+    async function filledSelect() {
+      await screen.findByRole('option', { name: /02:00:00:00:00:03/ });
+      return screen.getByTestId('coverage-access-point');
+    }
+
     function lastRequest(mock: typeof getHeatmap) {
       return mock.mock.calls.at(-1)?.[0];
     }
@@ -355,7 +361,7 @@ describe('CoveragePage', () => {
     it('lists the heard access points by network name and channel', async () => {
       renderPage();
 
-      const select = await screen.findByTestId('coverage-access-point');
+      const select = await filledSelect();
       const options = Array.from(select.querySelectorAll('option')).map((o) => o.textContent);
       expect(options).toEqual([
         'All access points',
@@ -368,7 +374,7 @@ describe('CoveragePage', () => {
     it('sends the chosen BSSID to the map and the findings, and none for all', async () => {
       renderPage();
 
-      const select = await screen.findByTestId('coverage-access-point');
+      const select = await filledSelect();
       expect(lastRequest(getHeatmap)).not.toHaveProperty('bssid');
 
       fireEvent.change(select, { target: { value: '02:00:00:00:00:01' } });
@@ -411,7 +417,7 @@ describe('CoveragePage', () => {
 
       await screen.findByTestId('coverage-metric');
       chooseMetric('SNR');
-      fireEvent.change(await screen.findByTestId('coverage-access-point'), {
+      fireEvent.change(await filledSelect(), {
         target: { value: '02:00:00:00:00:03' },
       });
 
@@ -427,7 +433,7 @@ describe('CoveragePage', () => {
     it('offers no AP choice on the throughput layer, which has no per-AP reading', async () => {
       renderPage();
 
-      const select = await screen.findByTestId('coverage-access-point');
+      const select = await filledSelect();
       fireEvent.change(select, { target: { value: '02:00:00:00:00:01' } });
       chooseMetric('Download speed');
 

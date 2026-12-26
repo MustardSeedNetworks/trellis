@@ -11,6 +11,9 @@ import { surveyClient } from '@/lib/client';
 
 type Translate = TFunction<['common', 'pages']>;
 
+/** Marks a combined map among the surveys of a selector. */
+export const MAP_OPTION = 'map:';
+
 export const COMBINED_MAPS_KEY = ['combinedMaps'];
 
 /** Every combined map, by name. */

@@ -90,6 +90,7 @@
     "mainHint": "Its adapter decides wherever it went. The others fill the places it did not reach.",
     "mainPart": "Main adapter: it decides wherever it went.",
     "mapOption": "{{name}} · combined map",
+    "mapsNotLoaded": "The combined maps did not load: {{error}}",
     "name": "Map name",
     "onlyOneWalk": "There is no other walk of this floor. On Surveys, choose Walk again beside the floor to take one on the same plan.",
     "onlyOtherScales": "The other walks of this floor plan have another scale. Correct it on Surveys, then combine them.",
@@ -104,6 +105,7 @@
     "readingFrom": "{{reading}} · {{adapter}}",
     "readingsFrom_one": "{{count}} reading: {{surveys}}",
     "readingsFrom_other": "{{count}} readings: {{surveys}}",
+    "report": "Make a report",
     "save": "Save map",
     "tooFewPlaces": "Too few common places to compare it with the main adapter.",
     "unitUnknown": "The system does not say which unit of this model it was.",
@@ -221,7 +223,7 @@
   "help": {
     "coverage": "RSSI measures signal strength; SNR measures how far the signal is above the noise. The threshold marks measured regions below the selected signal or noise-margin level. Combine walks puts several walks of one floor on one map, and hatches the places only another adapter reached.",
     "live": "Live shows the link this host's radio has now: the network it is joined to, its signal and noise margin, and how busy the channel is. Below that, every network heard in the last sweep, with channel, security and utilization where the access point reports it. Nothing is saved; to keep measurements, walk a floor on Surveys.",
-    "reports": "Pick a survey and the sections to include, then generate the PDF. Dead zones in it are judged by the layer and threshold chosen here, as on Coverage, so a report matches what you checked on screen. The company name is printed on the cover page. The raw data appendix lists every sample and is off by default.",
+    "reports": "Pick a survey and the sections to include, then generate the PDF. Dead zones in it are judged by the layer and threshold chosen here, as on Coverage, so a report matches what you checked on screen. The company name is printed on the cover page. The raw data appendix lists every sample and is off by default. A combined map can be chosen like a survey.",
     "surveys": "A survey holds one or more floors. Walk a floor and mark your position on its plan to capture Wi-Fi samples. Coverage and Reports use those samples to show what you measured. To start from another tool's capture instead, use Import survey with an AirMapper .amp archive or an AirMagnet .svd export. Walk again takes a second walk on the same plan, which Coverage can combine with the first."
   },
   "import": {

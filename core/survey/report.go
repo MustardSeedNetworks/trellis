@@ -175,10 +175,12 @@ func DefaultReportOptions() ReportOptions {
 
 // ReportGenerator creates PDF reports from survey data.
 type ReportGenerator struct {
-	survey  *Survey
-	options ReportOptions
-	pdf     *pdfdoc.Document
-	words   *reporttext.Texts
+	survey *Survey
+	// combined is set instead of survey for a report about a combined map.
+	combined *openedMap
+	options  ReportOptions
+	pdf      *pdfdoc.Document
+	words    *reporttext.Texts
 }
 
 // NewReportGenerator creates a new report generator for the given survey.
@@ -191,7 +193,7 @@ func NewReportGenerator(survey *Survey, options ReportOptions) *ReportGenerator 
 
 // Generate creates a PDF report and returns the bytes.
 func (g *ReportGenerator) Generate() ([]byte, error) {
-	if g.survey == nil {
+	if g.survey == nil && g.combined == nil {
 		return nil, errors.New("survey is nil")
 	}
 
@@ -209,6 +211,26 @@ func (g *ReportGenerator) Generate() ([]byte, error) {
 	g.pdf = pdf
 	g.pdf.SetAutoPageBreak(true, pdfPageBreakMargin)
 
+	if g.combined != nil {
+		g.addCombinedMap()
+	} else {
+		g.addSurvey()
+	}
+	if err := g.words.Err(); err != nil {
+		return nil, err
+	}
+
+	// Output to buffer
+	var buf bytes.Buffer
+	if err := g.pdf.Output(&buf); err != nil {
+		return nil, fmt.Errorf("failed to generate PDF: %w", err)
+	}
+
+	return buf.Bytes(), nil
+}
+
+// addSurvey prints the report about a survey.
+func (g *ReportGenerator) addSurvey() {
 	// Add cover page
 	g.addCoverPage()
 
@@ -229,18 +251,6 @@ func (g *ReportGenerator) Generate() ([]byte, error) {
 	if g.options.IncludeRawData {
 		g.addRawDataAppendix()
 	}
-
-	if err := g.words.Err(); err != nil {
-		return nil, err
-	}
-
-	// Output to buffer
-	var buf bytes.Buffer
-	if err := g.pdf.Output(&buf); err != nil {
-		return nil, fmt.Errorf("failed to generate PDF: %w", err)
-	}
-
-	return buf.Bytes(), nil
 }
 
 // GenerateReport creates a PDF report for the specified survey.

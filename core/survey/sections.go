@@ -16,8 +16,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/reporttext"
 )
 
-// addCoverPage creates the report cover page.
-func (g *ReportGenerator) addCoverPage() {
+// addCoverTitle starts the cover page: whose report it is, and about what.
+func (g *ReportGenerator) addCoverTitle(title, name, description string) {
 	g.pdf.AddPage()
 
 	// Header with company name if provided
@@ -31,20 +31,20 @@ func (g *ReportGenerator) addCoverPage() {
 	g.pdf.Ln(pdfSpacingCover)
 	g.pdf.SetFont("B", pdfFontSizeTitle)
 	g.pdf.SetTextColor(0, 0, 0)
-	g.pdf.CellFormat(0, pdfSpacingTitle, g.words.Say("cover.title"), "", 1, "C", false, 0, "")
+	g.pdf.CellFormat(0, pdfSpacingTitle, title, "", 1, "C", false, 0, "")
 
 	// Survey name
 	g.pdf.Ln(pdfSpacingSection)
 	g.pdf.SetFont("", pdfFontSizeSubtitle)
 	g.pdf.SetTextColor(pdfColorGrayDark, pdfColorGrayDark, pdfColorGrayDark)
-	g.pdf.MultiCell(0, pdfSpacingSection, g.survey.Name, "", "C", false)
+	g.pdf.MultiCell(0, pdfSpacingSection, name, "", "C", false)
 
 	// Description if provided
-	if g.survey.Description != "" {
+	if description != "" {
 		g.pdf.Ln(pdfSpacingSmall)
 		g.pdf.SetFont("I", pdfFontSizeBody)
 		g.pdf.SetTextColor(pdfColorGrayLight, pdfColorGrayLight, pdfColorGrayLight)
-		g.pdf.MultiCell(0, pdfSpacingMedium, g.survey.Description, "", "C", false)
+		g.pdf.MultiCell(0, pdfSpacingMedium, description, "", "C", false)
 	}
 
 	// Date info
@@ -54,6 +54,11 @@ func (g *ReportGenerator) addCoverPage() {
 
 	generated := g.words.Say("cover.generated", "date", g.words.Date(time.Now()))
 	g.pdf.CellFormat(0, pdfSpacingLarge, generated, "", 1, "C", false, 0, "")
+}
+
+// addCoverPage creates the cover page of a survey's report.
+func (g *ReportGenerator) addCoverPage() {
+	g.addCoverTitle(g.words.Say("cover.title"), g.survey.Name, g.survey.Description)
 
 	surveyed := g.words.Say("cover.surveyed", "date", g.words.Date(g.survey.CreatedAt))
 	g.pdf.CellFormat(0, pdfSpacingLarge, surveyed, "", 1, "C", false, 0, "")
@@ -130,7 +135,11 @@ func (g *ReportGenerator) addExecutiveSummary() {
 		g.addMetricRow(m.label, m.value)
 	}
 
-	// Signal distribution breakdown
+	g.addSignalDistribution(stats)
+}
+
+// addSignalDistribution prints how many of the points are how strong.
+func (g *ReportGenerator) addSignalDistribution(stats SurveyStats) {
 	g.addHeading(g.words.Say("distribution.title"), pdfFontSizeBody, pdfSpacingSection)
 
 	g.pdf.SetFont("", pdfFontSizeSmall)
@@ -416,6 +425,14 @@ var reportLayers = []struct {
 // them so — while the signal layer says why it is missing, because a passive
 // walk that produced no map at all is a fault worth naming.
 func (g *ReportGenerator) addFloorLayers(floor *Floor) {
+	g.addLayers(floor, func(config HeatmapConfig) (*HeatmapResult, error) {
+		return GenerateFloorHeatmap(floor, config)
+	})
+	g.addFloorPrediction(floor)
+}
+
+// addLayers prints a page for each layer that draw can draw.
+func (g *ReportGenerator) addLayers(floor *Floor, draw func(HeatmapConfig) (*HeatmapResult, error)) {
 	for _, layer := range reportLayers {
 		config := DefaultHeatmapConfig()
 		config.Type = layer.kind
@@ -426,7 +443,7 @@ func (g *ReportGenerator) addFloorLayers(floor *Floor) {
 		if layer.kind == g.options.Metric {
 			config.Threshold = float64(g.options.Threshold)
 		}
-		result, err := GenerateFloorHeatmap(floor, config)
+		result, err := draw(config)
 		if err != nil {
 			if layer.baseline {
 				g.addFloorHeatmapUnavailable(err)
@@ -439,7 +456,6 @@ func (g *ReportGenerator) addFloorLayers(floor *Floor) {
 			"min", g.words.Number(result.Stats.Min, 0), "max", g.words.Number(result.Stats.Max, 0),
 		))
 	}
-	g.addFloorPrediction(floor)
 }
 
 // band is a radio band as the reader writes its number: "2.4 GHz", "2,4 GHz",
@@ -532,6 +548,9 @@ func (g *ReportGenerator) addFloorHeatmapPage(
 
 	g.pdf.Ln(pdfSpacingSmall)
 	g.addHeatmapKey(result.Scale, unit)
+	if g.combined != nil {
+		g.addHatchingKey()
+	}
 
 	g.pdf.Ln(pdfSpacingTiny)
 	g.pdf.SetFont("I", pdfFontSizeTiny)
@@ -626,7 +645,14 @@ func (g *ReportGenerator) addFloorHeatmapUnavailable(cause error) {
 // used to run a parallel generator of its own that never saw a threshold, so
 // every PDF said "-85 dBm" however the survey had actually been analysed.
 func (g *ReportGenerator) recommendations() ([]Recommendation, error) {
-	analysis, err := DetectDeadZones(g.survey, g.options.Metric, g.options.Threshold, nil)
+	var analysis *DeadZoneAnalysis
+	var err error
+	if g.combined != nil {
+		analysis, err = g.combined.floor.DetectDeadZones(
+			g.combined.stored.ID, g.options.Metric, g.options.Threshold, "")
+	} else {
+		analysis, err = DetectDeadZones(g.survey, g.options.Metric, g.options.Threshold, nil)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -716,117 +742,6 @@ func (g *ReportGenerator) addRecommendations() {
 		g.pdf.SetTextColor(pdfColorGrayMedium, pdfColorGrayMedium, pdfColorGrayMedium)
 		g.pdf.CellFormat(pdfSpacingSmall, pdfSpacingMedium, "-", "", 0, "L", false, 0, "")
 		g.pdf.CellFormat(0, pdfSpacingMedium, note, "", 1, "L", false, 0, "")
-	}
-}
-
-// channelCell is a channel number, or "-" for a network that was heard without
-// one.
-func channelCell(channel int) string {
-	if channel == 0 {
-		return "-"
-	}
-	return strconv.Itoa(channel)
-}
-
-// snrCell prints a point's SNR, or "-" when its capture measured no noise
-// floor and core carries the SNR as 0.
-func snrCell(snr int) string {
-	if snr == 0 {
-		return "-"
-	}
-	return strconv.Itoa(snr)
-}
-
-// addRawDataAppendix adds the raw data appendix section.
-func (g *ReportGenerator) addRawDataAppendix() {
-	g.pdf.AddPage()
-	g.addSectionHeader(g.words.Say("rawData.title"))
-
-	allSamples := g.survey.GetAllMeasuredSamples()
-	if len(allSamples) == 0 {
-		g.pdf.SetFont("I", pdfFontSizeSmall)
-		g.pdf.CellFormat(0, pdfSpacingLarge, g.words.Say("rawData.none"), "", 1, "L", false, 0, "")
-		return
-	}
-
-	// Table header
-	g.pdf.SetFont("B", pdfFontSizeTableHeader)
-	g.pdf.SetFillColor(pdfColorGrayTableBg, pdfColorGrayTableBg, pdfColorGrayTableBg)
-	headers := []struct {
-		text  string
-		width float64
-	}{
-		{"#", tableColIndexWidth},
-		{"X", tableColCoordWidth},
-		{"Y", tableColCoordWidth},
-		{"RSSI", tableColRSSIWidth},
-		{"SNR", tableColSNRWidth},
-		{"SSID", tableColSSIDWidth},
-		{g.words.Say("column.channel"), tableColChannelWidth},
-		{g.words.Say("column.time"), tableColTimeWidth},
-	}
-
-	for _, h := range headers {
-		g.pdf.CellFormat(h.width, pdfSpacingNormal, h.text, "1", 0, "C", true, 0, "")
-	}
-	g.pdf.Ln(-1)
-
-	// Table rows (limit samples per page section)
-	g.pdf.SetFont("", pdfFontSizeTiny)
-	maxSamples := min(len(allSamples), pdfMaxSamplesInTable)
-
-	for i := range maxSamples {
-		sample := allSamples[i]
-
-		// Get first network from passive sample for display
-		rssi := "-"
-		snr := "-"
-		ssid := "-"
-		channel := "-"
-		ps := getPassiveSampleFromPoint(sample)
-		if ps != nil && len(ps.Networks) > 0 {
-			net := ps.Networks[0]
-			rssi = strconv.Itoa(net.Signal)
-			snr = snrCell(net.SNR)
-			ssid = net.SSID
-			channel = channelCell(net.Channel)
-		}
-
-		g.pdf.CellFormat(tableColIndexWidth, pdfSpacingMedium, strconv.Itoa(i+1), "1", 0, "C", false, 0, "")
-		g.pdf.CellFormat(tableColCoordWidth, pdfSpacingMedium, strconv.Itoa(sample.X), "1", 0, "C", false, 0, "")
-		g.pdf.CellFormat(tableColCoordWidth, pdfSpacingMedium, strconv.Itoa(sample.Y), "1", 0, "C", false, 0, "")
-		g.pdf.CellFormat(tableColRSSIWidth, pdfSpacingMedium, rssi, "1", 0, "C", false, 0, "")
-		g.pdf.CellFormat(tableColSNRWidth, pdfSpacingMedium, snr, "1", 0, "C", false, 0, "")
-		g.pdf.CellFormat(tableColSSIDWidth, pdfSpacingMedium, ssid, "1", 0, "L", false, 0, "")
-		g.pdf.CellFormat(tableColChannelWidth, pdfSpacingMedium, channel, "1", 0, "C", false, 0, "")
-		g.pdf.CellFormat(
-			tableColTimeWidth,
-			pdfSpacingMedium,
-			sample.Timestamp.Format("15:04:05"),
-			"1",
-			0,
-			"C",
-			false,
-			0,
-			"",
-		)
-		g.pdf.Ln(-1)
-	}
-
-	if len(allSamples) > maxSamples {
-		g.pdf.Ln(pdfSpacingSmall)
-		g.pdf.SetFont("I", pdfFontSizePriority)
-		g.pdf.CellFormat(
-			0,
-			pdfSpacingMedium,
-			g.words.Count("rawData.more", len(allSamples)-maxSamples),
-			"",
-			1,
-			"L",
-			false,
-			0,
-			"",
-		)
 	}
 }
 

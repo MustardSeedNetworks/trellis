@@ -686,6 +686,8 @@ message GenerateReportRequest {
   // for it, because the service does not know it. A request without one is
   // refused.
   string language = 3;
+  // Makes the report about a combined map in place of a survey.
+  string combined_map_id = 4;
 }
 
 // ReportOptions selects the report's sections and its cover-page branding.

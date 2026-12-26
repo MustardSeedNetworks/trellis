@@ -97,7 +97,7 @@ export function CoverageSurface({
   if (heatmapLoading || !heatmap) {
     return (
       <div className="flex flex-col gap-3" data-testid="surface-message">
-        <Skeleton className="h-48" />
+        <Skeleton className="aspect-[4/3] max-h-[70vh]" />
         <p className="text-sm text-text-muted">{t('pages:coverage.renderingHeatmap')}</p>
       </div>
     );

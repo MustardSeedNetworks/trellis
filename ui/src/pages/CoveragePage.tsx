@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { AccessPointSelect } from '@/components/AccessPointSelect';
 import { ActionFailure } from '@/components/ActionFailure';
+import { CombinedMapActions } from '@/components/CombinedMapActions';
 import { CombinedMapPanel } from '@/components/CombinedMapPanel';
 import { CombineWalksDialog } from '@/components/CombineWalksDialog';
 import { CoverageFindings } from '@/components/CoverageFindings';
@@ -19,7 +20,7 @@ import { CoverageSurface } from '@/components/CoverageSurface';
 import { HeatmapLegend } from '@/components/HeatmapLegend';
 import { PredictionView } from '@/components/PredictionView';
 import { surveyClient } from '@/lib/client';
-import { useCombinedMaps } from '@/lib/combinedMap';
+import { MAP_OPTION, useCombinedMaps } from '@/lib/combinedMap';
 import {
   apField,
   type CoverageSubject,
@@ -39,9 +40,6 @@ import {
 import { describeCoverage } from '@/lib/coverageVerdict';
 import { formatSignal } from '@/lib/format';
 import { BANDS, type Band, isBand } from '@/lib/placement';
-
-/** Marks a combined map among the surveys of the selector. */
-const MAP_OPTION = 'map:';
 
 /**
  * Coverage — Canvas.
@@ -191,6 +189,7 @@ export function CoveragePage() {
   /* A refetch that fails keeps the last good reply as data; the error is what
      is true now. Deleting the last placed AP is exactly that refetch. */
   const heatmap = heatmapQuery.error ? undefined : heatmapQuery.data;
+  const parts = heatmap?.combined ?? heardQuery.data?.combined;
   const unit = METRICS.find((m) => m.id === metric)?.unit ?? '';
   const metricLabel = metricName(metric, t);
   const findings = describeCoverage(
@@ -275,7 +274,9 @@ export function CoveragePage() {
                   ? [
                       {
                         value: `${MAP_OPTION}${mapId}`,
-                        label: t('pages:coverage.notInList', { id: mapId }),
+                        label: mapsQuery.isSuccess
+                          ? t('pages:coverage.notInList', { id: mapId })
+                          : mapId,
                       },
                     ]
                   : []),
@@ -358,7 +359,8 @@ export function CoveragePage() {
           </FormField>
         ) : null}
 
-        {analysable && accessPoints.length > 0 ? (
+        {/* Kept while its list loads, so that it does not push what follows. */}
+        {analysable && (heardQuery.isLoading || accessPoints.length > 0) ? (
           <AccessPointSelect
             accessPoints={accessPoints}
             value={bssid}
@@ -404,6 +406,16 @@ export function CoveragePage() {
           </Button>
         ) : null}
 
+        {openMap ? (
+          <CombinedMapActions
+            key={openMap.id}
+            map={openMap}
+            parts={parts}
+            onSaved={(id) => setSearchParams({ map: id })}
+            onDeleted={() => setSearchParams({})}
+          />
+        ) : null}
+
         {heatmap && !predicted ? (
           <span className="figure text-xs text-text-muted sm:ml-auto" data-testid="surface-meta">
             {t('pages:coverage.surfaceMeta', {
@@ -415,6 +427,12 @@ export function CoveragePage() {
           </span>
         ) : null}
       </Card>
+      <ActionFailure
+        error={mapsQuery.error}
+        phrase={(message) => t('pages:combined.mapsNotLoaded', { error: message })}
+        onRetry={() => mapsQuery.refetch()}
+        data-testid="maps-error"
+      />
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1fr_320px]">
         {predicted && surveyId !== undefined ? (
@@ -466,15 +484,7 @@ export function CoveragePage() {
                   recommendations={findings.recommendations}
                 />
               ) : null}
-              {openMap ? (
-                <CombinedMapPanel
-                  key={openMap.id}
-                  map={openMap}
-                  parts={heatmap?.combined ?? heardQuery.data?.combined}
-                  onSaved={(id) => setSearchParams({ map: id })}
-                  onDeleted={() => setSearchParams({})}
-                />
-              ) : null}
+              {openMap ? <CombinedMapPanel key={openMap.id} map={openMap} parts={parts} /> : null}
             </div>
           </>
         )}

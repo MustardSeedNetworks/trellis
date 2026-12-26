@@ -16,11 +16,13 @@ import { ReportsPage } from './ReportsPage';
 
 const listSurveys = vi.fn();
 const generateReport = vi.fn();
+const listCombinedMaps = vi.fn();
 
 vi.mock('@/lib/client', () => ({
   surveyClient: {
     listSurveys: (req: unknown) => listSurveys(req),
     generateReport: (req: unknown) => generateReport(req),
+    listCombinedMaps: (req: unknown) => listCombinedMaps(req),
   },
 }));
 
@@ -57,6 +59,7 @@ beforeEach(() => {
   listSurveys.mockReset();
   generateReport.mockReset();
   listSurveys.mockResolvedValue({ surveys: [survey] });
+  listCombinedMaps.mockResolvedValue({ maps: [{ id: 'map-1', name: 'Both cards' }] });
   generateReport.mockResolvedValue({ pdf: new Uint8Array([0x25, 0x50, 0x44, 0x46]) });
 });
 
@@ -79,6 +82,46 @@ describe('ReportsPage', () => {
         threshold: -75,
       },
     });
+  });
+
+  it('makes the report about a combined map', async () => {
+    renderPage();
+    await screen.findByRole('option', { name: 'Both cards · combined map' });
+    fireEvent.change(screen.getByTestId('report-survey'), { target: { value: 'map:map-1' } });
+    fireEvent.click(await readyButton());
+
+    await waitFor(() => expect(generateReport).toHaveBeenCalled());
+    expect(generateReport.mock.calls[0]?.[0]).toMatchObject({ combinedMapId: 'map-1' });
+    expect(generateReport.mock.calls[0]?.[0]).not.toHaveProperty('surveyId');
+  });
+
+  it('names a map from an old link that is gone', async () => {
+    renderPage('/reports?map=map-9');
+    await screen.findByRole('option', { name: 'Both cards · combined map' });
+    expect(screen.getByTestId('report-survey')).toHaveDisplayValue(
+      'map-9 · not in the survey list',
+    );
+  });
+
+  it('says that the maps did not load, and tries again', async () => {
+    listCombinedMaps.mockRejectedValueOnce(new Error('database is locked'));
+    renderPage('/reports?map=map-1');
+    expect(await screen.findByTestId('maps-error')).toHaveTextContent(
+      'The combined maps did not load',
+    );
+    expect(screen.getByTestId('report-survey')).toHaveDisplayValue('map-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('report-survey')).toHaveDisplayValue('Both cards · combined map'),
+    );
+    expect(screen.queryByTestId('maps-error')).toBeNull();
+  });
+
+  it('does not take surveys that did not load for none', async () => {
+    listSurveys.mockRejectedValueOnce(new Error('database is locked'));
+    renderPage();
+    expect(await screen.findByTestId('surveys-error')).toBeInTheDocument();
+    expect(screen.queryByText('No surveys')).toBeNull();
   });
 
   it('sends the metric and threshold the operator chose', async () => {

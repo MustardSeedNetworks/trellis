@@ -507,14 +507,13 @@ func coverageAdvice(recs []survey.Recommendation) []*surveyv1.CoverageAdvice {
 	return advice
 }
 
-// GenerateReport renders a PDF report for a survey.
+// GenerateReport renders a PDF report for a survey or a combined map.
 func (h *SurveyServiceHandler) GenerateReport(
 	_ context.Context,
 	req *surveyv1.GenerateReportRequest,
 ) (*surveyv1.GenerateReportResponse, error) {
-	surveyID := req.GetSurveyId()
-	if surveyID == "" {
-		return nil, missing("survey_id")
+	if err := oneSubject(req.GetSurveyId(), req.GetCombinedMapId()); err != nil {
+		return nil, err
 	}
 
 	language, err := reporttext.Parse(req.GetLanguage())
@@ -522,19 +521,21 @@ func (h *SurveyServiceHandler) GenerateReport(
 		return nil, apierr.Invalid("language",
 			"The request names no language a report can be written in.", "Pick en or es.")
 	}
-
-	svy, err := h.manager.GetSurvey(surveyID)
-	if err != nil {
-		return nil, toAPIError(err)
-	}
-
 	options, err := reportOptions(req.GetOptions())
 	if err != nil {
 		return nil, err
 	}
 	options.Language = language
 
-	pdf, err := survey.NewReportGenerator(svy, options).Generate()
+	var pdf []byte
+	switch {
+	case req.GetCombinedMapId() != "":
+		pdf, err = h.manager.GenerateCombinedReport(req.GetCombinedMapId(), options)
+	case req.GetSurveyId() != "":
+		pdf, err = h.manager.GenerateReport(req.GetSurveyId(), options)
+	default:
+		return nil, missing("survey_id")
+	}
 	if err != nil {
 		return nil, toAPIError(err)
 	}

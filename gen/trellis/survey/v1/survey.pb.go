@@ -3280,7 +3280,9 @@ type GenerateReportRequest struct {
 	// The language the report is written in, "en" or "es": that of whoever asks
 	// for it, because the service does not know it. A request without one is
 	// refused.
-	Language      string `protobuf:"bytes,3,opt,name=language,proto3" json:"language,omitempty"`
+	Language string `protobuf:"bytes,3,opt,name=language,proto3" json:"language,omitempty"`
+	// Makes the report about a combined map in place of a survey.
+	CombinedMapId string `protobuf:"bytes,4,opt,name=combined_map_id,json=combinedMapId,proto3" json:"combined_map_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3332,6 +3334,13 @@ func (x *GenerateReportRequest) GetOptions() *ReportOptions {
 func (x *GenerateReportRequest) GetLanguage() string {
 	if x != nil {
 		return x.Language
+	}
+	return ""
+}
+
+func (x *GenerateReportRequest) GetCombinedMapId() string {
+	if x != nil {
+		return x.CombinedMapId
 	}
 	return ""
 }
@@ -6388,11 +6397,12 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\x0fdead_zone_count\x18\x02 \x01(\x05R\rdeadZoneCount\x12K\n" +
 	"\x0frecommendations\x18\x03 \x03(\v2!.trellis.survey.v1.CoverageAdviceR\x0frecommendations\x12\x16\n" +
 	"\x06metric\x18\x04 \x01(\tR\x06metric\x12\x1c\n" +
-	"\tthreshold\x18\x05 \x01(\x05R\tthreshold\"\x8c\x01\n" +
+	"\tthreshold\x18\x05 \x01(\x05R\tthreshold\"\xb4\x01\n" +
 	"\x15GenerateReportRequest\x12\x1b\n" +
 	"\tsurvey_id\x18\x01 \x01(\tR\bsurveyId\x12:\n" +
 	"\aoptions\x18\x02 \x01(\v2 .trellis.survey.v1.ReportOptionsR\aoptions\x12\x1a\n" +
-	"\blanguage\x18\x03 \x01(\tR\blanguage\"\xb2\x02\n" +
+	"\blanguage\x18\x03 \x01(\tR\blanguage\x12&\n" +
+	"\x0fcombined_map_id\x18\x04 \x01(\tR\rcombinedMapId\"\xb2\x02\n" +
 	"\rReportOptions\x12)\n" +
 	"\x10include_heatmaps\x18\x01 \x01(\bR\x0fincludeHeatmaps\x12(\n" +
 	"\x10include_raw_data\x18\x02 \x01(\bR\x0eincludeRawData\x127\n" +
