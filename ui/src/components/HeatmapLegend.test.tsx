@@ -25,6 +25,14 @@ describe('HeatmapLegend', () => {
     expect(gradient?.getAttribute('style')).toContain('rgb(34, 170, 85) 100.0%');
   });
 
+  it('names the colour of the places an access point is not heard at, if there are any', () => {
+    const stops = [stop(-90, '#808080'), stop(-40, '#22aa55')];
+    const { rerender } = render(<HeatmapLegend stops={stops} unit="dBm" unheardColor="#4b5057" />);
+    expect(screen.getByTestId('legend-unheard')).toHaveTextContent('Not heard');
+    rerender(<HeatmapLegend stops={stops} unit="dBm" unheardColor="" />);
+    expect(screen.queryByTestId('legend-unheard')).not.toBeInTheDocument();
+  });
+
   it('labels every stop with its value, so the scale is never colour alone', () => {
     render(<HeatmapLegend stops={[stop(-90, '#808080'), stop(-40, '#22aa55')]} unit="dBm" />);
     expect(screen.getByText('-90 dBm')).toBeInTheDocument();

@@ -9,6 +9,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"image/color"
 	"sync"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -301,7 +302,7 @@ func (h *SurveyServiceHandler) GetHeatmap(
 }
 
 func heatmapReply(result *survey.HeatmapResult, heard []survey.APSighting) *surveyv1.GetHeatmapResponse {
-	return &surveyv1.GetHeatmapResponse{
+	reply := &surveyv1.GetHeatmapResponse{
 		Png:          result.Image,
 		Width:        int32(result.Width),
 		Height:       int32(result.Height),
@@ -317,7 +318,13 @@ func heatmapReply(result *survey.HeatmapResult, heard []survey.APSighting) *surv
 		AccessPoints: heardAccessPoints(heard),
 		Calibrations: apCalibrations(result.Calibrations),
 	}
+	if result.Unheard != nil {
+		reply.UnheardColor = hexColor(*result.Unheard)
+	}
+	return reply
 }
+
+func hexColor(c color.RGBA) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }
 
 func apCalibrations(in []survey.APCalibration) []*surveyv1.APCalibration {
 	out := make([]*surveyv1.APCalibration, 0, len(in))
@@ -391,7 +398,7 @@ func legendStops(scale survey.ColorScale) []*surveyv1.LegendStop {
 	for _, stop := range scale.Stops {
 		stops = append(stops, &surveyv1.LegendStop{
 			Value: stop.Value,
-			Color: fmt.Sprintf("#%02x%02x%02x", stop.Color.R, stop.Color.G, stop.Color.B),
+			Color: hexColor(stop.Color),
 		})
 	}
 	return stops

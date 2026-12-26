@@ -133,8 +133,8 @@
         "moderateZones_one": "Se encontró {{count}} zona muerta moderada con señal entre {{above}} y {{upTo}} dBm. Esta zona necesita atención para garantizar una conexión fiable.",
         "moderateZones_other": "Se encontraron {{count}} zonas muertas moderadas con señal entre {{above}} y {{upTo}} dBm. Estas zonas necesitan atención para garantizar una conexión fiable.",
         "poor": "Cobertura general deficiente. Añada 2 o 3 puntos de acceso en lugares estratégicos.",
-        "severeZones_one": "Se encontró {{count}} zona muerta grave con señal de {{upTo}} dBm o inferior. Dé prioridad a esta zona para colocar un AP de inmediato.",
-        "severeZones_other": "Se encontraron {{count}} zonas muertas graves con señal de {{upTo}} dBm o inferior. Dé prioridad a estas zonas para colocar AP de inmediato."
+        "severeZones_one": "Se encontró {{count}} zona muerta grave con señal de {{upTo}} dBm o inferior, o sin señal alguna. Dé prioridad a esta zona para colocar un AP de inmediato.",
+        "severeZones_other": "Se encontraron {{count}} zonas muertas graves con señal de {{upTo}} dBm o inferior, o sin señal alguna. Dé prioridad a estas zonas para colocar AP de inmediato."
       },
       "snr": {
         "clean": "No se detectaron problemas de ruido importantes. El margen señal-ruido se mantiene en toda la planta.",
@@ -148,8 +148,8 @@
         "moderateZones_one": "Se encontró {{count}} zona con un margen entre {{above}} y {{upTo}} dB. Aquí la voz y el vídeo se resentirán y los datos se retransmitirán; identifique qué comparte el canal.",
         "moderateZones_other": "Se encontraron {{count}} zonas con un margen entre {{above}} y {{upTo}} dB. Aquí la voz y el vídeo se resentirán y los datos se retransmitirán; identifique qué comparte el canal.",
         "poor": "Relación señal-ruido deficiente en gran parte de la planta. Busque en la banda emisores que no sean Wi-Fi y replantee la asignación de canales antes de cambiar la ubicación de los AP.",
-        "severeZones_one": "Se encontró {{count}} zona con un margen de {{upTo}} dB o inferior. Un enlace tan cerca del ruido de fondo se cae incluso donde la señal es fuerte: localice la fuente de interferencia.",
-        "severeZones_other": "Se encontraron {{count}} zonas con un margen de {{upTo}} dB o inferior. Un enlace tan cerca del ruido de fondo se cae incluso donde la señal es fuerte: localice la fuente de interferencia."
+        "severeZones_one": "Se encontró {{count}} zona con un margen de {{upTo}} dB o inferior, o sin señal alguna. Un enlace tan cerca del ruido de fondo se cae incluso donde la señal es fuerte: localice la fuente de interferencia.",
+        "severeZones_other": "Se encontraron {{count}} zonas con un margen de {{upTo}} dB o inferior, o sin señal alguna. Un enlace tan cerca del ruido de fondo se cae incluso donde la señal es fuerte: localice la fuente de interferencia."
       }
     },
     "allAccessPoints": "Todos los puntos de acceso",
@@ -214,6 +214,7 @@
     "title": "Cobertura",
     "txPower": "Potencia de transmisión (dBm)",
     "txPowerAssumed": "Sin indicar: se suponen {{power}} dBm",
+    "unheard": "No se oye",
     "zoom": "Zoom",
     "zoomFit": "Ajustar",
     "zoomIn": "Acercar",

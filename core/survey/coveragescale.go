@@ -32,6 +32,9 @@ import (
 // deuteranopia leaves largely intact, and because teal is the product hue —
 // "good" reads as the product's own colour.
 var (
+	// colorUnheard is where the access point of the map was not heard: grey,
+	// since it is no point of the ramp.
+	colorUnheard = color.RGBA{R: 0x4b, G: 0x50, B: 0x57, A: colorChannelOpaque}
 	// colorCoverageWorst is the deepest orange: the far end of the dead zone.
 	colorCoverageWorst = color.RGBA{R: 0x7a, G: 0x3c, B: 0x06, A: colorChannelOpaque}
 	// colorCoverageWeak is mid orange, halfway from the worst to the threshold.

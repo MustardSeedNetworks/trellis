@@ -251,26 +251,26 @@ type field struct {
 // access point is not one it did not reach.
 func (c *CombinedFloor) layerOf(metric HeatmapType, bssid string) (*layer, error) {
 	found := &layer{}
-	heard := bssid == ""
+	valueType := mapHeatmapTypeToValueType(metric)
+	bands := bandsOf(c.Points(), bssid)
+	if bssid != "" && len(bands) == 0 {
+		return nil, fmt.Errorf("%w: %s", ErrBSSIDNotHeard, bssid)
+	}
+	measured := false
 	for i, adapter := range c.Adapters {
 		readings := adapter.Points
 		if bssid != "" {
-			view, viewErr := (&Floor{Samples: readings}).ForBSSID(bssid)
-			if viewErr != nil {
-				continue
-			}
-			heard, readings = true, view.Samples
+			readings = apPoints(readings, bssid, bands)
 		}
-		if len(extractSamples(readings, mapHeatmapTypeToValueType(metric))) > 0 {
+		values := len(extractSamples(readings, valueType))
+		measured = measured || values > 0
+		if values > 0 || len(unheardPlaces(readings, valueType)) > 0 {
 			found.adapters = append(found.adapters, adapter)
 			found.index = append(found.index, i)
 			found.points = append(found.points, readings)
 		}
 	}
-	switch {
-	case !heard:
-		return nil, fmt.Errorf("%w: %s", ErrBSSIDNotHeard, bssid)
-	case len(found.adapters) == 0:
+	if !measured {
 		return nil, fmt.Errorf("%w: %s", ErrMetricUnmeasured, metric)
 	}
 	return found, nil
@@ -305,11 +305,13 @@ func (c *CombinedFloor) measure(config HeatmapConfig, bssid string) (*field, err
 		interpolator := NewInterpolator(extractSamples(points, valueType))
 		interpolator.Method, interpolator.Power = config.Method, config.Power
 		grids[i] = interpolator.InterpolateGrid(c.Plan.Width, c.Plan.Height, config.CellSize)
+		interpolator.markUnheard(grids[i], config.CellSize, unheardPlaces(points, valueType))
 	}
+	used := found.used()
 	result := &field{
 		grid:  grids[0],
 		owner: make([][]int, len(grids[0])),
-		used:  extractSamples(found.used(), valueType),
+		used:  slices.Concat(extractSamples(used, valueType), unheardPlaces(used, valueType)),
 	}
 	half := float64(config.CellSize) / cellCenterDivisor
 	buf := make([]neighbour, 0, 1)

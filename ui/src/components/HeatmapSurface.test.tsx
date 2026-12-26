@@ -62,6 +62,20 @@ describe('HeatmapSurface', () => {
     expect(screen.getByTestId('heatmap-readout')).toHaveTextContent('-65.0 dBm at 250, 150');
   });
 
+  it('gives no level where the access point was not heard', () => {
+    renderSurface({ grid: [Number.NEGATIVE_INFINITY, ...grid.slice(1)] });
+    fireEvent.mouseMove(layOutImage(), { clientX: 10, clientY: 10 });
+    expect(screen.getByTestId('heatmap-readout')).toHaveTextContent(/^Not heard at 10, 10$/);
+  });
+
+  // Otherwise the read-out takes another line there, and the map moves under the pointer.
+  it('keeps room for a level and for a place that is not heard', () => {
+    renderSurface({ grid: [Number.NEGATIVE_INFINITY, ...grid.slice(1)] });
+    for (const text of ['-80.0 dBm at 400, 300', 'Not heard at 400, 300']) {
+      expect(screen.getByText(text)).toHaveAttribute('aria-hidden', 'true');
+    }
+  });
+
   it('follows the pointer across cells rather than reporting one value', () => {
     renderSurface();
     const image = layOutImage();

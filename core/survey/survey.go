@@ -84,6 +84,10 @@ type PassiveSample struct {
 	APCount6      int `json:"apCount6"`      // Number of APs on 6 GHz band (5900+ MHz)
 	CoChannelAPs  int `json:"coChannelAPs"`  // Number of APs on same channel as strongest AP
 	AdjChannelAPs int `json:"adjChannelAPs"` // Number of APs on adjacent channels (±1-2 from strongest)
+
+	// unheard is set in a view of one access point ([Floor.ForBSSID]) where the
+	// scan did not hear it. Networks is empty then.
+	unheard *unheard
 }
 
 // strongest is the network with the strongest signal, nil if none has one.

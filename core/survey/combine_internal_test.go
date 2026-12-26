@@ -21,7 +21,7 @@ func walked(id string, receiver *wifi.Receiver, x0, x1, signal int) Walk {
 	floor := &Floor{ID: id, FloorPlan: &FloorPlan{ImageData: "plan", Width: 400, Height: 100, ScaleM: 0.05}}
 	for x := x0; x <= x1; x += 20 {
 		floor.Samples = append(floor.Samples, &SamplePoint{X: x, Y: 50, Receiver: receiver, SampleData: &PassiveSample{
-			Networks: []*wifi.ScannedNetwork{{BSSID: "AA:BB:CC:00:00:01", Signal: signal}},
+			Networks: []*wifi.ScannedNetwork{{BSSID: "AA:BB:CC:00:00:01", Signal: signal, Channel: 6}},
 		}})
 	}
 	return Walk{SurveyID: "s-" + id, Name: id, Floor: floor}
@@ -189,12 +189,29 @@ func TestOneAccessPointOfACombinedMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.owner[5][0] != 0 || math.Abs(f.grid[5][0]+50) > 1e-9 || f.owner[5][39] != 1 {
-		t.Errorf("the ends belong to %d (%v) and %d", f.owner[5][0], f.grid[5][0], f.owner[5][39])
+	if f.owner[5][0] != 0 || f.grid[5][0] != unheardValue || math.Abs(f.grid[5][15]+50) > 1e-9 || f.owner[5][39] != 1 {
+		t.Errorf("the ends belong to %d (%v, then %v) and %d", f.owner[5][0], f.grid[5][0], f.grid[5][15], f.owner[5][39])
 	}
-	// Only the other adapter heard this one, so it answers everywhere.
+	drawn, err := c.Heatmap(HeatmapConfig{Type: HeatmapRSSI, CellSize: 10}, "aa:bb:cc:00:00:01")
+	if err != nil || drawn.Unheard == nil || drawn.Stats.Min < -81 {
+		t.Errorf("the picture has unheard colour %v and levels %+v: %v", drawn.Unheard, drawn.Stats, err)
+	}
+	judged, err := c.DetectDeadZones("m", HeatmapRSSI, -67, "aa:bb:cc:00:00:01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unheard := 0
+	for _, zone := range judged.DeadZones {
+		unheard += zone.UnheardCount
+	}
+	if unheard != 5 {
+		t.Errorf("%d unheard places in the dead zones %+v, want the main adapter's 5", unheard, judged.DeadZones)
+	}
+	// Only the other adapter heard this one. Where the main one walked, it heard
+	// others on the band and not this one, and that stands.
 	getPassiveSampleFromPoint(c.Adapters[1].Points[0]).Networks[0].BSSID = "AA:BB:CC:00:00:03"
-	if f, err = c.measure(HeatmapConfig{Type: HeatmapRSSI, CellSize: 10}, "aa:bb:cc:00:00:03"); err != nil || f.owner[5][0] != 1 {
+	if f, err = c.measure(HeatmapConfig{Type: HeatmapRSSI, CellSize: 10}, "aa:bb:cc:00:00:03"); err != nil ||
+		f.owner[5][0] != 0 || f.grid[5][0] != unheardValue || f.owner[5][39] != 1 {
 		t.Errorf("an access point only the other adapter heard: %v", err)
 	}
 	if _, err = c.measure(HeatmapConfig{Type: HeatmapRSSI}, "aa:bb:cc:00:00:09"); !errors.Is(err, ErrBSSIDNotHeard) {

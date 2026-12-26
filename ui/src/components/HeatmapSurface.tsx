@@ -160,7 +160,11 @@ export function HeatmapSurface({
   const prompt = t('pages:coverage.readingPrompt');
   const describe = useCallback(
     (value: number, x: number, y: number, adapter: string | undefined) => {
-      const text = t('pages:coverage.readingAt', { value: formatSignal(value, unit), x, y });
+      const heard =
+        value === Number.NEGATIVE_INFINITY
+          ? t('pages:coverage.unheard')
+          : formatSignal(value, unit);
+      const text = t('pages:coverage.readingAt', { value: heard, x, y });
       return adapter === undefined
         ? text
         : t('pages:combined.readingFrom', { reading: text, adapter });
@@ -182,19 +186,22 @@ export function HeatmapSurface({
   const longest = useMemo(() => {
     let low = Number.POSITIVE_INFINITY;
     let high = Number.NEGATIVE_INFINITY;
+    let unheard = false;
     for (const value of grid) {
-      if (!Number.isNaN(value)) {
+      if (value === Number.NEGATIVE_INFINITY) {
+        unheard = true;
+      } else if (!Number.isNaN(value)) {
         low = Math.min(low, value);
         high = Math.max(high, value);
       }
     }
-    if (low > high) {
-      return [prompt];
-    }
-    const texts = [undefined, ...(sources?.names ?? [])].flatMap((adapter) => [
-      describe(low, width, height, adapter),
-      describe(high, width, height, adapter),
-    ]);
+    const values = [
+      ...(low > high ? [] : [low, high]),
+      ...(unheard ? [Number.NEGATIVE_INFINITY] : []),
+    ];
+    const texts = [undefined, ...(sources?.names ?? [])].flatMap((adapter) =>
+      values.map((value) => describe(value, width, height, adapter)),
+    );
     return [...new Set([prompt, ...texts])];
   }, [describe, grid, height, prompt, sources, width]);
 
