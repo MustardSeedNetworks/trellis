@@ -113,7 +113,8 @@ repos:
       - id: shellcheck
         # --severity=warning: catches real bugs; info-level style suggestions
         # (SC2086 in known-safe contexts, etc.) stay advisory.
-        args: [--severity=warning]
+        # --external-sources: a script that sources another is read with it.
+        args: [--severity=warning, --external-sources]
         files: \.(sh|bash)$
 
   # ===========================================================================

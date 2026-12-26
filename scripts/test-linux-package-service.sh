@@ -116,6 +116,15 @@ for command in capsh chown getent groupadd journalctl ldd setcap sleep useradd; 
 done
 chmod +x "$TEST_ROOT/bin/"*
 
+# Where the scripts find their commands. The second folder has all but systemctl, also of
+# this host's own.
+commands=$TEST_ROOT/bin:/usr/bin:/bin
+mkdir "$TEST_ROOT/without-systemctl"
+for command in /usr/bin/* /bin/* "$TEST_ROOT/bin/"*; do
+  ln -sf "$command" "$TEST_ROOT/without-systemctl/"
+done
+rm "$TEST_ROOT/without-systemctl/systemctl"
+
 # The files of the package; $1 is what its units hold.
 unpack() {
   mkdir -p "$UNIT_DIR" "$TEST_ROOT/usr/bin" "$TEST_ROOT/usr/share/trellis" "$TEST_ROOT/etc/trellis" \
@@ -129,7 +138,7 @@ run() {
   local script="$TEST_ROOT/scripts/$1.sh"
   shift
   [ -e "$script" ] || return 0
-  PATH="$TEST_ROOT/bin:/usr/bin:/bin" "$script" "$@" >>"$TEST_ROOT/output" 2>&1
+  PATH="$commands" "$script" "$@" >>"$TEST_ROOT/output" 2>&1
 }
 # started_by NAME...: the processes above the package's scripts, from the first one on.
 started_by() {
@@ -157,6 +166,8 @@ rpm_again() { rpm_first; }
 rpm_upgrade() {
   run preinstall 2 && unpack new && run postinstall 2 && run preremove 1 && run posttrans
 }
+deb_remove() { run preremove remove && run postremove remove; }
+rpm_remove() { run preremove 0 && run postremove 0; }
 # Up to the first releases that leave an upgrade alone, every removal script did this.
 rpm_from_an_old_release() {
   run preinstall 2 && unpack new && run postinstall 2 &&
@@ -245,11 +256,37 @@ for way in deb rpm; do
   do_it "${way}_upgrade"
   expect "$BOOT" old active
 
-  name="$way: an image that is being built has nothing started"
+  name="$way: an image that is being built has the units enabled and nothing started"
   empty
   rm -r "$TEST_ROOT/run/systemd"
   do_it "${way}_first"
-  expect "$BOOT" disabled inactive
+  for unit in "${UNITS[@]}"; do expect "$unit" new inactive; done
+
+  name="$way: an upgrade in an image leaves what is disabled or masked"
+  installed
+  rm -r "$TEST_ROOT/run/systemd"
+  for unit in "${UNITS[@]}"; do state "$unit" inactive; done
+  disable "$TIMER"
+  disable "$SERVICE"
+  mask "$SERVICE"
+  do_it "${way}_upgrade"
+  expect "$SERVICE" disabled inactive
+  expect "$TIMER" disabled inactive
+  expect "$TRIGGER" new inactive
+  expect "$BOOT" old inactive
+
+  name="$way: removing the package from an image disables the units"
+  "${way}_remove" || fail "the removal failed"
+  for unit in "${UNITS[@]}"; do expect "$unit" disabled inactive; done
+
+  name="$way: a system without systemctl gets the package all the same"
+  empty
+  rm -r "$TEST_ROOT/run/systemd"
+  commands=$TEST_ROOT/without-systemctl
+  do_it "${way}_first"
+  "${way}_remove" || fail "the removal failed"
+  commands=$TEST_ROOT/bin:/usr/bin:/bin
+  for unit in "${UNITS[@]}"; do expect "$unit" disabled inactive; done
 
   name="$way: a stopped service stays stopped"
   installed
