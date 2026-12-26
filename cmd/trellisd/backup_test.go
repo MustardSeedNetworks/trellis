@@ -76,6 +76,9 @@ func seedState(t *testing.T, dataDir string) {
 	for name, body := range excludedFiles {
 		writeFile(t, dataDir, name, body)
 	}
+	for _, name := range update.NeverExported() {
+		writeFile(t, dataDir, name, "what an undone release logged")
+	}
 }
 
 // writeFile writes body as name, slash-separated, under dir, creating the

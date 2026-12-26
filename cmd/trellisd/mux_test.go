@@ -618,6 +618,7 @@ func TestUpdateHostActions(t *testing.T) {
 	for procedure, want := range map[string]bool{
 		daemonv1connect.DaemonServiceGetUpdateStatusProcedure:       false,
 		daemonv1connect.DaemonServiceCheckForUpdatesProcedure:       false,
+		daemonv1connect.DaemonServiceGetUndoneUpdateLogProcedure:    false,
 		daemonv1connect.DaemonServiceSetUpdateModeProcedure:         true,
 		daemonv1connect.DaemonServiceRequestUpdateInstallProcedure:  true,
 		daemonv1connect.DaemonServiceRequestUpdateRollbackProcedure: true,

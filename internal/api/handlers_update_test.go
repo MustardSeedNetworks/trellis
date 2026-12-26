@@ -4,9 +4,11 @@ package api_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
+	"google.golang.org/protobuf/proto"
 
 	daemonv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/daemon/v1"
 	"github.com/MustardSeedNetworks/trellis/internal/api"
@@ -456,5 +459,99 @@ func TestRunHoldRaisesAWaitingRequestWhenTheLastWalkEnds(t *testing.T) {
 	if err != nil || !pending || req != asked || *f.triggers != 2 {
 		t.Fatalf("after the last walk: request %+v pending %v (%v), %d triggers; want %+v raised once more",
 			req, pending, err, *f.triggers, asked)
+	}
+}
+
+// plantUndone puts what the updater leaves in the data directory there: the
+// record of an update it undid, and the log lines of the same time.
+func (f updateFixture) plantUndone(t *testing.T, release string, cause update.Cause, until time.Time) {
+	t.Helper()
+	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
+	record := update.UndoneUpdate{Version: release, At: at, Reason: "it did not come up", Cause: cause, Until: until}
+	for name, v := range map[string]any{
+		update.UndoneName:    record,
+		update.UndoneLogName: map[string]any{"at": at, "lines": []string{"opening the surveys", "<b>out of memory</b>"}},
+	} {
+		data, err := json.Marshal(v)
+		if err == nil {
+			err = os.WriteFile(filepath.Join(f.dir, name), data, 0o600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestUpdateStatusShowsAnUndoneRelease(t *testing.T) {
+	t.Parallel()
+	ahead := time.Now().Add(48 * time.Hour).UTC().Truncate(time.Second)
+	passed := time.Now().Add(-time.Minute).UTC().Truncate(time.Second)
+	for name, tc := range map[string]struct {
+		mode    update.Mode
+		release string
+		cause   update.Cause
+		until   time.Time
+		want    *daemonv1.UndoneUpdate
+	}{
+		"waits for a newer release": {
+			mode: update.ModeAutomatic, release: "1.1.0", cause: update.CauseStartLimit,
+			want: &daemonv1.UndoneUpdate{Version: "1.1.0", Cause: "start_limit", Held: true},
+		},
+		"waits until a date": {
+			mode: update.ModeCheck, release: "1.1.0", cause: update.CauseCutShort, until: ahead,
+			want: &daemonv1.UndoneUpdate{Version: "1.1.0", Cause: "cut_short", Held: true, Until: ahead.Format(time.RFC3339)},
+		},
+		"is tried again": {
+			mode: update.ModeAutomatic, release: "1.1.0", cause: update.CauseFailed, until: passed,
+			want: &daemonv1.UndoneUpdate{Version: "1.1.0", Cause: "failed", Until: passed.Format(time.RFC3339)},
+		},
+		"updates are off": {
+			mode: update.ModeOff, release: "1.1.0", cause: update.CauseFailed, until: ahead,
+			want: &daemonv1.UndoneUpdate{Version: "1.1.0", Cause: "failed"},
+		},
+		"this version runs now": {mode: update.ModeAutomatic, release: "1.0.0", cause: update.CauseFailed, until: ahead},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newUpdateFixture(t, true)
+			if err := update.SaveSettings(f.dir, update.Settings{Mode: tc.mode}); err != nil {
+				t.Fatal(err)
+			}
+			f.plantUndone(t, tc.release, tc.cause, tc.until)
+			resp, err := f.handler.GetUpdateStatus(t.Context(), &daemonv1.GetUpdateStatusRequest{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := resp.GetStatus().GetUndone()
+			if got != nil {
+				if got.GetAt() == "" {
+					t.Error("no time given")
+				}
+				got.At = ""
+			}
+			if !proto.Equal(got, tc.want) {
+				t.Errorf("undone = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestGetUndoneUpdateLog(t *testing.T) {
+	t.Parallel()
+	f := newUpdateFixture(t, true)
+	read := func() []string {
+		t.Helper()
+		resp, err := f.handler.GetUndoneUpdateLog(t.Context(), &daemonv1.GetUndoneUpdateLogRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.GetLines()
+	}
+	if lines := read(); len(lines) != 0 {
+		t.Errorf("lines %q with nothing undone", lines)
+	}
+	f.plantUndone(t, "1.1.0", update.CauseStartSilent, time.Time{})
+	if want := []string{"opening the surveys", "<b>out of memory</b>"}; !slices.Equal(read(), want) {
+		t.Errorf("lines = %q, want %q", read(), want)
 	}
 }

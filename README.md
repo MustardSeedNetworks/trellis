@@ -312,6 +312,13 @@ off|check|automatic [--source SOURCE]` sets the mode; `--source` takes an
 https mirror or an absolute directory for an air-gapped install. Without root
 the verb exits 77.
 
+Automatic updates leave a release alone whose update failed and was undone: for
+seven days, or, if it did not get done with its start, until a newer release is
+out. Install still tries it at once. `update-undone-log.json` in the data
+directory holds up to five of the last lines that release logged (not on
+Windows). Backups and support bundles leave it out; do not send it to anyone who
+may not install updates.
+
 An update that lost power is finished, or undone, a few minutes after the host
 starts again, whatever the update mode is: a trigger of its own
 (`trellisd-update-boot.timer` on Linux) runs `trellisd update --settle`, which
