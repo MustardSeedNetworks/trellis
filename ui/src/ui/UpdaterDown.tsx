@@ -1,5 +1,5 @@
 import { Alert } from '@mustardseednetworks/ui-shared/Alert';
-import { CopyButton } from '@mustardseednetworks/ui-shared/CopyButton';
+import { HostCommand } from '@mustardseednetworks/ui-shared/HostCommand';
 import { useTranslation } from 'react-i18next';
 import type { UpdaterDown as Down } from '@/gen/trellis/daemon/v1/daemon_pb';
 
@@ -21,6 +21,17 @@ export function UpdaterDown({ down }: { down: Down }) {
         return t('updates.updater.failed', { name });
     }
   };
+  const host = {
+    where:
+      shell === 'powershell-admin'
+        ? t('updates.updater.powershell')
+        : t('updates.updater.terminal'),
+    labels: {
+      copy: t('actionError.copy'),
+      copied: t('actionError.copied'),
+      failed: t('actionError.copyFailed'),
+    },
+  };
   return (
     <Alert tone="error" title={t('updates.updater.title')} data-testid="updates-updater-down">
       <div className="flex flex-col gap-2">
@@ -28,53 +39,17 @@ export function UpdaterDown({ down }: { down: Down }) {
         {log ? (
           <>
             <p>{t('updates.updater.log')}</p>
-            <HostCommand command={log} shell={shell} testId="updates-updater-log" />
+            <HostCommand command={log} {...host} data-testid="updates-updater-log" />
           </>
         ) : null}
         {fix ? (
           <>
             {log ? <p>{t('updates.updater.again')}</p> : null}
-            <HostCommand command={fix} shell={shell} testId="updates-updater-fix" />
+            <HostCommand command={fix} {...host} data-testid="updates-updater-fix" />
           </>
         ) : null}
         <p>{t('updates.updater.retry')}</p>
       </div>
     </Alert>
-  );
-}
-
-/** One command to run on the Trellis host, and where to run it. */
-function HostCommand({
-  command,
-  shell,
-  testId,
-}: {
-  command: string;
-  shell: string;
-  testId: string;
-}) {
-  const { t } = useTranslation('common');
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <p className="text-xs text-text-muted">
-        {shell === 'powershell-admin'
-          ? t('updates.updater.powershell')
-          : t('updates.updater.terminal')}
-      </p>
-      <div className="flex min-w-0 items-center gap-2 rounded border border-surface-border bg-surface-raised px-3 py-2">
-        <code data-testid={testId} className="min-w-0 flex-1 select-all wrap-anywhere text-xs">
-          {command}
-        </code>
-        <CopyButton
-          text={command}
-          labels={{
-            copy: t('actionError.copy'),
-            copied: t('actionError.copied'),
-            failed: t('actionError.copyFailed'),
-          }}
-          data-testid={`${testId}-copy`}
-        />
-      </div>
-    </div>
   );
 }
