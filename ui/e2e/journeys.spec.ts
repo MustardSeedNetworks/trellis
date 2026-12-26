@@ -450,10 +450,12 @@ test('uploads a floor plan, calibrates it, and walks on it', async ({ page }) =>
   await surface.click({ position: { x: box.width * 0.5, y: box.height * 0.5 } });
   await expect(page.getByTestId('capture-pin')).toHaveCount(1);
 
-  const pin = page.getByTestId('capture-pin').locator('circle');
-  // Half way down a 600-pixel plan, not half way down a 500-pixel canvas.
-  expect(Number(await pin.getAttribute('cy'))).toBeGreaterThan(280);
-  expect(Number(await pin.getAttribute('cy'))).toBeLessThan(320);
+  // The mark is placed in the plan's own pixels: half way down a 600-pixel
+  // plan, not half way down a 500-pixel canvas.
+  const at = await page.getByTestId('capture-pin').getAttribute('transform');
+  const y = Number(at?.match(/^translate\(\S+ (\S+)\)/)?.[1]);
+  expect(y).toBeGreaterThan(280);
+  expect(y).toBeLessThan(320);
 
   await page.getByTestId('survey-complete').click();
 });

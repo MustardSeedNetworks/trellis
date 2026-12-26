@@ -1,12 +1,13 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type KeyboardEvent, type MouseEvent, useState } from 'react';
+import { type KeyboardEvent, type MouseEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import type { CaptureStatus, SurveySample } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
 import { formatSignal } from '@/lib/format';
+import { markAt, type PlacedValue, placeValues } from '@/lib/planValues';
 
 interface CaptureSurfaceProps {
   surveyId: string;
@@ -40,6 +41,10 @@ const WALK_POLL_MS = 2000;
 /** Arrow keys move the keyboard cursor by this much; with Shift, five times it. */
 const KEY_STEP = 10;
 const KEY_STEP_FAST = 50;
+
+/** A point's radius on a plan drawn at full size, and the least it shrinks to, in pixels. */
+const PIN_RADIUS = 9;
+const MIN_PIN_RADIUS = 5;
 
 interface Point {
   x: number;
@@ -104,6 +109,43 @@ export function CaptureSurface({
     refetchInterval: capturing ? WALK_POLL_MS : false,
   });
   const pins = samplesQuery.data?.samples ?? [];
+
+  const surface = useRef<HTMLButtonElement>(null);
+  const [drawnWidth, setDrawnWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = surface.current;
+    if (!element) {
+      return;
+    }
+    const measure = () => setDrawnWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // The plan shrinks to the screen; its points and values must stay readable,
+  // so both are laid out in screen pixels.
+  const scale = drawnWidth > 0 ? drawnWidth / width : 1;
+  const pinScale = Math.max(scale, MIN_PIN_RADIUS / PIN_RADIUS);
+  const toScreen = (point: Point): Point => ({ x: point.x * scale, y: point.y * scale });
+  // Only the marks are labelled. A walk stores a reading every few seconds, and
+  // a value beside each one is an unreadable page.
+  const marks = pins.filter((pin) => !pin.failure && !pin.interpolated);
+  const markPoints = marks.map((pin) => ({ ...toScreen(pin), text: signalText(pin.strongestDbm) }));
+  const place = (shown?: number) =>
+    placeValues(
+      markPoints,
+      PIN_RADIUS * pinScale,
+      { width: width * scale, height: height * scale },
+      shown,
+    );
+  // Decided without the cursor: the value it brings out can make all of them
+  // fit, and the surface would be disabled under the arrow keys.
+  const settled = place();
+  const valuesHidden = settled.size < marks.length;
+  const placed = valuesHidden ? place(markAt(markPoints, toScreen(cursor))) : settled;
+  const values = new Map(marks.map((pin, index) => [pin, placed.get(index)]));
 
   const captureMutation = useMutation({
     mutationFn: (point: Point) => surveyClient.capturePoint({ surveyId, x: point.x, y: point.y }),
@@ -191,6 +233,8 @@ export function CaptureSurface({
       markPosition(cursor);
       return;
     }
+    // Safari does not focus a button on click, and the arrow keys go on from here.
+    event.currentTarget.focus();
     // The surface scales to its container; the service wants integer
     // coordinates in the surface's own space, so map the click back through
     // the viewBox.
@@ -202,6 +246,14 @@ export function CaptureSurface({
       x: Math.round(((event.clientX - rect.left) / rect.width) * width),
       y: Math.round(((event.clientY - rect.top) / rect.height) * height),
     };
+    // A tap on a point whose value has no room shows the value. It takes no
+    // sample: the next tap there does.
+    const hit = markAt(markPoints, toScreen(point));
+    const pin = hit === undefined ? undefined : marks[hit];
+    if (pin && !values.get(pin)) {
+      setCursor({ x: pin.x, y: pin.y });
+      return;
+    }
     setCursor(clampTo(point, width, height));
     markPosition(point);
   }
@@ -338,6 +390,7 @@ export function CaptureSurface({
           : capturing
             ? t('pages:surveys.captureHintWalking')
             : t('pages:surveys.captureHint')}
+        {valuesHidden ? ` ${t('pages:surveys.captureHintValues')}` : null}
       </p>
 
       {/* raw-control: one button, not a clickable picture: the whole surface is a single
@@ -345,11 +398,17 @@ export function CaptureSurface({
           landed, or at the cursor for a keyboard activation. It is not
           disabled while a scan runs: a disabled button drops focus, and the
           click is ignored in capture() instead. It is disabled when the survey
-          is not walking, because then it is a picture of stored points. */}
+          is not walking, because then it is a picture of stored points, unless
+          some of their values have to be asked for. */}
       <button
+        ref={surface}
         type="button"
-        disabled={!walking}
-        aria-label={t('pages:surveys.surfaceLabel', { name: surveyName })}
+        disabled={!(walking || valuesHidden)}
+        aria-label={
+          walking
+            ? t('pages:surveys.surfaceLabel', { name: surveyName })
+            : t('pages:surveys.surfaceLabelIdle', { name: surveyName })
+        }
         aria-busy={captureMutation.isPending}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
@@ -363,7 +422,7 @@ export function CaptureSurface({
       >
         <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true" className="block w-full">
           {plan ? <image href={plan.imageUrl} x={0} y={0} width={width} height={height} /> : null}
-          {focused && walking ? (
+          {focused && (walking || valuesHidden) ? (
             <g className="stroke-brand-primary" strokeWidth={1.5} data-testid="capture-cursor">
               <line x1={cursor.x - 14} y1={cursor.y} x2={cursor.x + 14} y2={cursor.y} />
               <line x1={cursor.x} y1={cursor.y - 14} x2={cursor.x} y2={cursor.y + 14} />
@@ -376,16 +435,22 @@ export function CaptureSurface({
                  because the scale means signal and no signal was measured — a
                  dot in any colour would read as coverage. Shape, not colour, so
                  a reader who cannot use colour sees the same distinction. */
-              <g key={pinKey(pin)} data-testid="capture-pin" data-failure={pin.failure}>
+              <g
+                key={pinKey(pin)}
+                transform={`translate(${pin.x} ${pin.y}) scale(${pinScale / scale})`}
+                data-testid="capture-pin"
+                data-failure={pin.failure}
+              >
                 <title>{t('pages:surveys.sampleFailedHere', { error: pin.failure })}</title>
                 <g className="stroke-status-error" strokeWidth={2}>
-                  <line x1={pin.x - 7} y1={pin.y - 7} x2={pin.x + 7} y2={pin.y + 7} />
-                  <line x1={pin.x - 7} y1={pin.y + 7} x2={pin.x + 7} y2={pin.y - 7} />
+                  <line x1={-7} y1={-7} x2={7} y2={7} />
+                  <line x1={-7} y1={7} x2={7} y2={-7} />
                 </g>
               </g>
             ) : (
               <g
                 key={pinKey(pin)}
+                transform={`translate(${pin.x} ${pin.y}) scale(${1 / scale})`}
                 data-testid="capture-pin"
                 data-interpolated={pin.interpolated ? 'true' : undefined}
               >
@@ -395,23 +460,15 @@ export function CaptureSurface({
                   a position as a record of one. Shape, not only colour — the
                   colour is already carrying the signal. */}
                 <circle
-                  cx={pin.x}
-                  cy={pin.y}
-                  r={pin.interpolated ? 5 : 9}
+                  r={(pin.interpolated ? 5 : PIN_RADIUS) * pinScale}
                   className={
                     pin.interpolated
                       ? `fill-none ${strokeClass(pin.strongestDbm)}`
                       : `${pinClass(pin.strongestDbm)} stroke-surface-raised`
                   }
-                  strokeWidth={2}
+                  strokeWidth={2 * pinScale}
                 />
-                {/* Only the marks are labelled. A walk stores a reading every few
-                  seconds, and a value beside each one is an unreadable page. */}
-                {pin.interpolated ? null : (
-                  <text x={pin.x + 14} y={pin.y + 4} className="figure fill-text-primary text-xs">
-                    {signalText(pin.strongestDbm)}
-                  </text>
-                )}
+                <PinValue at={values.get(pin)} text={signalText(pin.strongestDbm)} />
               </g>
             ),
           )}
@@ -430,6 +487,14 @@ export function CaptureSurface({
       ) : null}
     </section>
   );
+}
+
+function PinValue({ at, text }: { at: PlacedValue | undefined; text: string }) {
+  return at ? (
+    <text x={at.dx} y={at.dy} className="figure fill-text-primary text-xs" data-testid="pin-value">
+      {text}
+    </text>
+  ) : null;
 }
 
 /**
