@@ -107,6 +107,16 @@ test('an adapter is approved once with the password, switching back asks nothing
   const reloaded = await openDaemonSettings(page);
   await switchWithoutPrompt(page, reloaded, adapter);
 
+  // A window that was open before the withdrawal still offers the adapter.
+  await switchWithoutPrompt(page, reloaded, 'wlan0');
+  const older = await page.context().newPage();
+  await older.addInitScript(() => localStorage.setItem('language', 'es'));
+  await older.goto('/live');
+  await older.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
+  await older.getByRole('tab', { name: /daemon/i }).click();
+  const olderChoice = older.getByTestId(`capture-adapter-${adapter}-scan`);
+  await expect(olderChoice).toHaveText('Usar para escaneo del sistema');
+
   // Withdrawing the approval takes the password again and leaves the adapter
   // needing approval. The other browser shares the daemon's selection, so
   // what is in use afterwards is not asserted here.
@@ -121,4 +131,11 @@ test('an adapter is approved once with the password, switching back asks nothing
   await expect(dialog).toHaveCount(0);
   await expect(reloaded.getByTestId(`capture-adapter-${adapter}-scan`)).toHaveText(NEEDS_APPROVAL);
   await expect(reloaded.getByTestId(`capture-adapter-${adapter}-withdraw`)).toHaveCount(0);
+
+  // The daemon refuses it there, and the page says so in its language.
+  await olderChoice.click();
+  await expect(older.getByTestId('capture-adapter-switch-error')).toContainText(
+    'Trellis no tiene permiso para hacer estudios con este adaptador',
+  );
+  await older.close();
 });

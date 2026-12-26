@@ -12,6 +12,7 @@ import (
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	surveyv1 "github.com/MustardSeedNetworks/trellis/gen/trellis/survey/v1"
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // ListFloors returns every floor of a survey, lowest level first.
@@ -260,9 +261,7 @@ func (h *SurveyServiceHandler) GetFloorPlanImage(
 
 	image, err := base64.StdEncoding.DecodeString(floor.FloorPlan.ImageData)
 	if err != nil {
-		return nil, apierr.Wrap(err, apierr.Internal,
-			"The stored floor plan image is damaged.",
-			"Upload the floor plan again.")
+		return nil, i18n.Refuse(apierr.Internal, i18n.RefusedFloorPlanDamaged, nil).WithCause(err)
 	}
 	return &surveyv1.GetFloorPlanImageResponse{
 		Image:  image,
