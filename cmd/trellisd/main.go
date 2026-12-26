@@ -469,7 +469,7 @@ func checkStartedByHand() error {
 }
 
 // serviceDirs are the directories the installed Windows service verifies when it
-// starts: its data directory, with its certificate in it.
+// starts.
 func serviceDirs() []string {
 	dir, err := serviceDataDir()
 	if err != nil || dir == "" {
@@ -478,7 +478,11 @@ func serviceDirs() []string {
 			return nil
 		}
 	}
-	return []string{dir}
+	dirs, err := serviceDirsOn(dir)
+	if err != nil {
+		return nil
+	}
+	return dirs
 }
 
 func packagedService() hostservice.Service {

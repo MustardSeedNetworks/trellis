@@ -156,6 +156,10 @@ func newUpdateCLI(stdout io.Writer) (update.CLI, error) {
 	if err != nil {
 		return update.CLI{}, err
 	}
+	verified, err := serviceDirsOn(dataDir)
+	if err != nil {
+		return update.CLI{}, err
+	}
 	store := auth.PathsFor(dataDir).Store
 	return update.CLI{
 		Product:      updatepolicy.Product(),
@@ -164,7 +168,7 @@ func newUpdateCLI(stdout io.Writer) (update.CLI, error) {
 		LockDir:      dataDir,
 		DataDirTrust: trust,
 		Blocked:      blocked,
-		ServiceDirs:  []string{dataDir}, // what verifyDataDir is given on Windows
+		ServiceDirs:  verified,
 		// Read on every call and never created: root asks the service's store
 		// whether it is claimed, and a claim the service makes after the verb
 		// starts opens the update gate.

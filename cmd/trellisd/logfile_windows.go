@@ -22,6 +22,17 @@ func logTrust() (*securedir.Options, error) {
 	return &serviceTrust, nil
 }
 
+// serviceDirsOn are the directories that a service on dataDir refuses to start with
+// when somebody else can change them: that one, with the certificate in it, and the
+// one of its log, which openServiceLog judges.
+func serviceDirsOn(dataDir string) ([]string, error) {
+	logDir, err := apppaths.ServiceLogDir()
+	if err != nil {
+		return nil, err
+	}
+	return []string{dataDir, logDir}, nil
+}
+
 // openServiceLog is installLogger for the service, which makes a missing log
 // directory first.
 func openServiceLog() (func() error, error) {
