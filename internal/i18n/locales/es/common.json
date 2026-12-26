@@ -275,8 +275,8 @@
     "outcomes": {
       "failed": "la actualización falló",
       "held": "la versión más reciente se revirtió, así que espera a instalarse a petición",
-      "inUse": "Otra copia de Trellis se estaba ejecutando en este equipo, por lo que no se pudieron modificar sus datos. Detenga esa copia y vuelva a ejecutar la actualización. Las actualizaciones automáticas lo intentarán de nuevo la próxima vez.",
-      "inUseProcess": "Otra copia de Trellis se estaba ejecutando en este equipo (proceso {{process}}), por lo que no se pudieron modificar sus datos. Detenga esa copia y vuelva a ejecutar la actualización. Las actualizaciones automáticas lo intentarán de nuevo la próxima vez.",
+      "inUse": "Otra copia de Trellis se estaba ejecutando en este equipo, por lo que no se pudieron modificar sus datos. Detenga esa copia y vuelva a intentarlo. Las actualizaciones automáticas lo intentarán de nuevo la próxima vez.",
+      "inUseProcess": "Otra copia de Trellis se estaba ejecutando en este equipo (proceso {{process}}), por lo que no se pudieron modificar sus datos. Detenga esa copia y vuelva a intentarlo. Las actualizaciones automáticas lo intentarán de nuevo la próxima vez.",
       "installed": "actualizado de {{from}} a {{to}}",
       "reverted": "revertido a {{to}}",
       "rollbackRefused": "la vuelta a la versión anterior no se realizó",

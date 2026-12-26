@@ -275,8 +275,8 @@
     "outcomes": {
       "failed": "the update failed",
       "held": "the newest release was rolled back, so it waits to be installed on request",
-      "inUse": "Another copy of Trellis was running on this computer, so its data could not be changed. Stop that copy, then run the update again. Automatic updates try again next time.",
-      "inUseProcess": "Another copy of Trellis was running on this computer (process {{process}}), so its data could not be changed. Stop that copy, then run the update again. Automatic updates try again next time.",
+      "inUse": "Another copy of Trellis was running on this computer, so its data could not be changed. Stop that copy, then try again. Automatic updates try again next time.",
+      "inUseProcess": "Another copy of Trellis was running on this computer (process {{process}}), so its data could not be changed. Stop that copy, then try again. Automatic updates try again next time.",
       "installed": "updated from {{from}} to {{to}}",
       "reverted": "rolled back to {{to}}",
       "rollbackRefused": "the rollback did not run",
