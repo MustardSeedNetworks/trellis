@@ -171,12 +171,13 @@ func TestGetHeatmap_ABSSIDDrawsWhereThatAPServes(t *testing.T) {
 		strongest    float64
 		weakest      float64
 		weakFraction float64
+		unheard      string
 	}{
 		// Heard at all four points, weak at the eastern two.
-		{westAP, 4, -45, -85, 0.5},
-		// Not heard at the westernmost point: three readings, one weak. The
-		// unheard point is left out, not scored as a dead zone.
-		{eastAP, 3, -45, -80, 1.0 / 3},
+		{westAP, 4, -45, -85, 0.5, ""},
+		// Weak at one point and not heard at the westernmost one, where the west
+		// AP is on the same band.
+		{eastAP, 4, -45, -80, 0.5, "#4b5057"},
 	} {
 		bssid := tc.bssid
 		one := render(&bssid)
@@ -184,13 +185,18 @@ func TestGetHeatmap_ABSSIDDrawsWhereThatAPServes(t *testing.T) {
 			t.Errorf("%s: per-AP map is the strongest-AP map", bssid)
 		}
 		if got := one.GetSampleCount(); got != tc.samples {
-			t.Errorf("%s: map drawn from %d points, want the %d that heard it", bssid, got, tc.samples)
+			t.Errorf("%s: map drawn from %d points, want %d", bssid, got, tc.samples)
 		}
 		// IDW never overshoots its inputs, so the field's range is bounded by
 		// this AP's own readings and the strongest-AP -50 floor is gone.
 		if one.GetMax() > tc.strongest+0.5 || one.GetMin() < tc.weakest-0.5 || one.GetMin() > -75 {
 			t.Errorf("%s: field spans [%v, %v], want within [%v, %v] and reaching below -75",
 				bssid, one.GetMin(), one.GetMax(), tc.weakest, tc.strongest)
+		}
+
+		if got, west := one.GetUnheardColor(), float64(one.GetGrid()[0]); got != tc.unheard ||
+			math.IsInf(west, -1) != (tc.unheard != "") {
+			t.Errorf("%s: unheard is %q and the west end %v, want %q", bssid, got, west, tc.unheard)
 		}
 
 		cov := coverage(&bssid)

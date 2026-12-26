@@ -3,7 +3,6 @@ package survey
 import (
 	"errors"
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
@@ -20,7 +19,10 @@ type DeadZone struct {
 	Min         int     `json:"min"`
 	Avg         int     `json:"avg"`
 	SampleCount int     `json:"sample_count"`
-	Severity    string  `json:"severity"` // "minor", "moderate", "severe"
+	// UnheardCount are those of the samples at which nothing was received. If it
+	// is all of them, Min and Avg mean nothing.
+	UnheardCount int    `json:"unheard_count,omitempty"`
+	Severity     string `json:"severity"` // "minor", "moderate", "severe"
 }
 
 // DeadZoneAnalysis contains the results of dead zone detection analysis.
@@ -206,6 +208,12 @@ func analyzeCoverage(
 		return nil, fmt.Errorf("%w: %s", ErrMetricUnmeasured, metric)
 	}
 
+	unheard := unheardPlaces(points, string(metric))
+	for i := range unheard {
+		unheard[i].Value = unheardValue
+	}
+	samples = append(samples, unheard...)
+
 	weakSamples := filterWeakSamples(samples, float64(threshold))
 	coverageScore := calculateCoverageScore(samples, weakSamples)
 	edges := edgesFor(threshold)
@@ -311,21 +319,32 @@ func clusterDeadZones(weakSamples []SampleValue, floorPlan *FloorPlan, edges ban
 // createDeadZone creates a dead zone from a cluster of weak samples.
 func createDeadZone(cluster []SampleValue, id int, floorPlan *FloorPlan, edges bandEdges) DeadZone {
 	// Calculate center point
-	var sumX, sumY, sumValue float64
-	minValue := math.MaxFloat64
+	var sumX, sumY, sumValue, minValue float64
+	heard := 0
 
 	for _, sample := range cluster {
 		sumX += sample.Point.X
 		sumY += sample.Point.Y
-		sumValue += sample.Value
-		if sample.Value < minValue {
+		if sample.Value == unheardValue {
+			continue
+		}
+		if heard == 0 || sample.Value < minValue {
 			minValue = sample.Value
 		}
+		sumValue += sample.Value
+		heard++
 	}
 
 	centerX := sumX / float64(len(cluster))
 	centerY := sumY / float64(len(cluster))
-	avgValue := sumValue / float64(len(cluster))
+	severity := SeveritySevere // where nothing is received
+	avgValue := 0.0
+	if heard > 0 {
+		avgValue = sumValue / float64(heard)
+	}
+	if heard == len(cluster) {
+		severity = determineSeverity(avgValue, edges)
+	}
 
 	// Calculate radius (maximum distance from center to any point in cluster)
 	var maxDist float64
@@ -350,7 +369,9 @@ func createDeadZone(cluster []SampleValue, id int, floorPlan *FloorPlan, edges b
 		Min:         int(minValue),
 		Avg:         int(avgValue),
 		SampleCount: len(cluster),
-		Severity:    determineSeverity(avgValue, edges),
+
+		UnheardCount: len(cluster) - heard,
+		Severity:     severity,
 	}
 }
 

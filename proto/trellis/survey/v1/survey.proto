@@ -386,8 +386,10 @@ message GetHeatmapRequest {
   double threshold = 4;
   // Access point to draw. Absent means the strongest AP heard at each point,
   // which is the floor's coverage; set, the map is interpolated from this
-  // BSSID's readings alone, which is where that one AP serves. Points that
-  // did not hear it carry no reading and are left out. Only "rssi" and "snr"
+  // BSSID's readings alone, which is where that one AP serves. A place where
+  // other APs on its band were heard and this one was not is drawn as unheard
+  // (GetHeatmapResponse.unheard_color); one that heard nothing on the band is
+  // left out. Only "rssi" and "snr"
   // have a per-AP reading; any other metric with a BSSID is refused, as is a
   // BSSID no point on the floor heard.
   optional string bssid = 5;
@@ -437,6 +439,9 @@ message GetHeatmapResponse {
   repeated APCalibration calibrations = 14;
   // Set for a combined map: whose readings it is made of.
   CombinedMapParts combined = 15;
+  // The colour of the cells where the requested BSSID was not heard, hex sRGB,
+  // "#rrggbb"; `grid` holds negative infinity there. Empty if there are none.
+  string unheard_color = 16;
 }
 
 // CombinedMapParts says whose readings a combined map shows. Two adapters do not

@@ -37,7 +37,7 @@ describe('the coverage advice', () => {
   it('names the zones and their readings', () => {
     expect(advice('rssi')).toEqual([
       'Poor overall coverage. Add 2-3 additional access points in strategic locations.',
-      'Found 1 severe dead zone with signal at or below -85 dBm. Prioritize this area for immediate AP placement.',
+      'Found 1 severe dead zone with signal at or below -85 dBm, or none at all. Prioritize this area for immediate AP placement.',
       'Found 2 minor weak areas with signal between -80 and -75 dBm. Monitor these areas during peak usage times.',
     ]);
   });
@@ -46,7 +46,7 @@ describe('the coverage advice', () => {
     await i18n.changeLanguage('es');
     expect(advice('rssi')).toEqual([
       'Cobertura general deficiente. Añada 2 o 3 puntos de acceso en lugares estratégicos.',
-      'Se encontró 1 zona muerta grave con señal de -85 dBm o inferior. Dé prioridad a esta zona para colocar un AP de inmediato.',
+      'Se encontró 1 zona muerta grave con señal de -85 dBm o inferior, o sin señal alguna. Dé prioridad a esta zona para colocar un AP de inmediato.',
       'Se encontraron 2 zonas débiles leves con señal entre -80 y -75 dBm. Vigile estas zonas en las horas de mayor uso.',
     ]);
   });

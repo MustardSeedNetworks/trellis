@@ -1361,8 +1361,10 @@ type GetHeatmapRequest struct {
 	Threshold float64 `protobuf:"fixed64,4,opt,name=threshold,proto3" json:"threshold,omitempty"`
 	// Access point to draw. Absent means the strongest AP heard at each point,
 	// which is the floor's coverage; set, the map is interpolated from this
-	// BSSID's readings alone, which is where that one AP serves. Points that
-	// did not hear it carry no reading and are left out. Only "rssi" and "snr"
+	// BSSID's readings alone, which is where that one AP serves. A place where
+	// other APs on its band were heard and this one was not is drawn as unheard
+	// (GetHeatmapResponse.unheard_color); one that heard nothing on the band is
+	// left out. Only "rssi" and "snr"
 	// have a per-AP reading; any other metric with a BSSID is refused, as is a
 	// BSSID no point on the floor heard.
 	Bssid *string `protobuf:"bytes,5,opt,name=bssid,proto3,oneof" json:"bssid,omitempty"`
@@ -1492,7 +1494,10 @@ type GetHeatmapResponse struct {
 	// fitted to the floor's own walk, and if not, why. Empty for measured maps.
 	Calibrations []*APCalibration `protobuf:"bytes,14,rep,name=calibrations,proto3" json:"calibrations,omitempty"`
 	// Set for a combined map: whose readings it is made of.
-	Combined      *CombinedMapParts `protobuf:"bytes,15,opt,name=combined,proto3" json:"combined,omitempty"`
+	Combined *CombinedMapParts `protobuf:"bytes,15,opt,name=combined,proto3" json:"combined,omitempty"`
+	// The colour of the cells where the requested BSSID was not heard, hex sRGB,
+	// "#rrggbb"; `grid` holds negative infinity there. Empty if there are none.
+	UnheardColor  string `protobuf:"bytes,16,opt,name=unheard_color,json=unheardColor,proto3" json:"unheard_color,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1630,6 +1635,13 @@ func (x *GetHeatmapResponse) GetCombined() *CombinedMapParts {
 		return x.Combined
 	}
 	return nil
+}
+
+func (x *GetHeatmapResponse) GetUnheardColor() string {
+	if x != nil {
+		return x.UnheardColor
+	}
+	return ""
 }
 
 // CombinedMapParts says whose readings a combined map shows. Two adapters do not
@@ -6253,7 +6265,7 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\x05bssid\x18\x05 \x01(\tH\x00R\x05bssid\x88\x01\x01\x12\x12\n" +
 	"\x04band\x18\x06 \x01(\tR\x04band\x12&\n" +
 	"\x0fcombined_map_id\x18\a \x01(\tR\rcombinedMapIdB\b\n" +
-	"\x06_bssid\"\xa6\x04\n" +
+	"\x06_bssid\"\xcb\x04\n" +
 	"\x12GetHeatmapResponse\x12\x10\n" +
 	"\x03png\x18\x01 \x01(\fR\x03png\x12\x14\n" +
 	"\x05width\x18\x02 \x01(\x05R\x05width\x12\x16\n" +
@@ -6270,7 +6282,8 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\tcell_size\x18\f \x01(\x05R\bcellSize\x12H\n" +
 	"\raccess_points\x18\r \x03(\v2#.trellis.survey.v1.HeardAccessPointR\faccessPoints\x12D\n" +
 	"\fcalibrations\x18\x0e \x03(\v2 .trellis.survey.v1.APCalibrationR\fcalibrations\x12?\n" +
-	"\bcombined\x18\x0f \x01(\v2#.trellis.survey.v1.CombinedMapPartsR\bcombined\"\xa6\x01\n" +
+	"\bcombined\x18\x0f \x01(\v2#.trellis.survey.v1.CombinedMapPartsR\bcombined\x12#\n" +
+	"\runheard_color\x18\x10 \x01(\tR\funheardColor\"\xa6\x01\n" +
 	"\x10CombinedMapParts\x12A\n" +
 	"\badapters\x18\x01 \x03(\v2%.trellis.survey.v1.CombinedMapAdapterR\badapters\x12\x14\n" +
 	"\x05owner\x18\x02 \x03(\x05R\x05owner\x129\n" +

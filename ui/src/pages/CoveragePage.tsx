@@ -464,7 +464,11 @@ export function CoveragePage() {
                   did. */}
               {heatmap ? (
                 <div className="sticky bottom-0 -mx-4 -mb-4 bg-surface-raised px-4 pb-4 pt-3 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
-                  <HeatmapLegend stops={heatmap.legend} unit={unit} />
+                  <HeatmapLegend
+                    stops={heatmap.legend}
+                    unit={unit}
+                    unheardColor={heatmap.unheardColor}
+                  />
                 </div>
               ) : null}
             </Card>

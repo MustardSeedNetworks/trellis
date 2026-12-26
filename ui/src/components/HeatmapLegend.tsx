@@ -32,9 +32,11 @@ interface HeatmapLegendProps {
   stops: LegendStop[];
   /** Unit of the stop values — "dBm" for rssi, "dB" for snr. */
   unit: string;
+  /** Colour of the places where the chosen access point was not heard; empty if there are none. */
+  unheardColor?: string;
 }
 
-export function HeatmapLegend({ stops, unit }: HeatmapLegendProps) {
+export function HeatmapLegend({ stops, unit, unheardColor }: HeatmapLegendProps) {
   const { t } = useTranslation(['common', 'pages']);
   const lowest = stops.at(0);
   const highest = stops.at(-1);
@@ -86,6 +88,16 @@ export function HeatmapLegend({ stops, unit }: HeatmapLegendProps) {
             </span>
           </li>
         ))}
+        {unheardColor ? (
+          <li className="flex items-center gap-2" data-testid="legend-unheard">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 shrink-0 rounded-[3px] border border-hairline"
+              style={{ background: unheardColor }}
+            />
+            <span className="text-xs text-text-secondary">{t('pages:coverage.unheard')}</span>
+          </li>
+        ) : null}
       </ul>
     </div>
   );

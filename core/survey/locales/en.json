@@ -15,8 +15,8 @@
       "moderateZones_one": "Found {{count}} moderate dead zone with signal between {{above}} and {{upTo}} dBm. This area needs attention to ensure reliable connectivity.",
       "moderateZones_other": "Found {{count}} moderate dead zones with signal between {{above}} and {{upTo}} dBm. These areas need attention to ensure reliable connectivity.",
       "poor": "Poor overall coverage. Add 2-3 additional access points in strategic locations.",
-      "severeZones_one": "Found {{count}} severe dead zone with signal at or below {{upTo}} dBm. Prioritize this area for immediate AP placement.",
-      "severeZones_other": "Found {{count}} severe dead zones with signal at or below {{upTo}} dBm. Prioritize these areas for immediate AP placement."
+      "severeZones_one": "Found {{count}} severe dead zone with signal at or below {{upTo}} dBm, or none at all. Prioritize this area for immediate AP placement.",
+      "severeZones_other": "Found {{count}} severe dead zones with signal at or below {{upTo}} dBm, or none at all. Prioritize these areas for immediate AP placement."
     },
     "snr": {
       "clean": "No significant noise problems detected. The signal-to-noise margin holds across this floor.",
@@ -30,8 +30,8 @@
       "moderateZones_one": "Found {{count}} area with a margin between {{above}} and {{upTo}} dB. Voice and video will suffer here and data will retry; identify what shares the channel.",
       "moderateZones_other": "Found {{count}} areas with a margin between {{above}} and {{upTo}} dB. Voice and video will suffer here and data will retry; identify what shares the channel.",
       "poor": "Poor signal-to-noise over much of the floor. Sweep the band for non-Wi-Fi emitters and re-plan the channel assignment before changing AP placement.",
-      "severeZones_one": "Found {{count}} area with a margin at or below {{upTo}} dB. A link this close to the noise floor drops even where the signal is strong — locate the interferer.",
-      "severeZones_other": "Found {{count}} areas with a margin at or below {{upTo}} dB. A link this close to the noise floor drops even where the signal is strong — locate the interferer."
+      "severeZones_one": "Found {{count}} area with a margin at or below {{upTo}} dB, or no signal at all. A link this close to the noise floor drops even where the signal is strong — locate the interferer.",
+      "severeZones_other": "Found {{count}} areas with a margin at or below {{upTo}} dB, or no signal at all. A link this close to the noise floor drops even where the signal is strong — locate the interferer."
     }
   },
   "channels": {

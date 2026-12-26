@@ -18,6 +18,10 @@ type SampleValue struct {
 	Value float64
 }
 
+// unheardValue is a cell of a grid where nothing was received. It is below every
+// threshold and is no level: whatever shows a value has to leave it out.
+var unheardValue = math.Inf(-1)
+
 // InterpolationMethod defines the interpolation algorithm to use.
 type InterpolationMethod string
 
@@ -157,6 +161,30 @@ func (i *Interpolator) InterpolateGrid(width, height, cellSize int) [][]float64 
 	return grid
 }
 
+// markUnheard sets every cell of grid that lies nearer to one of places than to
+// any reading to unheardValue. A reading at the same distance counts more. No
+// cell takes a value from its neighbours across such a place.
+func (i *Interpolator) markUnheard(grid [][]float64, cellSize int, places []SampleValue) {
+	if len(places) == 0 {
+		return
+	}
+	silent := newSampleIndex(places)
+	buf := make([]neighbour, 0, 1)
+	for row := range grid {
+		y := float64(row*cellSize) + float64(cellSize)/cellCenterDivisor
+		for col := range grid[row] {
+			x := float64(col*cellSize) + float64(cellSize)/cellCenterDivisor
+			heard := math.Inf(1)
+			if buf = i.index.nearest(x, y, 1, buf); len(buf) > 0 {
+				heard = buf[0].distSq
+			}
+			if buf = silent.nearest(x, y, 1, buf); buf[0].distSq < heard {
+				grid[row][col] = unheardValue
+			}
+		}
+	}
+}
+
 // GridStats contains statistics about an interpolated grid.
 type GridStats struct {
 	Min     float64
@@ -179,7 +207,7 @@ func CalculateGridStats(grid [][]float64) GridStats {
 	var sum float64
 	for _, row := range grid {
 		for _, val := range row {
-			if math.IsNaN(val) {
+			if math.IsNaN(val) || val == unheardValue {
 				continue
 			}
 			if val < stats.Min {

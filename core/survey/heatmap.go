@@ -129,6 +129,9 @@ type HeatmapResult struct {
 	// chose the colour there, rather than inferring one from a pixel that has
 	// been blended with the floor plan underneath.
 	Grid [][]float64 `json:"grid"`
+	// Unheard is the colour of the cells where the access point was not heard,
+	// nil on a map without one. Grid has negative infinity there.
+	Unheard *color.RGBA `json:"unheard,omitempty"`
 	// CellSize is the block size in image pixels, which is what maps a
 	// position on the image onto a cell of Grid.
 	CellSize int `json:"cell_size"`
@@ -175,7 +178,7 @@ func GenerateHeatmap(survey *Survey, config HeatmapConfig) (*HeatmapResult, erro
 	if len(samples) == 0 && len(survey.GetAllSamples()) > 0 {
 		return nil, fmt.Errorf("%w: %s", ErrMetricUnmeasured, config.Type)
 	}
-	return renderHeatmap(samples, floorPlanOf(survey), width, height, config)
+	return renderHeatmap(samples, nil, floorPlanOf(survey), width, height, config)
 }
 
 // GenerateFloorHeatmap renders one floor's coverage from that floor's own
@@ -197,17 +200,19 @@ func GenerateFloorHeatmap(floor *Floor, config HeatmapConfig) (*HeatmapResult, e
 		return nil, errors.New("invalid dimensions: floor plan or samples required")
 	}
 
-	samples := ExtractSamplesFromFloor(floor, mapHeatmapTypeToValueType(config.Type))
+	valueType := mapHeatmapTypeToValueType(config.Type)
+	samples := ExtractSamplesFromFloor(floor, valueType)
 	if len(samples) == 0 && len(floor.Samples) > 0 {
 		return nil, fmt.Errorf("%w: %s", ErrMetricUnmeasured, config.Type)
 	}
-	return renderHeatmap(samples, floor.FloorPlan, width, height, config)
+	return renderHeatmap(samples, unheardPlaces(floor.Samples, valueType), floor.FloorPlan, width, height, config)
 }
 
 // renderHeatmap is the drawing itself, once both callers have decided which
-// samples and which plan they mean.
+// samples and which plan they mean. unheard are the places that measured that
+// nothing is received there.
 func renderHeatmap(
-	samples []SampleValue,
+	samples, unheard []SampleValue,
 	plan *FloorPlan,
 	width, height int,
 	config HeatmapConfig,
@@ -223,7 +228,8 @@ func renderHeatmap(
 	interpolator.Power = config.Power
 
 	grid := interpolator.InterpolateGrid(width, height, config.CellSize)
-	return paintHeatmap(grid, samples, plan, width, height, config, nil)
+	interpolator.markUnheard(grid, config.CellSize, unheard)
+	return paintHeatmap(grid, slices.Concat(samples, unheard), plan, width, height, config, nil)
 }
 
 // withHeatmapDefaults fills the zero fields of a config with the defaults.
@@ -306,6 +312,7 @@ func paintHeatmap(
 		SampleCount: len(samples),
 		Grid:        grid,
 		CellSize:    config.CellSize,
+		Unheard:     hasUnheard(grid),
 	}, nil
 }
 
@@ -511,6 +518,9 @@ func renderHeatmapToImage(
 				continue
 			}
 			base := scale.GetColor(value)
+			if value == unheardValue {
+				base = colorUnheard
+			}
 			// Set takes a straight-alpha colour here on purpose. image.RGBA
 			// stores premultiplied alpha and png.Encode un-premultiplies on
 			// the way out; handing it a straight-alpha color.RGBA made that
@@ -532,6 +542,17 @@ func renderHeatmapToImage(
 			}
 		}
 	}
+}
+
+// hasUnheard is the colour of the cells where nothing was received, nil if grid
+// has none.
+func hasUnheard(grid [][]float64) *color.RGBA {
+	for _, row := range grid {
+		if slices.Contains(row, unheardValue) {
+			return new(colorUnheard)
+		}
+	}
+	return nil
 }
 
 // isWithinBounds checks if a pixel coordinate is within the image bounds.
