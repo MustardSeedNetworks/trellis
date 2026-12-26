@@ -1,0 +1,22 @@
+# Proof only, never merged: runs every package's tests on Windows once.
+name: Proof - whole Go suite on Windows
+on:
+  push:
+    branches: [proof/whole-suite-windows]
+permissions:
+  contents: read
+jobs:
+  suite:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
+      - run: time ./scripts/windows-tests.sh
+      - if: always()
+        run: time go test -race ./internal/capture/... ./cmd/trellisd/... ./internal/apppaths/...
