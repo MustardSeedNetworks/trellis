@@ -64,6 +64,10 @@ Installing a newer `.deb` or `.rpm` leaves the service as you set it: a running 
 the new version, and one you stopped, disabled or masked stays so. The update units you
 disabled stay disabled too. After you remove Trellis, the next install starts them all again.
 
+An update that you start with `sudo trellisd update` or in Settings starts a stopped service,
+and so does finishing one that was cut off. To keep the service down, use
+`sudo systemctl mask trellisd`.
+
 Removing the package keeps the surveys in `/var/lib/trellis`. To delete them too:
 
 ```bash
@@ -321,10 +325,11 @@ directory holds up to five of the last lines that release logged (not on
 Windows). Backups and support bundles leave it out; do not send it to anyone who
 may not install updates.
 
-An update that lost power is finished, or undone, a few minutes after the host
-starts again, whatever the update mode is: a trigger of its own
-(`trellisd-update-boot.timer` on Linux) runs `trellisd update --settle`, which
-installs no other release and uses no network. Until then Trellis may not start,
+An update that was cut off is finished, or undone, whatever the update mode is: a
+trigger of its own runs `trellisd update --settle`, which installs no other
+release and uses no network. On Linux (`trellisd-update-boot.timer`) it runs two
+minutes after a boot, and every five minutes from then on; on Windows, a few
+minutes after the computer starts. Until then Trellis may not start,
 and says so in its log. To do it at once, run `sudo trellisd update`.
 
 On macOS, Trellis.app does not update itself: Settings > Updates still shows a

@@ -22,21 +22,23 @@ keep_unit trellisd-update.timer enable --now
 # The service starts this one. enable only adds links; reenable makes them match
 # the [Install] section of the unit installed now.
 keep_unit trellisd-update.path reenable
-# Finishes an update that a power failure cut off, after the next boot. Not
-# started now: it would run at once, in the middle of this installation.
+# Finishes an update that was cut off. It runs at once when it is started, so
+# that comes last.
 keep_unit trellisd-update-boot.timer enable
 if [ "$state" != start ]; then
     [ "$state" = masked ] || /usr/bin/trellisd setup reset
     say_state "$state"
+    restart_timer trellisd-update-boot.timer
     rm -f "$NOTE"
     exit 0
 fi
-rm -f "$NOTE"
 systemctl stop trellisd.service
 # The service writes its code as it starts, under its own account; reset
 # removes any old one first so the link below is the one the service accepts.
 /usr/bin/trellisd setup reset
 systemctl start trellisd.service
+restart_timer trellisd-update-boot.timer
+rm -f "$NOTE"
 
 # `systemctl start` returns before the service can refuse to run, so watch it for
 # a moment before saying that it is there.
