@@ -64,10 +64,9 @@ Installing a newer `.deb` or `.rpm` leaves the service as you set it: a running 
 the new version, and one you stopped, disabled or masked stays so. The update units you
 disabled stay disabled too. After you remove Trellis, the next install starts them all again.
 
-Automatic updates wait while the service is stopped or disabled.
-An update that you start with `sudo trellisd update` or in Settings starts a stopped service,
-and so does finishing one that was cut off. To keep the service down, use
-`sudo systemctl mask trellisd`.
+Automatic updates wait while the service is stopped or disabled. An update that you start
+with `sudo trellisd update` or in Settings starts a stopped service, and so does finishing
+one that was cut off. To keep the service down, use `sudo systemctl mask trellisd`.
 
 Installed into a system image, the service starts at the first boot. To keep it down there,
 use `systemctl mask trellisd` in the image: the first boot may enable a disabled unit again.
@@ -145,6 +144,10 @@ msiexec /x trellisd-<version>-windows-amd64.msi                    # or Settings
 While an update is unfinished, uninstalling fails: run `trellisd update` as
 administrator first, or uninstall with `PURGE=1` to delete everything without
 finishing it.
+
+Automatic updates wait while the service is stopped or its startup type is Disabled. An
+update that you start with `trellisd update` or in Settings starts a stopped service, and
+refuses while the startup type is Disabled.
 
 The package is not signed yet, so SmartScreen warns about it: choose More info,
 then Run anyway, once you have checked it against the release's
