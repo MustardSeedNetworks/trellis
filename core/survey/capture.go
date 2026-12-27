@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
@@ -14,6 +15,19 @@ import (
 // ErrNoScanner means the manager was built without a capture backend, so it can
 // serve imported surveys but cannot take one.
 var ErrNoScanner = errors.New("survey: no Wi-Fi capture backend configured")
+
+// ErrRememberedScan means that the system kept answering with what an earlier scan
+// heard, so there is no reading of the place.
+var ErrRememberedScan = errors.New("survey: the system answers with an earlier scan's results")
+
+const (
+	// rememberedGap is how long to wait before asking a system for a scan again
+	// that answered from memory. On a Mac 6 of 10 scans were remembered 5 s after
+	// the last one, and 1 of 10 after 10 s.
+	rememberedGap = 5 * time.Second
+	// maxRememberedTries is how often it is asked again.
+	maxRememberedTries = 3
+)
 
 // HasScanner says whether this manager holds a capture backend. A survey store
 // with none serves imports, analysis and reports and cannot take a new
@@ -57,7 +71,7 @@ func (m *Manager) CapturePoint(ctx context.Context, surveyID string, x, y int) (
 		return nil, ErrNoScanner
 	}
 
-	sweep, err := m.scan(ctx, scanner)
+	sweep, err := m.scanHere(ctx, scanner, surveyID)
 	if err != nil {
 		return nil, fmt.Errorf("scan at (%d,%d): %w", x, y, err)
 	}
@@ -136,4 +150,41 @@ func (m *Manager) scan(ctx context.Context, scanner Scanner) (wifi.Sweep, error)
 		return wifi.Sweep{}, err
 	}
 	return scanner.Scan(ctx)
+}
+
+// scanHere scans for a point of the survey: it asks again while the system answers
+// from memory, and gives up with [ErrRememberedScan].
+//
+// It keeps the radio between two tries. A live view that asked meanwhile would get
+// the next real scan, and leave the point only the memory of it.
+func (m *Manager) scanHere(ctx context.Context, scanner Scanner, surveyID string) (wifi.Sweep, error) {
+	m.scanMu.Lock()
+	defer m.scanMu.Unlock()
+	defer m.setFlag(m.waitingForScan, surveyID, false)
+
+	for tries := 0; ; tries++ {
+		if err := ctx.Err(); err != nil {
+			return wifi.Sweep{}, err
+		}
+		sweep, err := scanner.Scan(ctx)
+		if err != nil || !sweep.Remembered {
+			return sweep, err
+		}
+		if tries == maxRememberedTries {
+			return wifi.Sweep{}, ErrRememberedScan
+		}
+		m.setFlag(m.waitingForScan, surveyID, true)
+		select {
+		case <-ctx.Done():
+		case <-time.After(rememberedGap):
+		}
+	}
+}
+
+// WaitingForScanAt reports whether a point of the survey waits because the system
+// still answers with an earlier scan's results.
+func (m *Manager) WaitingForScanAt(surveyID string) bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.waitingForScan[surveyID]
 }

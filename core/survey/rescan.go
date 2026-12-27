@@ -20,6 +20,9 @@ const (
 	// scans from one spot, a 2.4 GHz access point above -60 dBm was missing from
 	// 13 of 126, and from two in a row in 2 of 112.
 	maxRescans = 2
+	// rescanLimit bounds the scans for a missed access point together. Each may wait
+	// for the system, and the service ends a reply after two minutes.
+	rescanLimit = time.Minute
 )
 
 // RescanningAt reports whether a point of the survey is being scanned again.
@@ -29,13 +32,14 @@ func (m *Manager) RescanningAt(surveyID string) bool {
 	return m.rescanning[surveyID]
 }
 
-func (m *Manager) setRescanning(surveyID string, on bool) {
+// setFlag sets or clears the survey in flags, which mu guards.
+func (m *Manager) setFlag(flags map[string]bool, surveyID string, on bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if on {
-		m.rescanning[surveyID] = true
+		flags[surveyID] = true
 	} else {
-		delete(m.rescanning, surveyID)
+		delete(flags, surveyID)
 	}
 }
 
@@ -43,15 +47,18 @@ func (m *Manager) setRescanning(surveyID string, on bool) {
 // that is expected at (x, y): one scan can miss even a strong one, and a miss would
 // be drawn as a place it does not reach. What only a later scan heard is added to
 // sweep. A level it has stays, so the point holds readings and no averages. A scan
-// that fails leaves the point with what was heard, and an answer that the radio only
-// repeats counts too: the operator is standing still.
+// that fails leaves the point with what was heard, and so does a system that answers
+// only from memory or takes longer than rescanLimit. An answer that the radio repeats
+// without saying so counts: the operator is standing still.
 func (m *Manager) rescan(ctx context.Context, scanner Scanner, surveyID string, x, y int, sweep *wifi.Sweep) {
 	missing := missingFrom(m.expectedAt(surveyID, x, y, sweep.Receiver), sweep.Networks)
 	if len(missing) == 0 {
 		return
 	}
-	m.setRescanning(surveyID, true)
-	defer m.setRescanning(surveyID, false)
+	ctx, cancel := context.WithTimeout(ctx, rescanLimit)
+	defer cancel()
+	m.setFlag(m.rescanning, surveyID, true)
+	defer m.setFlag(m.rescanning, surveyID, false)
 	last, repeated := airspace(sweep.Networks), false
 	for range maxRescans {
 		if repeated {
@@ -62,7 +69,7 @@ func (m *Manager) rescan(ctx context.Context, scanner Scanner, surveyID string, 
 			case <-time.After(m.captureGap()):
 			}
 		}
-		again, err := m.scan(ctx, scanner)
+		again, err := m.scanHere(ctx, scanner, surveyID)
 		if err != nil || again.Receiver != sweep.Receiver {
 			return
 		}

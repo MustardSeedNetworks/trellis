@@ -62,6 +62,9 @@ type Manager struct {
 	// rescanning are the surveys with a point that is being scanned again,
 	// guarded by mu.
 	rescanning map[string]bool
+	// waitingForScan are the surveys with a point that waits because the system
+	// answered from memory, guarded by mu.
+	waitingForScan map[string]bool
 	// runHold, when set, is taken for each walk's whole life: an in-place
 	// update waits while any is held, and a walk cannot start while an update
 	// holds it. Guarded by mu.
@@ -89,6 +92,7 @@ func NewManager(
 	return &Manager{
 		surveys:         make(map[string]*Survey),
 		rescanning:      make(map[string]bool),
+		waitingForScan:  make(map[string]bool),
 		storagePath:     storagePath,
 		db:              db,
 		scanner:         scanner,

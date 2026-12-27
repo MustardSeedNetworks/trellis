@@ -456,6 +456,7 @@
     "captured": "{{count}} redes en ({{x}}, {{y}}), la más fuerte {{signal}}",
     "capturing": "Explorando el espectro…",
     "capturingAgain": "Explorando de nuevo: faltó un punto de acceso que se oyó bien en el punto más cercano. No se mueva…",
+    "capturingWaits": "macOS todavía devuelve los resultados del último barrido. No se mueva hasta que se guarde el punto…",
     "complete": "Completar el estudio",
     "confirmDelete": "Sí, eliminar {{name}}",
     "confirmDeleteFloor": "Sí, eliminar {{name}}",

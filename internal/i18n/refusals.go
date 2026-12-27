@@ -148,6 +148,7 @@ const (
 	RefusedRollbackDuringWalk          Refusal = "rollback_during_walk"
 	RefusedRollbackPointChanged        Refusal = "rollback_point_changed"
 	RefusedScanAborted                 Refusal = "scan_aborted"
+	RefusedScanRemembered              Refusal = "scan_remembered"
 	RefusedSessionEnded                Refusal = "session_ended"
 	RefusedSessionRenewedElsewhere     Refusal = "session_renewed_elsewhere"
 	RefusedSetupCodeExpired            Refusal = "setup_code_expired"

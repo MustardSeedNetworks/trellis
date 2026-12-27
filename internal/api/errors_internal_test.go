@@ -93,6 +93,7 @@ func TestCaptureRemediesAreTheNextStep(t *testing.T) {
 		wantHint string
 	}{
 		{"denied capture", fmt.Errorf("scan: %w", capture.ErrPermission), apierr.PermissionDenied, capture.PermissionRemedy},
+		{"only remembered scans", fmt.Errorf("scan at (1,2): %w", survey.ErrRememberedScan), apierr.Unavailable, "Wait about 15 seconds"},
 		{"aborted scan", fmt.Errorf("%w on wlp2s0", capture.ErrScanAborted), apierr.Unavailable, "Take the reading again"},
 		{"stopped Wi-Fi service", fmt.Errorf("%w: 1062", capture.ErrServiceOff), apierr.Precondition, capture.ServiceOffRemedy},
 		{"no iperf3", fmt.Errorf("%w: install iperf3", throughput.ErrNotInstalled), apierr.Precondition, "iperf3"},

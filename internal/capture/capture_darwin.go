@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/corewlan"
@@ -85,7 +87,10 @@ func (coreWLANScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 		return wifi.Sweep{}, err
 	}
 
-	observed, err := corewlan.Scan()
+	// The first look at the permission in a process can take two seconds. Scan does
+	// it too, where it would count as time spent scanning.
+	corewlan.AuthorizationStatus()
+	observed, remembered, err := timedScan(corewlan.Scan)
 	if err != nil {
 		switch {
 		case errors.Is(err, corewlan.ErrLocationDenied):
@@ -107,9 +112,32 @@ func (coreWLANScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	// than once. nl80211 and Native Wifi both hand back a BSS list keyed by
 	// BSSID, so neither needs this.
 	return wifi.Sweep{
-		Networks: withAssociation(dedupeBSSes(networks), currentNetwork(seen)),
-		Receiver: receiverOf(),
+		Networks:   joinedNow(dedupeBSSes(networks), currentNetwork(seen), remembered),
+		Receiver:   receiverOf(),
+		Remembered: remembered,
 	}, nil
+}
+
+// rememberedWithin tells a scan from an answer that CoreWLAN gives from memory,
+// which it does not mark. In 50 scans on a Mac a scan took 3.6 to 3.9 s, twice 1.2
+// and 2.8 s, and a remembered answer never more than 0.05 s.
+const rememberedWithin = 500 * time.Millisecond
+
+func timedScan(scan func() ([]corewlan.Network, error)) (found []corewlan.Network, remembered bool, err error) {
+	started := time.Now()
+	found, err = scan()
+	return found, err == nil && time.Since(started) < rememberedWithin, err
+}
+
+// joinedNow is [withAssociation]. The level of the joined access point is read
+// apart from the scan, so it replaces a remembered one.
+func joinedNow(networks []wifi.ScannedNetwork, current *wifi.ScannedNetwork, remembered bool) []wifi.ScannedNetwork {
+	if remembered && current != nil {
+		networks = slices.DeleteFunc(networks, func(n wifi.ScannedNetwork) bool {
+			return strings.EqualFold(n.BSSID, current.BSSID)
+		})
+	}
+	return withAssociation(networks, current)
 }
 
 // currentNetwork reports the BSS this host is joined to, or nil.

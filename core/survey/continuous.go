@@ -410,7 +410,7 @@ func (m *Manager) captureIfFresh(
 	if err != nil {
 		return fmt.Errorf("sweep for %s: %w", surveyID, err)
 	}
-	if !capture.freshSweep(sweep.Networks) {
+	if sweep.Remembered || !capture.freshSweep(sweep.Networks) {
 		return nil
 	}
 
