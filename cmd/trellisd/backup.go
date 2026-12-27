@@ -48,8 +48,8 @@ this as an administrator.
 
 The archive holds credentials and a private key, so only you and this host's
 administrators can open it, whatever folder it is written to, and it never
-overwrites a file. The setup and recovery tokens and the Wi-Fi adapter approvals are not in it. Two backups of
-unchanged state are byte-identical.
+overwrites a file. The setup and recovery tokens and the Wi-Fi adapter approvals
+are not in it. Two backups of unchanged state are byte-identical.
 
 Flags:
 `
@@ -65,10 +65,12 @@ an administrator. On Linux it writes as the trellis account.
 The archive is read and checked in full before any file changes: its format,
 every name in it, its checksum, the account, the certificate, the update choice
 and the survey database. One that is damaged, or that a later version of Trellis
-wrote in a way this one cannot read, is refused. A refused archive changes nothing, and neither does a full disk; if a file cannot be replaced,
-those already replaced are put back. Every browser is signed out: sign in again
-with the account the archive holds. Setup and recovery tokens are left as they are, and Wi-Fi adapter
-approvals are kept: Settings asks for any adapter this host has not approved.
+wrote in a way this one cannot read, is refused. A refused archive changes
+nothing, and neither does a full disk; if a file cannot be replaced, those
+already replaced are put back. Every browser is signed out: sign in again with
+the account the archive holds. Setup and recovery tokens are left as they are,
+and Wi-Fi adapter approvals are kept: Settings asks for any adapter this host
+has not approved.
 
 ARCHIVE may also be the copy of the surveys that Trellis keeps in its data
 directory when an update changes them, surveys.db.before-upgrade-*.db. Then
@@ -255,6 +257,7 @@ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbu
 		return err
 	}
 	defer func() { _ = lock.Release() }()
+	removeLeftovers(root)
 	// Again, now that no updater replaces the data under this process.
 	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return err
@@ -280,7 +283,7 @@ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbu
 		sources[name] = name
 	}
 	if _, ok := sources[survey.DatabaseName]; ok {
-		snapshot := ".surveys-backup-" + rand.Text()
+		snapshot := backupScratch + rand.Text()
 		defer func() { _ = root.Remove(snapshot) }()
 		err = survey.Snapshot(ctx,
 			filepath.Join(root.Name(), survey.DatabaseName), filepath.Join(root.Name(), snapshot))
@@ -529,6 +532,7 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 		return nil, err
 	}
 	defer func() { _ = lock.Release() }()
+	removeLeftovers(root)
 	// Again, for what the service account can see: readBackup asked for all of it
 	// before the process became that account.
 	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
@@ -637,8 +641,9 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 // link: the database may be too large to copy, or be from a later version.
 // Counting settles a journal an unclean stop left, so that the one file is
 // whole and can be restored; so does moving in the log of a later version, for
-// which the administrator has asked by now. One that cannot be read keeps its
-// journal.
+// which the administrator has asked by now. That stays so if a later step of the
+// restore fails: the database then holds everything, without a log. One that
+// cannot be read keeps its journal.
 func keepReplaced(ctx context.Context, root *os.Root) (kept string, undo func(), err error) {
 	kept = "surveys-replaced-" + time.Now().UTC().Format("20060102T150405.000Z") + ".db"
 	var linked []string
@@ -652,7 +657,8 @@ func keepReplaced(ctx context.Context, root *os.Root) (kept string, undo func(),
 	_, countErr := survey.Count(ctx, live)
 	if _, newer := errors.AsType[*survey.NewerError](countErr); newer {
 		if err = survey.MergeLog(ctx, live); err != nil {
-			return "", nil, fmt.Errorf("the surveys of a later version, %s and %s, stay as they are, and nothing was restored: %w",
+			return "", nil, fmt.Errorf("the surveys of a later version could not be made one file, and nothing was restored. "+
+				"%s and %s are kept; they belong together: %w",
 				live, live+"-wal", err)
 		}
 	} else if countErr != nil {
@@ -704,7 +710,7 @@ func checkManifest(entry supportbundle.Entry) error {
 // one this build can open. It is written to a hidden file first because the
 // swap does not say where it stages.
 func stageSurveys(ctx context.Context, root *os.Root, swap *supportbundle.Swap, name string, body io.Reader) error {
-	scratch := ".surveys-restore-" + rand.Text()
+	scratch := restoreScratch + rand.Text()
 	defer func() { _ = root.Remove(scratch) }()
 	file, err := root.OpenFile(scratch, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {

@@ -12,11 +12,13 @@ package survey
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"embed"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -131,6 +133,11 @@ func migrate(ctx context.Context, conn *sql.DB, migrations fs.FS, copier upgrade
 	return copier.finished()
 }
 
+// VersionScratch begins the name of the directory that [refuseNewerLog] makes
+// beside the database. rand.Text follows. One that is left after a kill holds
+// second names of the database and its log.
+const VersionScratch = ".surveys-version-"
+
 // refuseNewerLog refuses a database of a later Trellis that has a write-ahead log
 // beside it, which this version never writes. Opening the database for use would
 // move the log into it. No file is changed: SQLite reads both through second names
@@ -140,15 +147,22 @@ func refuseNewerLog(ctx context.Context, path string, migrations fs.FS) (err err
 	if _, err = os.Lstat(path + log); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	dir, err := os.MkdirTemp(filepath.Dir(path), ".surveys-version-")
-	if err != nil {
+	if _, err = os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil // a log without its database says nothing
+	}
+	dir := filepath.Join(filepath.Dir(path), VersionScratch+rand.Text())
+	if err = os.Mkdir(dir, 0o700); err != nil {
 		return fmt.Errorf("read the survey database version: %w", err)
 	}
-	defer func() { err = errors.Join(err, os.RemoveAll(dir)) }()
+	defer func() {
+		if gone := os.RemoveAll(dir); gone != nil {
+			slog.WarnContext(ctx, "could not remove a temporary directory; the next start does", "path", dir, "error", gone)
+		}
+	}()
 	beside := filepath.Join(dir, DatabaseName)
 	for _, suffix := range []string{"", log} {
 		if err = os.Link(path+suffix, beside+suffix); err != nil {
-			return fmt.Errorf("read the survey database version: %w", err)
+			return fmt.Errorf("read the survey database version, for which the disk has to support hard links: %w", err)
 		}
 	}
 	conn, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=ro", beside))

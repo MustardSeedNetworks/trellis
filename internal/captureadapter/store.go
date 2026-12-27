@@ -184,8 +184,12 @@ func setAside(path string) error {
 }
 
 // Deselect forgets the adapter in use, so Trellis surveys with the
-// auto-detected one.
+// auto-detected one. A file that cannot be read stays beside it under another
+// name.
 func (s Store) Deselect() error {
+	if _, _, err := s.Selected(); errors.Is(err, fileformat.ErrNewer) || errors.Is(err, fileformat.ErrUnreadable) {
+		return setAside(s.selection)
+	}
 	if err := os.Remove(s.selection); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}

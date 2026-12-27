@@ -78,7 +78,7 @@ func (c *stateCheck) run(dataDir *os.Root, trust securedir.Options) (err error) 
 	if err != nil {
 		return fmt.Errorf("check the state: %w", err)
 	}
-	scratch := ".state-check-" + rand.Text()
+	scratch := checkScratch + rand.Text()
 	defer func() { err = errors.Join(err, dataDir.RemoveAll(scratch)) }()
 	dir := filepath.Join(parent, scratch)
 	if err = securedir.Ensure(dir, trust); err != nil {

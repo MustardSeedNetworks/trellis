@@ -74,6 +74,21 @@ func TestSelectionThatCannotBeRead(t *testing.T) {
 			if !errors.Is(tc.want, ErrMode) {
 				wantAside(t, path, tc.stored)
 			}
+
+			dir = t.TempDir()
+			store, path = Open(dir), filepath.Join(dir, SelectionFile)
+			if err := os.WriteFile(path, []byte(tc.stored), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.Deselect(); err != nil {
+				t.Fatalf("Deselect: %v", err)
+			}
+			if _, ok, err := store.Selected(); ok || err != nil {
+				t.Errorf("Selected after Deselect = %v, %v; want none", ok, err)
+			}
+			if !errors.Is(tc.want, ErrMode) {
+				wantAside(t, path, tc.stored)
+			}
 		})
 	}
 }

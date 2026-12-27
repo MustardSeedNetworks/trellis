@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
 	"golang.org/x/sys/windows"
@@ -107,12 +108,23 @@ func isLink(path string) bool {
 }
 
 // verifyDataDir fails closed on the data directory and returns its canonical
-// path under trust; the service passes serviceTrust. It never repairs, and the
+// path under trust; the service passes serviceTrust. It never repairs, only
+// removes what a killed trellisd left, and the
 // service never creates the directory: a missing or loosened one is refused
 // for an administrator to inspect or for an installer to make.
 func verifyDataDir(dir string, trust securedir.Options) (string, error) {
 	canonical, err := securedir.Canonical(dir, trust)
 	if err == nil {
+		err = securedir.VerifyDir(canonical, trust)
+	}
+	if err == nil {
+		// Verify refuses the second names of the surveys that can be among them.
+		if _, running, probeErr := instance.Probe(canonical); probeErr == nil && !running {
+			if root, openErr := openDataDir(canonical); openErr == nil {
+				removeLeftovers(root)
+				_ = root.Close()
+			}
+		}
 		err = securedir.Verify(canonical, trust)
 	}
 	if errors.Is(err, fs.ErrNotExist) {

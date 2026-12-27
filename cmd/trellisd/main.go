@@ -202,6 +202,13 @@ func run(parent context.Context) error {
 		return err
 	}
 
+	root, err := openDataDir(dataDir)
+	if err != nil {
+		return err
+	}
+	removeLeftovers(root)
+	_ = root.Close()
+
 	// The operator account is what lifts the loopback gate. Read it before
 	// the survey store, the radio or the listener is opened, so an
 	// unclaimed routable bind fails with none of them touched. An unreadable

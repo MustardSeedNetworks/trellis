@@ -308,3 +308,44 @@ func TestGoingBackMergesALaterVersionsLog(t *testing.T) {
 		t.Errorf("surveys = %q, want the restored ones", got)
 	}
 }
+
+// A restore that fails after the log was merged leaves the later version's
+// surveys whole in the one file.
+func TestARestoreCutAfterTheMergeLosesNothing(t *testing.T) {
+	dataDir := t.TempDir()
+	seedState(t, dataDir)
+	path := filepath.Join(dataDir, survey.DatabaseName)
+	earlier := filepath.Join(t.TempDir(), "earlier.db")
+	if err := survey.Snapshot(t.Context(), path, earlier); err != nil {
+		t.Fatal(err)
+	}
+	leaveLog(t, dataDir)
+	// The restore removes the note of an upgrade, and refuses one that is no file.
+	writeFile(t, dataDir, survey.DatabaseName+survey.UpgradingSuffix+"/in-the-way", "x")
+
+	t.Setenv("TRELLIS_DATA_DIR", dataDir)
+	if code := restoreCommand(t.Context(), []string{earlier}, io.Discard, io.Discard); code != exitFailure {
+		t.Fatalf("restore: exit code %d, want a failure after the merge", code)
+	}
+	if err := refuseSideFiles(path); err != nil {
+		t.Errorf("the log was not merged, so the test proves nothing: %v", err)
+	}
+	if _, newer := errors.AsType[*survey.NewerError](survey.Verify(t.Context(), path)); !newer {
+		t.Error("the later version's change is not in the surveys any more")
+	}
+	if kept, err := filepath.Glob(filepath.Join(dataDir, "surveys-replaced-*")); err != nil || len(kept) != 0 {
+		t.Errorf("second names left = %q, %v", kept, err)
+	}
+}
+
+func TestALogWithoutItsDatabaseIsANewStart(t *testing.T) {
+	dataDir := t.TempDir()
+	writeFile(t, dataDir, survey.DatabaseName+"-wal", "of a database that is gone")
+	manager, err := survey.NewManager(dataDir, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	if err = manager.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
