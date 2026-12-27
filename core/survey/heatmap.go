@@ -468,13 +468,7 @@ func drawFloorPlan(dst *image.RGBA, plan *FloorPlan) {
 	if plan == nil || plan.ImageData == "" {
 		return
 	}
-	// ImageData is a data URI. The payload is what follows the first comma;
-	// the media type is not consulted, image.Decode sniffs the real format.
-	encoded := plan.ImageData
-	if _, payload, found := strings.Cut(encoded, ","); found {
-		encoded = payload
-	}
-	raw, err := base64.StdEncoding.DecodeString(encoded)
+	raw, err := base64.StdEncoding.DecodeString(plan.ImageData)
 	if err != nil {
 		return
 	}

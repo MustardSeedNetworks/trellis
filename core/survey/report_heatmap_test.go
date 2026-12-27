@@ -44,7 +44,7 @@ func surveyWithPlan(t *testing.T, name string) *survey.Manager {
 		t.Fatal("no active floor")
 	}
 	floor.FloorPlan = &survey.FloorPlan{
-		ImageData: solidPlanDataURI(t, planWhite, 120, 90),
+		ImageData: solidPlan(t, planWhite, 120, 90),
 		Width:     120, Height: 90, ScaleM: 0.05,
 	}
 	now := time.Now().UTC()
@@ -245,5 +245,27 @@ func TestReportMapsEachFloorOfAMultiFloorSurvey(t *testing.T) {
 	}
 	if after := len(imageXObject.FindAll(twoFloors, -1)); after <= before {
 		t.Errorf("maps = %d with two measured floors, %d with one", after, before)
+	}
+}
+
+func TestAReportSaysWhyAnOldImportHasNoPlan(t *testing.T) {
+	const why = "Trellis, and its floor plan cannot be shown"
+	for _, tt := range []struct {
+		prefix string
+		says   bool
+	}{{"", false}, {"data:image/png;base64,", true}} {
+		mgr := surveyWithPlan(t, "Imported")
+		svy, err := mgr.GetSurvey(onlySurveyID(t, mgr))
+		if err != nil {
+			t.Fatal(err)
+		}
+		svy.GetActiveFloor().FloorPlan.ImageData = tt.prefix + solidPlan(t, planWhite, 120, 90)
+		pdf, err := survey.NewReportGenerator(svy, englishReport()).Generate()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if text := strings.Join(pdfdoctest.Text(t, pdf), " "); strings.Contains(text, why) != tt.says {
+			t.Errorf("plan stored with %q: says why = %v, want %v", tt.prefix, !tt.says, tt.says)
+		}
 	}
 }

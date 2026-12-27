@@ -146,7 +146,8 @@ export function FloorPlanPanel({
   // The new-floor route's failure comes first: the strand refusal is still
   // standing by design while the form is offered, so leaving it ahead would
   // report the old refusal instead of what just went wrong.
-  const error = newFloorMutation.error ?? uploadMutation.error ?? calibrateMutation.error;
+  const error =
+    newFloorMutation.error ?? uploadMutation.error ?? calibrateMutation.error ?? planQuery.error;
   // The one refusal an operator can do something about, and the one worth
   // explaining rather than only reporting: a plan of different dimensions over
   // a floor that already holds measurements is refused, because every stored

@@ -1,4 +1,4 @@
-import type { Page, Request } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { createSurvey, surveyRow, uniqueName, walkThreePoints } from './helpers';
 
@@ -16,6 +16,16 @@ const LIVE_POLL_MS = 5000;
 /** The layer is a select: pick it by the name the operator reads. */
 async function chooseLayer(page: Page, name: string) {
   await page.getByTestId('coverage-metric').selectOption({ label: name });
+}
+
+/** The size of the image that an element shows, once the browser has decoded it. */
+async function drawnSize(element: Locator, attribute: string) {
+  return element.evaluate(async (node, name) => {
+    const image = new Image();
+    image.src = node.getAttribute(name) ?? '';
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  }, attribute);
 }
 
 test('imports an AirMapper archive as a survey with its floor plan', async ({ page }) => {
@@ -47,6 +57,19 @@ test('imports an AirMapper archive as a survey with its floor plan', async ({ pa
   await expect(tableRow.locator('td').nth(3)).toHaveText('0');
   await row.click();
   await expect(page.getByTestId('survey-detail')).toContainText('Present');
+
+  // Its plan is there to walk on, to calibrate and to plan access points on.
+  // The browser decodes it at the size of the image in the archive.
+  await expect(page.getByTestId('floor-plan-status')).toBeVisible();
+  for (const surface of ['capture-surface', 'calibration-surface']) {
+    await expect
+      .poll(() => drawnSize(page.getByTestId(surface).locator('image'), 'href'))
+      .toEqual([240, 160]);
+  }
+  await expect(page.getByTestId('floor-plan-error')).toHaveCount(0);
+  await page.getByTestId('plot-coverage').click();
+  await chooseLayer(page, 'Predicted signal');
+  await expect.poll(() => drawnSize(page.getByTestId('placement-plan'), 'src')).toEqual([240, 160]);
 });
 
 test('changing the dead-zone threshold changes the verdict', async ({ page }) => {

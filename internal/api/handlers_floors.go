@@ -259,6 +259,9 @@ func (h *SurveyServiceHandler) GetFloorPlanImage(
 
 	image, err := base64.StdEncoding.DecodeString(floor.FloorPlan.ImageData)
 	if err != nil {
+		if floor.FloorPlan.Outdated() {
+			return nil, i18n.Refuse(apierr.Precondition, i18n.RefusedFloorPlanOutdated, nil).WithCause(err)
+		}
 		return nil, i18n.Refuse(apierr.Internal, i18n.RefusedFloorPlanDamaged, nil).WithCause(err)
 	}
 	return &surveyv1.GetFloorPlanImageResponse{

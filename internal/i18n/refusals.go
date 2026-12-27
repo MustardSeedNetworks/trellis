@@ -81,6 +81,7 @@ const (
 	RefusedFloorMissing                Refusal = "floor_missing"
 	RefusedFloorNameEmpty              Refusal = "floor_name_empty"
 	RefusedFloorPlanDamaged            Refusal = "floor_plan_damaged"
+	RefusedFloorPlanOutdated           Refusal = "floor_plan_outdated"
 	RefusedFloorUnscaled               Refusal = "floor_unscaled"
 	RefusedInternalFault               Refusal = "internal_fault"
 	RefusedIperf3MissingLinux          Refusal = "iperf3_missing_linux"

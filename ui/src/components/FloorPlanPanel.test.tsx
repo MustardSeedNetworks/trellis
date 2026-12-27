@@ -72,6 +72,23 @@ describe('FloorPlanPanel', () => {
     expect(setFloorPlan.mock.calls[0]?.[0].image).toBeInstanceOf(Uint8Array);
   });
 
+  it('says why the plan of the floor cannot be shown', async () => {
+    getFloorPlanImage.mockRejectedValue(
+      connectFailure('the floor plan cannot be shown', Code.FailedPrecondition, {
+        code: 'precondition',
+        hint: 'Upload the same floor plan image here.',
+      }),
+    );
+    renderPanel(true);
+
+    expect(await screen.findByTestId('floor-plan-error')).toHaveTextContent(
+      'the floor plan cannot be shown',
+    );
+    expect(screen.getByTestId('action-error-hint')).toHaveTextContent(
+      'Upload the same floor plan image here.',
+    );
+  });
+
   it('offers no calibration until there is a plan to calibrate', () => {
     renderPanel(false);
 
