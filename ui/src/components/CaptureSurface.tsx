@@ -331,8 +331,8 @@ export function CaptureSurface({
     capture?.running === false && capture.lastError && !throughputMutation.data
       ? reasonText(capture.lastError, i18n.language)
       : null;
-  // A walk whose radio went away keeps running and waits for it; the operator
-  // needs to know their steps are not being recorded until it is back.
+  // A walk whose radio went away, or whose readings cannot be stored, keeps running
+  // and tries again; the operator needs to know their steps are not being recorded.
   const walkInterrupted =
     capture?.running === true && capture.interruption
       ? reasonText(capture.interruption, i18n.language)
@@ -345,7 +345,7 @@ export function CaptureSurface({
     : walkStopped
       ? t('pages:surveys.walkStopped', { error: walkStopped.message })
       : walkInterrupted
-        ? t('pages:surveys.walkInterrupted', {
+        ? t(capture?.notStored ? 'pages:surveys.walkNotStored' : 'pages:surveys.walkInterrupted', {
             error: walkInterrupted.message,
           })
         : capturing

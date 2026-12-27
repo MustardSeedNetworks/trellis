@@ -536,6 +536,7 @@
     "walkAgainProposal": "{{survey}}, nuevo recorrido",
     "walkAgainTitle": "Recorrer {{name}} de nuevo",
     "walkInterrupted": "El recorrido espera a la radio y no registra nada hasta que vuelva: {{error}}",
+    "walkNotStored": "El recorrido no puede guardar sus mediciones y lo vuelve a intentar: {{error}}",
     "walkStartFailed": "El recorrido no se inició: {{error}}",
     "walkStopFailed": "El recorrido no se detuvo: {{error}}",
     "walkStopped": "El recorrido se detuvo: {{error}}",

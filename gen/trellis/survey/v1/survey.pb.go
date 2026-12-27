@@ -5715,9 +5715,11 @@ type CaptureStatus struct {
 	// nothing saying why, is worse than either.
 	LastError *FailureReason `protobuf:"bytes,4,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
 	// Why a running walk's sweeps are failing: an adapter unplugged or a radio
-	// reset. The walk waits it out and resumes when the radio is back; not set
-	// while sweeps succeed.
-	Interruption  *FailureReason `protobuf:"bytes,5,opt,name=interruption,proto3" json:"interruption,omitempty"`
+	// reset, a full disk. The walk waits it out and goes on by itself; not set while
+	// sweeps succeed.
+	Interruption *FailureReason `protobuf:"bytes,5,opt,name=interruption,proto3" json:"interruption,omitempty"`
+	// Set when what fails in an interruption is storing the readings, not the radio.
+	NotStored     bool `protobuf:"varint,6,opt,name=not_stored,json=notStored,proto3" json:"not_stored,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5785,6 +5787,13 @@ func (x *CaptureStatus) GetInterruption() *FailureReason {
 		return x.Interruption
 	}
 	return nil
+}
+
+func (x *CaptureStatus) GetNotStored() bool {
+	if x != nil {
+		return x.NotStored
+	}
+	return false
 }
 
 // FailureReason is why a measurement failed, for a client to say in its own
@@ -6673,14 +6682,16 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\acapture\x18\x01 \x01(\v2 .trellis.survey.v1.CaptureStatusR\acapture\";\n" +
 	"\x1cStopContinuousCaptureRequest\x12\x1b\n" +
 	"\tsurvey_id\x18\x01 \x01(\tR\bsurveyId\"\x1f\n" +
-	"\x1dStopContinuousCaptureResponse\"\xcc\x01\n" +
+	"\x1dStopContinuousCaptureResponse\"\xeb\x01\n" +
 	"\rCaptureStatus\x12\x18\n" +
 	"\arunning\x18\x01 \x01(\bR\arunning\x12\f\n" +
 	"\x01x\x18\x02 \x01(\x05R\x01x\x12\f\n" +
 	"\x01y\x18\x03 \x01(\x05R\x01y\x12?\n" +
 	"\n" +
 	"last_error\x18\x04 \x01(\v2 .trellis.survey.v1.FailureReasonR\tlastError\x12D\n" +
-	"\finterruption\x18\x05 \x01(\v2 .trellis.survey.v1.FailureReasonR\finterruption\"\xa4\x01\n" +
+	"\finterruption\x18\x05 \x01(\v2 .trellis.survey.v1.FailureReasonR\finterruption\x12\x1d\n" +
+	"\n" +
+	"not_stored\x18\x06 \x01(\bR\tnotStored\"\xa4\x01\n" +
 	"\rFailureReason\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12D\n" +
 	"\x06values\x18\x02 \x03(\v2,.trellis.survey.v1.FailureReason.ValuesEntryR\x06values\x1a9\n" +

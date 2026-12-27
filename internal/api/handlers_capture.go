@@ -284,6 +284,7 @@ func captureStatusOf(status *survey.CaptureStatus) *surveyv1.CaptureStatus {
 		Y:            int32Of(status.Y),
 		LastError:    failureReasonOf(status.LastError),
 		Interruption: failureReasonOf(status.Interruption),
+		NotStored:    status.NotStored,
 	}
 }
 

@@ -80,6 +80,14 @@ it('says a running walk is waiting for its radio', async () => {
   expect(status).toHaveClass('text-status-warning');
 });
 
+it('does not blame the radio for a walk that cannot store its readings', async () => {
+  renderSurface(captureStatus({ notStored: true, interruption: { code: 'walk_fault' } }));
+
+  const status = await screen.findByTestId('capture-status');
+  expect(status).toHaveTextContent('cannot store its readings');
+  expect(status).not.toHaveTextContent('radio');
+});
+
 it('replaces an earlier measurement with what a walk started after it says', async () => {
   measureThroughput.mockResolvedValue({ reading: { downloadMbps: 90, uploadMbps: 40 } });
   startContinuousCapture.mockResolvedValue({});

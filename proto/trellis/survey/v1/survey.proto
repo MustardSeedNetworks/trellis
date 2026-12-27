@@ -1026,9 +1026,12 @@ message CaptureStatus {
   FailureReason last_error = 4;
 
   // Why a running walk's sweeps are failing: an adapter unplugged or a radio
-  // reset. The walk waits it out and resumes when the radio is back; not set
-  // while sweeps succeed.
+  // reset, a full disk. The walk waits it out and goes on by itself; not set while
+  // sweeps succeed.
   FailureReason interruption = 5;
+
+  // Set when what fails in an interruption is storing the readings, not the radio.
+  bool not_stored = 6;
 }
 
 // FailureReason is why a measurement failed, for a client to say in its own
