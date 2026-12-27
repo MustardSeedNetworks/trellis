@@ -221,10 +221,10 @@ func CalculateGridStats(grid [][]float64) GridStats {
 		}
 	}
 
-	if stats.Count > 0 {
-		stats.Average = sum / float64(stats.Count)
+	if stats.Count == 0 {
+		return GridStats{}
 	}
-
+	stats.Average = sum / float64(stats.Count)
 	return stats
 }
 
@@ -248,6 +248,9 @@ func extractSamples(points []*SamplePoint, valueType string) []SampleValue {
 	samples := make([]SampleValue, 0, len(points))
 	for _, sp := range points {
 		value := extractValue(sp.SampleData, valueType)
+		if valueType == string(HeatmapDensity) && isSilent(sp) {
+			value = 0 // access points, and a measured number of them
+		}
 		if !math.IsNaN(value) {
 			samples = append(samples, SampleValue{
 				Point: Point2D{X: float64(sp.X), Y: float64(sp.Y)},

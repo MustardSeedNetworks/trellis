@@ -338,6 +338,13 @@ when nothing is proven, else a list such as `2.4 GHz,5 GHz`. Only a scan that is
 known to have run to its end proves the bands it listened on. The scans that are
 made for one point count together. No system proves a band yet.
 
+A place counts as dead, on the maps and in the score, if nothing was heard there
+and both 2.4 and 5 GHz are proven. The map of one access point goes by that
+access point's band alone. The map of the signal-to-noise ratio takes a silent
+place only from an adapter that measured noise elsewhere on the walk, and the map
+of the number of access points shows zero. A continuous walk stores every proven
+empty scan, because the operator may have moved since the last one.
+
 ## When a scan misses an access point
 
 One scan can miss even a strong access point. On a Linux laptop, 40 scans from

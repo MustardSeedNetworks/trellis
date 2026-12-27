@@ -28,6 +28,9 @@ func ProvenOn(bands ...string) *ProvenBands {
 // On reports whether band is proven. Nil, not recorded, proves nothing.
 func (p *ProvenBands) On(band string) bool { return slices.Contains(p.bands(), band) }
 
+// OnAny reports whether any band is proven.
+func (p *ProvenBands) OnAny() bool { return len(p.bands()) > 0 }
+
 // And is what two scans at one place prove together: nil only if neither says
 // anything about it.
 func (p *ProvenBands) And(other *ProvenBands) *ProvenBands {

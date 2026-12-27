@@ -14,9 +14,12 @@ import (
 //nolint:revive // Renaming to Stats would be a breaking API change
 type SurveyStats struct {
 	TotalSamples int
-	// SignalSamples are the samples that measured a signal. Everything below is
-	// worked out from them and means nothing if there are none.
-	SignalSamples    int
+	// SignalSamples are the samples that measured a signal. The levels below are
+	// worked out from them and mean nothing if there are none.
+	SignalSamples int
+	// SilentSamples are those that proved that no network is received. They have
+	// no level and count as dead.
+	SilentSamples    int
 	AvgRSSI          int
 	MinRSSI          int
 	MaxRSSI          int
@@ -63,6 +66,10 @@ func calculateSurveyStats(points []*SamplePoint) SurveyStats {
 	for _, sample := range samples {
 		signal, ok := signalAt(sample)
 		if !ok {
+			if isSilent(sample) {
+				stats.SilentSamples++
+				dead++
+			}
 			continue
 		}
 		if stats.SignalSamples == 0 {
@@ -86,12 +93,14 @@ func calculateSurveyStats(points []*SamplePoint) SurveyStats {
 			dead++
 		}
 	}
-	if stats.SignalSamples == 0 {
+	if stats.SignalSamples+stats.SilentSamples == 0 {
 		return stats
 	}
 
-	stats.AvgRSSI = sumRSSI / stats.SignalSamples
-	total := float64(stats.SignalSamples)
+	if stats.SignalSamples > 0 {
+		stats.AvgRSSI = sumRSSI / stats.SignalSamples
+	}
+	total := float64(stats.SignalSamples + stats.SilentSamples)
 	stats.ExcellentPercent = float64(excellent) / total * percentMultiplier
 	stats.GoodPercent = float64(good) / total * percentMultiplier
 	stats.FairPercent = float64(fair) / total * percentMultiplier
