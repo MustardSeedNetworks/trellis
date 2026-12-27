@@ -253,7 +253,7 @@ func (c *Controller) Pending() (p Pending, ok bool) {
 		return Pending{}, false
 	}
 	approved, err := c.store.Approved()
-	if err != nil || !needsApproval(adapter, selected, approved) {
+	if err != nil && !errors.Is(err, ifpolicy.ErrMalformed) || !needsApproval(adapter, selected, approved) {
 		return Pending{}, false
 	}
 	return Pending{Name: adapter.Name, Label: adapter.Label, Mode: selected.Mode}, true
@@ -289,6 +289,9 @@ func (c *Controller) choose(name string, mode capture.Mode, approve bool) (outco
 		return "", err
 	}
 	needed, err := c.approvalNeeded(adapter, entry)
+	if approve && errors.Is(err, ifpolicy.ErrMalformed) { // which Approve sets aside
+		needed, err = true, nil
+	}
 	if err != nil {
 		return "", err
 	}

@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 
 	"github.com/pressly/goose/v3"
@@ -74,6 +75,12 @@ func embeddedMigrations() (fs.FS, error) {
 }
 
 func openWith(path string, migrations fs.FS, copier upgradeCopier) (*sql.DB, error) {
+	if err := refuseNewerLog(context.Background(), path, migrations); err != nil {
+		if newer, ok := errors.AsType[*NewerError](err); ok {
+			newer.Copy = copier.copyFor(newer.Known)
+		}
+		return nil, err
+	}
 	dsn := fmt.Sprintf("file:%s?_txlock=immediate&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", path)
 	conn, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -122,6 +129,39 @@ func migrate(ctx context.Context, conn *sql.DB, migrations fs.FS, copier upgrade
 		return fmt.Errorf("apply survey migrations: %w", err)
 	}
 	return copier.finished()
+}
+
+// refuseNewerLog refuses a database of a later Trellis that has a write-ahead log
+// beside it, which this version never writes. Opening the database for use would
+// move the log into it. No file is changed: SQLite reads both through second names
+// in a directory of their own, where it also puts its index of the log.
+func refuseNewerLog(ctx context.Context, path string, migrations fs.FS) (err error) {
+	const log = "-wal"
+	if _, err = os.Lstat(path + log); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	dir, err := os.MkdirTemp(filepath.Dir(path), ".surveys-version-")
+	if err != nil {
+		return fmt.Errorf("read the survey database version: %w", err)
+	}
+	defer func() { err = errors.Join(err, os.RemoveAll(dir)) }()
+	beside := filepath.Join(dir, DatabaseName)
+	for _, suffix := range []string{"", log} {
+		if err = os.Link(path+suffix, beside+suffix); err != nil {
+			return fmt.Errorf("read the survey database version: %w", err)
+		}
+	}
+	conn, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=ro", beside))
+	if err != nil {
+		return fmt.Errorf("open survey db: %w", err)
+	}
+	defer func() { err = errors.Join(err, conn.Close()) }()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, migrations)
+	if err != nil {
+		return fmt.Errorf("goose provider: %w", err)
+	}
+	_, _, err = schemaVersions(ctx, provider)
+	return err
 }
 
 // schemaVersions returns the version the database is at, 0 for a new one, and

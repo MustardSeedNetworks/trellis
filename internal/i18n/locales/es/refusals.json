@@ -97,7 +97,7 @@
   },
   "approvals_malformed": {
     "message": "No se puede leer el archivo de permisos de adaptadores {{path}}, así que ningún adaptador tiene permiso.",
-    "hint": "Corrija o elimine la línea que indica el registro del servicio: cada línea es el nombre de un adaptador, seguido opcionalmente de `monitor`."
+    "hint": "Vuelva a dar permiso al adaptador en Configuración. Trellis conserva entonces este archivo con otro nombre y empieza uno nuevo. Puede que sea de una versión posterior de Trellis."
   },
   "approvals_not_recorded": {
     "message": "Este Trellis no puede guardar permisos de adaptadores en {{path}}.",

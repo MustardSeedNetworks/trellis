@@ -27,6 +27,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
@@ -62,8 +63,9 @@ the daemon is stopped. For the installed service, stop it first and run this as
 an administrator. On Linux it writes as the trellis account.
 
 The archive is read and checked in full before any file changes: its format,
-every name in it, its checksum and the survey database. A refused archive
-changes nothing, and neither does a full disk; if a file cannot be replaced,
+every name in it, its checksum, the account, the certificate, the update choice
+and the survey database. One that is damaged, or that a later version of Trellis
+wrote in a way this one cannot read, is refused. A refused archive changes nothing, and neither does a full disk; if a file cannot be replaced,
 those already replaced are put back. Every browser is signed out: sign in again
 with the account the archive holds. Setup and recovery tokens are left as they are, and Wi-Fi adapter
 approvals are kept: Settings asks for any adapter this host has not approved.
@@ -80,7 +82,7 @@ surveys.db itself, which can lack what its side files hold.
 // the service account's alone, and the credential store refuses a file anyone
 // else could read. The update settings keep the group read roots gives them.
 func restoredMode(name string) fs.FileMode {
-	if name == update.SettingsName {
+	if name == update.SettingsName || unreadSettings(name) {
 		return 0o640
 	}
 	return 0o600
@@ -88,7 +90,7 @@ func restoredMode(name string) fs.FileMode {
 
 // stateDirs are carried recursively: the credential store and the TLS pair.
 // Their file names belong to roots.
-var stateDirs = []string{"auth", certDirName}
+var stateDirs = []string{accountDir, certDirName}
 
 // keyName is the TLS private key, which the Windows service keeps from
 // administrators too.
@@ -290,6 +292,9 @@ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbu
 	if err = checkLimits(root, names, sources, lim); err != nil {
 		return err
 	}
+	if err = checkLive(root, names); err != nil {
+		return err
+	}
 
 	manifest, err := json.Marshal(backupManifest{Format: backupFormat})
 	if err != nil {
@@ -305,6 +310,33 @@ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbu
 		}
 	}
 	return backup.Close()
+}
+
+// checkLive runs a [stateCheck] over the live files that a backup would carry.
+func checkLive(root *os.Root, names []string) error {
+	trust, err := keyTrust(root.Name())
+	if err != nil {
+		return err
+	}
+	var check stateCheck
+	for _, name := range names {
+		if !checked(name) {
+			continue
+		}
+		file, err := securedir.OpenForBackup(root, name)
+		if err != nil {
+			return fmt.Errorf("open %s: %w", name, err)
+		}
+		_, err = check.add(name, file)
+		if err = errors.Join(err, file.Close()); err != nil {
+			return err
+		}
+	}
+	if err = check.run(root, trust); err != nil {
+		return fmt.Errorf("%w. If a later version of Trellis wrote it, back up with that version. If it is damaged, "+
+			"move it out of %s, start and stop Trellis, which goes on without it, and back up again", err, root.Name())
+	}
+	return nil
 }
 
 // checkLimits refuses, before anything is written, state that a restore would
@@ -333,7 +365,7 @@ func checkLimits(root *os.Root, names []string, sources map[string]string, lim s
 // managed reports whether name, slash-separated and relative to the data
 // directory, is part of what a backup carries.
 func managed(name string) bool {
-	if name == survey.DatabaseName || name == update.SettingsName {
+	if name == survey.DatabaseName || name == update.SettingsName || unreadSettings(name) {
 		return true
 	}
 	first, _, _ := strings.Cut(name, "/")
@@ -343,6 +375,13 @@ func managed(name string) bool {
 	return !slices.ContainsFunc(strings.Split(name, "/"), hidden)
 }
 
+// unreadSettings reports whether name is an update choice that was set aside
+// because it could not be read. It can hold what the original does, so a backup
+// treats it alike. Only a person removes one.
+func unreadSettings(name string) bool {
+	return strings.HasPrefix(name, update.SettingsName+fileformat.UnreadMark) && !strings.Contains(name, "/")
+}
+
 // hidden names are left alone both ways: the snapshot above and the side
 // files a restore stages are hidden, and nothing the daemon keeps is.
 func hidden(name string) bool { return strings.HasPrefix(name, ".") }
@@ -350,8 +389,18 @@ func hidden(name string) bool { return strings.HasPrefix(name, ".") }
 // liveState lists the managed files present under root, in archive order.
 // Links and other non-regular files are skipped, never followed.
 func liveState(root *os.Root) ([]string, error) {
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return nil, fmt.Errorf("list the data directory: %w", err)
+	}
+	single := []string{survey.DatabaseName, update.SettingsName}
+	for _, entry := range entries {
+		if unreadSettings(entry.Name()) {
+			single = append(single, entry.Name())
+		}
+	}
 	var names []string
-	for _, name := range []string{survey.DatabaseName, update.SettingsName} {
+	for _, name := range single {
 		info, err := root.Lstat(name)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
@@ -493,6 +542,7 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 	var swap supportbundle.Swap
 	defer swap.Abort()
 	var restored []string
+	var check stateCheck
 	sawManifest := false
 	stage := func(entry supportbundle.Entry) error {
 		if !sawManifest {
@@ -503,13 +553,20 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 			return fmt.Errorf("%w: %s is not part of a Trellis backup", supportbundle.ErrArchive, entry.Name)
 		}
 		restored = append(restored, entry.Name)
-		switch entry.Name {
-		case survey.DatabaseName:
+		if entry.Name == survey.DatabaseName {
 			return stageSurveys(ctx, root, &swap, entry.Name, entry.Body)
-		case keyName:
-			return swap.WriteKey(root, entry.Name, entry.Body, trust)
 		}
-		return swap.Write(root, entry.Name, entry.Body, restoredMode(entry.Name))
+		content := entry.Body
+		if checked(entry.Name) {
+			var addErr error
+			if content, addErr = check.add(entry.Name, entry.Body); addErr != nil {
+				return fmt.Errorf("%w: %w", supportbundle.ErrArchive, addErr)
+			}
+		}
+		if entry.Name == keyName {
+			return swap.WriteKey(root, entry.Name, content, trust)
+		}
+		return swap.Write(root, entry.Name, content, restoredMode(entry.Name))
 	}
 	body := bufio.NewReader(r)
 	// The surveys alone: the account and the certificate that are not in it
@@ -520,6 +577,11 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 		err = stageSurveys(ctx, root, &swap, survey.DatabaseName, body)
 	} else {
 		err = supportbundle.Read(body, lim, stage)
+		if err == nil {
+			if err = check.run(root, trust); err != nil {
+				err = fmt.Errorf("%w. Restore it with the version that wrote it, or use another backup", err)
+			}
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -553,7 +615,7 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 		}()
 	}
 	for _, name := range append(live, surveyJournals...) {
-		if slices.Contains(restored, name) {
+		if slices.Contains(restored, name) || unreadSettings(name) {
 			continue
 		}
 		if _, statErr := root.Lstat(name); errors.Is(statErr, fs.ErrNotExist) {
@@ -574,7 +636,9 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 // surveyed since the copy that takes its place is not lost with it. It is a
 // link: the database may be too large to copy, or be from a later version.
 // Counting settles a journal an unclean stop left, so that the one file is
-// whole and can be restored. One that cannot be read keeps its journal.
+// whole and can be restored; so does moving in the log of a later version, for
+// which the administrator has asked by now. One that cannot be read keeps its
+// journal.
 func keepReplaced(ctx context.Context, root *os.Root) (kept string, undo func(), err error) {
 	kept = "surveys-replaced-" + time.Now().UTC().Format("20060102T150405.000Z") + ".db"
 	var linked []string
@@ -584,7 +648,14 @@ func keepReplaced(ctx context.Context, root *os.Root) (kept string, undo func(),
 		}
 	}
 	suffixes := []string{"", "-wal"}
-	if _, countErr := survey.Count(ctx, filepath.Join(root.Name(), survey.DatabaseName)); countErr != nil {
+	live := filepath.Join(root.Name(), survey.DatabaseName)
+	_, countErr := survey.Count(ctx, live)
+	if _, newer := errors.AsType[*survey.NewerError](countErr); newer {
+		if err = survey.MergeLog(ctx, live); err != nil {
+			return "", nil, fmt.Errorf("the surveys of a later version, %s and %s, stay as they are, and nothing was restored: %w",
+				live, live+"-wal", err)
+		}
+	} else if countErr != nil {
 		suffixes = append(suffixes, "-journal")
 	}
 	for _, suffix := range suffixes {

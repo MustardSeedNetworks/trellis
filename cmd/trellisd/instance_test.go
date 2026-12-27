@@ -243,7 +243,7 @@ func TestTheMarkIsTakenBackBeforeAnythingStarts(t *testing.T) {
 		writeFile(t, dataDir, mark, `{"version":"0.0.0"}`)
 		writeFile(t, dataDir, update.SettingsName, `{"mode":"off","source":"github"}`)
 		// Opening the adapters says that there is none by this name.
-		writeFile(t, dataDir, captureadapter.SelectionFile, "no-such-adapter scan\n")
+		writeFile(t, dataDir, captureadapter.SelectionFile, `{"format":1,"name":"no-such-adapter","mode":"scan"}`)
 		return dataDir
 	}
 

@@ -5,6 +5,7 @@ package main
 import (
 	"database/sql"
 	"errors"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -198,4 +199,112 @@ func TestGoingBackKeepsSurveysAnUncleanStopLeft(t *testing.T) {
 		t.Fatalf("replaced surveys = %q, %v; want one whole file", replaced, err)
 	}
 	restore(replaced[0], "Since the update")
+}
+
+// leaveLog makes the surveys those of a later Trellis that stopped uncleanly: the
+// change of the schema is only in the write-ahead log beside the database.
+func leaveLog(t *testing.T, dataDir string) {
+	t.Helper()
+	path := filepath.Join(dataDir, survey.DatabaseName)
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(WAL)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	if _, err = db.ExecContext(t.Context(),
+		"INSERT INTO goose_db_version (version_id, is_applied) SELECT max(version_id) + 1, 1 FROM goose_db_version"); err != nil {
+		t.Fatal(err)
+	}
+	left := map[string][]byte{}
+	for _, name := range []string{path, path + "-wal"} {
+		if left[name], err = os.ReadFile(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range left {
+		if err = os.WriteFile(name, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestALaterVersionsLogIsLeftAsItIs(t *testing.T) {
+	dataDir := t.TempDir()
+	seedState(t, dataDir)
+	leaveLog(t, dataDir)
+	before := tree(t, dataDir)
+
+	_, openErr := survey.NewManager(dataDir, nil, nil, nil, nil)
+	_, countErr := survey.Count(t.Context(), filepath.Join(dataDir, survey.DatabaseName))
+	for step, err := range map[string]error{
+		"open": openErr, "count": countErr,
+		"backup": backupState(t.Context(), dataDir, io.Discard, archiveLimits()),
+	} {
+		if _, newer := errors.AsType[*survey.NewerError](err); !newer {
+			t.Errorf("%s = %v, want a NewerError", step, err)
+		}
+	}
+	after := tree(t, dataDir)
+	for name := range maps.Keys(after) {
+		if after[name] != before[name] {
+			t.Errorf("%s was changed or created", name)
+		}
+	}
+	if len(after) != len(before) {
+		t.Errorf("files = %d, want the same %d", len(after), len(before))
+	}
+}
+
+// Going back after a later version stopped uncleanly keeps its surveys as one
+// whole file, which that version's restore takes.
+func TestGoingBackMergesALaterVersionsLog(t *testing.T) {
+	dataDir := t.TempDir()
+	seedState(t, dataDir)
+	path := filepath.Join(dataDir, survey.DatabaseName)
+	earlier := filepath.Join(t.TempDir(), "earlier.db")
+	if err := survey.Snapshot(t.Context(), path, earlier); err != nil {
+		t.Fatal(err)
+	}
+	leaveLog(t, dataDir)
+	before := tree(t, dataDir)
+	t.Setenv("TRELLIS_DATA_DIR", dataDir)
+
+	// A database that cannot be written cannot take its log in.
+	if os.Geteuid() != 0 {
+		if err := os.Chmod(path, 0o400); err != nil {
+			t.Fatal(err)
+		}
+		var stderr strings.Builder
+		code := restoreCommand(t.Context(), []string{earlier}, io.Discard, &stderr)
+		if code != exitFailure || !strings.Contains(stderr.String(), path+"-wal") {
+			t.Errorf("restore = %d, %q; want a refusal that names both files", code, stderr.String())
+		}
+		if !maps.Equal(before, tree(t, dataDir)) {
+			t.Error("the refused restore changed the data")
+		}
+		if err := os.Chmod(path, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var stderr strings.Builder
+	if code := restoreCommand(t.Context(), []string{earlier}, io.Discard, &stderr); code != exitOK {
+		t.Fatalf("restore: exit code %d: %s", code, stderr.String())
+	}
+	kept, err := filepath.Glob(filepath.Join(dataDir, "surveys-replaced-*"))
+	if err != nil || len(kept) != 1 {
+		t.Fatalf("replaced surveys = %q, %v; want one whole file", kept, err)
+	}
+	if err = refuseSideFiles(kept[0]); err != nil {
+		t.Errorf("a restore would refuse the kept surveys: %v", err)
+	}
+	if err = survey.Verify(t.Context(), kept[0]); err == nil || !strings.Contains(err.Error(), "later Trellis") {
+		t.Errorf("Verify = %v, want the later version's change in the file", err)
+	}
+	if got := surveyNames(t, dataDir); !slices.Equal(got, []string{"Lobby"}) {
+		t.Errorf("surveys = %q, want the restored ones", got)
+	}
 }

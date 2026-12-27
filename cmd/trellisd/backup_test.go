@@ -65,8 +65,11 @@ func seedState(t *testing.T, dataDir string) {
 	if err = update.SaveSetupChoice(dataDir, setupcode.UpdatesOn); err != nil {
 		t.Fatalf("SaveSetupChoice: %v", err)
 	}
-	writeFile(t, dataDir, certDirName+"/"+httpserver.DefaultCertFileName, "certificate")
-	writeFile(t, dataDir, certDirName+"/"+httpserver.DefaultKeyFileName, "private key")
+	certs := filepath.Join(dataDir, certDirName)
+	if _, err = httpserver.EnsureCertificate(nil, filepath.Join(certs, httpserver.DefaultCertFileName),
+		filepath.Join(certs, httpserver.DefaultKeyFileName), certOptions()); err != nil {
+		t.Fatalf("EnsureCertificate: %v", err)
+	}
 
 	manager, err := survey.NewManager(dataDir, nil, nil, nil, nil)
 	if err != nil {
@@ -723,5 +726,65 @@ func TestBackupRemovesAnArchiveItCouldNotFinish(t *testing.T) {
 	}
 	if _, err := os.Lstat(output); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a failed backup left %s behind", output)
+	}
+}
+
+// What a backup holds is read as the daemon will read it, on both ways.
+func TestBackupAndRestoreRefuseWhatThisVersionCannotRead(t *testing.T) {
+	broken := map[string]struct{ file, content string }{
+		"account":       {"auth/credentials.sealed", "sealed by a later version"},
+		"account's key": {"auth/credential.key", `{"version":2}`},
+		"certificate":   {certDirName + "/" + httpserver.DefaultCertFileName, "certificate"},
+		"update choice": {update.SettingsName, `{"format":2,"mode":"sometimes"}`},
+	}
+	for name, tc := range broken {
+		t.Run(name, func(t *testing.T) {
+			source := t.TempDir()
+			seedState(t, source)
+			good := members(t, backupOf(t, source))
+			writeFile(t, source, tc.file, tc.content)
+			var archive bytes.Buffer
+			if err := backupState(t.Context(), source, &archive, archiveLimits()); err == nil || archive.Len() != 0 {
+				t.Errorf("backup = %v with %d bytes written, want a refusal and none", err, archive.Len())
+			}
+
+			entries := []tarEntry{{manifestName, tar.TypeReg, `{"format":1}`}}
+			for _, file := range slices.Sorted(maps.Keys(good)) {
+				body := string(good[file])
+				if file == tc.file {
+					body = tc.content
+				}
+				entries = append(entries, tarEntry{file, tar.TypeReg, body})
+			}
+			dataDir := t.TempDir()
+			seedState(t, dataDir)
+			before := tree(t, dataDir)
+			if _, err := restoreState(t.Context(), bytes.NewReader(tarArchive(t, entries...)), dataDir, archiveLimits()); err == nil {
+				t.Error("restore = nil, want a refusal")
+			}
+			if !maps.Equal(before, tree(t, dataDir)) {
+				t.Error("a refused restore changed the data")
+			}
+		})
+	}
+}
+
+func TestAnUpdateChoiceSetAsideIsKept(t *testing.T) {
+	dataDir := t.TempDir()
+	seedState(t, dataDir)
+	archived := update.SettingsName + ".unread-20261226T120000Z"
+	writeFile(t, dataDir, archived, "of a later version")
+	archive := backupOf(t, dataDir)
+	if err := os.Remove(filepath.Join(dataDir, archived)); err != nil {
+		t.Fatal(err)
+	}
+	since := update.SettingsName + ".unread-20261227T120000Z"
+	writeFile(t, dataDir, since, "damaged since")
+	if _, err := restoreState(t.Context(), bytes.NewReader(archive), dataDir, archiveLimits()); err != nil {
+		t.Fatal(err)
+	}
+	after := tree(t, dataDir)
+	if after[archived] != "of a later version" || after[since] != "damaged since" {
+		t.Errorf("set aside = %q and %q, want both kept", after[archived], after[since])
 	}
 }

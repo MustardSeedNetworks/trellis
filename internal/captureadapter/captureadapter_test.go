@@ -337,10 +337,11 @@ func (noRadio) RequireCapabilities(capture.Mode) error { return nil }
 
 func (noRadio) Open(string, capture.Mode) (survey.Scanner, error) { return nil, capture.ErrNoInterface }
 
-// A selection file that does not parse is a fallback, not a failed start.
+// A selection file that cannot be read, such as one without a number, is a
+// fallback to the adapter that needs no approval, not a failed start.
 func TestStartSurvivesAnUnreadableSelection(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, SelectionFile), []byte("wlan1 sideways\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, SelectionFile), []byte("wlan1 monitor\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var rec recorder
