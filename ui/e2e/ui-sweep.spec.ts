@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { ElementHandle, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { createSurvey, surveyIdOf, surveyRow, uniqueName, walkThreePoints } from './helpers';
 
@@ -148,12 +148,10 @@ interface ControlFacts {
  * A stable name per kind of control: rows and floors repeat one control per
  * item, so an id, a survey name or a number does not make a new kind.
  */
-async function readControls(page: Page): Promise<ControlFacts[]> {
-  return page
-    .getByTestId('page-frame')
-    .locator(CONTROLS)
-    .evaluateAll((nodes) =>
-      nodes.map((node) => {
+async function findControls(page: Page) {
+  return page.getByTestId('page-frame').evaluateHandle(
+    (frame, controls) =>
+      Array.from(frame.querySelectorAll<HTMLElement>(controls), (node) => {
         const element = node instanceof HTMLLabelElement ? node.control : node;
         const generic = (text: string) =>
           text
@@ -185,45 +183,64 @@ async function readControls(page: Page): Promise<ControlFacts[]> {
           element.disabled;
         const href = node.getAttribute('href') ?? '';
         return {
+          node,
           kind: `${node.tagName}|${testId}|${accessibleName}`,
           testId,
           name: accessibleName,
           skip: hidden || disabled || node.hasAttribute('download') || /^https?:/.test(href),
         };
       }),
-    );
+    CONTROLS,
+  );
+}
+
+async function readControls(page: Page): Promise<ControlFacts[]> {
+  const found = await findControls(page);
+  return found.evaluate((controls) => controls.map(({ node: _node, ...facts }) => facts));
 }
 
 /**
- * Presses the control of this kind the way an operator would. It is found
- * again by kind rather than by its earlier position, because the list under
- * a walk re-renders every two seconds; a kind that has gone is not pressed.
+ * Presses the control of this kind the way an operator would. The list under a
+ * walk redraws every two seconds, so it acts on the element it found, never on a
+ * place in the list, and looks again when a redraw took that element away. A
+ * kind that has gone is not pressed.
  */
 async function press(page: Page, kind: string) {
-  const index = (await readControls(page)).findIndex(
-    (control) => control.kind === kind && !control.skip,
-  );
-  if (index === -1) {
-    return;
-  }
-  const control = page.getByTestId('page-frame').locator(CONTROLS).nth(index);
-  const tag = await control.evaluate((node) => node.tagName, undefined, { timeout: 10_000 });
-  if (tag === 'SELECT') {
-    // The option the control is not on, so the change is a real one.
-    const values = await control.evaluate(
-      (node) =>
-        node instanceof HTMLSelectElement
-          ? Array.from(node.options, (option) => option.value).filter((v) => v !== node.value)
-          : [],
-      undefined,
-      { timeout: 10_000 },
-    );
-    if (values[0] !== undefined) {
-      await control.selectOption(values[0]);
+  for (;;) {
+    const found = await findControls(page);
+    const control = await found
+      .evaluateHandle(
+        (controls, wanted) =>
+          controls.find((facts) => facts.kind === wanted && !facts.skip)?.node ?? null,
+        kind,
+      )
+      .then((handle) => handle.asElement());
+    if (control === null) {
+      return;
     }
-    return;
+    try {
+      await act(control);
+      return;
+    } catch (error) {
+      if (await control.evaluate((node) => node.isConnected)) {
+        throw error;
+      }
+    }
   }
-  await control.click({ timeout: 10_000 });
+}
+
+async function act(control: ElementHandle<HTMLElement>) {
+  // The option the control is not on, so the change is a real one.
+  const other = await control.evaluate((node) =>
+    node instanceof HTMLSelectElement
+      ? (Array.from(node.options, (option) => option.value).find((v) => v !== node.value) ?? null)
+      : undefined,
+  );
+  if (other === undefined) {
+    await control.click({ timeout: 10_000 });
+  } else if (other !== null) {
+    await control.selectOption(other, { timeout: 10_000 });
+  }
 }
 
 /** Where the crawl stands on a page, and how it gets back there after leaving. */
@@ -375,6 +392,30 @@ test('the rail lists exactly the pages this sweep covers', async ({ page }) => {
   for (const retired of ['Capture', 'Analysis', 'Deliver']) {
     await expect(rail.getByText(retired, { exact: true })).toHaveCount(0);
   }
+});
+
+// A list under a walk redraws at any moment. Here it does so right after the
+// crawl has read it: Gone leaves, and Wanted is a new element one place further up.
+test('a control is pressed although the page redraws after it was read', async ({ page }) => {
+  await page.setContent(`
+    <div data-testid="page-frame"><button>Gone</button><button>Wanted</button></div>
+    <output data-testid="pressed"></output>`);
+  await page.getByRole('button', { name: 'Wanted' }).evaluate((wanted) => {
+    const measure = wanted.getBoundingClientRect.bind(wanted);
+    wanted.getBoundingClientRect = () => {
+      queueMicrotask(() => {
+        const drawn = document.createElement('button');
+        drawn.textContent = 'Wanted';
+        drawn.addEventListener('click', () => {
+          document.querySelector('[data-testid="pressed"]')?.append('pressed');
+        });
+        wanted.parentElement?.replaceChildren(drawn);
+      });
+      return measure();
+    };
+  });
+  await press(page, 'BUTTON||Wanted');
+  await expect(page.getByTestId('pressed')).toHaveText('pressed');
 });
 
 for (const state of ['idle', 'walking'] as const) {
