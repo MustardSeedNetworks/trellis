@@ -345,9 +345,9 @@ export function CaptureSurface({
     : walkStopped
       ? t('pages:surveys.walkStopped', { error: walkStopped.message })
       : walkInterrupted
-        ? t(capture?.notStored ? 'pages:surveys.walkNotStored' : 'pages:surveys.walkInterrupted', {
-            error: walkInterrupted.message,
-          })
+        ? capture?.notStored
+          ? t('pages:surveys.walkNotStored', { error: walkInterrupted.message })
+          : t('pages:surveys.walkInterrupted', { error: walkInterrupted.message })
         : capturing
           ? t('pages:surveys.walkingAt', { x: capture.x, y: capture.y, count: pins.length })
           : captureMutation.isPending
