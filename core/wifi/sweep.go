@@ -6,6 +6,9 @@ package wifi
 type Sweep struct {
 	Networks []ScannedNetwork
 	Receiver Receiver
+	// Proven are the bands on which this pass proves silence; nil when whoever
+	// made it says nothing about that.
+	Proven *ProvenBands
 }
 
 // Receiver is the adapter a reading was taken with, as far as the system says.

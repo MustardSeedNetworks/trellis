@@ -322,6 +322,15 @@ owner-only archive does.
 
 A point without a receiver was imported, or is older than this record.
 
+## Silent places
+
+A place where a scan heard nothing can be a dead spot or a scan that did not
+work. So each point also keeps the bands on which its scans prove silence
+(`survey_points.proven_bands`): no value when it was not recorded, an empty one
+when nothing is proven, else a list such as `2.4 GHz,5 GHz`. Only a scan that is
+known to have run to its end proves the bands it listened on. The scans that are
+made for one point count together. No system proves a band yet.
+
 ## When a scan misses an access point
 
 One scan can miss even a strong access point. On a Linux laptop, 40 scans from
@@ -338,10 +347,12 @@ access point's map.
 On Linux a scan's result holds only what that scan heard, and the joined access
 point. The kernel's list keeps entries for a while longer, which could hide a
 place that an access point does not reach. On Windows Trellis leaves out what was
-last heard before the scan began, the joined access point too. macOS does not
-tell, and neither do some Windows drivers: there an access point that the system
-remembers from a place nearby can still count as heard, and the map can then show
-it a little beyond where it reaches.
+last heard before the scan began, the joined access point too. A scan that
+another program started there can end Trellis's early, so that an access point
+looks unheard although it reaches the place. macOS does not tell, and neither do
+some Windows drivers: there an access point that the system remembers from a
+place nearby can still count as heard, and the map can then show it a little
+beyond where it reaches.
 
 ## What is honest to claim
 
