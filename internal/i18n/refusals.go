@@ -178,6 +178,7 @@ const (
 	RefusedWalkWithoutReadings         Refusal = "walk_without_readings"
 	RefusedWalksDifferInPlan           Refusal = "walks_differ_in_plan"
 	RefusedWalksDifferInScale          Refusal = "walks_differ_in_scale"
+	RefusedWLANServiceOff              Refusal = "wlan_service_off"
 )
 
 // Text is what a refusal says.

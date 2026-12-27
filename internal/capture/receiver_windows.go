@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unsafe"
 
+	"github.com/MustardSeedNetworks/roots/pkg/wlanapi"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
@@ -19,13 +20,13 @@ var procGUIDToLUID = windows.NewLazySystemDLL("iphlpapi.dll").NewProc("ConvertIn
 
 // receiverOf describes the adapter behind an interface. What the system does
 // not say stays empty: a reading is worth keeping without it.
-func receiverOf(info wlanInterfaceInfo) wifi.Receiver {
-	guid := info.InterfaceGUID.String()
+func receiverOf(iface wlanapi.Interface) wifi.Receiver {
+	guid := iface.GUID.String()
 	receiver := wifi.Receiver{
 		Name:         guid,
-		Model:        windows.UTF16ToString(info.InterfaceDescription[:]),
+		Model:        iface.Description,
 		Mode:         string(ModeScan),
-		HardwareAddr: hardwareAddress(info.InterfaceGUID),
+		HardwareAddr: hardwareAddress(iface.GUID),
 	}
 	receiver.Driver, receiver.DriverVersion = driverOf(guid)
 	return receiver

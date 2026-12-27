@@ -116,6 +116,7 @@ var domainErrors = []domainError{
 	{sentinel: survey.ErrNoScanner, code: apierr.Precondition, why: i18n.RefusedNoScanner},
 	{sentinel: capture.ErrUnsupported, code: apierr.Precondition, why: i18n.RefusedCaptureUnsupported},
 	{sentinel: capture.ErrNoInterface, code: apierr.InterfaceNotFound, why: i18n.RefusedNoInterface},
+	{sentinel: capture.ErrServiceOff, code: apierr.Precondition, why: i18n.RefusedWLANServiceOff},
 	{sentinel: capture.ErrScanAborted, code: apierr.Unavailable, why: i18n.RefusedScanAborted},
 	{sentinel: capture.ErrPermission, code: apierr.PermissionDenied, why: captureDenied(runtime.GOOS)},
 }

@@ -145,6 +145,7 @@ func TestScanErrorsKeepTheirKind(t *testing.T) {
 	}{
 		{"permission", capture.ErrPermission, capture.ErrPermission},
 		{"no interface", capture.ErrNoInterface, capture.ErrNoInterface},
+		{"service off", capture.ErrServiceOff, capture.ErrServiceOff},
 		{"aborted", capture.ErrScanAborted, capture.ErrScanAborted},
 	}
 	for _, tt := range tests {

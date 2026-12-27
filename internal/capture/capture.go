@@ -31,12 +31,21 @@ var (
 	// ErrNoInterface means the host reported no Wi-Fi adapter.
 	ErrNoInterface = errors.New("capture: no Wi-Fi interface")
 
+	// ErrServiceOff means Windows' Wi-Fi service is stopped, or this Windows
+	// does not have it. Nothing is known of the adapters then.
+	ErrServiceOff = errors.New("capture: the Windows service WLAN AutoConfig is not running")
+
 	// ErrScanAborted means the OS abandoned a scan before it finished,
 	// usually because the radio was needed for something else (a roam, or
 	// another program's scan). Nothing is recorded for that sweep; the next
 	// one may well succeed.
 	ErrScanAborted = errors.New("capture: the radio abandoned the scan")
 )
+
+// ServiceOffRemedy is the next step for [ErrServiceOff].
+const ServiceOffRemedy = "On the computer that runs Trellis, start the service in the Services app (services.msc), " +
+	"then choose the adapter again in Trellis’s Settings. " +
+	"On Windows Server 2022 and earlier, install the feature Wireless LAN Service first."
 
 // Mode is how an adapter is read.
 type Mode string
