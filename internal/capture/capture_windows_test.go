@@ -5,93 +5,136 @@
 package capture
 
 import (
+	"context"
+	"errors"
+	"net"
 	"testing"
-	"unsafe"
+	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/wlanapi"
+	"golang.org/x/sys/windows"
 )
 
-// WLAN_BSS_ENTRY is read straight out of memory wlanapi allocated, so its
-// layout is a contract with the OS rather than a Go detail. One wrong offset
-// does not fail loudly — every field after the mistake is read from the wrong
-// bytes, and the survey records plausible nonsense. These are the offsets from
-// wlanapi.h under MSVC's default packing on a 64-bit build.
-func TestWLANBSSEntryLayout(t *testing.T) {
+// The scan table is as Windows gives it, for a scan that took two seconds.
+func TestOnlyWhatTheScanHeardIsAReading(t *testing.T) {
 	t.Parallel()
-
-	if got, want := unsafe.Sizeof(wlanBSSEntry{}), uintptr(360); got != want {
-		t.Errorf("sizeof(WLAN_BSS_ENTRY) = %d, want %d", got, want)
+	now := time.Now()
+	started := now.Add(-2 * time.Second)
+	heard := func(last byte, rssi int, ago time.Duration, known bool) wlanapi.BSS {
+		return wlanapi.BSS{
+			SSID: []byte("Office"), BSSID: net.HardwareAddr{2, 0, 0, 0, 0, last}, RSSI: rssi, FreqMHz: 5180,
+			IEs: []byte{0, 6, 'O', 'f', 'f', 'i', 'c', 'e'}, SeenAgo: ago, HasSeenAgo: known,
+		}
 	}
+	networks := networksHeard([]wlanapi.BSS{
+		heard(1, -50, time.Second, true),
+		heard(2, -51, 2*time.Second, true), // at its very start
+		heard(3, -52, 2*time.Second+time.Millisecond, true),
+		heard(4, -53, time.Minute, true),
+		heard(5, -54, 0, false), // a driver without a usable time
+		heard(6, 0, time.Second, true),
+	}, started, now)
 
-	tests := []struct {
-		field string
-		got   uintptr
-		want  uintptr
-	}{
-		{"dot11Ssid", unsafe.Offsetof(wlanBSSEntry{}.SSID), 0},
-		{"uPhyId", unsafe.Offsetof(wlanBSSEntry{}.PhyID), 36},
-		{"dot11Bssid", unsafe.Offsetof(wlanBSSEntry{}.BSSID), 40},
-		{"dot11BssType", unsafe.Offsetof(wlanBSSEntry{}.BSSType), 48},
-		{"dot11BssPhyType", unsafe.Offsetof(wlanBSSEntry{}.BSSPhyType), 52},
-		{"lRssi", unsafe.Offsetof(wlanBSSEntry{}.RSSI), 56},
-		{"uLinkQuality", unsafe.Offsetof(wlanBSSEntry{}.LinkQuality), 60},
-		{"bInRegDomain", unsafe.Offsetof(wlanBSSEntry{}.InRegDomain), 64},
-		{"usBeaconPeriod", unsafe.Offsetof(wlanBSSEntry{}.BeaconPeriod), 66},
-		{"ullTimestamp", unsafe.Offsetof(wlanBSSEntry{}.Timestamp), 72},
-		{"ullHostTimestamp", unsafe.Offsetof(wlanBSSEntry{}.HostTimestamp), 80},
-		{"usCapabilityInformation", unsafe.Offsetof(wlanBSSEntry{}.CapabilityInformation), 88},
-		{"ulChCenterFrequency", unsafe.Offsetof(wlanBSSEntry{}.ChCenterFrequency), 92},
-		{"wlanRateSet", unsafe.Offsetof(wlanBSSEntry{}.RateSet), 96},
-		{"ulIeOffset", unsafe.Offsetof(wlanBSSEntry{}.IeOffset), 352},
-		{"ulIeSize", unsafe.Offsetof(wlanBSSEntry{}.IeSize), 356},
+	want := map[string]time.Time{
+		"02:00:00:00:00:01": now.Add(-time.Second),
+		"02:00:00:00:00:02": started,
+		"02:00:00:00:00:05": now,
 	}
-
-	for _, tt := range tests {
-		if tt.got != tt.want {
-			t.Errorf("offsetof(WLAN_BSS_ENTRY.%s) = %d, want %d", tt.field, tt.got, tt.want)
+	if len(networks) != len(want) {
+		t.Errorf("%d networks, want %d: %+v", len(networks), len(want), networks)
+	}
+	for _, n := range networks {
+		if seen, ok := want[n.BSSID]; !ok || !n.LastSeen.Equal(seen) || n.LastSeen.Location() != time.UTC {
+			t.Errorf("%s was last seen %v, want %v", n.BSSID, n.LastSeen, seen)
 		}
 	}
 }
 
-func TestSupportingStructLayout(t *testing.T) {
+func TestNetworkFromBSS(t *testing.T) {
 	t.Parallel()
+	seen := time.Now().UTC()
+	bss := wlanapi.BSS{
+		SSID: []byte("Office"), BSSID: net.HardwareAddr{2, 0, 0, 0, 0, 1}, RSSI: -61, FreqMHz: 5260,
+		// BSS Load: 3 stations, half of the channel's time used.
+		IEs: []byte{0, 6, 'O', 'f', 'f', 'i', 'c', 'e', 11, 5, 3, 0, 128, 0, 0},
+	}
+	n := networkFromBSS(bss, seen)
+	if n.SSID != "Office" || n.BSSID != "02:00:00:00:00:01" || n.Signal != -61 || n.Frequency != 5260 ||
+		n.Channel != 52 || !n.IsDFS || n.Security == "" || !n.LastSeen.Equal(seen) {
+		t.Errorf("network = %+v", n)
+	}
+	if n.NoiseFloor != 0 || n.SNR != 0 || n.Associated {
+		t.Errorf("it claims what Windows did not say: %+v", n)
+	}
+	if n.ChannelUtilization == nil {
+		t.Error("the access point's channel utilisation is missing")
+	}
 
-	if got, want := unsafe.Sizeof(dot11SSID{}), uintptr(36); got != want {
-		t.Errorf("sizeof(DOT11_SSID) = %d, want %d", got, want)
-	}
-	if got, want := unsafe.Sizeof(wlanRateSet{}), uintptr(256); got != want {
-		t.Errorf("sizeof(WLAN_RATE_SET) = %d, want %d", got, want)
-	}
-	// WLAN_INTERFACE_INFO: GUID(16) + WCHAR[256](512) + enum(4).
-	if got, want := unsafe.Sizeof(wlanInterfaceInfo{}), uintptr(532); got != want {
-		t.Errorf("sizeof(WLAN_INTERFACE_INFO) = %d, want %d", got, want)
-	}
-	// The offset bssList() uses to reach the first entry past
-	// dwTotalSize + dwNumberOfItems.
-	if got := unsafe.Alignof(wlanBSSEntry{}); got != 8 {
-		t.Errorf("alignof(WLAN_BSS_ENTRY) = %d, want 8 — the array would not start at offset 8", got)
+	bss.IEs = nil
+	if n = networkFromBSS(bss, seen); n.SSID != "Office" {
+		t.Errorf("SSID = %q from a driver that leaves the elements out", n.SSID)
 	}
 }
 
-// The offsets Microsoft's headers give WLAN_CONNECTION_ATTRIBUTES: two enums,
-// WCHAR strProfileName[256], then WLAN_ASSOCIATION_ATTRIBUTES opening with
-// DOT11_SSID, DOT11_BSS_TYPE and DOT11_MAC_ADDRESS. A wrong offset reads some
-// other six bytes as the joined BSSID and marks nothing, or the wrong BSS.
-func TestWLANConnectionAttributesLayout(t *testing.T) {
+// The first adapter is the one measured with until another is chosen (ADR-0014).
+func TestWhichWindowsAdapterIsMeasured(t *testing.T) {
 	t.Parallel()
+	first := wlanapi.Interface{GUID: windows.GUID{Data1: 1}, Description: "Built-in"}
+	second := wlanapi.Interface{GUID: windows.GUID{Data1: 2}, Description: "USB"}
+	found := []wlanapi.Interface{first, second}
 
-	for _, f := range []struct {
-		name string
-		got  uintptr
-		want uintptr
+	adapters := adaptersFrom(found)
+	if len(adapters) != 2 || !adapters[0].AutoDetected || adapters[1].AutoDetected ||
+		adapters[1].Label != "USB" || adapters[1].Name != second.GUID.String() {
+		t.Errorf("adapters = %+v", adapters)
+	}
+	for _, tt := range []struct {
+		name  string
+		found []wlanapi.Interface
+		want  wlanapi.Interface
+		err   error
 	}{
-		{"isState", unsafe.Offsetof(wlanConnectionAttributes{}.State), 0},
-		{"wlanConnectionMode", unsafe.Offsetof(wlanConnectionAttributes{}.ConnectionMode), 4},
-		{"strProfileName", unsafe.Offsetof(wlanConnectionAttributes{}.ProfileName), 8},
-		{"dot11Ssid", unsafe.Offsetof(wlanConnectionAttributes{}.SSID), 520},
-		{"dot11BssType", unsafe.Offsetof(wlanConnectionAttributes{}.BSSType), 556},
-		{"dot11Bssid", unsafe.Offsetof(wlanConnectionAttributes{}.BSSID), 560},
+		{"", found, first, nil},
+		{second.GUID.String(), found, second, nil},
+		{second.GUID.String(), found[:1], wlanapi.Interface{}, ErrNoInterface}, // unplugged
+		{"", nil, wlanapi.Interface{}, ErrNoInterface},
 	} {
-		if f.got != f.want {
-			t.Errorf("offsetof(%s) = %d, want %d", f.name, f.got, f.want)
+		if got, err := pickInterface(tt.found, tt.name); got != tt.want || !errors.Is(err, tt.err) {
+			t.Errorf("%q of %d = %v, %v; want %v, %v", tt.name, len(tt.found), got, err, tt.want, tt.err)
 		}
+	}
+}
+
+func TestWhatWindowsRefusedIsNamed(t *testing.T) {
+	t.Parallel()
+	for from, to := range map[error]error{
+		wlanapi.ErrLocationDenied: ErrPermission,
+		wlanapi.ErrNoAnswer:       ErrPermission, // nobody has decided about the permission
+		wlanapi.ErrServiceOff:     ErrServiceOff,
+		wlanapi.ErrNoInterface:    ErrNoInterface,
+		wlanapi.ErrScanFailed:     ErrScanAborted,
+		context.DeadlineExceeded:  context.DeadlineExceeded,
+		windows.ERROR_GEN_FAILURE: windows.ERROR_GEN_FAILURE,
+	} {
+		if err := wlanError(from); !errors.Is(err, to) || !errors.Is(err, from) {
+			t.Errorf("wlanError(%v) = %v, want %v with the cause", from, err, to)
+		}
+	}
+}
+
+// What this computer answers without a scan, whatever it has: a stopped
+// service, no adapter, or a list of them.
+func TestThisWindowsComputersAdapters(t *testing.T) {
+	t.Parallel()
+	adapters, err := Adapters()
+	t.Logf("%d adapters, %v", len(adapters), err)
+	if err != nil && !errors.Is(err, ErrServiceOff) {
+		t.Errorf("Adapters = %v, want a list or that the service is off", err)
+	}
+	if len(adapters) > 0 {
+		return
+	}
+	if _, err := New(""); !errors.Is(err, ErrServiceOff) && !errors.Is(err, ErrNoInterface) {
+		t.Errorf("New = %v, want that the service is off or no adapter", err)
 	}
 }

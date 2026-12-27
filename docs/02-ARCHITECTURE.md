@@ -104,8 +104,8 @@ No domain logic, no math.
 Turns radios into `wifi.ScannedNetwork` values behind one `Scanner` interface.
 
 - Backends (build tags), all implemented: macOS CoreWLAN (cgo), Linux `nl80211`
-  over generic netlink (pure Go), Windows Native Wifi via `wlanapi.dll` (pure
-  Go). Monitor mode is dead on modern macOS.
+  over generic netlink (pure Go), Windows Native Wifi via roots'
+  `pkg/wlanapi` (pure Go). Monitor mode is dead on modern macOS.
 - **Tier 1 privilege is per-platform** — see
   [10-WIFI-CAPTURE.md](10-WIFI-CAPTURE.md). macOS needs none but requires a
   signed, entitled, LaunchServices-launched bundle, which is why trellisd ships

@@ -94,6 +94,7 @@ func TestCaptureRemediesAreTheNextStep(t *testing.T) {
 	}{
 		{"denied capture", fmt.Errorf("scan: %w", capture.ErrPermission), apierr.PermissionDenied, capture.PermissionRemedy},
 		{"aborted scan", fmt.Errorf("%w on wlp2s0", capture.ErrScanAborted), apierr.Unavailable, "Take the reading again"},
+		{"stopped Wi-Fi service", fmt.Errorf("%w: 1062", capture.ErrServiceOff), apierr.Precondition, capture.ServiceOffRemedy},
 		{"no iperf3", fmt.Errorf("%w: install iperf3", throughput.ErrNotInstalled), apierr.Precondition, "iperf3"},
 		{"not associated", fmt.Errorf("%w: en0 is not associated", throughput.ErrNoAddress), apierr.Precondition, "Join the Wi-Fi network"},
 	}

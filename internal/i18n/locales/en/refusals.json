@@ -626,5 +626,9 @@
   "walks_differ_in_scale": {
     "message": "“{{first}}” and “{{second}}” give the same floor plan a different scale.",
     "hint": "Correct the scale of one of the floors, or leave one of the walks out."
+  },
+  "wlan_service_off": {
+    "message": "Trellis can’t use Wi-Fi because the Windows service WLAN AutoConfig is not running.",
+    "hint": "On the computer that runs Trellis, start the service in the Services app (services.msc), then choose the adapter again in Trellis’s Settings. On Windows Server 2022 and earlier, install the feature Wireless LAN Service first."
   }
 }

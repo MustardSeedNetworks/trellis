@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -99,6 +100,24 @@ func TestReadinessReportsAFailedScanWithoutARemedy(t *testing.T) {
 	case got.GetRemedy() != "":
 		// Inventing a step the operator cannot take is worse than silence.
 		t.Errorf("remedy = %q for a failure with no known fix", got.GetRemedy())
+	}
+}
+
+// A stopped Wi-Fi service is met when the adapter is opened, or later by a scan.
+func TestReadinessNamesTheStoppedWiFiService(t *testing.T) {
+	stopped := fmt.Errorf("%w: 1062", capture.ErrServiceOff)
+
+	mgr, h := managerForTest(t)
+	(&captureReadiness{ctx: t.Context(), radio: mgr, handler: h}).use(stopped)
+	if got := capabilityOf(t, h); got.GetAvailable() || got.GetRemedy() != capture.ServiceOffRemedy {
+		t.Errorf("opening the adapter: %+v, want the service's remedy", got)
+	}
+
+	scanner := fixedScanner{err: stopped}
+	h = handlerForTest(t, scanner)
+	reportCaptureReadiness(t.Context(), scanner, h)
+	if got := capabilityOf(t, h); got.GetAvailable() || got.GetRemedy() != capture.ServiceOffRemedy {
+		t.Errorf("scanning: %+v, want the service's remedy", got)
 	}
 }
 

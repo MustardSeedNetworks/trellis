@@ -148,8 +148,8 @@ func TestLiveScan(t *testing.T) {
 // cache would let a survey record the same observation at every point on the
 // floor and look like it was working.
 //
-// Freshness cannot come from LastSeen: every backend stamps that with
-// time.Now() at parse. It comes from the readings themselves. Real sweeps
+// Freshness cannot come from LastSeen: most backends stamp that with
+// time.Now() at parse, and some Windows drivers give no time. It comes from the readings themselves. Real sweeps
 // jitter RSSI across the network set, so two consecutive scans with a
 // byte-identical BSSID-to-signal fingerprint were served from one sweep. That
 // is how a rate-limited Windows WlanScan looks: it returns quickly, reports

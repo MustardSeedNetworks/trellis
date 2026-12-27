@@ -56,11 +56,20 @@ func reportCaptureReadiness(ctx context.Context, scanner survey.Scanner, h *api.
 		h.SetCaptureCapability(api.CaptureCapability{Reason: err.Error(), Remedy: scanhelper.Remedy})
 	case err != nil:
 		slog.Error("capture scan failed", "error", err)
-		h.SetCaptureCapability(api.CaptureCapability{Reason: err.Error()})
+		h.SetCaptureCapability(api.CaptureCapability{Reason: err.Error(), Remedy: serviceRemedy(err)})
 	default:
 		slog.Info("capture ready", "networks", len(sweep.Networks))
 		h.SetCaptureCapability(api.CaptureCapability{Available: true})
 	}
+}
+
+// serviceRemedy is the next step when Windows' Wi-Fi service is what is
+// missing, and empty for a failure nobody can name a fix for.
+func serviceRemedy(err error) string {
+	if errors.Is(err, capture.ErrServiceOff) {
+		return capture.ServiceOffRemedy
+	}
+	return ""
 }
 
 // captureReadiness checks the radio again whenever the backend changes, so what
@@ -84,7 +93,7 @@ func (r *captureReadiness) use(err error) {
 	r.stop()
 	if err != nil {
 		slog.Warn("no Wi-Fi capture backend on this host; imported surveys only", "error", err)
-		r.handler.SetCaptureCapability(api.CaptureCapability{Reason: err.Error()})
+		r.handler.SetCaptureCapability(api.CaptureCapability{Reason: err.Error(), Remedy: serviceRemedy(err)})
 		return
 	}
 	r.handler.SetCaptureCapability(api.CaptureCapability{Available: true})

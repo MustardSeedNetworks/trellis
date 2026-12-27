@@ -45,6 +45,7 @@ const (
 const (
 	kindPermission  = "permission"
 	kindNoInterface = "no_interface"
+	kindServiceOff  = "service_off"
 	kindAborted     = "aborted"
 )
 
@@ -250,6 +251,8 @@ func replyError(resp Response) error {
 		return fmt.Errorf("%w: %s", capture.ErrPermission, resp.Error)
 	case kindNoInterface:
 		return fmt.Errorf("%w: %s", capture.ErrNoInterface, resp.Error)
+	case kindServiceOff:
+		return fmt.Errorf("%w: %s", capture.ErrServiceOff, resp.Error)
 	case kindAborted:
 		return fmt.Errorf("%w: %s", capture.ErrScanAborted, resp.Error)
 	default:
@@ -306,6 +309,8 @@ func kindOf(err error) string {
 		return kindPermission
 	case errors.Is(err, capture.ErrNoInterface):
 		return kindNoInterface
+	case errors.Is(err, capture.ErrServiceOff):
+		return kindServiceOff
 	case errors.Is(err, capture.ErrScanAborted):
 		return kindAborted
 	default:

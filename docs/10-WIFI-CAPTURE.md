@@ -198,7 +198,8 @@ makes absolute thresholds meaningless.
 
 Implemented, via the Native Wifi API (`internal/capture/capture_windows.go`):
 `WlanScan`, `WLAN_NOTIFICATION_ACM_SCAN_COMPLETE`, then
-`WlanGetNetworkBssList`. Pure Go through `golang.org/x/sys/windows` — no cgo.
+`WlanGetNetworkBssList`. The calls are roots' `pkg/wlanapi`, which Seed uses
+too; pure Go, no cgo.
 
 **Windows 11 gates scanning on Location Services, like macOS.** This was not
 expected: every summary of the Native Wifi API describes scanning as
@@ -227,11 +228,10 @@ passes (11 BSSs, 7 named) and `netsh wlan show networks` answers. This run
 does not separate "consent granted" from "a user is signed in", because both
 held at once.
 
-**Struct layout is a contract with the OS.** `WLAN_BSS_ENTRY` is read straight
-out of memory `wlanapi` allocated. One wrong offset does not fail loudly: every
-field after the mistake is read from the wrong bytes and the survey records
-plausible nonsense. `TestWLANBSSEntryLayout` pins all sixteen offsets and the
-360-byte size, and is run on real Windows rather than inferred.
+**A failed scan is not a reading.** Only Windows' scan-complete notification
+gives a sweep. When the radio gives the scan up, or Windows does not answer in
+time, Trellis reports that instead of the list Windows still holds. When the
+service WLAN AutoConfig is stopped or not installed, Trellis names it.
 
 **Cadence, measured (#152):** `TestLiveScanCadence` on that host ran 20 scans
 in 38.3 s, 1.7-3.3 s each (median 1.87 s), and 19 of 19 returned changed
@@ -337,9 +337,11 @@ access point's map.
 
 On Linux a scan's result holds only what that scan heard, and the joined access
 point. The kernel's list keeps entries for a while longer, which could hide a
-place that an access point does not reach. On Windows and macOS Trellis cannot
-tell yet: an access point that the system remembers from a place nearby can still
-count as heard, and the map can then show it a little beyond where it reaches.
+place that an access point does not reach. On Windows Trellis leaves out what was
+last heard before the scan began, the joined access point too. macOS does not
+tell, and neither do some Windows drivers: there an access point that the system
+remembers from a place nearby can still count as heard, and the map can then show
+it a little beyond where it reaches.
 
 ## What is honest to claim
 
