@@ -43,9 +43,6 @@ func Interceptor(logger *slog.Logger) connect.ServerInterceptor {
 			}
 			failure := transportError(err)
 			resolved, id := apierr.Resolve(ctx, logger.With("procedure", spec.Procedure), failure)
-			if _, ok := apierr.As(failure); !ok {
-				resolved = resolved.WithText(string(i18n.RefusedInternalFault), apierr.Values{"request": id})
-			}
 			ce := connect.NewError(connect.Code(resolved.Code.ConnectCode()), resolved.Message).WithCause(err)
 			if info, ok := connect.CallInfoForServerContext(ctx); ok {
 				info.ResponseHeader().Set(apierr.ConnectMetaKey, resolved.ConnectMeta(id))
