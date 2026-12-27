@@ -268,6 +268,8 @@ jobs:
       actions: read
     uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@4489f0a63b82383e7eafde66f1b9f098e8945dd6 # v3.0.0
     with:
+      # The label full-ci brings macOS and Windows to a pull request as well.
+      skip-native-on-pull-request: ${{ !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
       windows-on-pull-request: ${{ fromJSON(needs.changes.outputs.filters).windows_go == 'true' }}
       setup-node: true
       ui-install: true
