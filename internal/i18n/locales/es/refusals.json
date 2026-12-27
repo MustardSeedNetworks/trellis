@@ -629,6 +629,6 @@
   },
   "wlan_service_off": {
     "message": "Trellis no puede usar la red Wi-Fi porque el servicio de Windows «Configuración automática de WLAN» (WlanSvc) no está en ejecución.",
-    "hint": "En el equipo donde se ejecuta Trellis, inicie el servicio en la aplicación Servicios (services.msc). Después, vuelva a elegir el adaptador en la Configuración de Trellis. En Windows Server 2022 y versiones anteriores, instale antes la característica «Servicio WLAN»."
+    "hint": "En el equipo donde se ejecuta Trellis, inicie el servicio en la aplicación Servicios (services.msc). Después, vuelva a elegir el adaptador en la Configuración de Trellis. En Windows Server 2022 y versiones anteriores, instale antes la característica «Servicio WLAN» (Wireless LAN Service)."
   }
 }
