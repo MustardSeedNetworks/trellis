@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -119,6 +120,24 @@ func TestWhatWindowsRefusedIsNamed(t *testing.T) {
 		if err := wlanError(from); !errors.Is(err, to) || !errors.Is(err, from) {
 			t.Errorf("wlanError(%v) = %v, want %v with the cause", from, err, to)
 		}
+	}
+}
+
+func TestAScanThatTakesTooLongIsNotACancelledRequest(t *testing.T) {
+	t.Parallel()
+	err := scanError(t.Context(), context.DeadlineExceeded)
+	if !errors.Is(err, ErrScanAborted) || errors.Is(err, context.DeadlineExceeded) ||
+		!strings.Contains(err.Error(), "the scan did not finish within 20s") {
+		t.Errorf("a scan over its time = %v, want ErrScanAborted with how long it had", err)
+	}
+
+	expired, cancel := context.WithTimeout(t.Context(), 0)
+	defer cancel()
+	if err = scanError(expired, expired.Err()); !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrScanAborted) {
+		t.Errorf("a request over its time = %v, want its own error", err)
+	}
+	if err = scanError(t.Context(), wlanapi.ErrServiceOff); !errors.Is(err, ErrServiceOff) {
+		t.Errorf("a stopped service during a scan = %v, want ErrServiceOff", err)
 	}
 }
 

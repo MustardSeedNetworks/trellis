@@ -103,7 +103,7 @@ func (s nativeWifiScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	if err := ctx.Err(); err != nil {
 		return wifi.Sweep{}, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, scanTimeout)
+	bounded, cancel := context.WithTimeout(ctx, scanTimeout)
 	defer cancel()
 
 	client, err := wlanapi.Open()
@@ -118,8 +118,8 @@ func (s nativeWifiScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	}
 
 	started := time.Now()
-	if err := client.Scan(ctx, iface.GUID); err != nil {
-		return wifi.Sweep{}, wlanError(err)
+	if err := client.Scan(bounded, iface.GUID); err != nil {
+		return wifi.Sweep{}, scanError(ctx, err)
 	}
 	table, err := client.ScanResults(iface.GUID)
 	if err != nil {
@@ -182,6 +182,15 @@ func wlanError(err error) error {
 		}
 	}
 	return fmt.Errorf("capture: %w", err)
+}
+
+// scanError is wlanError for a scan, which can also run out of scanTimeout. Only
+// the caller's own ctx makes that a request that was cancelled.
+func scanError(ctx context.Context, err error) error {
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		return fmt.Errorf("%w: the scan did not finish within %v", ErrScanAborted, scanTimeout)
+	}
+	return wlanError(err)
 }
 
 // networksHeard is what a scan that began at started heard, from Windows' table
