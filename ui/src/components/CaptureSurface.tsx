@@ -340,9 +340,11 @@ export function CaptureSurface({
         : capturing
           ? t('pages:surveys.walkingAt', { x: capture.x, y: capture.y, count: pins.length })
           : captureMutation.isPending
-            ? scanQuery.data?.survey?.scanningAgain
-              ? t('pages:surveys.capturingAgain')
-              : t('pages:surveys.capturing')
+            ? scanQuery.data?.survey?.waitingForScan
+              ? t('pages:surveys.capturingWaits')
+              : scanQuery.data?.survey?.scanningAgain
+                ? t('pages:surveys.capturingAgain')
+                : t('pages:surveys.capturing')
             : captured && capturedAt
               ? t('pages:surveys.captured', {
                   count: captured.networks.length,

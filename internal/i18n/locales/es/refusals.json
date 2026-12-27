@@ -507,6 +507,10 @@
     "message": "La radio Wi-Fi interrumpió el barrido antes de terminarlo, así que no se registró nada.",
     "hint": "Repita la medición. Si sigue ocurriendo, cierre los demás programas que usen este adaptador para escanear o cambiar de punto de acceso."
   },
+  "scan_remembered": {
+    "message": "Este Mac siguió devolviendo los resultados de un barrido anterior, así que no se registró nada en este lugar.",
+    "hint": "Espere unos 15 segundos y repita la medición. Si sigue ocurriendo, cierre los demás programas que escaneen redes Wi-Fi."
+  },
   "session_ended": {
     "message": "Su sesión ha terminado.",
     "hint": "Inicie sesión de nuevo."

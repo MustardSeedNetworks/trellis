@@ -5,10 +5,15 @@
 package capture
 
 import (
+	"errors"
+	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/corewlan"
+
+	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
 
 func TestNetworkFrom(t *testing.T) {
@@ -109,6 +114,46 @@ func TestSecurityName(t *testing.T) {
 	for in, want := range tests {
 		if got := securityName(in); got != want {
 			t.Errorf("securityName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestAnAnswerWithoutAScanIsRemembered(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		takes time.Duration
+		err   error
+		want  bool
+	}{
+		"from memory":  {takes: 50 * time.Millisecond, want: true},
+		"a short scan": {takes: 1200 * time.Millisecond},
+		"a scan":       {takes: 3600 * time.Millisecond},
+		"a failure":    {err: corewlan.ErrNoInterface},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				_, remembered, err := timedScan(func() ([]corewlan.Network, error) {
+					time.Sleep(tc.takes)
+					return nil, tc.err
+				})
+				if remembered != tc.want || !errors.Is(err, tc.err) {
+					t.Errorf("timedScan = %v, %v; want %v, %v", remembered, err, tc.want, tc.err)
+				}
+			})
+		})
+	}
+}
+
+func TestTheJoinedLevelIsNotTakenFromMemory(t *testing.T) {
+	t.Parallel()
+	now := wifi.ScannedNetwork{BSSID: "24:5a:4c:00:00:c9", Signal: -71}
+	for remembered, want := range map[bool]int{true: -71, false: -48} {
+		heard := []wifi.ScannedNetwork{{BSSID: "24:5A:4C:00:00:C9", Signal: -48}, {BSSID: "24:5a:4c:00:00:ca", Signal: -60}}
+		got := joinedNow(heard, &now, remembered)
+		i := slices.IndexFunc(got, func(n wifi.ScannedNetwork) bool { return n.Associated })
+		if len(got) != 2 || i < 0 || got[i].Signal != want {
+			t.Errorf("remembered %v: %+v, want the joined one at %d dBm", remembered, got, want)
 		}
 	}
 }

@@ -507,6 +507,10 @@
     "message": "The Wi-Fi radio abandoned the scan before it finished, so nothing was recorded.",
     "hint": "Take the reading again. If it keeps happening, stop other programs that scan or roam on this adapter."
   },
+  "scan_remembered": {
+    "message": "This Mac kept giving the results of an earlier scan, so nothing was recorded for this place.",
+    "hint": "Wait about 15 seconds, then take the reading again. If it keeps happening, stop other programs that scan for Wi-Fi."
+  },
   "session_ended": {
     "message": "Your session has ended.",
     "hint": "Sign in again."

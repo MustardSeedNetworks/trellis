@@ -113,6 +113,7 @@ var domainErrors = []domainError{
 	{sentinel: throughput.ErrNotInstalled, code: apierr.Precondition, why: iperf3Missing(runtime.GOOS)},
 	{sentinel: throughput.ErrNoAddress, code: apierr.Precondition, why: i18n.RefusedNoAddress},
 	{sentinel: update.ErrRunLockHeld, code: apierr.Conflict, why: i18n.RefusedUpdateInstalling},
+	{sentinel: survey.ErrRememberedScan, code: apierr.Unavailable, why: i18n.RefusedScanRemembered},
 	{sentinel: survey.ErrNoScanner, code: apierr.Precondition, why: i18n.RefusedNoScanner},
 	{sentinel: capture.ErrUnsupported, code: apierr.Precondition, why: i18n.RefusedCaptureUnsupported},
 	{sentinel: capture.ErrNoInterface, code: apierr.InterfaceNotFound, why: i18n.RefusedNoInterface},

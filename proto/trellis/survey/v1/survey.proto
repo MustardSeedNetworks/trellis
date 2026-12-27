@@ -221,6 +221,10 @@ message SurveySummary {
   // CapturePoint is scanning the same place again, because the first scan missed
   // an access point that the nearest point heard well.
   bool scanning_again = 10;
+
+  // CapturePoint waits, because the system still answers with the results of an
+  // earlier scan, as macOS does for a few seconds.
+  bool waiting_for_scan = 11;
 }
 
 message ImportAirMapperRequest {

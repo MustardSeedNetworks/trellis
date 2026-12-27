@@ -9,6 +9,9 @@ type Sweep struct {
 	// Proven are the bands on which this pass proves silence; nil when whoever
 	// made it says nothing about that.
 	Proven *ProvenBands
+	// Remembered is set when the system made no scan and answered with what an
+	// earlier one heard, maybe at another place. That is no reading of this one.
+	Remembered bool
 }
 
 // Receiver is the adapter a reading was taken with, as far as the system says.

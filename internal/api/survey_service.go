@@ -572,7 +572,8 @@ func (h *SurveyServiceHandler) surveySummary(svy *survey.Survey) *surveyv1.Surve
 		HasFloorPlan: hasFloorPlan,
 		Capture:      captureStatusOf(h.manager.CapturingAt(svy.ID)),
 
-		ScanningAgain: h.manager.RescanningAt(svy.ID),
+		ScanningAgain:  h.manager.RescanningAt(svy.ID),
+		WaitingForScan: h.manager.WaitingForScanAt(svy.ID),
 
 		IperfServer:     svy.IperfServer,
 		TestDurationSec: int32Of(svy.TestDuration),

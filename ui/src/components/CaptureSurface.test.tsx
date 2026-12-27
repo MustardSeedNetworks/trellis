@@ -97,7 +97,7 @@ const halfScale = {
 beforeEach(() => {
   capturePoint.mockReset();
   getSurvey.mockReset();
-  getSurvey.mockResolvedValue({ survey: { scanningAgain: false } });
+  getSurvey.mockResolvedValue({ survey: { scanningAgain: false, waitingForScan: false } });
   listSamples.mockReset();
   startContinuousCapture.mockReset();
   stopContinuousCapture.mockReset();
@@ -262,6 +262,15 @@ describe('CaptureSurface', () => {
     finish(scan);
     await screen.findByText(/networks at/);
     expect(screen.queryByText(/^Scanning again/)).not.toBeInTheDocument();
+  });
+
+  it('says that it waits while the system answers from memory', async () => {
+    getSurvey.mockResolvedValue({ survey: { scanningAgain: true, waitingForScan: true } });
+    capturePoint.mockReturnValue(new Promise(() => {}));
+    renderSurface();
+
+    fireEvent.click(screen.getByTestId('capture-surface'), { clientX: 10, clientY: 10, detail: 1 });
+    await screen.findByText(/^macOS is still giving the results of the last scan\. Stay here/);
   });
 
   it('names a failed capture with the service message', async () => {

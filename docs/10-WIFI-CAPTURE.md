@@ -58,6 +58,13 @@ background telemetry.
 every few metres. Stop-and-measure is comfortably within the platform's
 ability; fast continuous walking is not, and no amount of code changes that.
 
+**An answer from the cache is not a reading of the place.** After a move it holds
+what the place before heard, and CoreWLAN does not mark it. Trellis goes by the time:
+an answer in under half a second is remembered. A single point then waits five
+seconds and scans again, up to three times, and is refused if every answer was
+remembered. A walk stores none. The live view shows them. Measured over 50 scans:
+6 of 10 answers were remembered 5 s after the last one, and 1 of 10 after 10 s.
+
 **Permission.** macOS hides SSID and BSSID from any process without Location
 Services authorization, and a scan without it **does not fail** — it returns the
 right number of networks, with correct RSSI and channel, and every identifier

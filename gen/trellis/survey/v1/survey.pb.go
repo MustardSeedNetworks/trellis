@@ -53,8 +53,11 @@ type SurveySummary struct {
 	// CapturePoint is scanning the same place again, because the first scan missed
 	// an access point that the nearest point heard well.
 	ScanningAgain bool `protobuf:"varint,10,opt,name=scanning_again,json=scanningAgain,proto3" json:"scanning_again,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// CapturePoint waits, because the system still answers with the results of an
+	// earlier scan, as macOS does for a few seconds.
+	WaitingForScan bool `protobuf:"varint,11,opt,name=waiting_for_scan,json=waitingForScan,proto3" json:"waiting_for_scan,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SurveySummary) Reset() {
@@ -153,6 +156,13 @@ func (x *SurveySummary) GetTestDurationSec() int32 {
 func (x *SurveySummary) GetScanningAgain() bool {
 	if x != nil {
 		return x.ScanningAgain
+	}
+	return false
+}
+
+func (x *SurveySummary) GetWaitingForScan() bool {
+	if x != nil {
+		return x.WaitingForScan
 	}
 	return false
 }
@@ -6186,7 +6196,7 @@ var File_trellis_survey_v1_survey_proto protoreflect.FileDescriptor
 
 const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\n" +
-	"\x1etrellis/survey/v1/survey.proto\x12\x11trellis.survey.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf8\x02\n" +
+	"\x1etrellis/survey/v1/survey.proto\x12\x11trellis.survey.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa2\x03\n" +
 	"\rSurveySummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -6199,7 +6209,8 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\fiperf_server\x18\b \x01(\tR\viperfServer\x12*\n" +
 	"\x11test_duration_sec\x18\t \x01(\x05R\x0ftestDurationSec\x12%\n" +
 	"\x0escanning_again\x18\n" +
-	" \x01(\bR\rscanningAgainB\n" +
+	" \x01(\bR\rscanningAgain\x12(\n" +
+	"\x10waiting_for_scan\x18\v \x01(\bR\x0ewaitingForScanB\n" +
 	"\n" +
 	"\b_capture\"G\n" +
 	"\x16ImportAirMapperRequest\x12\x12\n" +
