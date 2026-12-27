@@ -69,6 +69,9 @@ type Manager struct {
 	// update waits while any is held, and a walk cannot start while an update
 	// holds it. Guarded by mu.
 	runHold func() (release func(), err error)
+	// reasonOf, when set, names why a measurement of a kind failed, for a client
+	// that words it itself. Guarded by mu.
+	reasonOf func(kind Type, err error) string
 	// testCaptureGap shortens the loop's cadence for the package's own tests.
 	testCaptureGap time.Duration
 }
@@ -434,6 +437,24 @@ func (m *Manager) appendSamples(id string, samples []*SamplePoint) error {
 	floor.UpdatedAt = now
 	survey.UpdatedAt = now
 	return nil
+}
+
+// SetReasons sets how a measurement that failed is named: in a stored point, and in
+// the status of a walk. Unset, both carry the error's own text.
+func (m *Manager) SetReasons(reasonOf func(kind Type, err error) string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.reasonOf = reasonOf
+}
+
+// reason names err, which ended or interrupted a measurement of kind.
+func (m *Manager) reason(kind Type, err error) string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.reasonOf == nil {
+		return err.Error()
+	}
+	return m.reasonOf(kind, err)
 }
 
 // AddFailedSample records that a measurement was attempted at (x, y) and

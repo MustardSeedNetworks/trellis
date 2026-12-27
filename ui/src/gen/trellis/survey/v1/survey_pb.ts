@@ -2875,7 +2875,8 @@ export type CaptureStatus = Message<"trellis.survey.v1.CaptureStatus"> & {
   y: number;
 
   /**
-   * Why the walk stopped, when it stopped itself. Empty while it is running and
+   * Why the walk stopped, when it stopped itself: the code of a refusal, or a
+   * text where the code alone does not say it. Empty while it is running and
    * when it was stopped deliberately. A walk whose points simply cease, with
    * nothing saying why, is worse than either.
    *
@@ -2884,7 +2885,7 @@ export type CaptureStatus = Message<"trellis.survey.v1.CaptureStatus"> & {
   lastError: string;
 
   /**
-   * The radio's message while a running walk's sweeps are failing: an adapter
+   * Why a running walk's sweeps are failing, in the same form: an adapter
    * unplugged or a radio reset. The walk waits it out and resumes when the
    * radio is back; empty while sweeps succeed.
    *
@@ -3098,7 +3099,8 @@ export type SurveySample = Message<"trellis.survey.v1.SurveySample"> & {
   interpolated: boolean;
 
   /**
-   * Why the measurement attempted here produced no reading. Empty on every
+   * Why the measurement attempted here produced no reading: the code of a
+   * refusal, or a text where the code alone does not say it. Empty on every
    * point that carries one. A point with this set has no rate and no signal —
    * not a zero — and a client draws it as an attempt rather than as coverage:
    * the operator needs to tell a place nobody walked from a place where the

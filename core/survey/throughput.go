@@ -118,7 +118,7 @@ func (m *Manager) MeasureThroughput(
 		//
 		// A store that fails now is reported instead of the measurement error,
 		// because a survey that cannot write is the larger problem.
-		if addErr := m.AddFailedSample(surveyID, x, y, "throughput", err.Error()); addErr != nil {
+		if addErr := m.AddFailedSample(surveyID, x, y, string(TypeThroughput), m.reason(TypeThroughput, err)); addErr != nil {
 			return nil, fmt.Errorf("record failed measurement at (%d,%d): %w", x, y, addErr)
 		}
 		return nil, fmt.Errorf("measure at (%d,%d): %w", x, y, err)

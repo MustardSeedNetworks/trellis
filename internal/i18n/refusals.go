@@ -177,6 +177,7 @@ const (
 	RefusedUpdaterOff                  Refusal = "updater_off"
 	RefusedUpdatesOff                  Refusal = "updates_off"
 	RefusedUsernameUnusable            Refusal = "username_unusable"
+	RefusedWalkFault                   Refusal = "walk_fault"
 	RefusedWalkWithoutReadings         Refusal = "walk_without_readings"
 	RefusedWalksDifferInPlan           Refusal = "walks_differ_in_plan"
 	RefusedWalksDifferInScale          Refusal = "walks_differ_in_scale"

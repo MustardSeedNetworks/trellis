@@ -272,6 +272,7 @@ func run(parent context.Context) error {
 			update.NewStarter(updatepolicy.Product(), slog.Default()), slog.Default()),
 	})
 	manager.SetRunHold(updates.HoldRun)
+	manager.SetReasons(api.FailureReason)
 
 	surveyHandler := api.NewSurveyServiceHandler(manager)
 	readiness := &captureReadiness{ctx: ctx, radio: manager, handler: surveyHandler}

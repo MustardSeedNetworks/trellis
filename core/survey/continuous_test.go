@@ -255,6 +255,7 @@ func TestContinuousCaptureStopsOnAnUnrecoverableRadio(t *testing.T) {
 
 	scanner := &failingScanner{err: errors.New("capture: no Wi-Fi interface")}
 	mgr, id := walkingSurvey(t, scanner)
+	mgr.SetReasons(func(kind survey.Type, err error) string { return string(kind) + ": " + err.Error() })
 	if err := mgr.StartContinuousCapture(id, 1, 1); err != nil {
 		t.Fatalf("StartContinuousCapture: %v", err)
 	}
@@ -267,8 +268,8 @@ func TestContinuousCaptureStopsOnAnUnrecoverableRadio(t *testing.T) {
 			if status.LastError == "" {
 				t.Fatal("capture stopped with no reason recorded")
 			}
-			if !strings.Contains(status.LastError, "no Wi-Fi interface") {
-				t.Errorf("LastError = %q, want the radio's own message", status.LastError)
+			if !strings.HasPrefix(status.LastError, "passive: ") || !strings.Contains(status.LastError, "no Wi-Fi interface") {
+				t.Errorf("LastError = %q, want the scan's failure as SetReasons names it", status.LastError)
 			}
 			// Bounded, not infinite: the point of stopping is to stop.
 			if got := scanner.calls.Load(); got > 5 {

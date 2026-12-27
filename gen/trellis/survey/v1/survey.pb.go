@@ -5710,11 +5710,12 @@ type CaptureStatus struct {
 	Running bool                   `protobuf:"varint,1,opt,name=running,proto3" json:"running,omitempty"`
 	X       int32                  `protobuf:"varint,2,opt,name=x,proto3" json:"x,omitempty"`
 	Y       int32                  `protobuf:"varint,3,opt,name=y,proto3" json:"y,omitempty"`
-	// Why the walk stopped, when it stopped itself. Empty while it is running and
+	// Why the walk stopped, when it stopped itself: the code of a refusal, or a
+	// text where the code alone does not say it. Empty while it is running and
 	// when it was stopped deliberately. A walk whose points simply cease, with
 	// nothing saying why, is worse than either.
 	LastError string `protobuf:"bytes,4,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
-	// The radio's message while a running walk's sweeps are failing: an adapter
+	// Why a running walk's sweeps are failing, in the same form: an adapter
 	// unplugged or a radio reset. The walk waits it out and resumes when the
 	// radio is back; empty while sweeps succeed.
 	Interruption  string `protobuf:"bytes,5,opt,name=interruption,proto3" json:"interruption,omitempty"`
@@ -6108,7 +6109,8 @@ type SurveySample struct {
 	// these; a pin-drop and an import never do. A client that drew the two alike
 	// would show a claim about a position as a record of one.
 	Interpolated bool `protobuf:"varint,6,opt,name=interpolated,proto3" json:"interpolated,omitempty"`
-	// Why the measurement attempted here produced no reading. Empty on every
+	// Why the measurement attempted here produced no reading: the code of a
+	// refusal, or a text where the code alone does not say it. Empty on every
 	// point that carries one. A point with this set has no rate and no signal —
 	// not a zero — and a client draws it as an attempt rather than as coverage:
 	// the operator needs to tell a place nobody walked from a place where the

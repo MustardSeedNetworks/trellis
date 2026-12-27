@@ -159,6 +159,23 @@ func orElse(err error, fallback func(error) *apierr.Error) error {
 	return fallback(err)
 }
 
+// FailureReason names err, which ended a measurement of kind, for the stored point
+// and for a walk's status: the code of its text, or the text where that needs values.
+func FailureReason(kind survey.Type, err error) string {
+	if errors.Is(err, survey.ErrWalkFault) {
+		return string(i18n.RefusedWalkFault)
+	}
+	named := orElse(err, radioFailed)
+	if kind == survey.TypeThroughput {
+		named = throughputError(err)
+	}
+	e, _ := apierr.As(named)
+	if e.Text == nil || len(e.Text.Values) > 0 {
+		return e.Message
+	}
+	return e.Text.Code
+}
+
 // radioFailed is a scan the Wi-Fi adapter did not complete for a reason the
 // engine does not name. The driver's text goes to the log, not the operator.
 func radioFailed(err error) *apierr.Error {

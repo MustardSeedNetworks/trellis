@@ -29,6 +29,9 @@ import (
 // waits at most one sweep behind this.
 const captureGap = 2 * time.Second
 
+// ErrWalkFault means a walk ended on a fault of the program, not of the radio.
+var ErrWalkFault = errors.New("survey: the walk ended on an internal fault")
+
 // ErrNotWalking means the survey is not in the state that accepts samples, so
 // there is nothing for a capture loop to write into.
 var ErrNotWalking = errors.New("survey: not in progress")
@@ -49,12 +52,11 @@ type Position struct {
 type CaptureStatus struct {
 	Position
 	Running bool
-	// LastError is the radio's own message from the sweep that ended the walk,
-	// empty while it is running or when it was stopped deliberately.
+	// LastError is why the walk ended by itself, as [Manager.SetReasons] names
+	// it. Empty while it is running or when it was stopped deliberately.
 	LastError string
-	// Interruption is the radio's own message while a running walk's sweeps
-	// are failing -- an adapter unplugged, a radio reset -- and empty once
-	// they succeed again.
+	// Interruption is why a running walk's sweeps are failing, in the same form:
+	// an adapter unplugged, a radio reset. Empty once they succeed again.
 	Interruption string
 }
 
@@ -277,7 +279,7 @@ func (m *Manager) watchCapture(surveyID string, capture *continuousCapture, rele
 	}
 	slog.Error("continuous capture stopped: the capture loop kept panicking",
 		"survey", surveyID, "restarts", captureRestartLimit, "error", err)
-	m.captureEnded(capture, err.Error())
+	m.captureEnded(capture, m.reason(TypePassive, fmt.Errorf("%w: %w", ErrWalkFault, err)))
 }
 
 // StopContinuousCapture ends a survey's capture loop and waits for it to
@@ -367,7 +369,7 @@ func (m *Manager) captureLoop(ctx context.Context, surveyID string, capture *con
 			return
 
 		default:
-			if waiting, began := capture.interrupted(err.Error()); waiting {
+			if waiting, began := capture.interrupted(m.reason(TypePassive, err)); waiting {
 				if began {
 					slog.Warn("continuous capture interrupted: waiting for the radio",
 						"survey", surveyID, "error", err)
@@ -378,7 +380,7 @@ func (m *Manager) captureLoop(ctx context.Context, surveyID string, capture *con
 			if failures >= captureFailureLimit {
 				slog.Error("continuous capture stopped: the radio kept failing",
 					"survey", surveyID, "sweeps", failures, "error", err)
-				m.captureEnded(capture, err.Error())
+				m.captureEnded(capture, m.reason(TypePassive, err))
 				return
 			}
 			slog.Warn("continuous capture: sweep failed, walk continues",

@@ -8,12 +8,14 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { Code } from '@connectrpc/connect';
+import enEspanol from '@locales/es/refusals.json';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureStatus } from '@/gen/trellis/survey/v1/survey_pb';
 import { CaptureStatusSchema, SurveySampleSchema } from '@/gen/trellis/survey/v1/survey_pb';
+import i18n from '@/i18n';
 import { connectFailure } from '@/test/connectFailure';
 import { CaptureSurface, SURFACE_HEIGHT, SURFACE_WIDTH } from './CaptureSurface';
 
@@ -376,22 +378,34 @@ describe('continuous capture', () => {
   });
 
   it('says why a walk stopped instead of letting the points just cease', async () => {
-    renderSurface(
-      true,
-      captureStatus({ running: false, lastError: 'capture: no Wi-Fi interface' }),
-    );
+    renderSurface(true, captureStatus({ running: false, lastError: 'no_interface' }));
 
     const status = await screen.findByTestId('capture-status');
-    expect(status).toHaveTextContent('no Wi-Fi interface');
+    expect(status).toHaveTextContent('No Wi-Fi interface was found on this host.');
     expect(status).toHaveClass('text-status-error');
   });
 
+  it('says it in the page language, and shows a reason without a code as it is', async () => {
+    await i18n.changeLanguage('es');
+    try {
+      renderSurface(true, captureStatus({ running: false, lastError: 'no_interface' }));
+      expect(await screen.findByTestId('capture-status')).toHaveTextContent(
+        enEspanol.no_interface.message,
+      );
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+    cleanup();
+    renderSurface(true, captureStatus({ running: false, lastError: 'Cannot write /data.' }));
+    expect(await screen.findByTestId('capture-status')).toHaveTextContent('Cannot write /data.');
+  });
+
   it('says a running walk is waiting for its radio', async () => {
-    renderSurface(true, captureStatus({ interruption: 'capture: no Wi-Fi interface' }));
+    renderSurface(true, captureStatus({ interruption: 'no_interface' }));
 
     const status = await screen.findByTestId('capture-status');
     expect(status).toHaveTextContent('waiting for the radio');
-    expect(status).toHaveTextContent('no Wi-Fi interface');
+    expect(status).toHaveTextContent('No Wi-Fi interface was found on this host.');
     expect(status).toHaveClass('text-status-warning');
   });
 
@@ -456,7 +470,7 @@ describe('attempted points', () => {
           y: 120,
           networkCount: 0,
           capturedAt: timestampFromMs(3000),
-          failure: 'connection refused',
+          failure: 'iperf3_server_unreachable',
         }),
       ],
     });
@@ -467,7 +481,7 @@ describe('attempted points', () => {
     if (!attempt) {
       throw new Error('the failed measurement was dropped from the map');
     }
-    expect(attempt).toHaveAttribute('data-failure', 'connection refused');
+    expect(attempt).toHaveAttribute('data-failure', 'iperf3_server_unreachable');
 
     // A cross, not a filled dot on the colour scale: the scale means signal,
     // and nothing was measured here. Shape carries it so a reader who cannot
@@ -475,7 +489,9 @@ describe('attempted points', () => {
     expect(attempt.querySelector('circle')).toBeNull();
     expect(attempt.querySelectorAll('line')).toHaveLength(2);
     // The reason is readable rather than only in the DOM.
-    expect(attempt.querySelector('title')?.textContent).toContain('connection refused');
+    expect(attempt.querySelector('title')?.textContent).toContain(
+      'could not reach the iperf3 server',
+    );
   });
 });
 
@@ -570,7 +586,7 @@ describe('active measurement', () => {
           x: 100,
           y: 200,
           capturedAt: timestampFromMs(4000),
-          failure: 'connection refused',
+          failure: 'iperf3_server_unreachable',
         }),
       ],
     });
@@ -582,7 +598,7 @@ describe('active measurement', () => {
     fireEvent.click(screen.getByTestId('measure-throughput'));
 
     const attempt = await screen.findByTestId('capture-pin');
-    expect(attempt).toHaveAttribute('data-failure', 'connection refused');
+    expect(attempt).toHaveAttribute('data-failure', 'iperf3_server_unreachable');
   });
 
   it('does not offer a throughput test during a walk', () => {

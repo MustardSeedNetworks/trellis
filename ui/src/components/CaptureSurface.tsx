@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import type { CaptureStatus, SurveySample } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
+import { storedReason } from '@/lib/failure';
 import { formatSignal } from '@/lib/format';
 import { markAt, type PlacedValue, placeValues } from '@/lib/planValues';
 
@@ -87,7 +88,7 @@ export function CaptureSurface({
   throughputTarget,
   plan,
 }: CaptureSurfaceProps) {
-  const { t } = useTranslation(['common', 'pages']);
+  const { t, i18n } = useTranslation(['common', 'pages']);
   const queryClient = useQueryClient();
   const [cursor, setCursor] = useState<Point>({ x: SURFACE_WIDTH / 2, y: SURFACE_HEIGHT / 2 });
   const [focused, setFocused] = useState(false);
@@ -334,9 +335,11 @@ export function CaptureSurface({
         upload: throughputMutation.data.reading?.uploadMbps.toFixed(1) ?? '0',
       })
     : walkStopped
-      ? t('pages:surveys.walkStopped', { error: capture.lastError })
+      ? t('pages:surveys.walkStopped', { error: storedReason(capture.lastError, i18n.language) })
       : walkInterrupted
-        ? t('pages:surveys.walkInterrupted', { error: capture.interruption })
+        ? t('pages:surveys.walkInterrupted', {
+            error: storedReason(capture.interruption, i18n.language),
+          })
         : capturing
           ? t('pages:surveys.walkingAt', { x: capture.x, y: capture.y, count: pins.length })
           : captureMutation.isPending
@@ -456,7 +459,11 @@ export function CaptureSurface({
                 data-testid="capture-pin"
                 data-failure={pin.failure}
               >
-                <title>{t('pages:surveys.sampleFailedHere', { error: pin.failure })}</title>
+                <title>
+                  {t('pages:surveys.sampleFailedHere', {
+                    error: storedReason(pin.failure, i18n.language),
+                  })}
+                </title>
                 <g className="stroke-status-error" strokeWidth={2}>
                   <line x1={-7} y1={-7} x2={7} y2={7} />
                   <line x1={-7} y1={7} x2={7} y2={-7} />

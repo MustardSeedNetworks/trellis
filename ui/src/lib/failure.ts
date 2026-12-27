@@ -50,6 +50,14 @@ export function refusalMessage(
 }
 
 /**
+ * storedReason is why a measurement failed or a walk ended, as the daemon stored or
+ * reports it: a code this page words, or the text itself.
+ */
+export function storedReason(reason: string, language: string): string {
+  return refusalMessage(reason, {}, language) ?? reason;
+}
+
+/**
  * failureOf normalises whatever a failed action threw (a ConnectError carrying
  * the daemon's Msn-Error metadata, a fetch that never got a response, an
  * ApiError already in hand) into the fleet's ApiError; null when nothing
