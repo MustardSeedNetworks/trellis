@@ -7,6 +7,10 @@
     "message": "This layer has no reading for a single access point.",
     "hint": "Pick the RSSI or SNR layer to view one access point."
   },
+  "account_unreadable": {
+    "message": "The daemon could not read its account store just now.",
+    "hint": "Try again in a moment. If this goes on, restart Trellis."
+  },
   "action_unsupported": {
     "message": "This daemon does not support that action.",
     "hint": "Update Trellis so the daemon and the interface are the same version, then reload the page."
@@ -391,9 +395,29 @@
     "message": "Trellis is installing an update, so a walk cannot start now.",
     "hint": "Wait for the update to finish; Trellis restarts, and the walk can start then."
   },
+  "update_request_kept": {
+    "message": "The updater could not be started, and the request could not be withdrawn.",
+    "hint": "The updater's daily run may still take it. The service log says why it could not be withdrawn."
+  },
+  "update_request_unsaved": {
+    "message": "The update request could not be saved.",
+    "hint": "Check that the service account can write its data directory; the service log names the file."
+  },
   "update_settings_refused": {
     "message": "The update settings need to be chosen again.",
     "hint": "The saved settings were edited by hand or written by another version, so nothing calls out. Choose a mode in Settings > Updates, or run `trellisd update --mode off|check|automatic`; either replaces the file."
+  },
+  "updater_failed": {
+    "message": "The updater did not start on the computer that runs Trellis ({{name}}). Nothing was changed.",
+    "hint": "To see why, run on that computer as administrator: `{{log}}`. Then start it again: `{{fix}}`."
+  },
+  "updater_missing": {
+    "message": "The updater is missing on the computer that runs Trellis ({{name}}). Nothing was changed.",
+    "hint": "Install the newest Trellis package again on that computer."
+  },
+  "updater_off": {
+    "message": "The updater is switched off on the computer that runs Trellis ({{name}}). Nothing was changed.",
+    "hint": "To switch it on, run on that computer as administrator: `{{fix}}`."
   },
   "updates_off": {
     "message": "Updates are off.",

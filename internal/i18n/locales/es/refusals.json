@@ -7,6 +7,10 @@
     "message": "Esta capa no se puede ver para un solo punto de acceso.",
     "hint": "Elija la capa RSSI o SNR para ver un solo punto de acceso."
   },
+  "account_unreadable": {
+    "message": "El daemon no pudo leer su almacén de cuentas en este momento.",
+    "hint": "Inténtelo de nuevo en un momento. Si el problema continúa, reinicie Trellis."
+  },
   "action_unsupported": {
     "message": "Este daemon no admite esa acción.",
     "hint": "Actualice Trellis para que el daemon y la interfaz tengan la misma versión y recargue la página."
@@ -391,9 +395,29 @@
     "message": "Trellis está instalando una actualización, así que ahora no se puede iniciar un recorrido.",
     "hint": "Espere a que termine la actualización; Trellis se reinicia y entonces podrá iniciar el recorrido."
   },
+  "update_request_kept": {
+    "message": "No se pudo iniciar el componente que instala las actualizaciones ni retirar la solicitud.",
+    "hint": "Puede que la actualización diaria aún atienda la solicitud. El registro del servicio indica por qué no se pudo retirar."
+  },
+  "update_request_unsaved": {
+    "message": "No se pudo guardar la solicitud de actualización.",
+    "hint": "Compruebe que la cuenta del servicio pueda escribir en su directorio de datos; el registro del servicio indica el archivo."
+  },
   "update_settings_refused": {
     "message": "Hay que elegir de nuevo los ajustes de actualización.",
     "hint": "Los ajustes guardados se editaron a mano o los escribió otra versión, así que Trellis no se conecta a ningún servidor. Elija un modo en Configuración > Actualizaciones o ejecute `trellisd update --mode off|check|automatic`; cualquiera de las dos cosas reemplaza el archivo."
+  },
+  "updater_failed": {
+    "message": "El componente que instala las actualizaciones no se inició en el equipo donde se ejecuta Trellis ({{name}}). No se cambió nada.",
+    "hint": "Para ver el motivo, ejecute en ese equipo como administrador: `{{log}}`. Después, inicie de nuevo ese componente: `{{fix}}`."
+  },
+  "updater_missing": {
+    "message": "Falta el componente que instala las actualizaciones en el equipo donde se ejecuta Trellis ({{name}}). No se cambió nada.",
+    "hint": "Vuelva a instalar el paquete más reciente de Trellis en ese equipo."
+  },
+  "updater_off": {
+    "message": "El componente que instala las actualizaciones está desactivado en el equipo donde se ejecuta Trellis ({{name}}). No se cambió nada.",
+    "hint": "Para activarlo, ejecute en ese equipo como administrador: `{{fix}}`."
   },
   "updates_off": {
     "message": "Las actualizaciones están desactivadas.",

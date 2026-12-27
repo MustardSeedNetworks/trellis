@@ -266,38 +266,33 @@ func (h *DaemonServiceHandler) RequestUpdateRollback(
 	return &daemonv1.RequestUpdateRollbackResponse{Status: status}, nil
 }
 
-// requestRefusal words why an update request was not taken. The page has its own
-// texts for UpdateStatus.updater; these are for who calls the API.
+// requestRefusal words why an update request was not taken. The page shows
+// UpdateStatus.updater instead where it can; these are for who calls the API.
 func requestRefusal(err error) error {
 	switch {
 	case errors.Is(err, update.ErrRequestWaiting):
 		return errUpdateRequested
 	case errors.Is(err, update.ErrRequestKept):
-		return apierr.Wrap(err, apierr.Internal,
-			"The updater could not be started, and the request could not be withdrawn.",
-			"The updater's daily run may still take it. The trellisd log says why it could not be withdrawn.")
+		return i18n.Refuse(apierr.Internal, i18n.RefusedUpdateRequestKept, nil).WithCause(err)
 	}
 	down, ok := errors.AsType[*update.StarterError](err)
 	if !ok {
-		if e := classify.Cause(err); e != nil {
+		if e := osCause(err); e != nil {
 			return e
 		}
-		return apierr.Wrap(err, apierr.Internal, "The update request could not be saved.",
-			"Check that the service account can write its data directory; the trellisd log names the file.")
+		return i18n.Refuse(apierr.Internal, i18n.RefusedUpdateRequestUnsaved, nil).WithCause(err)
 	}
-	var message, hint string
+	refusal := i18n.Refuse(apierr.Conflict, i18n.RefusedUpdaterFailed,
+		apierr.Values{"name": down.Name, "log": down.Log, "fix": down.Fix})
 	switch down.State {
 	case update.StarterMissing:
-		message = "The updater is missing on this computer (%s). Nothing was changed."
-		hint = "Install the newest Trellis package again on this computer."
+		refusal = i18n.Refuse(apierr.Conflict, i18n.RefusedUpdaterMissing, apierr.Values{"name": down.Name})
 	case update.StarterOff:
-		message = "The updater is switched off on this computer (%s). Nothing was changed."
-		hint = "To switch it on, run on this computer as administrator: " + down.Fix
+		refusal = i18n.Refuse(apierr.Conflict, i18n.RefusedUpdaterOff,
+			apierr.Values{"name": down.Name, "fix": down.Fix})
 	case update.StarterFailed:
-		message = "The updater did not start on this computer (%s). Nothing was changed."
-		hint = "To see why, run on this computer as administrator: " + down.Log + " Then start it again: " + down.Fix
 	}
-	return apierr.Wrap(err, apierr.Conflict, fmt.Sprintf(message, down.Name), hint)
+	return refusal.WithCause(err)
 }
 
 // updater is what the page shows while the updater would not take a request.

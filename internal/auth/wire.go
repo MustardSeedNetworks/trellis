@@ -15,6 +15,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
 	"github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
+
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // maxAuthBody bounds an auth request body. Credentials are small; anything
@@ -54,9 +56,7 @@ var (
 			"If the password is lost, use Forgot password.", maxFailures, int(lockDuration.Minutes())))
 	errSessionEnded = apierr.New(apierr.Unauthenticated,
 		"Your session has ended.", "Sign in again.")
-	errAccountUnread = apierr.New(apierr.Unavailable,
-		"The daemon could not read its account store just now.",
-		"Try again in a moment. If this goes on, restart Trellis.")
+	errAccountUnread  = i18n.Refuse(apierr.Unavailable, i18n.RefusedAccountUnreadable, nil)
 	errSessionRenewed = apierr.New(apierr.Conflict,
 		"Another tab has just renewed this session.", "Try again.")
 	errClaimed = apierr.New(apierr.Conflict,
