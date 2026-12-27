@@ -367,11 +367,12 @@ func (u *Updates) status(ctx context.Context) (*daemonv1.UpdateStatus, error) {
 	}
 	status.Updater = u.updater(ctx, attempt)
 	if attempted {
+		_, waiting := attempt.Waiting()
 		status.LastAttempt = &daemonv1.UpdateAttempt{
 			At: rfc3339(attempt.At), Outcome: string(attempt.Outcome),
 			FromVersion: attempt.From, ToVersion: attempt.To, Error: attempt.Error,
-			CutShort: attempt.CutShort(time.Now()), Cause: string(attempt.Cause),
-			Process: int64(attempt.Process),
+			CutShort: !waiting && attempt.CutShort(time.Now()), Waiting: waiting,
+			Cause: string(attempt.Cause), Process: int64(attempt.Process),
 		}
 	}
 	if status.Undone, err = u.undone(mode != "" && settings.CallsOut()); err != nil {

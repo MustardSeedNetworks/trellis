@@ -327,6 +327,7 @@
       "terminal": "En una terminal del equipo de Trellis, ejecute:",
       "title": "En este momento no se pueden instalar actualizaciones desde esta página"
     },
+    "waiting": "El cambio a {{to}} está en espera y continuará por sí solo. No tiene que hacer nada.",
     "waitingForWalk": "Se ejecuta cuando termine el recorrido en curso."
   },
   "values": {

@@ -327,6 +327,7 @@
       "terminal": "In a terminal on the Trellis host, run:",
       "title": "Updates cannot be installed from this page at the moment"
     },
+    "waiting": "The change to {{to}} is waiting and goes on by itself. You don't need to do anything.",
     "waitingForWalk": "It runs when the walk in progress ends."
   },
   "values": {
