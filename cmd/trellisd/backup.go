@@ -257,7 +257,6 @@ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbu
 		return err
 	}
 	defer func() { _ = lock.Release() }()
-	removeLeftovers(root)
 	// Again, now that no updater replaces the data under this process.
 	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return err
@@ -532,7 +531,6 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
 		return nil, err
 	}
 	defer func() { _ = lock.Release() }()
-	removeLeftovers(root)
 	// Again, for what the service account can see: readBackup asked for all of it
 	// before the process became that account.
 	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
@@ -780,5 +778,6 @@ func holdDataDir(dataDir string) (*instance.Lock, error) {
 		}
 		return nil, err
 	}
+	removeLeftovers(dataDir)
 	return lock, nil
 }

@@ -21,6 +21,7 @@ func leaveScratch(t *testing.T, dataDir string) (leftovers, foreign []string) {
 	leftovers = []string{
 		survey.VersionScratch + rand.Text(), checkScratch + rand.Text(),
 		backupScratch + rand.Text(), restoreScratch + rand.Text(),
+		backupScratch + rand.Text() + "-journal", restoreScratch + rand.Text() + "-wal", restoreScratch + rand.Text() + "-shm",
 	}
 	writeFile(t, dataDir, leftovers[0]+"/"+survey.DatabaseName+"-shm", "index")
 	if err := os.Link(filepath.Join(dataDir, survey.DatabaseName),
@@ -28,8 +29,9 @@ func leaveScratch(t *testing.T, dataDir string) (leftovers, foreign []string) {
 		t.Fatal(err)
 	}
 	writeFile(t, dataDir, leftovers[1]+"/auth/credential.key", "key")
-	writeFile(t, dataDir, leftovers[2], "surveys")
-	writeFile(t, dataDir, leftovers[3], "surveys")
+	for _, name := range leftovers[2:] {
+		writeFile(t, dataDir, name, "surveys")
+	}
 
 	foreign = []string{
 		survey.VersionScratch + "mine", checkScratch + rand.Text() + "-old", "my" + checkScratch + rand.Text(),
@@ -92,16 +94,28 @@ func TestALinkNamedLikeALeftoverStays(t *testing.T) {
 	if err := os.Symlink(elsewhere, filepath.Join(dataDir, name)); err != nil {
 		t.Fatal(err)
 	}
-	root, err := os.OpenRoot(dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = root.Close() }()
-	removeLeftovers(root)
-	if _, err = root.Lstat(name); err != nil {
+	removeLeftovers(dataDir)
+	if _, err := os.Lstat(filepath.Join(dataDir, name)); err != nil {
 		t.Errorf("the link is gone: %v", err)
 	}
 	if got := tree(t, elsewhere); got["keep"] != "mine" {
 		t.Errorf("behind the link: %q", got)
 	}
+}
+
+// A start accepts a link that root made as the data directory. The clean-up
+// works through it, and does without a directory it cannot open.
+func TestLeftoversBehindALinkedDataDirectory(t *testing.T) {
+	dataDir := t.TempDir()
+	left := checkScratch + rand.Text()
+	writeFile(t, dataDir, left+"/auth/credential.key", "key")
+	link := filepath.Join(t.TempDir(), "data")
+	if err := os.Symlink(dataDir, link); err != nil {
+		t.Fatal(err)
+	}
+	removeLeftovers(link)
+	if _, err := os.Lstat(filepath.Join(dataDir, left)); !os.IsNotExist(err) {
+		t.Errorf("%s was left: %v", left, err)
+	}
+	removeLeftovers(filepath.Join(dataDir, "absent"))
 }

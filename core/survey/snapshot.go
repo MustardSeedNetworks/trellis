@@ -245,7 +245,8 @@ func Count(ctx context.Context, path string) (int, error) {
 func MergeLog(ctx context.Context, path string) (err error) {
 	index := path + "-shm"
 	if _, statErr := os.Lstat(index); errors.Is(statErr, fs.ErrNotExist) {
-		// SQLite makes it, and leaves it there when it cannot merge.
+		// SQLite makes it, and leaves it there when it cannot merge. After a merge
+		// it says nothing any more, so one that stays is no failure.
 		defer func() {
 			if gone := os.Remove(index); err != nil && !errors.Is(gone, fs.ErrNotExist) {
 				err = errors.Join(err, gone)
