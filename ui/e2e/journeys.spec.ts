@@ -401,7 +401,7 @@ test('keeps a failed measurement on the map as an attempt', async ({ page }) => 
   await expect(page.getByTestId('capture-pin')).toHaveCount(2);
   const attempt = page.locator('[data-testid="capture-pin"][data-failure]');
   await expect(attempt).toHaveCount(1);
-  await expect(attempt).toContainText('connection refused');
+  await expect(attempt).toContainText('could not reach the iperf3 server');
   await expect(attempt.locator('circle')).toHaveCount(0);
 
   // And it feeds nothing. The RSSI layer draws the one passive point; the

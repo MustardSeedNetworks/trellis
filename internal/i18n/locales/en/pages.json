@@ -536,6 +536,7 @@
     "walkAgainProposal": "{{survey}}, walked again",
     "walkAgainTitle": "Walk {{name}} again",
     "walkInterrupted": "The walk is waiting for the radio and records nothing until it is back: {{error}}",
+    "walkNotStored": "The walk cannot store its readings and tries again: {{error}}",
     "walkStartFailed": "The walk did not start: {{error}}",
     "walkStopFailed": "The walk did not stop: {{error}}",
     "walkStopped": "The walk stopped: {{error}}",

@@ -581,20 +581,5 @@ func (h *SurveyServiceHandler) surveySummary(svy *survey.Survey) *surveyv1.Surve
 	}
 }
 
-// captureStatusOf narrows a survey's continuous capture for the wire. nil stays
-// nil: a survey that never had a walk must not read as one stopped at (0,0).
-func captureStatusOf(status *survey.CaptureStatus) *surveyv1.CaptureStatus {
-	if status == nil {
-		return nil
-	}
-	return &surveyv1.CaptureStatus{
-		Running:      status.Running,
-		X:            int32Of(status.X),
-		Y:            int32Of(status.Y),
-		LastError:    status.LastError,
-		Interruption: status.Interruption,
-	}
-}
-
 // surveyNameRequired is a survey created or imported without a name.
 var surveyNameRequired = i18n.Refuse(apierr.InvalidInput, i18n.RefusedSurveyNameEmpty, nil).WithField("name")

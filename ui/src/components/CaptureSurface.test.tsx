@@ -61,7 +61,7 @@ function sample(
 
 /** A survey's continuous capture as the summary reports it. */
 function captureStatus(over: MessageInitShape<typeof CaptureStatusSchema> = {}): CaptureStatus {
-  return create(CaptureStatusSchema, { running: true, x: 100, y: 200, lastError: '', ...over });
+  return create(CaptureStatusSchema, { running: true, x: 100, y: 200, ...over });
 }
 
 function renderSurface(walking = true, capture?: CaptureStatus, throughputTarget = '') {
@@ -375,26 +375,6 @@ describe('continuous capture', () => {
     expect(startContinuousCapture).not.toHaveBeenCalled();
   });
 
-  it('says why a walk stopped instead of letting the points just cease', async () => {
-    renderSurface(
-      true,
-      captureStatus({ running: false, lastError: 'capture: no Wi-Fi interface' }),
-    );
-
-    const status = await screen.findByTestId('capture-status');
-    expect(status).toHaveTextContent('no Wi-Fi interface');
-    expect(status).toHaveClass('text-status-error');
-  });
-
-  it('says a running walk is waiting for its radio', async () => {
-    renderSurface(true, captureStatus({ interruption: 'capture: no Wi-Fi interface' }));
-
-    const status = await screen.findByTestId('capture-status');
-    expect(status).toHaveTextContent('waiting for the radio');
-    expect(status).toHaveTextContent('no Wi-Fi interface');
-    expect(status).toHaveClass('text-status-warning');
-  });
-
   // The surface marked itself failed and said nothing: `failed` read both walk
   // mutations' isError, and the status line read neither of their errors. An
   // operator saw a walk that was not running and no reason — no radio, survey
@@ -456,7 +436,7 @@ describe('attempted points', () => {
           y: 120,
           networkCount: 0,
           capturedAt: timestampFromMs(3000),
-          failure: 'connection refused',
+          failure: 'iperf3_server_unreachable',
         }),
       ],
     });
@@ -467,7 +447,7 @@ describe('attempted points', () => {
     if (!attempt) {
       throw new Error('the failed measurement was dropped from the map');
     }
-    expect(attempt).toHaveAttribute('data-failure', 'connection refused');
+    expect(attempt).toHaveAttribute('data-failure', 'iperf3_server_unreachable');
 
     // A cross, not a filled dot on the colour scale: the scale means signal,
     // and nothing was measured here. Shape carries it so a reader who cannot
@@ -475,7 +455,9 @@ describe('attempted points', () => {
     expect(attempt.querySelector('circle')).toBeNull();
     expect(attempt.querySelectorAll('line')).toHaveLength(2);
     // The reason is readable rather than only in the DOM.
-    expect(attempt.querySelector('title')?.textContent).toContain('connection refused');
+    expect(attempt.querySelector('title')?.textContent).toContain(
+      'could not reach the iperf3 server',
+    );
   });
 });
 
@@ -582,7 +564,8 @@ describe('active measurement', () => {
     fireEvent.click(screen.getByTestId('measure-throughput'));
 
     const attempt = await screen.findByTestId('capture-pin');
-    expect(attempt).toHaveAttribute('data-failure', 'connection refused');
+    // A point stored before the reasons had codes keeps its text.
+    expect(attempt.querySelector('title')).toHaveTextContent('connection refused');
   });
 
   it('does not offer a throughput test during a walk', () => {

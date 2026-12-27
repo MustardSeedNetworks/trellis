@@ -4,7 +4,9 @@ package survey_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -255,6 +257,9 @@ func TestContinuousCaptureStopsOnAnUnrecoverableRadio(t *testing.T) {
 
 	scanner := &failingScanner{err: errors.New("capture: no Wi-Fi interface")}
 	mgr, id := walkingSurvey(t, scanner)
+	mgr.SetReasons(func(kind survey.Type, err error) survey.Reason {
+		return survey.Reason{Code: string(kind) + ": " + err.Error()}
+	})
 	if err := mgr.StartContinuousCapture(id, 1, 1); err != nil {
 		t.Fatalf("StartContinuousCapture: %v", err)
 	}
@@ -264,11 +269,11 @@ func TestContinuousCaptureStopsOnAnUnrecoverableRadio(t *testing.T) {
 	for {
 		status := mgr.CapturingAt(id)
 		if status != nil && !status.Running {
-			if status.LastError == "" {
+			if status.LastError.Code == "" {
 				t.Fatal("capture stopped with no reason recorded")
 			}
-			if !strings.Contains(status.LastError, "no Wi-Fi interface") {
-				t.Errorf("LastError = %q, want the radio's own message", status.LastError)
+			if !strings.HasPrefix(status.LastError.Code, "passive: ") || !strings.Contains(status.LastError.Code, "no Wi-Fi interface") {
+				t.Errorf("LastError = %q, want the scan's failure as SetReasons names it", status.LastError.Code)
 			}
 			// Bounded, not infinite: the point of stopping is to stop.
 			if got := scanner.calls.Load(); got > 5 {
@@ -331,8 +336,8 @@ func TestContinuousCaptureWaitsOutAnAdapterThatComesBack(t *testing.T) {
 	if status == nil || !status.Running {
 		t.Fatalf("capture = %+v, want it still running while the adapter is away", status)
 	}
-	if !strings.Contains(status.Interruption, "no Wi-Fi interface") {
-		t.Errorf("Interruption = %q, want the radio's own message", status.Interruption)
+	if !strings.Contains(status.Interruption.Code, "no Wi-Fi interface") {
+		t.Errorf("Interruption = %q, want the radio's own message", status.Interruption.Code)
 	}
 
 	scanner.back.Store(true)
@@ -344,7 +349,7 @@ func TestContinuousCaptureWaitsOutAnAdapterThatComesBack(t *testing.T) {
 		if status == nil || !status.Running {
 			t.Fatalf("capture = %+v, want it running after the adapter came back", status)
 		}
-		if status.Interruption == "" {
+		if status.Interruption.Code == "" {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -374,6 +379,74 @@ func (s *droppingScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
 	return wifi.Sweep{Networks: []wifi.ScannedNetwork{
 		{SSID: "lab", BSSID: "aa:bb:cc:00:00:01", Signal: -40 - int(n), Channel: 36, Frequency: 5180},
 	}}, nil
+}
+
+// TestAWalkThatCannotStoreSaysSo: the radio works and the database refuses. The walk
+// goes on, does not blame the radio, and stores the refused sweep once it can, even
+// if the radio only repeats it.
+func TestAWalkThatCannotStoreSaysSo(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	scanner := &repeatingScanner{}
+	mgr := mustManager(t, dir, scanner, nil, nil, nil)
+	mgr.SetCaptureGap(10 * time.Millisecond)
+	s, err := mgr.CreateSurvey("live", "", "en0", survey.TypePassive)
+	if err != nil {
+		t.Fatalf("CreateSurvey: %v", err)
+	}
+	if err := mgr.StartSurvey(s.ID); err != nil {
+		t.Fatalf("StartSurvey: %v", err)
+	}
+	conn, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "surveys.db")+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatalf("open the store: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	exec := func(statement string) {
+		t.Helper()
+		if _, err := conn.ExecContext(t.Context(), statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+
+	if err := mgr.StartContinuousCapture(s.ID, 1, 1); err != nil {
+		t.Fatalf("StartContinuousCapture: %v", err)
+	}
+	t.Cleanup(func() { mgr.StopContinuousCapture(s.ID) })
+	waitForSamples(t, mgr, s.ID, 1)
+	exec(`CREATE TRIGGER refuse BEFORE INSERT ON survey_points BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+	scanner.sweep.Store(1)
+
+	deadline := time.Now().Add(5 * time.Second)
+	for seen := 0; seen < 10; time.Sleep(5 * time.Millisecond) {
+		status := mgr.CapturingAt(s.ID)
+		switch {
+		case time.Now().After(deadline):
+			t.Fatalf("status %+v after 5s, want an interruption that lasts", status)
+		case status.NotStored && status.Running && strings.Contains(status.Interruption.Code, "refused"):
+			seen++
+		case seen > 0:
+			t.Fatalf("status %+v, want the walk to go on saying that it cannot store", status)
+		}
+	}
+	exec(`DROP TRIGGER refuse`)
+	waitForSamples(t, mgr, s.ID, 2)
+	for status := mgr.CapturingAt(s.ID); status.NotStored; status = mgr.CapturingAt(s.ID) {
+		if time.Now().After(deadline) {
+			t.Fatalf("status %+v, want the interruption over", status)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// repeatingScanner answers with the same airspace until sweep changes, as a system
+// does that scans less often than it is asked.
+type repeatingScanner struct{ sweep atomic.Int32 }
+
+func (s *repeatingScanner) Scan(ctx context.Context) (wifi.Sweep, error) {
+	return wifi.Sweep{Networks: []wifi.ScannedNetwork{
+		{SSID: "lab", BSSID: "aa:bb:cc:00:00:01", Signal: -40 - int(s.sweep.Load()), Channel: 36, Frequency: 5180},
+	}}, ctx.Err()
 }
 
 // failingScanner fails its first failFirst sweeps, or every sweep when

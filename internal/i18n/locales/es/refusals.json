@@ -623,6 +623,10 @@
     "message": "Ese nombre de usuario no se puede usar.",
     "hint": "Use de 1 a {{max}} caracteres, sin espacios."
   },
+  "walk_fault": {
+    "message": "Trellis tuvo un fallo interno mientras registraba el recorrido. Los puntos tomados antes están guardados.",
+    "hint": "Vuelva a iniciar el recorrido. Si sigue ocurriendo, comuníquelo junto con el registro del servicio."
+  },
   "walk_without_readings": {
     "message": "«{{walk}}» no tiene mediciones.",
     "hint": "Recorra antes la planta o deje fuera este recorrido."

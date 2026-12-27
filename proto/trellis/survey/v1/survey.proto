@@ -1020,15 +1020,28 @@ message CaptureStatus {
   int32 x = 2;
   int32 y = 3;
 
-  // Why the walk stopped, when it stopped itself. Empty while it is running and
+  // Why the walk stopped, when it stopped itself. Not set while it is running and
   // when it was stopped deliberately. A walk whose points simply cease, with
   // nothing saying why, is worse than either.
-  string last_error = 4;
+  FailureReason last_error = 4;
 
-  // The radio's message while a running walk's sweeps are failing: an adapter
-  // unplugged or a radio reset. The walk waits it out and resumes when the
-  // radio is back; empty while sweeps succeed.
-  string interruption = 5;
+  // Why a running walk's sweeps are failing: an adapter unplugged or a radio
+  // reset, a full disk. The walk waits it out and goes on by itself; not set while
+  // sweeps succeed.
+  FailureReason interruption = 5;
+
+  // Set when what fails in an interruption is storing the readings, not the radio.
+  bool not_stored = 6;
+}
+
+// FailureReason is why a measurement failed, for a client to say in its own
+// language.
+message FailureReason {
+  // The code of a refusal, as in the text of an error's Msn-Error metadata.
+  string code = 1;
+
+  // What the text names besides, such as a path.
+  map<string, string> values = 2;
 }
 
 message GetCaptureCapabilityRequest {}
@@ -1103,7 +1116,8 @@ message SurveySample {
   // would show a claim about a position as a record of one.
   bool interpolated = 6;
 
-  // Why the measurement attempted here produced no reading. Empty on every
+  // Why the measurement attempted here produced no reading: the code of a
+  // refusal, or a text in a point stored before 0.36.0. Empty on every
   // point that carries one. A point with this set has no rate and no signal —
   // not a zero — and a client draws it as an attempt rather than as coverage:
   // the operator needs to tell a place nobody walked from a place where the

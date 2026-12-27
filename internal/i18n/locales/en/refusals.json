@@ -623,6 +623,10 @@
     "message": "That username cannot be used.",
     "hint": "Use 1 to {{max}} characters, with no spaces."
   },
+  "walk_fault": {
+    "message": "Trellis met an internal fault while it recorded the walk. The points taken before it are stored.",
+    "hint": "Start the walk again. If it keeps happening, report it with the service log."
+  },
   "walk_without_readings": {
     "message": "“{{walk}}” has no readings.",
     "hint": "Walk the floor first, or leave this walk out."

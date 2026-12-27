@@ -4,6 +4,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"runtime"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -157,6 +158,46 @@ func orElse(err error, fallback func(error) *apierr.Error) error {
 		return mapped
 	}
 	return fallback(err)
+}
+
+// FailureReason names err, which ended a measurement of kind. Failed points keep the
+// code of a throughput test in the database, so a code used here keeps its text.
+func FailureReason(kind survey.Type, err error) survey.Reason {
+	if kind == survey.TypeThroughput {
+		return throughputReason(err)
+	}
+	return reasonOf(orElse(err, func(err error) *apierr.Error {
+		if errors.Is(err, survey.ErrWalkFault) {
+			return i18n.Refuse(apierr.Internal, i18n.RefusedWalkFault, nil).WithCause(err)
+		}
+		return radioFailed(err)
+	}), i18n.RefusedWalkFault)
+}
+
+// throughputReason is a reason without values, because a stored point keeps only the
+// code. One whose text needs some is told in full to whoever ran the test.
+func throughputReason(err error) survey.Reason {
+	reason := reasonOf(throughputError(err), i18n.RefusedThroughputTestFailed)
+	if len(reason.Values) > 0 {
+		return survey.Reason{Code: string(i18n.RefusedThroughputTestFailed)}
+	}
+	return reason
+}
+
+// reasonOf is the code and the values of a refusal, or fallback for one without a code.
+func reasonOf(err error, fallback i18n.Refusal) survey.Reason {
+	e, ok := apierr.As(err)
+	if !ok || e.Text == nil {
+		return survey.Reason{Code: string(fallback)}
+	}
+	reason := survey.Reason{Code: e.Text.Code}
+	for name, value := range e.Text.Values {
+		if reason.Values == nil {
+			reason.Values = make(map[string]string, len(e.Text.Values))
+		}
+		reason.Values[name] = fmt.Sprint(value)
+	}
+	return reason
 }
 
 // radioFailed is a scan the Wi-Fi adapter did not complete for a reason the

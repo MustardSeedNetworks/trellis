@@ -272,6 +272,29 @@ func throughputError(err error) error {
 	return i18n.Refuse(apierr.Unreachable, i18n.RefusedThroughputTestFailed, nil).WithCause(err)
 }
 
+// captureStatusOf narrows a survey's continuous capture for the wire. nil stays
+// nil: a survey that never had a walk must not read as one stopped at (0,0).
+func captureStatusOf(status *survey.CaptureStatus) *surveyv1.CaptureStatus {
+	if status == nil {
+		return nil
+	}
+	return &surveyv1.CaptureStatus{
+		Running:      status.Running,
+		X:            int32Of(status.X),
+		Y:            int32Of(status.Y),
+		LastError:    failureReasonOf(status.LastError),
+		Interruption: failureReasonOf(status.Interruption),
+		NotStored:    status.NotStored,
+	}
+}
+
+func failureReasonOf(reason survey.Reason) *surveyv1.FailureReason {
+	if reason.Code == "" {
+		return nil
+	}
+	return &surveyv1.FailureReason{Code: reason.Code, Values: reason.Values}
+}
+
 // scannedNetworkOf mirrors core/wifi.ScannedNetwork onto the wire type.
 func scannedNetworkOf(n *wifi.ScannedNetwork) *surveyv1.ScannedNetwork {
 	return &surveyv1.ScannedNetwork{

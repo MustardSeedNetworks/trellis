@@ -29,6 +29,10 @@ import (
 // waits at most one sweep behind this.
 const captureGap = 2 * time.Second
 
+// ErrWalkFault means the program could not go on with a walk or store a reading of
+// it. The radio did its part.
+var ErrWalkFault = errors.New("survey: the walk met an internal fault")
+
 // ErrNotWalking means the survey is not in the state that accepts samples, so
 // there is nothing for a capture loop to write into.
 var ErrNotWalking = errors.New("survey: not in progress")
@@ -49,13 +53,15 @@ type Position struct {
 type CaptureStatus struct {
 	Position
 	Running bool
-	// LastError is the radio's own message from the sweep that ended the walk,
-	// empty while it is running or when it was stopped deliberately.
-	LastError string
-	// Interruption is the radio's own message while a running walk's sweeps
-	// are failing -- an adapter unplugged, a radio reset -- and empty once
-	// they succeed again.
-	Interruption string
+	// LastError is why the walk ended by itself. None while it is running or when
+	// it was stopped deliberately.
+	LastError Reason
+	// Interruption is why a running walk's sweeps are failing: an adapter
+	// unplugged, a radio reset, a full disk. None once they succeed again.
+	Interruption Reason
+	// NotStored is set when what fails in an interruption is storing the readings,
+	// not the radio.
+	NotStored bool
 }
 
 // captureFailureLimit is how many consecutive failed sweeps end a walk that
@@ -96,11 +102,12 @@ type continuousCapture struct {
 	pos       Position
 	markedAt  time.Time
 	running   bool
-	lastError string
-	// measured is set by the first sweep that succeeds; interruption holds the
-	// radio's message while a measured walk's sweeps are failing.
+	lastError Reason
+	// measured is set by the first sweep that succeeds; interruption is
+	// why the sweeps of a measured walk are failing.
 	measured     bool
-	interruption string
+	interruption Reason
+	notStored    bool
 	// lastSweep identifies the airspace the previous stored point was taken
 	// from, so a cached repeat of it is not stored as a second measurement.
 	lastSweep string
@@ -127,7 +134,8 @@ func (c *continuousCapture) status() CaptureStatus {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return CaptureStatus{
-		Position: c.pos, Running: c.running, LastError: c.lastError, Interruption: c.interruption,
+		Position: c.pos, Running: c.running, LastError: c.lastError,
+		Interruption: c.interruption, NotStored: c.notStored,
 	}
 }
 
@@ -136,22 +144,22 @@ func (c *continuousCapture) status() CaptureStatus {
 func (c *continuousCapture) swept() (resumed bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	resumed = c.interruption != ""
-	c.measured, c.interruption = true, ""
+	resumed = c.interruption.Code != ""
+	c.measured, c.interruption, c.notStored = true, Reason{}, false
 	return resumed
 }
 
 // interrupted records a failed sweep on a walk that has measured, reporting
-// whether it has and whether this failure began the interruption.
-func (c *continuousCapture) interrupted(reason string) (waiting, began bool) {
+// whether it has and whether the reason is another one than before.
+func (c *continuousCapture) interrupted(reason Reason, notStored bool) (waiting, changed bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.measured {
 		return false, false
 	}
-	began = c.interruption == ""
-	c.interruption = reason
-	return true, began
+	changed = c.interruption.Code != reason.Code
+	c.interruption, c.notStored = reason, notStored
+	return true, changed
 }
 
 // freshSweep reports whether these networks are a new measurement rather than
@@ -178,6 +186,13 @@ func (c *continuousCapture) freshSweep(networks []wifi.ScannedNetwork) bool {
 	return true
 }
 
+// forgetSweep makes a sweep that was not stored count as new when the radio repeats it.
+func (c *continuousCapture) forgetSweep() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.lastSweep = ""
+}
+
 // airspace is what a sweep heard, for telling whether two are the same.
 func airspace(networks []wifi.ScannedNetwork) string {
 	var b strings.Builder
@@ -188,7 +203,7 @@ func airspace(networks []wifi.ScannedNetwork) string {
 }
 
 // stopped records why the loop ended, so CapturingAt can answer it.
-func (c *continuousCapture) stopped(reason string) {
+func (c *continuousCapture) stopped(reason Reason) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.running = false
@@ -277,7 +292,7 @@ func (m *Manager) watchCapture(surveyID string, capture *continuousCapture, rele
 	}
 	slog.Error("continuous capture stopped: the capture loop kept panicking",
 		"survey", surveyID, "restarts", captureRestartLimit, "error", err)
-	m.captureEnded(capture, err.Error())
+	m.captureEnded(capture, m.reason(TypePassive, fmt.Errorf("%w: %w", ErrWalkFault, err)))
 }
 
 // StopContinuousCapture ends a survey's capture loop and waits for it to
@@ -354,7 +369,7 @@ func (m *Manager) captureLoop(ctx context.Context, surveyID string, capture *con
 		case err == nil:
 			failures = 0
 			if capture.swept() {
-				slog.Info("continuous capture resumed: the radio is back", "survey", surveyID)
+				slog.Info("continuous capture resumed", "survey", surveyID)
 			}
 
 		case ctx.Err() != nil:
@@ -363,22 +378,22 @@ func (m *Manager) captureLoop(ctx context.Context, surveyID string, capture *con
 			return
 
 		case errors.Is(err, ErrSurveyNotFound), errors.Is(err, ErrNotWalking):
-			m.captureEnded(capture, "")
+			m.captureEnded(capture, Reason{})
 			return
 
 		default:
-			if waiting, began := capture.interrupted(err.Error()); waiting {
-				if began {
-					slog.Warn("continuous capture interrupted: waiting for the radio",
+			if waiting, changed := capture.interrupted(m.reason(TypePassive, err), errors.Is(err, ErrWalkFault)); waiting {
+				if changed {
+					slog.Warn("continuous capture interrupted: it tries again",
 						"survey", surveyID, "error", err)
 				}
 				break
 			}
 			failures++
 			if failures >= captureFailureLimit {
-				slog.Error("continuous capture stopped: the radio kept failing",
+				slog.Error("continuous capture stopped: it kept failing",
 					"survey", surveyID, "sweeps", failures, "error", err)
-				m.captureEnded(capture, err.Error())
+				m.captureEnded(capture, m.reason(TypePassive, err))
 				return
 			}
 			slog.Warn("continuous capture: sweep failed, walk continues",
@@ -419,8 +434,11 @@ func (m *Manager) captureIfFresh(
 		return nil
 	}
 
-	_, err = m.addSweep(surveyID, at.X, at.Y, &sweep)
-	return err
+	if _, err = m.addSweep(surveyID, at.X, at.Y, &sweep); err != nil {
+		capture.forgetSweep()
+		return fmt.Errorf("%w: %w", ErrWalkFault, err)
+	}
+	return nil
 }
 
 // captureEnded records why a loop stopped itself.
@@ -433,7 +451,7 @@ func (m *Manager) captureIfFresh(
 // cleared. A start that wins the race by microseconds moves a loop that is
 // already exiting; the next CapturingAt then reports it stopped, with the
 // reason, which is the same answer the operator would have got a moment later.
-func (m *Manager) captureEnded(capture *continuousCapture, reason string) {
+func (m *Manager) captureEnded(capture *continuousCapture, reason Reason) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	capture.stopped(reason)

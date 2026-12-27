@@ -50,6 +50,22 @@ export function refusalMessage(
 }
 
 /**
+ * reasonText is why a walk stopped or waits, or a stored point failed: the code of a
+ * refusal in the page's language. A point stored before 0.36.0 has a text in place of
+ * the code, which stays as it is.
+ */
+export function reasonText(
+  { code, values = {} }: { code: string; values?: Record<string, string> },
+  language: string,
+): Pick<ApiError, 'message' | 'hint'> {
+  const { message, hint } = inPageLanguage(
+    { code: 'unavailable', message: code, text: { code, values } },
+    language,
+  );
+  return { message, hint };
+}
+
+/**
  * failureOf normalises whatever a failed action threw (a ConnectError carrying
  * the daemon's Msn-Error metadata, a fetch that never got a response, an
  * ApiError already in hand) into the fleet's ApiError; null when nothing
