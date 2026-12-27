@@ -200,11 +200,7 @@ func controlService(action serviceAction, out io.Writer) error {
 	case actionStop:
 		err = service.Stop()
 	case actionStatus:
-		var state winservice.State
-		if state, err = service.Status(); err == nil {
-			_, _ = fmt.Fprintf(out, "Service: %s\nStatus:  %s\n", serviceDisplayName, state)
-			return nil
-		}
+		err = showServiceStatus(service, out)
 	case actionUninstall:
 		err = service.Uninstall()
 	}
