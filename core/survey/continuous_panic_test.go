@@ -132,10 +132,10 @@ func TestCaptureLoopThatKeepsPanickingStopsAndSaysWhy(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 
-	if status.LastError == "" {
+	if status.LastError.Code == "" {
 		t.Error("the capture stopped without a reason a client could show")
 	}
-	if strings.Contains(status.LastError, "goroutine ") {
-		t.Errorf("LastError carries a stack trace: %q", status.LastError)
+	if strings.Contains(status.LastError.Code, "goroutine ") {
+		t.Errorf("LastError carries a stack trace: %q", status.LastError.Code)
 	}
 }

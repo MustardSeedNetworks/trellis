@@ -5710,15 +5710,14 @@ type CaptureStatus struct {
 	Running bool                   `protobuf:"varint,1,opt,name=running,proto3" json:"running,omitempty"`
 	X       int32                  `protobuf:"varint,2,opt,name=x,proto3" json:"x,omitempty"`
 	Y       int32                  `protobuf:"varint,3,opt,name=y,proto3" json:"y,omitempty"`
-	// Why the walk stopped, when it stopped itself: the code of a refusal, or a
-	// text where the code alone does not say it. Empty while it is running and
+	// Why the walk stopped, when it stopped itself. Not set while it is running and
 	// when it was stopped deliberately. A walk whose points simply cease, with
 	// nothing saying why, is worse than either.
-	LastError string `protobuf:"bytes,4,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
-	// Why a running walk's sweeps are failing, in the same form: an adapter
-	// unplugged or a radio reset. The walk waits it out and resumes when the
-	// radio is back; empty while sweeps succeed.
-	Interruption  string `protobuf:"bytes,5,opt,name=interruption,proto3" json:"interruption,omitempty"`
+	LastError *FailureReason `protobuf:"bytes,4,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	// Why a running walk's sweeps are failing: an adapter unplugged or a radio
+	// reset. The walk waits it out and resumes when the radio is back; not set
+	// while sweeps succeed.
+	Interruption  *FailureReason `protobuf:"bytes,5,opt,name=interruption,proto3" json:"interruption,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5774,18 +5773,74 @@ func (x *CaptureStatus) GetY() int32 {
 	return 0
 }
 
-func (x *CaptureStatus) GetLastError() string {
+func (x *CaptureStatus) GetLastError() *FailureReason {
 	if x != nil {
 		return x.LastError
+	}
+	return nil
+}
+
+func (x *CaptureStatus) GetInterruption() *FailureReason {
+	if x != nil {
+		return x.Interruption
+	}
+	return nil
+}
+
+// FailureReason is why a measurement failed, for a client to say in its own
+// language.
+type FailureReason struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The code of a refusal, as in the text of an error's Msn-Error metadata.
+	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	// What the text names besides, such as a path.
+	Values        map[string]string `protobuf:"bytes,2,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FailureReason) Reset() {
+	*x = FailureReason{}
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[91]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FailureReason) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FailureReason) ProtoMessage() {}
+
+func (x *FailureReason) ProtoReflect() protoreflect.Message {
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[91]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FailureReason.ProtoReflect.Descriptor instead.
+func (*FailureReason) Descriptor() ([]byte, []int) {
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{91}
+}
+
+func (x *FailureReason) GetCode() string {
+	if x != nil {
+		return x.Code
 	}
 	return ""
 }
 
-func (x *CaptureStatus) GetInterruption() string {
+func (x *FailureReason) GetValues() map[string]string {
 	if x != nil {
-		return x.Interruption
+		return x.Values
 	}
-	return ""
+	return nil
 }
 
 type GetCaptureCapabilityRequest struct {
@@ -5796,7 +5851,7 @@ type GetCaptureCapabilityRequest struct {
 
 func (x *GetCaptureCapabilityRequest) Reset() {
 	*x = GetCaptureCapabilityRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[91]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5808,7 +5863,7 @@ func (x *GetCaptureCapabilityRequest) String() string {
 func (*GetCaptureCapabilityRequest) ProtoMessage() {}
 
 func (x *GetCaptureCapabilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[91]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5821,7 +5876,7 @@ func (x *GetCaptureCapabilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaptureCapabilityRequest.ProtoReflect.Descriptor instead.
 func (*GetCaptureCapabilityRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{91}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{92}
 }
 
 type GetCaptureCapabilityResponse struct {
@@ -5850,7 +5905,7 @@ type GetCaptureCapabilityResponse struct {
 
 func (x *GetCaptureCapabilityResponse) Reset() {
 	*x = GetCaptureCapabilityResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[92]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5862,7 +5917,7 @@ func (x *GetCaptureCapabilityResponse) String() string {
 func (*GetCaptureCapabilityResponse) ProtoMessage() {}
 
 func (x *GetCaptureCapabilityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[92]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5875,7 +5930,7 @@ func (x *GetCaptureCapabilityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaptureCapabilityResponse.ProtoReflect.Descriptor instead.
 func (*GetCaptureCapabilityResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{92}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *GetCaptureCapabilityResponse) GetAvailable() bool {
@@ -5914,7 +5969,7 @@ type ScanRequest struct {
 
 func (x *ScanRequest) Reset() {
 	*x = ScanRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[93]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5926,7 +5981,7 @@ func (x *ScanRequest) String() string {
 func (*ScanRequest) ProtoMessage() {}
 
 func (x *ScanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[93]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5939,7 +5994,7 @@ func (x *ScanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanRequest.ProtoReflect.Descriptor instead.
 func (*ScanRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{93}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{94}
 }
 
 type ScanResponse struct {
@@ -5955,7 +6010,7 @@ type ScanResponse struct {
 
 func (x *ScanResponse) Reset() {
 	*x = ScanResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[94]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5967,7 +6022,7 @@ func (x *ScanResponse) String() string {
 func (*ScanResponse) ProtoMessage() {}
 
 func (x *ScanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[94]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5980,7 +6035,7 @@ func (x *ScanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanResponse.ProtoReflect.Descriptor instead.
 func (*ScanResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{94}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *ScanResponse) GetNetworks() []*ScannedNetwork {
@@ -6006,7 +6061,7 @@ type ListSamplesRequest struct {
 
 func (x *ListSamplesRequest) Reset() {
 	*x = ListSamplesRequest{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[95]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6018,7 +6073,7 @@ func (x *ListSamplesRequest) String() string {
 func (*ListSamplesRequest) ProtoMessage() {}
 
 func (x *ListSamplesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[95]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6031,7 +6086,7 @@ func (x *ListSamplesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSamplesRequest.ProtoReflect.Descriptor instead.
 func (*ListSamplesRequest) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{95}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *ListSamplesRequest) GetSurveyId() string {
@@ -6050,7 +6105,7 @@ type ListSamplesResponse struct {
 
 func (x *ListSamplesResponse) Reset() {
 	*x = ListSamplesResponse{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[96]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6062,7 +6117,7 @@ func (x *ListSamplesResponse) String() string {
 func (*ListSamplesResponse) ProtoMessage() {}
 
 func (x *ListSamplesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[96]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6075,7 +6130,7 @@ func (x *ListSamplesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSamplesResponse.ProtoReflect.Descriptor instead.
 func (*ListSamplesResponse) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{96}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *ListSamplesResponse) GetSamples() []*SurveySample {
@@ -6110,7 +6165,7 @@ type SurveySample struct {
 	// would show a claim about a position as a record of one.
 	Interpolated bool `protobuf:"varint,6,opt,name=interpolated,proto3" json:"interpolated,omitempty"`
 	// Why the measurement attempted here produced no reading: the code of a
-	// refusal, or a text where the code alone does not say it. Empty on every
+	// refusal, or a text in a point stored before 0.36.0. Empty on every
 	// point that carries one. A point with this set has no rate and no signal —
 	// not a zero — and a client draws it as an attempt rather than as coverage:
 	// the operator needs to tell a place nobody walked from a place where the
@@ -6122,7 +6177,7 @@ type SurveySample struct {
 
 func (x *SurveySample) Reset() {
 	*x = SurveySample{}
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[97]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6134,7 +6189,7 @@ func (x *SurveySample) String() string {
 func (*SurveySample) ProtoMessage() {}
 
 func (x *SurveySample) ProtoReflect() protoreflect.Message {
-	mi := &file_trellis_survey_v1_survey_proto_msgTypes[97]
+	mi := &file_trellis_survey_v1_survey_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6147,7 +6202,7 @@ func (x *SurveySample) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurveySample.ProtoReflect.Descriptor instead.
 func (*SurveySample) Descriptor() ([]byte, []int) {
-	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{97}
+	return file_trellis_survey_v1_survey_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *SurveySample) GetX() int32 {
@@ -6618,14 +6673,20 @@ const file_trellis_survey_v1_survey_proto_rawDesc = "" +
 	"\acapture\x18\x01 \x01(\v2 .trellis.survey.v1.CaptureStatusR\acapture\";\n" +
 	"\x1cStopContinuousCaptureRequest\x12\x1b\n" +
 	"\tsurvey_id\x18\x01 \x01(\tR\bsurveyId\"\x1f\n" +
-	"\x1dStopContinuousCaptureResponse\"\x88\x01\n" +
+	"\x1dStopContinuousCaptureResponse\"\xcc\x01\n" +
 	"\rCaptureStatus\x12\x18\n" +
 	"\arunning\x18\x01 \x01(\bR\arunning\x12\f\n" +
 	"\x01x\x18\x02 \x01(\x05R\x01x\x12\f\n" +
-	"\x01y\x18\x03 \x01(\x05R\x01y\x12\x1d\n" +
+	"\x01y\x18\x03 \x01(\x05R\x01y\x12?\n" +
 	"\n" +
-	"last_error\x18\x04 \x01(\tR\tlastError\x12\"\n" +
-	"\finterruption\x18\x05 \x01(\tR\finterruption\"\x1d\n" +
+	"last_error\x18\x04 \x01(\v2 .trellis.survey.v1.FailureReasonR\tlastError\x12D\n" +
+	"\finterruption\x18\x05 \x01(\v2 .trellis.survey.v1.FailureReasonR\finterruption\"\xa4\x01\n" +
+	"\rFailureReason\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12D\n" +
+	"\x06values\x18\x02 \x03(\v2,.trellis.survey.v1.FailureReason.ValuesEntryR\x06values\x1a9\n" +
+	"\vValuesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x1d\n" +
 	"\x1bGetCaptureCapabilityRequest\"\x97\x01\n" +
 	"\x1cGetCaptureCapabilityResponse\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x16\n" +
@@ -6707,7 +6768,7 @@ func file_trellis_survey_v1_survey_proto_rawDescGZIP() []byte {
 	return file_trellis_survey_v1_survey_proto_rawDescData
 }
 
-var file_trellis_survey_v1_survey_proto_msgTypes = make([]protoimpl.MessageInfo, 98)
+var file_trellis_survey_v1_survey_proto_msgTypes = make([]protoimpl.MessageInfo, 100)
 var file_trellis_survey_v1_survey_proto_goTypes = []any{
 	(*SurveySummary)(nil),                  // 0: trellis.survey.v1.SurveySummary
 	(*ImportAirMapperRequest)(nil),         // 1: trellis.survey.v1.ImportAirMapperRequest
@@ -6800,152 +6861,157 @@ var file_trellis_survey_v1_survey_proto_goTypes = []any{
 	(*StopContinuousCaptureRequest)(nil),   // 88: trellis.survey.v1.StopContinuousCaptureRequest
 	(*StopContinuousCaptureResponse)(nil),  // 89: trellis.survey.v1.StopContinuousCaptureResponse
 	(*CaptureStatus)(nil),                  // 90: trellis.survey.v1.CaptureStatus
-	(*GetCaptureCapabilityRequest)(nil),    // 91: trellis.survey.v1.GetCaptureCapabilityRequest
-	(*GetCaptureCapabilityResponse)(nil),   // 92: trellis.survey.v1.GetCaptureCapabilityResponse
-	(*ScanRequest)(nil),                    // 93: trellis.survey.v1.ScanRequest
-	(*ScanResponse)(nil),                   // 94: trellis.survey.v1.ScanResponse
-	(*ListSamplesRequest)(nil),             // 95: trellis.survey.v1.ListSamplesRequest
-	(*ListSamplesResponse)(nil),            // 96: trellis.survey.v1.ListSamplesResponse
-	(*SurveySample)(nil),                   // 97: trellis.survey.v1.SurveySample
-	(*timestamppb.Timestamp)(nil),          // 98: google.protobuf.Timestamp
+	(*FailureReason)(nil),                  // 91: trellis.survey.v1.FailureReason
+	(*GetCaptureCapabilityRequest)(nil),    // 92: trellis.survey.v1.GetCaptureCapabilityRequest
+	(*GetCaptureCapabilityResponse)(nil),   // 93: trellis.survey.v1.GetCaptureCapabilityResponse
+	(*ScanRequest)(nil),                    // 94: trellis.survey.v1.ScanRequest
+	(*ScanResponse)(nil),                   // 95: trellis.survey.v1.ScanResponse
+	(*ListSamplesRequest)(nil),             // 96: trellis.survey.v1.ListSamplesRequest
+	(*ListSamplesResponse)(nil),            // 97: trellis.survey.v1.ListSamplesResponse
+	(*SurveySample)(nil),                   // 98: trellis.survey.v1.SurveySample
+	nil,                                    // 99: trellis.survey.v1.FailureReason.ValuesEntry
+	(*timestamppb.Timestamp)(nil),          // 100: google.protobuf.Timestamp
 }
 var file_trellis_survey_v1_survey_proto_depIdxs = []int32{
-	90, // 0: trellis.survey.v1.SurveySummary.capture:type_name -> trellis.survey.v1.CaptureStatus
-	0,  // 1: trellis.survey.v1.ImportAirMapperResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	0,  // 2: trellis.survey.v1.ImportAirMagnetResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	0,  // 3: trellis.survey.v1.ListSurveysResponse.surveys:type_name -> trellis.survey.v1.SurveySummary
-	0,  // 4: trellis.survey.v1.GetSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	11, // 5: trellis.survey.v1.ListFloorsResponse.floors:type_name -> trellis.survey.v1.Floor
-	11, // 6: trellis.survey.v1.GetFloorResponse.floor:type_name -> trellis.survey.v1.Floor
-	11, // 7: trellis.survey.v1.CreateFloorResponse.floor:type_name -> trellis.survey.v1.Floor
-	11, // 8: trellis.survey.v1.SetActiveFloorResponse.floor:type_name -> trellis.survey.v1.Floor
-	11, // 9: trellis.survey.v1.UpdateFloorResponse.floor:type_name -> trellis.survey.v1.Floor
-	11, // 10: trellis.survey.v1.DeleteFloorResponse.floors:type_name -> trellis.survey.v1.Floor
-	47, // 11: trellis.survey.v1.GetHeatmapResponse.legend:type_name -> trellis.survey.v1.LegendStop
-	46, // 12: trellis.survey.v1.GetHeatmapResponse.access_points:type_name -> trellis.survey.v1.HeardAccessPoint
-	45, // 13: trellis.survey.v1.GetHeatmapResponse.calibrations:type_name -> trellis.survey.v1.APCalibration
-	26, // 14: trellis.survey.v1.GetHeatmapResponse.combined:type_name -> trellis.survey.v1.CombinedMapParts
-	27, // 15: trellis.survey.v1.CombinedMapParts.adapters:type_name -> trellis.survey.v1.CombinedMapAdapter
-	30, // 16: trellis.survey.v1.CombinedMapParts.left_out:type_name -> trellis.survey.v1.LeftOutWalk
-	28, // 17: trellis.survey.v1.CombinedMapAdapter.adapter:type_name -> trellis.survey.v1.SurveyAdapter
-	29, // 18: trellis.survey.v1.CombinedMapAdapter.versions:type_name -> trellis.survey.v1.AdapterVersion
-	31, // 19: trellis.survey.v1.LeftOutWalk.walk:type_name -> trellis.survey.v1.SurveyWalk
-	98, // 20: trellis.survey.v1.SurveyWalk.walked_at:type_name -> google.protobuf.Timestamp
-	28, // 21: trellis.survey.v1.SurveyWalk.adapters:type_name -> trellis.survey.v1.SurveyAdapter
-	34, // 22: trellis.survey.v1.ListWalksOnPlanResponse.walks:type_name -> trellis.survey.v1.WalkOnPlan
-	31, // 23: trellis.survey.v1.WalkOnPlan.walk:type_name -> trellis.survey.v1.SurveyWalk
-	31, // 24: trellis.survey.v1.CombinedMap.walks:type_name -> trellis.survey.v1.SurveyWalk
-	98, // 25: trellis.survey.v1.CombinedMap.created_at:type_name -> google.protobuf.Timestamp
-	98, // 26: trellis.survey.v1.CombinedMap.updated_at:type_name -> google.protobuf.Timestamp
-	35, // 27: trellis.survey.v1.ListCombinedMapsResponse.maps:type_name -> trellis.survey.v1.CombinedMap
-	36, // 28: trellis.survey.v1.CreateCombinedMapRequest.walks:type_name -> trellis.survey.v1.WalkChoice
-	35, // 29: trellis.survey.v1.CreateCombinedMapResponse.map:type_name -> trellis.survey.v1.CombinedMap
-	36, // 30: trellis.survey.v1.UpdateCombinedMapRequest.walks:type_name -> trellis.survey.v1.WalkChoice
-	35, // 31: trellis.survey.v1.UpdateCombinedMapResponse.map:type_name -> trellis.survey.v1.CombinedMap
-	49, // 32: trellis.survey.v1.GetCoverageResponse.recommendations:type_name -> trellis.survey.v1.CoverageAdvice
-	52, // 33: trellis.survey.v1.GenerateReportRequest.options:type_name -> trellis.survey.v1.ReportOptions
-	36, // 34: trellis.survey.v1.CreateSurveyRequest.same_floor_as:type_name -> trellis.survey.v1.WalkChoice
-	0,  // 35: trellis.survey.v1.CreateSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	0,  // 36: trellis.survey.v1.StartSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	0,  // 37: trellis.survey.v1.PauseSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	0,  // 38: trellis.survey.v1.CompleteSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	64, // 39: trellis.survey.v1.CapturePointResponse.networks:type_name -> trellis.survey.v1.ScannedNetwork
-	67, // 40: trellis.survey.v1.ListAPPlacementsResponse.placements:type_name -> trellis.survey.v1.APPlacement
-	68, // 41: trellis.survey.v1.CreateAPPlacementRequest.placement:type_name -> trellis.survey.v1.APPlacementEdit
-	67, // 42: trellis.survey.v1.CreateAPPlacementResponse.placement:type_name -> trellis.survey.v1.APPlacement
-	68, // 43: trellis.survey.v1.UpdateAPPlacementRequest.placement:type_name -> trellis.survey.v1.APPlacementEdit
-	67, // 44: trellis.survey.v1.UpdateAPPlacementResponse.placement:type_name -> trellis.survey.v1.APPlacement
-	67, // 45: trellis.survey.v1.DeleteAPPlacementResponse.placements:type_name -> trellis.survey.v1.APPlacement
-	11, // 46: trellis.survey.v1.SetFloorPlanResponse.floor:type_name -> trellis.survey.v1.Floor
-	11, // 47: trellis.survey.v1.CalibrateFloorPlanResponse.floor:type_name -> trellis.survey.v1.Floor
-	83, // 48: trellis.survey.v1.MeasureThroughputResponse.reading:type_name -> trellis.survey.v1.ThroughputReading
-	0,  // 49: trellis.survey.v1.SetThroughputTargetResponse.survey:type_name -> trellis.survey.v1.SurveySummary
-	90, // 50: trellis.survey.v1.StartContinuousCaptureResponse.capture:type_name -> trellis.survey.v1.CaptureStatus
-	64, // 51: trellis.survey.v1.ScanResponse.networks:type_name -> trellis.survey.v1.ScannedNetwork
-	98, // 52: trellis.survey.v1.ScanResponse.scanned_at:type_name -> google.protobuf.Timestamp
-	97, // 53: trellis.survey.v1.ListSamplesResponse.samples:type_name -> trellis.survey.v1.SurveySample
-	98, // 54: trellis.survey.v1.SurveySample.captured_at:type_name -> google.protobuf.Timestamp
-	1,  // 55: trellis.survey.v1.SurveyService.ImportAirMapper:input_type -> trellis.survey.v1.ImportAirMapperRequest
-	3,  // 56: trellis.survey.v1.SurveyService.ImportAirMagnet:input_type -> trellis.survey.v1.ImportAirMagnetRequest
-	5,  // 57: trellis.survey.v1.SurveyService.ListSurveys:input_type -> trellis.survey.v1.ListSurveysRequest
-	7,  // 58: trellis.survey.v1.SurveyService.GetSurvey:input_type -> trellis.survey.v1.GetSurveyRequest
-	9,  // 59: trellis.survey.v1.SurveyService.DeleteSurvey:input_type -> trellis.survey.v1.DeleteSurveyRequest
-	24, // 60: trellis.survey.v1.SurveyService.GetHeatmap:input_type -> trellis.survey.v1.GetHeatmapRequest
-	48, // 61: trellis.survey.v1.SurveyService.GetCoverage:input_type -> trellis.survey.v1.GetCoverageRequest
-	12, // 62: trellis.survey.v1.SurveyService.ListFloors:input_type -> trellis.survey.v1.ListFloorsRequest
-	14, // 63: trellis.survey.v1.SurveyService.GetFloor:input_type -> trellis.survey.v1.GetFloorRequest
-	16, // 64: trellis.survey.v1.SurveyService.CreateFloor:input_type -> trellis.survey.v1.CreateFloorRequest
-	18, // 65: trellis.survey.v1.SurveyService.SetActiveFloor:input_type -> trellis.survey.v1.SetActiveFloorRequest
-	20, // 66: trellis.survey.v1.SurveyService.UpdateFloor:input_type -> trellis.survey.v1.UpdateFloorRequest
-	22, // 67: trellis.survey.v1.SurveyService.DeleteFloor:input_type -> trellis.survey.v1.DeleteFloorRequest
-	32, // 68: trellis.survey.v1.SurveyService.ListWalksOnPlan:input_type -> trellis.survey.v1.ListWalksOnPlanRequest
-	37, // 69: trellis.survey.v1.SurveyService.ListCombinedMaps:input_type -> trellis.survey.v1.ListCombinedMapsRequest
-	39, // 70: trellis.survey.v1.SurveyService.CreateCombinedMap:input_type -> trellis.survey.v1.CreateCombinedMapRequest
-	41, // 71: trellis.survey.v1.SurveyService.UpdateCombinedMap:input_type -> trellis.survey.v1.UpdateCombinedMapRequest
-	43, // 72: trellis.survey.v1.SurveyService.DeleteCombinedMap:input_type -> trellis.survey.v1.DeleteCombinedMapRequest
-	51, // 73: trellis.survey.v1.SurveyService.GenerateReport:input_type -> trellis.survey.v1.GenerateReportRequest
-	54, // 74: trellis.survey.v1.SurveyService.CreateSurvey:input_type -> trellis.survey.v1.CreateSurveyRequest
-	56, // 75: trellis.survey.v1.SurveyService.StartSurvey:input_type -> trellis.survey.v1.StartSurveyRequest
-	58, // 76: trellis.survey.v1.SurveyService.PauseSurvey:input_type -> trellis.survey.v1.PauseSurveyRequest
-	60, // 77: trellis.survey.v1.SurveyService.CompleteSurvey:input_type -> trellis.survey.v1.CompleteSurveyRequest
-	62, // 78: trellis.survey.v1.SurveyService.CapturePoint:input_type -> trellis.survey.v1.CapturePointRequest
-	95, // 79: trellis.survey.v1.SurveyService.ListSamples:input_type -> trellis.survey.v1.ListSamplesRequest
-	93, // 80: trellis.survey.v1.SurveyService.Scan:input_type -> trellis.survey.v1.ScanRequest
-	91, // 81: trellis.survey.v1.SurveyService.GetCaptureCapability:input_type -> trellis.survey.v1.GetCaptureCapabilityRequest
-	86, // 82: trellis.survey.v1.SurveyService.StartContinuousCapture:input_type -> trellis.survey.v1.StartContinuousCaptureRequest
-	88, // 83: trellis.survey.v1.SurveyService.StopContinuousCapture:input_type -> trellis.survey.v1.StopContinuousCaptureRequest
-	81, // 84: trellis.survey.v1.SurveyService.MeasureThroughput:input_type -> trellis.survey.v1.MeasureThroughputRequest
-	84, // 85: trellis.survey.v1.SurveyService.SetThroughputTarget:input_type -> trellis.survey.v1.SetThroughputTargetRequest
-	77, // 86: trellis.survey.v1.SurveyService.SetFloorPlan:input_type -> trellis.survey.v1.SetFloorPlanRequest
-	79, // 87: trellis.survey.v1.SurveyService.CalibrateFloorPlan:input_type -> trellis.survey.v1.CalibrateFloorPlanRequest
-	65, // 88: trellis.survey.v1.SurveyService.GetFloorPlanImage:input_type -> trellis.survey.v1.GetFloorPlanImageRequest
-	69, // 89: trellis.survey.v1.SurveyService.ListAPPlacements:input_type -> trellis.survey.v1.ListAPPlacementsRequest
-	71, // 90: trellis.survey.v1.SurveyService.CreateAPPlacement:input_type -> trellis.survey.v1.CreateAPPlacementRequest
-	73, // 91: trellis.survey.v1.SurveyService.UpdateAPPlacement:input_type -> trellis.survey.v1.UpdateAPPlacementRequest
-	75, // 92: trellis.survey.v1.SurveyService.DeleteAPPlacement:input_type -> trellis.survey.v1.DeleteAPPlacementRequest
-	2,  // 93: trellis.survey.v1.SurveyService.ImportAirMapper:output_type -> trellis.survey.v1.ImportAirMapperResponse
-	4,  // 94: trellis.survey.v1.SurveyService.ImportAirMagnet:output_type -> trellis.survey.v1.ImportAirMagnetResponse
-	6,  // 95: trellis.survey.v1.SurveyService.ListSurveys:output_type -> trellis.survey.v1.ListSurveysResponse
-	8,  // 96: trellis.survey.v1.SurveyService.GetSurvey:output_type -> trellis.survey.v1.GetSurveyResponse
-	10, // 97: trellis.survey.v1.SurveyService.DeleteSurvey:output_type -> trellis.survey.v1.DeleteSurveyResponse
-	25, // 98: trellis.survey.v1.SurveyService.GetHeatmap:output_type -> trellis.survey.v1.GetHeatmapResponse
-	50, // 99: trellis.survey.v1.SurveyService.GetCoverage:output_type -> trellis.survey.v1.GetCoverageResponse
-	13, // 100: trellis.survey.v1.SurveyService.ListFloors:output_type -> trellis.survey.v1.ListFloorsResponse
-	15, // 101: trellis.survey.v1.SurveyService.GetFloor:output_type -> trellis.survey.v1.GetFloorResponse
-	17, // 102: trellis.survey.v1.SurveyService.CreateFloor:output_type -> trellis.survey.v1.CreateFloorResponse
-	19, // 103: trellis.survey.v1.SurveyService.SetActiveFloor:output_type -> trellis.survey.v1.SetActiveFloorResponse
-	21, // 104: trellis.survey.v1.SurveyService.UpdateFloor:output_type -> trellis.survey.v1.UpdateFloorResponse
-	23, // 105: trellis.survey.v1.SurveyService.DeleteFloor:output_type -> trellis.survey.v1.DeleteFloorResponse
-	33, // 106: trellis.survey.v1.SurveyService.ListWalksOnPlan:output_type -> trellis.survey.v1.ListWalksOnPlanResponse
-	38, // 107: trellis.survey.v1.SurveyService.ListCombinedMaps:output_type -> trellis.survey.v1.ListCombinedMapsResponse
-	40, // 108: trellis.survey.v1.SurveyService.CreateCombinedMap:output_type -> trellis.survey.v1.CreateCombinedMapResponse
-	42, // 109: trellis.survey.v1.SurveyService.UpdateCombinedMap:output_type -> trellis.survey.v1.UpdateCombinedMapResponse
-	44, // 110: trellis.survey.v1.SurveyService.DeleteCombinedMap:output_type -> trellis.survey.v1.DeleteCombinedMapResponse
-	53, // 111: trellis.survey.v1.SurveyService.GenerateReport:output_type -> trellis.survey.v1.GenerateReportResponse
-	55, // 112: trellis.survey.v1.SurveyService.CreateSurvey:output_type -> trellis.survey.v1.CreateSurveyResponse
-	57, // 113: trellis.survey.v1.SurveyService.StartSurvey:output_type -> trellis.survey.v1.StartSurveyResponse
-	59, // 114: trellis.survey.v1.SurveyService.PauseSurvey:output_type -> trellis.survey.v1.PauseSurveyResponse
-	61, // 115: trellis.survey.v1.SurveyService.CompleteSurvey:output_type -> trellis.survey.v1.CompleteSurveyResponse
-	63, // 116: trellis.survey.v1.SurveyService.CapturePoint:output_type -> trellis.survey.v1.CapturePointResponse
-	96, // 117: trellis.survey.v1.SurveyService.ListSamples:output_type -> trellis.survey.v1.ListSamplesResponse
-	94, // 118: trellis.survey.v1.SurveyService.Scan:output_type -> trellis.survey.v1.ScanResponse
-	92, // 119: trellis.survey.v1.SurveyService.GetCaptureCapability:output_type -> trellis.survey.v1.GetCaptureCapabilityResponse
-	87, // 120: trellis.survey.v1.SurveyService.StartContinuousCapture:output_type -> trellis.survey.v1.StartContinuousCaptureResponse
-	89, // 121: trellis.survey.v1.SurveyService.StopContinuousCapture:output_type -> trellis.survey.v1.StopContinuousCaptureResponse
-	82, // 122: trellis.survey.v1.SurveyService.MeasureThroughput:output_type -> trellis.survey.v1.MeasureThroughputResponse
-	85, // 123: trellis.survey.v1.SurveyService.SetThroughputTarget:output_type -> trellis.survey.v1.SetThroughputTargetResponse
-	78, // 124: trellis.survey.v1.SurveyService.SetFloorPlan:output_type -> trellis.survey.v1.SetFloorPlanResponse
-	80, // 125: trellis.survey.v1.SurveyService.CalibrateFloorPlan:output_type -> trellis.survey.v1.CalibrateFloorPlanResponse
-	66, // 126: trellis.survey.v1.SurveyService.GetFloorPlanImage:output_type -> trellis.survey.v1.GetFloorPlanImageResponse
-	70, // 127: trellis.survey.v1.SurveyService.ListAPPlacements:output_type -> trellis.survey.v1.ListAPPlacementsResponse
-	72, // 128: trellis.survey.v1.SurveyService.CreateAPPlacement:output_type -> trellis.survey.v1.CreateAPPlacementResponse
-	74, // 129: trellis.survey.v1.SurveyService.UpdateAPPlacement:output_type -> trellis.survey.v1.UpdateAPPlacementResponse
-	76, // 130: trellis.survey.v1.SurveyService.DeleteAPPlacement:output_type -> trellis.survey.v1.DeleteAPPlacementResponse
-	93, // [93:131] is the sub-list for method output_type
-	55, // [55:93] is the sub-list for method input_type
-	55, // [55:55] is the sub-list for extension type_name
-	55, // [55:55] is the sub-list for extension extendee
-	0,  // [0:55] is the sub-list for field type_name
+	90,  // 0: trellis.survey.v1.SurveySummary.capture:type_name -> trellis.survey.v1.CaptureStatus
+	0,   // 1: trellis.survey.v1.ImportAirMapperResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	0,   // 2: trellis.survey.v1.ImportAirMagnetResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	0,   // 3: trellis.survey.v1.ListSurveysResponse.surveys:type_name -> trellis.survey.v1.SurveySummary
+	0,   // 4: trellis.survey.v1.GetSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	11,  // 5: trellis.survey.v1.ListFloorsResponse.floors:type_name -> trellis.survey.v1.Floor
+	11,  // 6: trellis.survey.v1.GetFloorResponse.floor:type_name -> trellis.survey.v1.Floor
+	11,  // 7: trellis.survey.v1.CreateFloorResponse.floor:type_name -> trellis.survey.v1.Floor
+	11,  // 8: trellis.survey.v1.SetActiveFloorResponse.floor:type_name -> trellis.survey.v1.Floor
+	11,  // 9: trellis.survey.v1.UpdateFloorResponse.floor:type_name -> trellis.survey.v1.Floor
+	11,  // 10: trellis.survey.v1.DeleteFloorResponse.floors:type_name -> trellis.survey.v1.Floor
+	47,  // 11: trellis.survey.v1.GetHeatmapResponse.legend:type_name -> trellis.survey.v1.LegendStop
+	46,  // 12: trellis.survey.v1.GetHeatmapResponse.access_points:type_name -> trellis.survey.v1.HeardAccessPoint
+	45,  // 13: trellis.survey.v1.GetHeatmapResponse.calibrations:type_name -> trellis.survey.v1.APCalibration
+	26,  // 14: trellis.survey.v1.GetHeatmapResponse.combined:type_name -> trellis.survey.v1.CombinedMapParts
+	27,  // 15: trellis.survey.v1.CombinedMapParts.adapters:type_name -> trellis.survey.v1.CombinedMapAdapter
+	30,  // 16: trellis.survey.v1.CombinedMapParts.left_out:type_name -> trellis.survey.v1.LeftOutWalk
+	28,  // 17: trellis.survey.v1.CombinedMapAdapter.adapter:type_name -> trellis.survey.v1.SurveyAdapter
+	29,  // 18: trellis.survey.v1.CombinedMapAdapter.versions:type_name -> trellis.survey.v1.AdapterVersion
+	31,  // 19: trellis.survey.v1.LeftOutWalk.walk:type_name -> trellis.survey.v1.SurveyWalk
+	100, // 20: trellis.survey.v1.SurveyWalk.walked_at:type_name -> google.protobuf.Timestamp
+	28,  // 21: trellis.survey.v1.SurveyWalk.adapters:type_name -> trellis.survey.v1.SurveyAdapter
+	34,  // 22: trellis.survey.v1.ListWalksOnPlanResponse.walks:type_name -> trellis.survey.v1.WalkOnPlan
+	31,  // 23: trellis.survey.v1.WalkOnPlan.walk:type_name -> trellis.survey.v1.SurveyWalk
+	31,  // 24: trellis.survey.v1.CombinedMap.walks:type_name -> trellis.survey.v1.SurveyWalk
+	100, // 25: trellis.survey.v1.CombinedMap.created_at:type_name -> google.protobuf.Timestamp
+	100, // 26: trellis.survey.v1.CombinedMap.updated_at:type_name -> google.protobuf.Timestamp
+	35,  // 27: trellis.survey.v1.ListCombinedMapsResponse.maps:type_name -> trellis.survey.v1.CombinedMap
+	36,  // 28: trellis.survey.v1.CreateCombinedMapRequest.walks:type_name -> trellis.survey.v1.WalkChoice
+	35,  // 29: trellis.survey.v1.CreateCombinedMapResponse.map:type_name -> trellis.survey.v1.CombinedMap
+	36,  // 30: trellis.survey.v1.UpdateCombinedMapRequest.walks:type_name -> trellis.survey.v1.WalkChoice
+	35,  // 31: trellis.survey.v1.UpdateCombinedMapResponse.map:type_name -> trellis.survey.v1.CombinedMap
+	49,  // 32: trellis.survey.v1.GetCoverageResponse.recommendations:type_name -> trellis.survey.v1.CoverageAdvice
+	52,  // 33: trellis.survey.v1.GenerateReportRequest.options:type_name -> trellis.survey.v1.ReportOptions
+	36,  // 34: trellis.survey.v1.CreateSurveyRequest.same_floor_as:type_name -> trellis.survey.v1.WalkChoice
+	0,   // 35: trellis.survey.v1.CreateSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	0,   // 36: trellis.survey.v1.StartSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	0,   // 37: trellis.survey.v1.PauseSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	0,   // 38: trellis.survey.v1.CompleteSurveyResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	64,  // 39: trellis.survey.v1.CapturePointResponse.networks:type_name -> trellis.survey.v1.ScannedNetwork
+	67,  // 40: trellis.survey.v1.ListAPPlacementsResponse.placements:type_name -> trellis.survey.v1.APPlacement
+	68,  // 41: trellis.survey.v1.CreateAPPlacementRequest.placement:type_name -> trellis.survey.v1.APPlacementEdit
+	67,  // 42: trellis.survey.v1.CreateAPPlacementResponse.placement:type_name -> trellis.survey.v1.APPlacement
+	68,  // 43: trellis.survey.v1.UpdateAPPlacementRequest.placement:type_name -> trellis.survey.v1.APPlacementEdit
+	67,  // 44: trellis.survey.v1.UpdateAPPlacementResponse.placement:type_name -> trellis.survey.v1.APPlacement
+	67,  // 45: trellis.survey.v1.DeleteAPPlacementResponse.placements:type_name -> trellis.survey.v1.APPlacement
+	11,  // 46: trellis.survey.v1.SetFloorPlanResponse.floor:type_name -> trellis.survey.v1.Floor
+	11,  // 47: trellis.survey.v1.CalibrateFloorPlanResponse.floor:type_name -> trellis.survey.v1.Floor
+	83,  // 48: trellis.survey.v1.MeasureThroughputResponse.reading:type_name -> trellis.survey.v1.ThroughputReading
+	0,   // 49: trellis.survey.v1.SetThroughputTargetResponse.survey:type_name -> trellis.survey.v1.SurveySummary
+	90,  // 50: trellis.survey.v1.StartContinuousCaptureResponse.capture:type_name -> trellis.survey.v1.CaptureStatus
+	91,  // 51: trellis.survey.v1.CaptureStatus.last_error:type_name -> trellis.survey.v1.FailureReason
+	91,  // 52: trellis.survey.v1.CaptureStatus.interruption:type_name -> trellis.survey.v1.FailureReason
+	99,  // 53: trellis.survey.v1.FailureReason.values:type_name -> trellis.survey.v1.FailureReason.ValuesEntry
+	64,  // 54: trellis.survey.v1.ScanResponse.networks:type_name -> trellis.survey.v1.ScannedNetwork
+	100, // 55: trellis.survey.v1.ScanResponse.scanned_at:type_name -> google.protobuf.Timestamp
+	98,  // 56: trellis.survey.v1.ListSamplesResponse.samples:type_name -> trellis.survey.v1.SurveySample
+	100, // 57: trellis.survey.v1.SurveySample.captured_at:type_name -> google.protobuf.Timestamp
+	1,   // 58: trellis.survey.v1.SurveyService.ImportAirMapper:input_type -> trellis.survey.v1.ImportAirMapperRequest
+	3,   // 59: trellis.survey.v1.SurveyService.ImportAirMagnet:input_type -> trellis.survey.v1.ImportAirMagnetRequest
+	5,   // 60: trellis.survey.v1.SurveyService.ListSurveys:input_type -> trellis.survey.v1.ListSurveysRequest
+	7,   // 61: trellis.survey.v1.SurveyService.GetSurvey:input_type -> trellis.survey.v1.GetSurveyRequest
+	9,   // 62: trellis.survey.v1.SurveyService.DeleteSurvey:input_type -> trellis.survey.v1.DeleteSurveyRequest
+	24,  // 63: trellis.survey.v1.SurveyService.GetHeatmap:input_type -> trellis.survey.v1.GetHeatmapRequest
+	48,  // 64: trellis.survey.v1.SurveyService.GetCoverage:input_type -> trellis.survey.v1.GetCoverageRequest
+	12,  // 65: trellis.survey.v1.SurveyService.ListFloors:input_type -> trellis.survey.v1.ListFloorsRequest
+	14,  // 66: trellis.survey.v1.SurveyService.GetFloor:input_type -> trellis.survey.v1.GetFloorRequest
+	16,  // 67: trellis.survey.v1.SurveyService.CreateFloor:input_type -> trellis.survey.v1.CreateFloorRequest
+	18,  // 68: trellis.survey.v1.SurveyService.SetActiveFloor:input_type -> trellis.survey.v1.SetActiveFloorRequest
+	20,  // 69: trellis.survey.v1.SurveyService.UpdateFloor:input_type -> trellis.survey.v1.UpdateFloorRequest
+	22,  // 70: trellis.survey.v1.SurveyService.DeleteFloor:input_type -> trellis.survey.v1.DeleteFloorRequest
+	32,  // 71: trellis.survey.v1.SurveyService.ListWalksOnPlan:input_type -> trellis.survey.v1.ListWalksOnPlanRequest
+	37,  // 72: trellis.survey.v1.SurveyService.ListCombinedMaps:input_type -> trellis.survey.v1.ListCombinedMapsRequest
+	39,  // 73: trellis.survey.v1.SurveyService.CreateCombinedMap:input_type -> trellis.survey.v1.CreateCombinedMapRequest
+	41,  // 74: trellis.survey.v1.SurveyService.UpdateCombinedMap:input_type -> trellis.survey.v1.UpdateCombinedMapRequest
+	43,  // 75: trellis.survey.v1.SurveyService.DeleteCombinedMap:input_type -> trellis.survey.v1.DeleteCombinedMapRequest
+	51,  // 76: trellis.survey.v1.SurveyService.GenerateReport:input_type -> trellis.survey.v1.GenerateReportRequest
+	54,  // 77: trellis.survey.v1.SurveyService.CreateSurvey:input_type -> trellis.survey.v1.CreateSurveyRequest
+	56,  // 78: trellis.survey.v1.SurveyService.StartSurvey:input_type -> trellis.survey.v1.StartSurveyRequest
+	58,  // 79: trellis.survey.v1.SurveyService.PauseSurvey:input_type -> trellis.survey.v1.PauseSurveyRequest
+	60,  // 80: trellis.survey.v1.SurveyService.CompleteSurvey:input_type -> trellis.survey.v1.CompleteSurveyRequest
+	62,  // 81: trellis.survey.v1.SurveyService.CapturePoint:input_type -> trellis.survey.v1.CapturePointRequest
+	96,  // 82: trellis.survey.v1.SurveyService.ListSamples:input_type -> trellis.survey.v1.ListSamplesRequest
+	94,  // 83: trellis.survey.v1.SurveyService.Scan:input_type -> trellis.survey.v1.ScanRequest
+	92,  // 84: trellis.survey.v1.SurveyService.GetCaptureCapability:input_type -> trellis.survey.v1.GetCaptureCapabilityRequest
+	86,  // 85: trellis.survey.v1.SurveyService.StartContinuousCapture:input_type -> trellis.survey.v1.StartContinuousCaptureRequest
+	88,  // 86: trellis.survey.v1.SurveyService.StopContinuousCapture:input_type -> trellis.survey.v1.StopContinuousCaptureRequest
+	81,  // 87: trellis.survey.v1.SurveyService.MeasureThroughput:input_type -> trellis.survey.v1.MeasureThroughputRequest
+	84,  // 88: trellis.survey.v1.SurveyService.SetThroughputTarget:input_type -> trellis.survey.v1.SetThroughputTargetRequest
+	77,  // 89: trellis.survey.v1.SurveyService.SetFloorPlan:input_type -> trellis.survey.v1.SetFloorPlanRequest
+	79,  // 90: trellis.survey.v1.SurveyService.CalibrateFloorPlan:input_type -> trellis.survey.v1.CalibrateFloorPlanRequest
+	65,  // 91: trellis.survey.v1.SurveyService.GetFloorPlanImage:input_type -> trellis.survey.v1.GetFloorPlanImageRequest
+	69,  // 92: trellis.survey.v1.SurveyService.ListAPPlacements:input_type -> trellis.survey.v1.ListAPPlacementsRequest
+	71,  // 93: trellis.survey.v1.SurveyService.CreateAPPlacement:input_type -> trellis.survey.v1.CreateAPPlacementRequest
+	73,  // 94: trellis.survey.v1.SurveyService.UpdateAPPlacement:input_type -> trellis.survey.v1.UpdateAPPlacementRequest
+	75,  // 95: trellis.survey.v1.SurveyService.DeleteAPPlacement:input_type -> trellis.survey.v1.DeleteAPPlacementRequest
+	2,   // 96: trellis.survey.v1.SurveyService.ImportAirMapper:output_type -> trellis.survey.v1.ImportAirMapperResponse
+	4,   // 97: trellis.survey.v1.SurveyService.ImportAirMagnet:output_type -> trellis.survey.v1.ImportAirMagnetResponse
+	6,   // 98: trellis.survey.v1.SurveyService.ListSurveys:output_type -> trellis.survey.v1.ListSurveysResponse
+	8,   // 99: trellis.survey.v1.SurveyService.GetSurvey:output_type -> trellis.survey.v1.GetSurveyResponse
+	10,  // 100: trellis.survey.v1.SurveyService.DeleteSurvey:output_type -> trellis.survey.v1.DeleteSurveyResponse
+	25,  // 101: trellis.survey.v1.SurveyService.GetHeatmap:output_type -> trellis.survey.v1.GetHeatmapResponse
+	50,  // 102: trellis.survey.v1.SurveyService.GetCoverage:output_type -> trellis.survey.v1.GetCoverageResponse
+	13,  // 103: trellis.survey.v1.SurveyService.ListFloors:output_type -> trellis.survey.v1.ListFloorsResponse
+	15,  // 104: trellis.survey.v1.SurveyService.GetFloor:output_type -> trellis.survey.v1.GetFloorResponse
+	17,  // 105: trellis.survey.v1.SurveyService.CreateFloor:output_type -> trellis.survey.v1.CreateFloorResponse
+	19,  // 106: trellis.survey.v1.SurveyService.SetActiveFloor:output_type -> trellis.survey.v1.SetActiveFloorResponse
+	21,  // 107: trellis.survey.v1.SurveyService.UpdateFloor:output_type -> trellis.survey.v1.UpdateFloorResponse
+	23,  // 108: trellis.survey.v1.SurveyService.DeleteFloor:output_type -> trellis.survey.v1.DeleteFloorResponse
+	33,  // 109: trellis.survey.v1.SurveyService.ListWalksOnPlan:output_type -> trellis.survey.v1.ListWalksOnPlanResponse
+	38,  // 110: trellis.survey.v1.SurveyService.ListCombinedMaps:output_type -> trellis.survey.v1.ListCombinedMapsResponse
+	40,  // 111: trellis.survey.v1.SurveyService.CreateCombinedMap:output_type -> trellis.survey.v1.CreateCombinedMapResponse
+	42,  // 112: trellis.survey.v1.SurveyService.UpdateCombinedMap:output_type -> trellis.survey.v1.UpdateCombinedMapResponse
+	44,  // 113: trellis.survey.v1.SurveyService.DeleteCombinedMap:output_type -> trellis.survey.v1.DeleteCombinedMapResponse
+	53,  // 114: trellis.survey.v1.SurveyService.GenerateReport:output_type -> trellis.survey.v1.GenerateReportResponse
+	55,  // 115: trellis.survey.v1.SurveyService.CreateSurvey:output_type -> trellis.survey.v1.CreateSurveyResponse
+	57,  // 116: trellis.survey.v1.SurveyService.StartSurvey:output_type -> trellis.survey.v1.StartSurveyResponse
+	59,  // 117: trellis.survey.v1.SurveyService.PauseSurvey:output_type -> trellis.survey.v1.PauseSurveyResponse
+	61,  // 118: trellis.survey.v1.SurveyService.CompleteSurvey:output_type -> trellis.survey.v1.CompleteSurveyResponse
+	63,  // 119: trellis.survey.v1.SurveyService.CapturePoint:output_type -> trellis.survey.v1.CapturePointResponse
+	97,  // 120: trellis.survey.v1.SurveyService.ListSamples:output_type -> trellis.survey.v1.ListSamplesResponse
+	95,  // 121: trellis.survey.v1.SurveyService.Scan:output_type -> trellis.survey.v1.ScanResponse
+	93,  // 122: trellis.survey.v1.SurveyService.GetCaptureCapability:output_type -> trellis.survey.v1.GetCaptureCapabilityResponse
+	87,  // 123: trellis.survey.v1.SurveyService.StartContinuousCapture:output_type -> trellis.survey.v1.StartContinuousCaptureResponse
+	89,  // 124: trellis.survey.v1.SurveyService.StopContinuousCapture:output_type -> trellis.survey.v1.StopContinuousCaptureResponse
+	82,  // 125: trellis.survey.v1.SurveyService.MeasureThroughput:output_type -> trellis.survey.v1.MeasureThroughputResponse
+	85,  // 126: trellis.survey.v1.SurveyService.SetThroughputTarget:output_type -> trellis.survey.v1.SetThroughputTargetResponse
+	78,  // 127: trellis.survey.v1.SurveyService.SetFloorPlan:output_type -> trellis.survey.v1.SetFloorPlanResponse
+	80,  // 128: trellis.survey.v1.SurveyService.CalibrateFloorPlan:output_type -> trellis.survey.v1.CalibrateFloorPlanResponse
+	66,  // 129: trellis.survey.v1.SurveyService.GetFloorPlanImage:output_type -> trellis.survey.v1.GetFloorPlanImageResponse
+	70,  // 130: trellis.survey.v1.SurveyService.ListAPPlacements:output_type -> trellis.survey.v1.ListAPPlacementsResponse
+	72,  // 131: trellis.survey.v1.SurveyService.CreateAPPlacement:output_type -> trellis.survey.v1.CreateAPPlacementResponse
+	74,  // 132: trellis.survey.v1.SurveyService.UpdateAPPlacement:output_type -> trellis.survey.v1.UpdateAPPlacementResponse
+	76,  // 133: trellis.survey.v1.SurveyService.DeleteAPPlacement:output_type -> trellis.survey.v1.DeleteAPPlacementResponse
+	96,  // [96:134] is the sub-list for method output_type
+	58,  // [58:96] is the sub-list for method input_type
+	58,  // [58:58] is the sub-list for extension type_name
+	58,  // [58:58] is the sub-list for extension extendee
+	0,   // [0:58] is the sub-list for field type_name
 }
 
 func init() { file_trellis_survey_v1_survey_proto_init() }
@@ -6963,14 +7029,14 @@ func file_trellis_survey_v1_survey_proto_init() {
 	file_trellis_survey_v1_survey_proto_msgTypes[67].OneofWrappers = []any{}
 	file_trellis_survey_v1_survey_proto_msgTypes[68].OneofWrappers = []any{}
 	file_trellis_survey_v1_survey_proto_msgTypes[84].OneofWrappers = []any{}
-	file_trellis_survey_v1_survey_proto_msgTypes[97].OneofWrappers = []any{}
+	file_trellis_survey_v1_survey_proto_msgTypes[98].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_trellis_survey_v1_survey_proto_rawDesc), len(file_trellis_survey_v1_survey_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   98,
+			NumMessages:   100,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

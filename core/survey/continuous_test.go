@@ -255,7 +255,9 @@ func TestContinuousCaptureStopsOnAnUnrecoverableRadio(t *testing.T) {
 
 	scanner := &failingScanner{err: errors.New("capture: no Wi-Fi interface")}
 	mgr, id := walkingSurvey(t, scanner)
-	mgr.SetReasons(func(kind survey.Type, err error) string { return string(kind) + ": " + err.Error() })
+	mgr.SetReasons(func(kind survey.Type, err error) survey.Reason {
+		return survey.Reason{Code: string(kind) + ": " + err.Error()}
+	})
 	if err := mgr.StartContinuousCapture(id, 1, 1); err != nil {
 		t.Fatalf("StartContinuousCapture: %v", err)
 	}
@@ -265,11 +267,11 @@ func TestContinuousCaptureStopsOnAnUnrecoverableRadio(t *testing.T) {
 	for {
 		status := mgr.CapturingAt(id)
 		if status != nil && !status.Running {
-			if status.LastError == "" {
+			if status.LastError.Code == "" {
 				t.Fatal("capture stopped with no reason recorded")
 			}
-			if !strings.HasPrefix(status.LastError, "passive: ") || !strings.Contains(status.LastError, "no Wi-Fi interface") {
-				t.Errorf("LastError = %q, want the scan's failure as SetReasons names it", status.LastError)
+			if !strings.HasPrefix(status.LastError.Code, "passive: ") || !strings.Contains(status.LastError.Code, "no Wi-Fi interface") {
+				t.Errorf("LastError = %q, want the scan's failure as SetReasons names it", status.LastError.Code)
 			}
 			// Bounded, not infinite: the point of stopping is to stop.
 			if got := scanner.calls.Load(); got > 5 {
@@ -332,8 +334,8 @@ func TestContinuousCaptureWaitsOutAnAdapterThatComesBack(t *testing.T) {
 	if status == nil || !status.Running {
 		t.Fatalf("capture = %+v, want it still running while the adapter is away", status)
 	}
-	if !strings.Contains(status.Interruption, "no Wi-Fi interface") {
-		t.Errorf("Interruption = %q, want the radio's own message", status.Interruption)
+	if !strings.Contains(status.Interruption.Code, "no Wi-Fi interface") {
+		t.Errorf("Interruption = %q, want the radio's own message", status.Interruption.Code)
 	}
 
 	scanner.back.Store(true)
@@ -345,7 +347,7 @@ func TestContinuousCaptureWaitsOutAnAdapterThatComesBack(t *testing.T) {
 		if status == nil || !status.Running {
 			t.Fatalf("capture = %+v, want it running after the adapter came back", status)
 		}
-		if status.Interruption == "" {
+		if status.Interruption.Code == "" {
 			break
 		}
 		if time.Now().After(deadline) {

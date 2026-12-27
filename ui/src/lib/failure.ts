@@ -50,11 +50,19 @@ export function refusalMessage(
 }
 
 /**
- * storedReason is why a measurement failed or a walk ended, as the daemon stored or
- * reports it: a code this page words, or the text itself.
+ * reasonText is why a walk stopped or waits, or a stored point failed: the code of a
+ * refusal in the page's language. A point stored before 0.36.0 has a text in place of
+ * the code, which stays as it is.
  */
-export function storedReason(reason: string, language: string): string {
-  return refusalMessage(reason, {}, language) ?? reason;
+export function reasonText(
+  { code, values = {} }: { code: string; values?: Record<string, string> },
+  language: string,
+): Pick<ApiError, 'message' | 'hint'> {
+  const { message, hint } = inPageLanguage(
+    { code: 'unavailable', message: code, text: { code, values } },
+    language,
+  );
+  return { message, hint };
 }
 
 /**

@@ -204,9 +204,11 @@ func TestThroughputError(t *testing.T) {
 	}
 }
 
-// What a failed point keeps and a walk reports is a code the page has words for.
+// A code that a failed throughput test is stored under is in databases: it keeps its
+// text for good.
 func TestFailureReason(t *testing.T) {
 	t.Parallel()
+	denied := &fs.PathError{Op: "open", Path: "/dev/rfkill", Err: fs.ErrPermission}
 	for name, tt := range map[string]struct {
 		kind survey.Type
 		err  error
@@ -215,11 +217,18 @@ func TestFailureReason(t *testing.T) {
 		"no adapter":         {survey.TypePassive, fmt.Errorf("sweep: %w", capture.ErrNoInterface), i18n.RefusedNoInterface},
 		"an unknown failure": {survey.TypePassive, errors.New("nl80211: -71"), i18n.RefusedRadioFailed},
 		"a panic":            {survey.TypePassive, fmt.Errorf("%w: index out of range", survey.ErrWalkFault), i18n.RefusedWalkFault},
-		"server refused":     {survey.TypeThroughput, errors.New("dial 10.0.0.9:5201: connection refused"), i18n.RefusedIperf3ServerUnreachable},
-		"unreadable output":  {survey.TypeThroughput, errors.New("iperf3: exit 1 bad json"), i18n.RefusedThroughputTestFailed},
+		"a file, by path":    {survey.TypePassive, denied, i18n.RefusedOSAccessDenied},
+		"stored: refused":    {survey.TypeThroughput, errors.New("dial 10.0.0.9:5201: connection refused"), i18n.RefusedIperf3ServerUnreachable},
+		"stored: unreadable": {survey.TypeThroughput, errors.New("iperf3: exit 1 bad json"), i18n.RefusedThroughputTestFailed},
+		"stored: no address": {survey.TypeThroughput, throughput.ErrNoAddress, i18n.RefusedNoAddress},
+		"stored: not run":    {survey.TypeThroughput, denied, i18n.RefusedThroughputTestFailed},
 	} {
-		if got := FailureReason(tt.kind, tt.err); got != string(tt.want) {
-			t.Errorf("%s: %q, want %q", name, got, tt.want)
+		got := FailureReason(tt.kind, tt.err)
+		if got.Code != string(tt.want) {
+			t.Errorf("%s: %q, want %q", name, got.Code, tt.want)
+		}
+		if byPath := tt.want == i18n.RefusedOSAccessDenied; byPath != (got.Values["path"] == "/dev/rfkill") {
+			t.Errorf("%s: values %v", name, got.Values)
 		}
 	}
 }

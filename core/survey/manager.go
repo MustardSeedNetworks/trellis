@@ -71,7 +71,7 @@ type Manager struct {
 	runHold func() (release func(), err error)
 	// reasonOf, when set, names why a measurement of a kind failed, for a client
 	// that words it itself. Guarded by mu.
-	reasonOf func(kind Type, err error) string
+	reasonOf func(kind Type, err error) Reason
 	// testCaptureGap shortens the loop's cadence for the package's own tests.
 	testCaptureGap time.Duration
 }
@@ -437,41 +437,6 @@ func (m *Manager) appendSamples(id string, samples []*SamplePoint) error {
 	floor.UpdatedAt = now
 	survey.UpdatedAt = now
 	return nil
-}
-
-// SetReasons sets how a measurement that failed is named: in a stored point, and in
-// the status of a walk. Unset, both carry the error's own text.
-func (m *Manager) SetReasons(reasonOf func(kind Type, err error) string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.reasonOf = reasonOf
-}
-
-// reason names err, which ended or interrupted a measurement of kind.
-func (m *Manager) reason(kind Type, err error) string {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	if m.reasonOf == nil {
-		return err.Error()
-	}
-	return m.reasonOf(kind, err)
-}
-
-// AddFailedSample records that a measurement was attempted at (x, y) and
-// produced no reading.
-//
-// The point carries no SampleData, so every layer and every analysis leaves it
-// out: extractSamples drops a point with no value of the metric it is asked
-// for, which is what an attempt is for all of them. What it gives the operator
-// is the distinction the map could not otherwise make — a gap because nobody
-// walked there, or a gap because the measurement failed.
-func (m *Manager) AddFailedSample(surveyID string, x, y int, kind, reason string) error {
-	sample := newSamplePoint(x, y, nil)
-	sample.Failed = &Attempt{Kind: kind, Reason: reason}
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.appendSamples(surveyID, []*SamplePoint{sample})
 }
 
 // AddSampleToFloor adds a measurement sample to a specific floor.

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
 import type { CaptureStatus, SurveySample } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
-import { storedReason } from '@/lib/failure';
+import { reasonText } from '@/lib/failure';
 import { formatSignal } from '@/lib/format';
 import { markAt, type PlacedValue, placeValues } from '@/lib/planValues';
 
@@ -173,6 +173,8 @@ export function CaptureSurface({
   });
 
   const walkMutation = useMutation({
+    // The last measurement would stand in place of what the walk has to say.
+    onMutate: () => throughputMutation.reset(),
     mutationFn: (point: Point) =>
       surveyClient.startContinuousCapture({ surveyId, x: point.x, y: point.y }),
     onSuccess: async () => {
@@ -325,20 +327,26 @@ export function CaptureSurface({
             : null;
   // A walk that stopped by itself says why. Points that simply cease appearing,
   // with a calm surface above them, is the failure this reading exists for.
-  const walkStopped = capture !== undefined && !capture.running && capture.lastError !== '';
+  const walkStopped =
+    capture?.running === false && capture.lastError && !throughputMutation.data
+      ? reasonText(capture.lastError, i18n.language)
+      : null;
   // A walk whose radio went away keeps running and waits for it; the operator
   // needs to know their steps are not being recorded until it is back.
-  const walkInterrupted = capture?.running === true && capture.interruption !== '';
+  const walkInterrupted =
+    capture?.running === true && capture.interruption
+      ? reasonText(capture.interruption, i18n.language)
+      : null;
   const status = throughputMutation.data
     ? t('pages:surveys.measured', {
         download: throughputMutation.data.reading?.downloadMbps.toFixed(1) ?? '0',
         upload: throughputMutation.data.reading?.uploadMbps.toFixed(1) ?? '0',
       })
     : walkStopped
-      ? t('pages:surveys.walkStopped', { error: storedReason(capture.lastError, i18n.language) })
+      ? t('pages:surveys.walkStopped', { error: walkStopped.message })
       : walkInterrupted
         ? t('pages:surveys.walkInterrupted', {
-            error: storedReason(capture.interruption, i18n.language),
+            error: walkInterrupted.message,
           })
         : capturing
           ? t('pages:surveys.walkingAt', { x: capture.x, y: capture.y, count: pins.length })
@@ -461,7 +469,7 @@ export function CaptureSurface({
               >
                 <title>
                   {t('pages:surveys.sampleFailedHere', {
-                    error: storedReason(pin.failure, i18n.language),
+                    error: reasonText({ code: pin.failure }, i18n.language).message,
                   })}
                 </title>
                 <g className="stroke-status-error" strokeWidth={2}>
@@ -505,6 +513,9 @@ export function CaptureSurface({
           data-testid="capture-status"
         >
           {status}
+          {walkStopped?.hint ? (
+            <span className="block text-text-secondary">{walkStopped.hint}</span>
+          ) : null}
         </p>
       ) : null}
     </section>

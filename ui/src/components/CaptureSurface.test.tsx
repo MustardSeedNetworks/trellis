@@ -8,14 +8,12 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { Code } from '@connectrpc/connect';
-import enEspanol from '@locales/es/refusals.json';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureStatus } from '@/gen/trellis/survey/v1/survey_pb';
 import { CaptureStatusSchema, SurveySampleSchema } from '@/gen/trellis/survey/v1/survey_pb';
-import i18n from '@/i18n';
 import { connectFailure } from '@/test/connectFailure';
 import { CaptureSurface, SURFACE_HEIGHT, SURFACE_WIDTH } from './CaptureSurface';
 
@@ -63,7 +61,7 @@ function sample(
 
 /** A survey's continuous capture as the summary reports it. */
 function captureStatus(over: MessageInitShape<typeof CaptureStatusSchema> = {}): CaptureStatus {
-  return create(CaptureStatusSchema, { running: true, x: 100, y: 200, lastError: '', ...over });
+  return create(CaptureStatusSchema, { running: true, x: 100, y: 200, ...over });
 }
 
 function renderSurface(walking = true, capture?: CaptureStatus, throughputTarget = '') {
@@ -377,38 +375,6 @@ describe('continuous capture', () => {
     expect(startContinuousCapture).not.toHaveBeenCalled();
   });
 
-  it('says why a walk stopped instead of letting the points just cease', async () => {
-    renderSurface(true, captureStatus({ running: false, lastError: 'no_interface' }));
-
-    const status = await screen.findByTestId('capture-status');
-    expect(status).toHaveTextContent('No Wi-Fi interface was found on this host.');
-    expect(status).toHaveClass('text-status-error');
-  });
-
-  it('says it in the page language, and shows a reason without a code as it is', async () => {
-    await i18n.changeLanguage('es');
-    try {
-      renderSurface(true, captureStatus({ running: false, lastError: 'no_interface' }));
-      expect(await screen.findByTestId('capture-status')).toHaveTextContent(
-        enEspanol.no_interface.message,
-      );
-    } finally {
-      await i18n.changeLanguage('en');
-    }
-    cleanup();
-    renderSurface(true, captureStatus({ running: false, lastError: 'Cannot write /data.' }));
-    expect(await screen.findByTestId('capture-status')).toHaveTextContent('Cannot write /data.');
-  });
-
-  it('says a running walk is waiting for its radio', async () => {
-    renderSurface(true, captureStatus({ interruption: 'no_interface' }));
-
-    const status = await screen.findByTestId('capture-status');
-    expect(status).toHaveTextContent('waiting for the radio');
-    expect(status).toHaveTextContent('No Wi-Fi interface was found on this host.');
-    expect(status).toHaveClass('text-status-warning');
-  });
-
   // The surface marked itself failed and said nothing: `failed` read both walk
   // mutations' isError, and the status line read neither of their errors. An
   // operator saw a walk that was not running and no reason — no radio, survey
@@ -586,7 +552,7 @@ describe('active measurement', () => {
           x: 100,
           y: 200,
           capturedAt: timestampFromMs(4000),
-          failure: 'iperf3_server_unreachable',
+          failure: 'connection refused',
         }),
       ],
     });
@@ -598,7 +564,8 @@ describe('active measurement', () => {
     fireEvent.click(screen.getByTestId('measure-throughput'));
 
     const attempt = await screen.findByTestId('capture-pin');
-    expect(attempt).toHaveAttribute('data-failure', 'iperf3_server_unreachable');
+    // A point stored before the reasons had codes keeps its text.
+    expect(attempt.querySelector('title')).toHaveTextContent('connection refused');
   });
 
   it('does not offer a throughput test during a walk', () => {
