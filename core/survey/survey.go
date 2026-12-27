@@ -3,6 +3,7 @@ package survey
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
@@ -49,11 +50,15 @@ const (
 
 // FloorPlan contains floor plan image and metadata.
 type FloorPlan struct {
-	ImageData string  `json:"imageData"` // Base64-encoded image
+	ImageData string  `json:"imageData"` // the image file in base64, see storedPlan
 	Width     int     `json:"width"`     // Image width in pixels
 	Height    int     `json:"height"`    // Image height in pixels
 	ScaleM    float64 `json:"scaleM"`    // Meters per pixel
 }
+
+// Outdated reports a plan that an earlier version imported, which stored it as a data
+// URL. Nothing reads that form any more.
+func (p *FloorPlan) Outdated() bool { return p != nil && strings.HasPrefix(p.ImageData, "data:") }
 
 // Floor represents a single floor in a multi-floor survey.
 type Floor struct {

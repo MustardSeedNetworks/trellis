@@ -97,6 +97,7 @@
   "floor": {
     "average": "Señal media",
     "plan": "Dimensiones: {{width}} x {{height}} px",
+    "planOutdated": "Este estudio se importó con una versión anterior de Trellis y su plano no se puede mostrar. Suba en Trellis la misma imagen del plano o importe de nuevo el archivo del estudio.",
     "range": "Rango de la señal",
     "rangeValue": "de {{min}} a {{max}} dBm",
     "scale": "Escala: {{scale}} m/px",

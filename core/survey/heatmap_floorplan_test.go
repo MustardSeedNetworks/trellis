@@ -25,10 +25,10 @@ import (
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
 )
 
-// solidPlanDataURI builds a PNG data URI of one flat colour, standing in for a
+// solidPlan is a PNG of one flat colour as it is stored, standing in for a
 // real floor plan. A flat colour is what makes the assertions readable: any
 // difference in the output is the plan showing through.
-func solidPlanDataURI(t *testing.T, c color.NRGBA, w, h int) string {
+func solidPlan(t *testing.T, c color.NRGBA, w, h int) string {
 	t.Helper()
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
@@ -40,7 +40,7 @@ func solidPlanDataURI(t *testing.T, c color.NRGBA, w, h int) string {
 	if err := png.Encode(&buf, img); err != nil {
 		t.Fatalf("encode plan: %v", err)
 	}
-	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
+	return base64.StdEncoding.EncodeToString(buf.Bytes())
 }
 
 // renderWithPlan surveys the same three points over the supplied plan and
@@ -105,8 +105,8 @@ func TestHeatmapDrawsOnTheFloorPlan(t *testing.T) {
 	// and the sample markers do not.
 	probeX, probeY := 5, 55
 
-	blue := renderWithPlan(t, solidPlanDataURI(t, color.NRGBA{R: 0, G: 0, B: 255, A: 255}, w, h), w, h)
-	white := renderWithPlan(t, solidPlanDataURI(t, color.NRGBA{R: 255, G: 255, B: 255, A: 255}, w, h), w, h)
+	blue := renderWithPlan(t, solidPlan(t, color.NRGBA{R: 0, G: 0, B: 255, A: 255}, w, h), w, h)
+	white := renderWithPlan(t, solidPlan(t, color.NRGBA{R: 255, G: 255, B: 255, A: 255}, w, h), w, h)
 	none := renderWithPlan(t, "", w, h)
 
 	blueAt := blue.At(probeX, probeY)
@@ -131,7 +131,7 @@ func TestHeatmapDrawsOnTheFloorPlan(t *testing.T) {
 func TestHeatmapSurvivesAnUndecodablePlan(t *testing.T) {
 	// A plan we cannot read is not worth failing the measurements over.
 	const w, h = 40, 30
-	img := renderWithPlan(t, "data:image/png;base64,bm90LWFuLWltYWdl", w, h)
+	img := renderWithPlan(t, "bm90LWFuLWltYWdl", w, h)
 	if img.Bounds().Dy() != h {
 		t.Fatalf("height = %d, want %d", img.Bounds().Dy(), h)
 	}
@@ -144,15 +144,15 @@ func TestHeatmapSurvivesAnUndecodablePlan(t *testing.T) {
 func TestHeatmapRefusesToDecodeAnOversizedStoredPlan(t *testing.T) {
 	const w, h = 40, 30
 
-	// Planted directly as a data URI, the way a pre-bound plan sits in the
+	// Planted directly, the way a pre-bound plan sits in the
 	// store: SetFloorPlan would refuse this today.
 	bomb := pngDeclaring(t, 20000, 20000)
-	uri := "data:image/png;base64," + base64.StdEncoding.EncodeToString(bomb)
+	plan := base64.StdEncoding.EncodeToString(bomb)
 
 	// Only the drawing is measured. Opening the store runs the migrations,
 	// whose parser churns pooled buffers that the race detector's sync.Pool
 	// drops, and that alone came within a few MiB of the ceiling.
-	render := surveyOverPlan(t, uri, w, h)
+	render := surveyOverPlan(t, plan, w, h)
 	var before, after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)

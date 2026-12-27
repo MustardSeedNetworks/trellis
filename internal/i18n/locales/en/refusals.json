@@ -239,6 +239,10 @@
     "message": "The stored floor plan image is damaged.",
     "hint": "Upload the floor plan again."
   },
+  "floor_plan_outdated": {
+    "message": "This survey was imported by an earlier version of Trellis, and its floor plan cannot be shown.",
+    "hint": "Upload the same floor plan image here, or import the survey file again. The measurements in this survey stay as they are."
+  },
   "floor_unscaled": {
     "message": "The floor plan has no scale, so distances cannot be predicted.",
     "hint": "Calibrate the floor plan: mark two points and enter the distance between them."

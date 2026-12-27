@@ -239,6 +239,10 @@
     "message": "La imagen guardada del plano de planta está dañada.",
     "hint": "Suba el plano de nuevo."
   },
+  "floor_plan_outdated": {
+    "message": "Este estudio se importó con una versión anterior de Trellis y su plano no se puede mostrar.",
+    "hint": "Suba aquí la misma imagen del plano o importe de nuevo el archivo del estudio. Las mediciones de este estudio no cambian."
+  },
   "floor_unscaled": {
     "message": "El plano de la planta no tiene escala, así que no se pueden predecir distancias.",
     "hint": "Calibre el plano: marque dos puntos y escriba la distancia entre ellos."

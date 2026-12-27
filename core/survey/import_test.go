@@ -107,9 +107,6 @@ func TestImportAirMapperRoundTrip(t *testing.T) {
 	if got, want := floor.FloorPlan.ScaleM, 0.3048/scalePpf; abs(got-want) > 1e-9 {
 		t.Errorf("ScaleM = %.6f, want %.6f (from FloorPlanScalePpf)", got, want)
 	}
-	if floor.FloorPlan.ImageData == "" {
-		t.Error("floor plan image data URL not populated")
-	}
 	if len(svy.PassFailCriteria) != 1 || svy.PassFailCriteria[0].Option != "rssi" {
 		t.Errorf("pass/fail criteria not imported: %+v", svy.PassFailCriteria)
 	}

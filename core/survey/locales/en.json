@@ -97,6 +97,7 @@
   "floor": {
     "average": "Average Signal",
     "plan": "Dimensions: {{width}} x {{height}} px",
+    "planOutdated": "This survey was imported by an earlier version of Trellis, and its floor plan cannot be shown. Upload the same floor plan image in Trellis, or import the survey file again.",
     "range": "Signal Range",
     "rangeValue": "{{min}} to {{max}} dBm",
     "scale": "Scale: {{scale}} m/px",

@@ -119,15 +119,21 @@ func (m *Manager) SetFloorPlan(surveyID, floorID string, imageData []byte) error
 		}
 	}
 
-	floor.FloorPlan = &FloorPlan{
-		ImageData: base64.StdEncoding.EncodeToString(imageData),
-		Width:     config.Width,
-		Height:    config.Height,
-		ScaleM:    scale,
-	}
+	floor.FloorPlan = storedPlan(imageData, config, scale)
 	floor.UpdatedAt = time.Now()
 	s.UpdatedAt = floor.UpdatedAt
 	return m.persistSurvey(s)
+}
+
+// storedPlan is the one form a plan is kept in, uploaded or imported: walks
+// share a map only if their plans are equal.
+func storedPlan(file []byte, config image.Config, scaleM float64) *FloorPlan {
+	return &FloorPlan{
+		ImageData: base64.StdEncoding.EncodeToString(file),
+		Width:     config.Width,
+		Height:    config.Height,
+		ScaleM:    scaleM,
+	}
 }
 
 // pluralSamples keeps the refusal readable when a floor holds exactly one.

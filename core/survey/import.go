@@ -61,12 +61,7 @@ func (m *Manager) ImportAirMapper(name string, data []byte) (*Survey, error) {
 		return nil, err
 	}
 
-	if err := m.UpdateFloorPlan(svy.ID, &FloorPlan{
-		ImageData: result.FloorPlanImage, // base64 data URL, for display
-		Width:     cfg.Width,
-		Height:    cfg.Height,
-		ScaleM:    result.Calibration.ScaleM,
-	}); err != nil {
+	if err := m.UpdateFloorPlan(svy.ID, storedPlan(ampFile.FloorPlan, cfg, result.Calibration.ScaleM)); err != nil {
 		return nil, err
 	}
 

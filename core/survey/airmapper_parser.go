@@ -5,7 +5,6 @@ package survey
 import (
 	"archive/zip"
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -107,14 +106,12 @@ type AirMapperCalibration struct {
 
 // AirMapperImportResult is the result of parsing an AirMapper file.
 type AirMapperImportResult struct {
-	FloorPlanImage    string               `json:"floorPlanImage"` // Base64 data URL
-	FloorPlanFilename string               `json:"floorPlanFilename"`
-	Calibration       AirMapperCalibration `json:"calibration"`
-	APLocations       []APLocationData     `json:"apLocations,omitempty"`
-	PassFailCriteria  []InsitesLimit       `json:"passFailCriteria,omitempty"`
-	SurveyPointCount  int                  `json:"surveyPointCount"`
-	SurveyItemsCount  int                  `json:"surveyItemsCount"`
-	Warnings          []string             `json:"warnings,omitempty"`
+	Calibration      AirMapperCalibration `json:"calibration"`
+	APLocations      []APLocationData     `json:"apLocations,omitempty"`
+	PassFailCriteria []InsitesLimit       `json:"passFailCriteria,omitempty"`
+	SurveyPointCount int                  `json:"surveyPointCount"`
+	SurveyItemsCount int                  `json:"surveyItemsCount"`
+	Warnings         []string             `json:"warnings,omitempty"`
 }
 
 // ParseAirMapperFile parses an AirMapper .amp archive file.
@@ -286,21 +283,6 @@ func readZipFile(file *zip.File) ([]byte, error) {
 func (a *AirMapperFile) ToImportResult() (*AirMapperImportResult, error) {
 	result := &AirMapperImportResult{
 		Warnings: make([]string, 0),
-	}
-
-	// Convert floor plan to base64 data URL
-	if len(a.FloorPlan) > 0 {
-		// Detect image type from the file signature
-		mimeType := "image/jpeg"
-		if len(a.FloorPlan) > 8 && string(a.FloorPlan[:8]) == "\x89PNG\r\n\x1a\n" {
-			mimeType = "image/png"
-		}
-
-		result.FloorPlanImage = fmt.Sprintf("data:%s;base64,%s",
-			mimeType, base64.StdEncoding.EncodeToString(a.FloorPlan))
-		result.FloorPlanFilename = a.FloorPlanFilename
-	} else {
-		result.Warnings = append(result.Warnings, "No floor plan image found")
 	}
 
 	if a.ForeignSerial != "" {

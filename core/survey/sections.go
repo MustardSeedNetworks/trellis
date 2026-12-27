@@ -213,6 +213,9 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 			0,
 			"",
 		)
+		if floor.FloorPlan.Outdated() {
+			g.addReason(g.words.Say("floor.planOutdated"))
+		}
 		if floor.FloorPlan.ScaleM > 0 {
 			g.pdf.CellFormat(
 				0,
