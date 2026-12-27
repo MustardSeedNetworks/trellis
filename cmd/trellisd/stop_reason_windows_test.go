@@ -25,11 +25,11 @@ const (
 	helperRefusal     = "the data directory is not private"
 )
 
-// TestServiceHelper is the service of TestServiceStatusSaysWhyItStopped.
-func TestServiceHelper(t *testing.T) {
+// TestMain is also the service of TestServiceStatusSaysWhyItStopped.
+func TestMain(m *testing.M) {
 	name := os.Getenv(helperServiceEnv)
 	if name == "" {
-		t.Skip("only the service manager runs this")
+		os.Exit(m.Run())
 	}
 	err := winservice.Service{Name: name}.Run(func() (func(context.Context) error, error) {
 		if _, err := fs.Stat(os.DirFS(os.Getenv(helperRefusalEnv)), helperRefusalFile); err == nil {
@@ -38,7 +38,7 @@ func TestServiceHelper(t *testing.T) {
 		return func(ctx context.Context) error { <-ctx.Done(); return nil }, nil
 	})
 	if err != nil {
-		t.Fatal(err)
+		os.Exit(1)
 	}
 }
 
@@ -57,7 +57,7 @@ func TestServiceStatusSaysWhyItStopped(t *testing.T) {
 	refuses := filepath.Join(folder, helperRefusalFile)
 	name := fmt.Sprintf("TrellisStopReason%d", os.Getpid())
 	service := winservice.Service{
-		Name: name, DisplayName: name, Args: []string{"-test.run=^TestServiceHelper$"},
+		Name: name, DisplayName: name,
 		InstallDir: filepath.Dir(exe), StartType: winservice.StartManual,
 		Environment: []string{helperServiceEnv + "=" + name, helperRefusalEnv + "=" + folder},
 	}
