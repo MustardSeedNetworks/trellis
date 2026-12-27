@@ -7,29 +7,41 @@
 // approval. Any other adapter, and monitor mode on any adapter, needs the
 // administrator's once: an approval is a line in a file in the daemon's data
 // directory, kept by roots' pkg/ifpolicy. Which approved adapter is in
-// use is a separate one-line file, because Trellis surveys with one adapter at
-// a time and an approval is not a choice to use it now.
+// use is a separate file, because Trellis surveys with one adapter at a time and
+// an approval is not a choice to use it now.
 package captureadapter
 
 import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
-	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
 	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
+
+	"github.com/MustardSeedNetworks/trellis/internal/capture"
 )
 
 const (
 	// ApprovalsFile holds the approvals, one adapter per line.
 	ApprovalsFile = "capture-adapters"
-	// SelectionFile holds the adapter in use, in the same grammar.
+	// SelectionFile holds the adapter in use.
 	SelectionFile = "capture-adapter-selected"
 )
+
+// selectionFormat numbers the selection. An undone update leaves the file as the
+// later version wrote it. The approvals have no number: a file with a line that
+// is no approval is refused as a whole, so a later grammar begins with such a line.
+var selectionFormat = fileformat.Format{Product: "Trellis", Number: 1}
+
+type selection struct {
+	Name string       `json:"name"`
+	Mode capture.Mode `json:"mode"`
+}
 
 // ErrCannotRecord means this daemon could not write an approval file it would
 // then trust: on Windows, ifpolicy trusts only files SYSTEM or Administrators
@@ -73,10 +85,16 @@ func (s Store) Approved() ([]Entry, error) {
 func (s Store) Writable() bool { return ifpolicy.CanWrite(s.approvals.Trust) }
 
 // Approve records e, replacing a narrower approval of the same adapter. It
-// reports Added for a new adapter and Changed for a widened one.
+// reports Added for a new adapter and Changed for a widened one. Approvals that
+// cannot be read stay beside the file under another name, and approve nothing.
 func (s Store) Approve(e Entry) (ifpolicy.Outcome, error) {
 	if !s.Writable() {
 		return "", ErrCannotRecord
+	}
+	if _, err := s.approvals.Load(); errors.Is(err, ifpolicy.ErrMalformed) {
+		if err = setAside(s.approvals.Path); err != nil {
+			return "", err
+		}
 	}
 	outcome, approval, err := s.approvals.Replace(e)
 	if outcome == ifpolicy.Changed && len(approval.Replaced) == 0 {
@@ -111,29 +129,67 @@ func (s Store) Withdraw(name string) (Entry, error) {
 
 // Selected reads the adapter in use. ok is false when none was chosen.
 func (s Store) Selected() (e Entry, ok bool, err error) {
-	data, err := os.ReadFile(s.selection)
+	root, err := os.OpenRoot(filepath.Dir(s.selection))
+	if err != nil {
+		return Entry{}, false, err
+	}
+	defer func() { _ = root.Close() }()
+	var stored selection
+	err = selectionFormat.ReadFile(root, SelectionFile, &stored)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Entry{}, false, nil
 	}
 	if err != nil {
-		return Entry{}, false, err
-	}
-	e, err = Codec{}.Parse(strings.TrimSpace(string(data)))
-	if err != nil {
 		return Entry{}, false, fmt.Errorf("%s: %w", s.selection, err)
 	}
-	return e, true, nil
+	if _, err = ParseMode(string(stored.Mode)); err != nil {
+		return Entry{}, false, fmt.Errorf("%s: %w", s.selection, err)
+	}
+	return Entry(stored), true, nil
 }
 
 // Select records e as the adapter in use, replacing the file whole so a crash
-// leaves the old choice or the new one.
+// leaves the old choice or the new one. A file that cannot be read stays beside
+// it under another name.
 func (s Store) Select(e Entry) error {
-	return atomicfile.WriteFile(s.selection, []byte(Codec{}.Format(e)+"\n"), 0o600)
+	root, err := os.OpenRoot(filepath.Dir(s.selection))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	err = selectionFormat.WriteFile(root, SelectionFile, selection(e), 0o600)
+	if errors.Is(err, fileformat.ErrNewer) || errors.Is(err, fileformat.ErrUnreadable) {
+		if err = setAside(s.selection); err != nil {
+			return err
+		}
+		err = selectionFormat.WriteFile(root, SelectionFile, selection(e), 0o600)
+	}
+	return err
+}
+
+// setAside moves the file at path out of the way, for an administrator who
+// chooses again.
+func setAside(path string) error {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	kept, err := fileformat.SetAside(root, filepath.Base(path))
+	if err != nil {
+		return fmt.Errorf("set %s aside: %w", path, err)
+	}
+	slog.Warn("a file that this version of Trellis cannot read was set aside", "path", path, "kept", kept)
+	return nil
 }
 
 // Deselect forgets the adapter in use, so Trellis surveys with the
-// auto-detected one.
+// auto-detected one. A file that cannot be read stays beside it under another
+// name.
 func (s Store) Deselect() error {
+	if _, _, err := s.Selected(); errors.Is(err, fileformat.ErrNewer) || errors.Is(err, fileformat.ErrUnreadable) {
+		return setAside(s.selection)
+	}
 	if err := os.Remove(s.selection); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}

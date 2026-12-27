@@ -251,9 +251,9 @@ func TestListCaptureAdaptersOnAHostWithNoRadio(t *testing.T) {
 	}
 }
 
-// An approvals file that does not parse approves nothing: the list is still
-// shown, the auto-detected adapter is still selectable, and choosing another
-// names the file and its fix.
+// An approvals file that does not parse, as one of a later version, approves
+// nothing: the list is still shown, the auto-detected adapter is still
+// selectable, and choosing another names the file. Approving sets it aside.
 func TestAMalformedApprovalsFileApprovesNothing(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, captureadapter.ApprovalsFile)
@@ -275,9 +275,16 @@ func TestAMalformedApprovalsFileApprovesNothing(t *testing.T) {
 		&daemonv1.SelectCaptureAdapterRequest{Name: "wlan0", Mode: "scan"}); err != nil {
 		t.Errorf("the auto-detected adapter = %v, want it selectable", err)
 	}
-	_, err = h.ApproveCaptureAdapter(t.Context(), &daemonv1.ApproveCaptureAdapterRequest{Name: "wlan1", Mode: "scan"})
+	_, err = h.SelectCaptureAdapter(t.Context(), &daemonv1.SelectCaptureAdapterRequest{Name: "wlan1", Mode: "scan"})
 	if e, ok := apierr.As(err); !ok || e.Code != apierr.ConfigInvalid || !strings.Contains(e.Message, path) {
 		t.Errorf("choosing wlan1 = %v, want config_invalid naming %s", err, path)
+	}
+	if got, readErr := os.ReadFile(path); readErr != nil || string(got) != "wlan1 sideways\n" {
+		t.Errorf("the refused file holds %q, %v; want it as it was", got, readErr)
+	}
+	if _, err = h.ApproveCaptureAdapter(t.Context(),
+		&daemonv1.ApproveCaptureAdapterRequest{Name: "wlan1", Mode: "scan"}); err != nil {
+		t.Errorf("approving wlan1 = %v, want the unreadable file replaced", err)
 	}
 }
 

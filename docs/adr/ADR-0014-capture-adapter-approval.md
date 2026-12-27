@@ -25,10 +25,13 @@ approves test interfaces (stem ADR-0013, amended 2026-12-15).
    scan). Approving monitor on an adapter approved for scanning rewrites its
    line. trellisd runs as the operator (the systemd user unit, the macOS app),
    so the file is the daemon's own (`ifpolicy.ProcessTrust`) and no root
-   helper is needed, unlike Stem's.
+   helper is needed, unlike Stem's. The file has no format number: one line
+   that is no approval makes the whole file unreadable, so a later grammar
+   starts with such a line. An unreadable file approves nothing and stays as it
+   is until the administrator approves an adapter again, which sets it aside.
 3. **Selection is separate.** Trellis surveys with one adapter at a time, so
-   the adapter in use is its own one-line file, `capture-adapter-selected`, in
-   the same grammar, written whole on every choice. At start the selection is
+   the adapter in use is its own file, `capture-adapter-selected`, a small JSON
+   document with a format number, written whole on every choice. At start the selection is
    used if the adapter is still present, still approved and the process still
    holds what its mode needs; otherwise the daemon surveys with the
    auto-detected adapter in scan mode and logs why. Nothing else is persisted.

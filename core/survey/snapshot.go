@@ -30,6 +30,13 @@ var errNoSurveys = errors.New("the file is not a Trellis survey database")
 // checked with [Verify], so a damaged store is reported when it is backed up
 // rather than when the backup is needed. A failed copy is removed.
 func Snapshot(ctx context.Context, src, dst string) error {
+	embedded, err := embeddedMigrations()
+	if err != nil {
+		return err
+	}
+	if err := refuseNewerLog(ctx, src, embedded); err != nil {
+		return err
+	}
 	if err := copyTo(ctx, src, dst); err != nil {
 		return err
 	}
@@ -204,8 +211,16 @@ func verify(ctx context.Context, path string, migrations fs.FS, reads *atomic.In
 
 // Count returns how many surveys the database at path holds. A database with no
 // surveys table, which is what a first start that failed leaves, holds none.
-// Any journal beside it is settled first, as opening it for use would.
+// Any journal beside it is settled first, as opening it for use would, unless it
+// is from a later Trellis: that is a [NewerError], and nothing is changed.
 func Count(ctx context.Context, path string) (int, error) {
+	embedded, err := embeddedMigrations()
+	if err != nil {
+		return 0, err
+	}
+	if err = refuseNewerLog(ctx, path, embedded); err != nil {
+		return 0, err
+	}
 	conn, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=rw&_pragma=busy_timeout(5000)", path))
 	if err != nil {
 		return 0, fmt.Errorf("open survey db: %w", err)
@@ -222,6 +237,35 @@ func Count(ctx context.Context, path string) (int, error) {
 		return 0, fmt.Errorf("count surveys: %w", err)
 	}
 	return surveys, nil
+}
+
+// MergeLog moves the write-ahead log beside the database at path into it, and
+// changes nothing else. It is for a database of a later Trellis that is about to
+// be replaced: [Count] and [Snapshot] leave that one alone.
+func MergeLog(ctx context.Context, path string) (err error) {
+	index := path + "-shm"
+	if _, statErr := os.Lstat(index); errors.Is(statErr, fs.ErrNotExist) {
+		// SQLite makes it, and leaves it there when it cannot merge. After a merge
+		// it says nothing any more, so one that stays is no failure.
+		defer func() {
+			if gone := os.Remove(index); err != nil && !errors.Is(gone, fs.ErrNotExist) {
+				err = errors.Join(err, gone)
+			}
+		}()
+	}
+	conn, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=rw&_pragma=busy_timeout(5000)", path))
+	if err != nil {
+		return fmt.Errorf("open survey db: %w", err)
+	}
+	defer func() { err = errors.Join(err, conn.Close()) }()
+	var busy, pages, merged int
+	if err = conn.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &pages, &merged); err != nil {
+		return fmt.Errorf("merge the survey database log: %w", err)
+	}
+	if busy != 0 {
+		return errors.New("merge the survey database log: another program has the database open")
+	}
+	return nil
 }
 
 func vacuumInto(ctx context.Context, src, dst string) error {
