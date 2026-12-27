@@ -103,3 +103,13 @@ func wantAside(t *testing.T, path, content string) {
 		t.Errorf("the file set aside holds %q, %v; want %q", got, err, content)
 	}
 }
+
+// The release check updates Trellis from every release that changed a format, and learns of
+// a change by itself wherever it can have Trellis write the file. The runners have no Wi-Fi
+// adapter, so it writes this one itself.
+func TestTheReleaseCheckKnowsTheNumberOfTheSelection(t *testing.T) {
+	if selectionFormat.Number != 1 {
+		t.Errorf("the selection has format %d: add this release to scripts/release-acceptance/format-releases.txt in the .github repository, "+
+			"have choose_adapter in trellis_program.py there still write the old form, and put the new number here", selectionFormat.Number)
+	}
+}

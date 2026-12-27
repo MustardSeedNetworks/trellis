@@ -1,12 +1,12 @@
-import { timestampMs } from '@bufbuild/protobuf/wkt';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type KeyboardEvent, type MouseEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFailure } from '@/components/ActionFailure';
-import type { CaptureStatus, SurveySample } from '@/gen/trellis/survey/v1/survey_pb';
+import type { CaptureStatus } from '@/gen/trellis/survey/v1/survey_pb';
 import { surveyClient } from '@/lib/client';
 import { formatSignal } from '@/lib/format';
+import { pinKeysOf } from '@/lib/pinKeys';
 import { markAt, type PlacedValue, placeValues } from '@/lib/planValues';
 
 interface CaptureSurfaceProps {
@@ -110,6 +110,7 @@ export function CaptureSurface({
     refetchInterval: capturing ? WALK_POLL_MS : false,
   });
   const pins = samplesQuery.data?.samples ?? [];
+  const pinKeys = pinKeysOf(pins);
 
   const surface = useRef<HTMLButtonElement>(null);
   const [drawnWidth, setDrawnWidth] = useState(0);
@@ -443,7 +444,7 @@ export function CaptureSurface({
               <line x1={cursor.x} y1={cursor.y - 14} x2={cursor.x} y2={cursor.y + 14} />
             </g>
           ) : null}
-          {pins.map((pin) =>
+          {pins.map((pin, index) =>
             pin.failure ? (
               /* A measurement was attempted here and produced nothing. It is
                  drawn as a cross rather than as a dot on the colour scale,
@@ -451,7 +452,7 @@ export function CaptureSurface({
                  dot in any colour would read as coverage. Shape, not colour, so
                  a reader who cannot use colour sees the same distinction. */
               <g
-                key={pinKey(pin)}
+                key={pinKeys[index]}
                 transform={`translate(${pin.x} ${pin.y}) scale(${pinScale / scale})`}
                 data-testid="capture-pin"
                 data-failure={pin.failure}
@@ -464,7 +465,7 @@ export function CaptureSurface({
               </g>
             ) : (
               <g
-                key={pinKey(pin)}
+                key={pinKeys[index]}
                 transform={`translate(${pin.x} ${pin.y}) scale(${1 / scale})`}
                 data-testid="capture-pin"
                 data-interpolated={pin.interpolated ? 'true' : undefined}
@@ -510,15 +511,6 @@ function PinValue({ at, text }: { at: PlacedValue | undefined; text: string }) {
       {text}
     </text>
   ) : null;
-}
-
-/**
- * Capture time plus position identifies a point. Two captures at one spot are
- * two points, and they cannot share a millisecond: a scan takes seconds.
- */
-function pinKey(pin: SurveySample): string {
-  const at = pin.capturedAt ? timestampMs(pin.capturedAt) : 0;
-  return `${at}:${pin.x}:${pin.y}`;
 }
 
 function clampTo(point: Point, width: number, height: number): Point {

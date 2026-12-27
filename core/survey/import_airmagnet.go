@@ -60,7 +60,7 @@ func (m *Manager) importAirMagnetPoints(surveyID string, points []AirMagnetPoint
 	}
 	samples := make([]*SamplePoint, 0, len(points))
 	for _, p := range points {
-		samples = append(samples, newSamplePoint(p.X, p.Y, &PassiveSample{Networks: p.Networks}))
+		samples = append(samples, importedPoint(p.X, p.Y, p.Observed, &PassiveSample{Networks: p.Networks}))
 	}
 	if err := m.recordImported(surveyID, samples); err != nil {
 		return err

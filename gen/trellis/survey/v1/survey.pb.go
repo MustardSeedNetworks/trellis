@@ -6090,8 +6090,9 @@ func (x *ListSamplesResponse) GetSamples() []*SurveySample {
 type SurveySample struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Position on the active floor plan, in floor-plan pixel coordinates.
-	X          int32                  `protobuf:"varint,1,opt,name=x,proto3" json:"x,omitempty"`
-	Y          int32                  `protobuf:"varint,2,opt,name=y,proto3" json:"y,omitempty"`
+	X int32 `protobuf:"varint,1,opt,name=x,proto3" json:"x,omitempty"`
+	Y int32 `protobuf:"varint,2,opt,name=y,proto3" json:"y,omitempty"`
+	// When it was measured. Absent on an imported point whose file has no time for it.
 	CapturedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
 	// BSSs observed at this point. Zero for a point whose sample is not a
 	// passive scan.

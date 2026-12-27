@@ -377,6 +377,14 @@ func newSamplePoint(x, y int, sampleData any) *SamplePoint {
 	}
 }
 
+// importedPoint is a measurement of another product, taken at the time in its file. That
+// is the zero time where the file has none: the import does not know, and does not guess.
+func importedPoint(x, y int, taken time.Time, sampleData any) *SamplePoint {
+	point := newSamplePoint(x, y, sampleData)
+	point.Timestamp = taken
+	return point
+}
+
 // AddSample adds a measurement sample to the active floor of a survey, from a
 // receiver nobody recorded.
 func (m *Manager) AddSample(id string, x, y int, sampleData any) error {

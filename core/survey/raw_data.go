@@ -1,6 +1,9 @@
 package survey
 
-import "strconv"
+import (
+	"strconv"
+	"time"
+)
 
 // channelCell is a channel number, or "-" for a network that was heard without
 // one.
@@ -81,6 +84,11 @@ func (g *ReportGenerator) addRawDataTable(allSamples []*SamplePoint) {
 			ssid = g.words.Say("silent.key")
 		}
 
+		taken := "-"
+		if !sample.Timestamp.IsZero() {
+			taken = sample.Timestamp.Local().Format(time.TimeOnly)
+		}
+
 		g.pdf.CellFormat(tableColIndexWidth, pdfSpacingMedium, strconv.Itoa(i+1), "1", 0, "C", false, 0, "")
 		g.pdf.CellFormat(tableColCoordWidth, pdfSpacingMedium, strconv.Itoa(sample.X), "1", 0, "C", false, 0, "")
 		g.pdf.CellFormat(tableColCoordWidth, pdfSpacingMedium, strconv.Itoa(sample.Y), "1", 0, "C", false, 0, "")
@@ -91,7 +99,7 @@ func (g *ReportGenerator) addRawDataTable(allSamples []*SamplePoint) {
 		g.pdf.CellFormat(
 			tableColTimeWidth,
 			pdfSpacingMedium,
-			sample.Timestamp.Format("15:04:05"),
+			taken,
 			"1",
 			0,
 			"C",

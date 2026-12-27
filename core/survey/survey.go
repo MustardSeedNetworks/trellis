@@ -228,8 +228,9 @@ type ThroughputSample struct {
 
 // SamplePoint represents a measurement at a specific location.
 type SamplePoint struct {
-	X          int       `json:"x"` // Pixel X coordinate on floor plan
-	Y          int       `json:"y"` // Pixel Y coordinate on floor plan
+	X int `json:"x"` // Pixel X coordinate on floor plan
+	Y int `json:"y"` // Pixel Y coordinate on floor plan
+	// Timestamp is when it was measured. Zero is not known, as an import can leave it.
 	Timestamp  time.Time `json:"timestamp"`
 	SampleData any       `json:"sampleData"` // PassiveSample | ActiveSample | ThroughputSample
 
@@ -385,6 +386,18 @@ func (f *Floor) MeasuredSamples() []*SamplePoint {
 		return nil
 	}
 	return measuredPoints(f.Samples)
+}
+
+// WalkedAt is when the floor's last reading was taken: zero without any, and where no
+// reading has a time.
+func (f *Floor) WalkedAt() time.Time {
+	var last time.Time
+	for _, point := range f.MeasuredSamples() {
+		if point.Timestamp.After(last) {
+			last = point.Timestamp
+		}
+	}
+	return last
 }
 
 // snapshot returns a survey a caller can read while a walk is writing to it.

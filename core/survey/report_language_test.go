@@ -105,9 +105,14 @@ func TestASpanishReportHasNoEnglishInIt(t *testing.T) {
 func TestAReportWritesNumbersAndDatesAsItsLanguageDoes(t *testing.T) {
 	t.Parallel()
 	s := everySection(survey.StatusCompleted)
+	for _, floor := range s.Floors {
+		for _, point := range floor.Samples {
+			point.Timestamp = time.Date(2026, time.March, 11, 12, 0, 0, 0, time.Local)
+		}
+	}
 	for language, want := range map[reporttext.Language][]string{
-		reporttext.English: {"Survey Date: March 9, 2026", "Scale: 0.05 m/px", "Status: completed", "Channel 6 (2.4 GHz): 1 access point"},
-		reporttext.Spanish: {"Fecha del estudio: 9 de marzo de 2026", "Escala: 0,05 m/px", "Estado: completado", "Canal 6 (2,4 GHz): 1 punto de acceso"},
+		reporttext.English: {"Survey Date: March 11, 2026", "Scale: 0.05 m/px", "Status: completed", "Channel 6 (2.4 GHz): 1 access point"},
+		reporttext.Spanish: {"Fecha del estudio: 11 de marzo de 2026", "Escala: 0,05 m/px", "Estado: completado", "Canal 6 (2,4 GHz): 1 punto de acceso"},
 	} {
 		text := reportIn(t, language, s, survey.HeatmapRSSI)
 		for _, line := range want {

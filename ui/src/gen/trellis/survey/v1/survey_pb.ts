@@ -3058,6 +3058,8 @@ export type SurveySample = Message<"trellis.survey.v1.SurveySample"> & {
   y: number;
 
   /**
+   * When it was measured. Absent on an imported point whose file has no time for it.
+   *
    * @generated from field: google.protobuf.Timestamp captured_at = 3;
    */
   capturedAt?: Timestamp | undefined;
