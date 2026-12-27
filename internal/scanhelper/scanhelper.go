@@ -75,10 +75,13 @@ type Response struct {
 	Networks []wifi.ScannedNetwork `json:"networks,omitempty"`
 	Receiver wifi.Receiver         `json:"receiver,omitzero"`
 	// HardwareAddr is the receiver's, which its own JSON leaves out.
-	HardwareAddr string          `json:"hardwareAddr,omitempty"`
-	Consent      capture.Consent `json:"consent,omitempty"`
-	Error        string          `json:"error,omitempty"`
-	Kind         string          `json:"kind,omitempty"`
+	HardwareAddr string `json:"hardwareAddr,omitempty"`
+	// Proven is left out by a helper that does not know it, and empty when it
+	// proves nothing.
+	Proven  *wifi.ProvenBands `json:"provenBands,omitempty"`
+	Consent capture.Consent   `json:"consent,omitempty"`
+	Error   string            `json:"error,omitempty"`
+	Kind    string            `json:"kind,omitempty"`
 }
 
 // Server is the service's end: it keeps the newest verified helper and sends
@@ -182,7 +185,7 @@ func (s *Server) Scan(ctx context.Context, adapter string) (wifi.Sweep, error) {
 		return wifi.Sweep{}, replyError(resp)
 	}
 	resp.Receiver.HardwareAddr = resp.HardwareAddr
-	return wifi.Sweep{Networks: resp.Networks, Receiver: resp.Receiver}, nil
+	return wifi.Sweep{Networks: resp.Networks, Receiver: resp.Receiver, Proven: resp.Proven}, nil
 }
 
 // Consent asks the helper for the user's Location consent. While a scan holds
@@ -296,7 +299,7 @@ func answer(ctx context.Context, h Handler, req Request) Response {
 		}
 		return Response{
 			Networks: sweep.Networks, Receiver: sweep.Receiver, HardwareAddr: sweep.Receiver.HardwareAddr,
-			Consent: h.Consent(),
+			Proven: sweep.Proven, Consent: h.Consent(),
 		}
 	default:
 		return Response{Error: fmt.Sprintf("unknown operation %q", req.Op), Consent: h.Consent()}

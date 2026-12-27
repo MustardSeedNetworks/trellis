@@ -245,6 +245,11 @@ type SamplePoint struct {
 	// Receiver is the adapter the reading was taken with. Nil when it was not
 	// recorded: an imported point, or one from before Trellis kept it.
 	Receiver *wifi.Receiver `json:"receiver,omitempty"`
+
+	// Proven are the bands on which the reading proves silence. Nil when it was
+	// not recorded: an imported point, or one from before Trellis kept it. With
+	// Failed beside it, it is no proof but what the operator says of the place.
+	Proven *wifi.ProvenBands `json:"proven,omitempty"`
 }
 
 // Attempt is a measurement that was tried at a position and produced no

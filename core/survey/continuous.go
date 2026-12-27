@@ -414,7 +414,8 @@ func (m *Manager) captureIfFresh(
 		return nil
 	}
 
-	return m.addReading(surveyID, at.X, at.Y, passiveSample(sweep.Networks), &sweep.Receiver)
+	_, err = m.addSweep(surveyID, at.X, at.Y, &sweep)
+	return err
 }
 
 // captureEnded records why a loop stopped itself.

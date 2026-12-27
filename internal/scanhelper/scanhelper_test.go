@@ -19,6 +19,7 @@ import (
 type fakeHelper struct {
 	networks []wifi.ScannedNetwork
 	receiver wifi.Receiver
+	proven   *wifi.ProvenBands
 	err      error
 	consent  capture.Consent
 	adapter  atomic.Value
@@ -26,7 +27,7 @@ type fakeHelper struct {
 
 func (f *fakeHelper) Scan(_ context.Context, adapter string) (wifi.Sweep, error) {
 	f.adapter.Store(adapter)
-	return wifi.Sweep{Networks: f.networks, Receiver: f.receiver}, f.err
+	return wifi.Sweep{Networks: f.networks, Receiver: f.receiver, Proven: f.proven}, f.err
 }
 
 func (f *fakeHelper) Consent() capture.Consent { return f.consent }
@@ -298,3 +299,21 @@ func (g *gatedHelper) Scan(ctx context.Context, _ string) (wifi.Sweep, error) {
 }
 
 func (*gatedHelper) Consent() capture.Consent { return capture.ConsentDenied }
+
+// The service has to tell a helper that proves nothing from one that says
+// nothing about it, as a helper older than the field does.
+func TestAScanKeepsWhatItProvesOnTheWayToTheService(t *testing.T) {
+	for name, proven := range map[string]*wifi.ProvenBands{
+		"not recorded": nil, "nothing proven": wifi.ProvenOn(), "two bands": wifi.ProvenOn("2.4 GHz", "5 GHz"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			sweep, err := serve(t, &fakeHelper{proven: proven}, accept).Scan(t.Context(), "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (sweep.Proven == nil) != (proven == nil) || proven != nil && *sweep.Proven != *proven {
+				t.Errorf("the service got %v, want %v", sweep.Proven, proven)
+			}
+		})
+	}
+}

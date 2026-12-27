@@ -383,7 +383,19 @@ func (m *Manager) AddSample(id string, x, y int, sampleData any) error {
 // receiver the backend said nothing about is kept as not recorded: as a
 // receiver of its own it would make two unknown adapters look like one.
 func (m *Manager) addReading(id string, x, y int, sampleData any, receiver *wifi.Receiver) error {
-	point := newSamplePoint(x, y, sampleData)
+	return m.addPoint(id, newSamplePoint(x, y, sampleData), receiver)
+}
+
+// addSweep stores what a pass over the airspace heard at (x, y), and what it
+// proves, as one point.
+func (m *Manager) addSweep(id string, x, y int, sweep *wifi.Sweep) (*PassiveSample, error) {
+	sample := passiveSample(sweep.Networks)
+	point := newSamplePoint(x, y, sample)
+	point.Proven = sweep.Proven
+	return sample, m.addPoint(id, point, &sweep.Receiver)
+}
+
+func (m *Manager) addPoint(id string, point *SamplePoint, receiver *wifi.Receiver) error {
 	if receiver != nil && *receiver != (wifi.Receiver{}) {
 		point.Receiver = receiver
 	}

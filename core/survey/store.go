@@ -184,8 +184,8 @@ func newPointWriter(ctx context.Context, tx *sql.Tx, surveyID string) (w *pointW
 	}()
 	if w.point, err = tx.PrepareContext(ctx, `
 		INSERT INTO survey_points (floor_id, survey_id, x, y, recorded_at, sample_kind,
-			interpolated, failure, receiver_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`); err != nil {
+			interpolated, failure, receiver_id, proven_bands)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`); err != nil {
 		return nil, fmt.Errorf("prepare point insert: %w", err)
 	}
 	if w.throughput, err = tx.PrepareContext(ctx, `
@@ -233,7 +233,7 @@ func (w *pointWriter) insert(ctx context.Context, floorID string, p *SamplePoint
 	}
 	res, err := w.point.ExecContext(ctx,
 		floorID, w.surveyID, p.X, p.Y, p.Timestamp.UTC().Format(rfc3339Nano), kind,
-		boolToInt(p.Interpolated), failure, receiver,
+		boolToInt(p.Interpolated), failure, receiver, p.Proven,
 	)
 	if err != nil {
 		return fmt.Errorf("insert point: %w", err)
@@ -517,7 +517,7 @@ func (m *Manager) loadReceivers(ctx context.Context, surveyID string) (map[int64
 
 func (m *Manager) loadPoints(ctx context.Context, f *Floor, receivers map[int64]*wifi.Receiver) error {
 	rows, err := m.db.QueryContext(ctx, `
-		SELECT id, x, y, recorded_at, sample_kind, interpolated, failure, receiver_id
+		SELECT id, x, y, recorded_at, sample_kind, interpolated, failure, receiver_id, proven_bands
 		FROM survey_points WHERE floor_id = ? ORDER BY id`, f.ID)
 	if err != nil {
 		return fmt.Errorf("list points: %w", err)
@@ -537,7 +537,8 @@ func (m *Manager) loadPoints(ctx context.Context, f *Floor, receivers map[int64]
 		var recorded, kind, failure string
 		var interpolated int
 		var receiver sql.NullInt64
-		if err := rows.Scan(&id, &p.X, &p.Y, &recorded, &kind, &interpolated, &failure, &receiver); err != nil {
+		if err := rows.Scan(&id, &p.X, &p.Y, &recorded, &kind, &interpolated, &failure, &receiver,
+			&p.Proven); err != nil {
 			return fmt.Errorf("scan point: %w", err)
 		}
 		p.Interpolated = interpolated != 0

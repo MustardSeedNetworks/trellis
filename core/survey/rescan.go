@@ -68,6 +68,7 @@ func (m *Manager) rescan(ctx context.Context, scanner Scanner, surveyID string, 
 		}
 		heard := airspace(again.Networks)
 		last, repeated = heard, heard == last
+		sweep.Proven = sweep.Proven.And(again.Proven)
 		for _, network := range again.Networks {
 			if len(missingFrom([]string{network.BSSID}, sweep.Networks)) > 0 {
 				sweep.Networks = append(sweep.Networks, network)
