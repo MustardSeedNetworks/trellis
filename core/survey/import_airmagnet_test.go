@@ -4,6 +4,7 @@ package survey_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 )
@@ -43,6 +44,11 @@ func TestImportAirMagnetStoresAWalkableSurvey(t *testing.T) {
 	passive, ok := first.SampleData.(*survey.PassiveSample)
 	if !ok || len(passive.Networks) != 2 {
 		t.Fatalf("first sample data = %#v", first.SampleData)
+	}
+	// The file says that it was created at 10:37:30, in the clock of a place seven hours
+	// behind UTC: its points count seconds from 1970 in UTC.
+	if want := time.Date(2010, time.October, 7, 17, 37, 30, 0, time.UTC); !first.Timestamp.Equal(want) {
+		t.Errorf("first sample taken at %s, want %s", first.Timestamp, want)
 	}
 	if got := passive.Networks[0].SSID; got != "cisco-3500" {
 		t.Errorf("strongest network = %q, want cisco-3500", got)

@@ -371,8 +371,10 @@ func surveySampleOf(sp *survey.SamplePoint) *surveyv1.SurveySample {
 	out := &surveyv1.SurveySample{
 		X:            int32Of(sp.X),
 		Y:            int32Of(sp.Y),
-		CapturedAt:   timestamppb.New(sp.Timestamp),
 		Interpolated: sp.Interpolated,
+	}
+	if !sp.Timestamp.IsZero() {
+		out.CapturedAt = timestamppb.New(sp.Timestamp)
 	}
 
 	// A failed attempt is returned before any payload is read, because there

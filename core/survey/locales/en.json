@@ -81,6 +81,7 @@
   },
   "cover": {
     "generated": "Report Generated: {{date}}",
+    "notRecorded": "Survey Date: not recorded",
     "size": "Floors: {{floors}} | Sample Points: {{points}}",
     "status": "Status: {{status}}",
     "surveyed": "Survey Date: {{date}}",

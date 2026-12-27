@@ -61,7 +61,16 @@ func (g *ReportGenerator) addCoverTitle(title, name, description string) {
 func (g *ReportGenerator) addCoverPage() {
 	g.addCoverTitle(g.words.Say("cover.title"), g.survey.Name, g.survey.Description)
 
-	surveyed := g.words.Say("cover.surveyed", "date", g.words.Date(g.survey.CreatedAt))
+	var last time.Time
+	for _, floor := range g.survey.Floors {
+		if at := floor.WalkedAt(); at.After(last) {
+			last = at
+		}
+	}
+	surveyed := g.words.Say("cover.notRecorded")
+	if !last.IsZero() {
+		surveyed = g.words.Say("cover.surveyed", "date", g.words.Date(last.Local()))
+	}
 	g.pdf.CellFormat(0, pdfSpacingLarge, surveyed, "", 1, "C", false, 0, "")
 
 	// Status

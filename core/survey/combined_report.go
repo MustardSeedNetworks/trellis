@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/go-pdf/fpdf"
 )
@@ -132,16 +131,10 @@ func (g *ReportGenerator) addCombinedAdapters() {
 
 func (g *ReportGenerator) addCombinedWalk(walk Walk) {
 	points := walk.Floor.MeasuredSamples()
-	var last time.Time
-	for _, point := range points {
-		if point.Timestamp.After(last) {
-			last = point.Timestamp
-		}
-	}
 	text := g.words.Count("combined.walk", len(points), "walk", walk.Name, "floor", walk.Floor.Name)
-	if !last.IsZero() {
+	if last := walk.Floor.WalkedAt(); !last.IsZero() {
 		text = g.words.Count("combined.walkOn", len(points),
-			"walk", walk.Name, "floor", walk.Floor.Name, "date", g.words.Date(last))
+			"walk", walk.Name, "floor", walk.Floor.Name, "date", g.words.Date(last.Local()))
 	}
 	for _, out := range g.combined.leftOut {
 		if out.Walk.Floor.ID != walk.Floor.ID {

@@ -1083,6 +1083,7 @@ message SurveySample {
   // Position on the active floor plan, in floor-plan pixel coordinates.
   int32 x = 1;
   int32 y = 2;
+  // When it was measured. Absent on an imported point whose file has no time for it.
   google.protobuf.Timestamp captured_at = 3;
   // BSSs observed at this point. Zero for a point whose sample is not a
   // passive scan.

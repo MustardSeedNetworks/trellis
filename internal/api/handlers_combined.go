@@ -5,7 +5,6 @@ package api
 import (
 	"context"
 	"errors"
-	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -243,11 +242,7 @@ func surveyWalk(walk survey.Walk) *surveyv1.SurveyWalk {
 	}
 	type adapter struct{ name, model, mode string }
 	seen := make(map[adapter]bool)
-	var last time.Time
 	for _, point := range points {
-		if point.Timestamp.After(last) {
-			last = point.Timestamp
-		}
 		if point.Receiver == nil {
 			continue
 		}
@@ -257,7 +252,7 @@ func surveyWalk(walk survey.Walk) *surveyv1.SurveyWalk {
 			entry.Adapters = append(entry.Adapters, &surveyv1.SurveyAdapter{Name: a.name, Model: a.model, Mode: a.mode})
 		}
 	}
-	if !last.IsZero() {
+	if last := walk.Floor.WalkedAt(); !last.IsZero() {
 		entry.WalkedAt = timestamppb.New(last)
 	}
 	return entry

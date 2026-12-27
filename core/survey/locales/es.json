@@ -81,6 +81,7 @@
   },
   "cover": {
     "generated": "Informe generado: {{date}}",
+    "notRecorded": "Fecha del estudio: no registrada",
     "size": "Plantas: {{floors}} | Puntos medidos: {{points}}",
     "status": "Estado: {{status}}",
     "surveyed": "Fecha del estudio: {{date}}",

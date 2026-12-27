@@ -117,7 +117,7 @@ func (m *Manager) importMeasurements(surveyID string, points []SurveyPointRecord
 			// is information even when the radio returned nothing.
 			sample = &PassiveSample{}
 		}
-		samples = append(samples, newSamplePoint(p.X, p.Y, sample))
+		samples = append(samples, importedPoint(p.X, p.Y, p.Observed, sample))
 	}
 	if err := m.recordImported(surveyID, samples); err != nil {
 		return err
