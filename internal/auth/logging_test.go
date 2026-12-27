@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -123,6 +124,31 @@ func TestFaultsAreToldApartInTheLogAlone(t *testing.T) {
 // logged again when it comes back.
 func TestRecoveryCauseIsLoggedOnce(t *testing.T) {
 	setMode := func(trigger string, mode os.FileMode) error { return os.Chmod(filepath.Dir(trigger), mode) }
+	noRead := func(trigger string) error { return os.WriteFile(trigger, nil, 0) }
+	noWrite := func(trigger string) error {
+		return errors.Join(os.WriteFile(trigger, nil, 0o600), setMode(trigger, 0o500))
+	}
+	allow := func(trigger string) error { return errors.Join(setMode(trigger, 0o700), os.Remove(trigger)) }
+	if runtime.GOOS == "windows" {
+		// An entry that denies everyone (S-1-1-0) stops an administrator too.
+		icacls := func(args ...string) error {
+			out, err := exec.CommandContext(t.Context(), "icacls", args...).CombinedOutput()
+			if err != nil {
+				return fmt.Errorf("icacls %q: %w: %s", args, err, out)
+			}
+			return nil
+		}
+		noRead = func(trigger string) error {
+			return errors.Join(os.WriteFile(trigger, nil, 0o600), icacls(trigger, "/deny", "*S-1-1-0:(RD)"))
+		}
+		noWrite = func(trigger string) error {
+			return errors.Join(os.WriteFile(trigger, nil, 0o600), icacls(filepath.Dir(trigger), "/deny", "*S-1-1-0:(WD)"))
+		}
+		allow = func(trigger string) error {
+			return errors.Join(icacls(filepath.Dir(trigger), "/remove:d", "*S-1-1-0"),
+				icacls(trigger, "/remove:d", "*S-1-1-0"), os.Remove(trigger))
+		}
+	}
 	for _, tt := range []struct {
 		name  string
 		code  i18n.Refusal
@@ -131,15 +157,11 @@ func TestRecoveryCauseIsLoggedOnce(t *testing.T) {
 	}{
 		{"a folder for a request", i18n.RefusedRecoveryFileUntrusted, func(trigger string) error { return os.Mkdir(trigger, 0o700) }, os.Remove},
 		{"a link for a request", i18n.RefusedRecoveryFileUntrusted, func(trigger string) error { return os.Symlink(t.TempDir(), trigger) }, os.Remove},
-		{"no read access", i18n.RefusedRecoveryFileDenied, func(trigger string) error { return os.WriteFile(trigger, nil, 0) }, os.Remove},
-		{"no write access", i18n.RefusedRecoveryFileDenied, func(trigger string) error {
-			return errors.Join(os.WriteFile(trigger, nil, 0o600), setMode(trigger, 0o500))
-		}, func(trigger string) error {
-			return errors.Join(setMode(trigger, 0o700), os.Remove(trigger))
-		}},
+		{"no read access", i18n.RefusedRecoveryFileDenied, noRead, allow},
+		{"no write access", i18n.RefusedRecoveryFileDenied, noWrite, allow},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if tt.code == i18n.RefusedRecoveryFileDenied && (runtime.GOOS == "windows" || os.Geteuid() == 0) {
+			if tt.code == i18n.RefusedRecoveryFileDenied && os.Geteuid() == 0 {
 				t.Skip("a mode does not stop this account")
 			}
 			f := newClaimedFixture(t)
