@@ -12,6 +12,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // The default relying party: https://localhost on the bound port.
@@ -455,5 +456,21 @@ func TestFileRecoveryClearsPasskeys(t *testing.T) {
 	}
 	if rec := passkeySignIn(t, f, a, "10.0.6.1"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("a passkey cleared by recovery signed in: %d", rec.Code)
+	}
+}
+
+// A passkey no account here holds, a prompt that is gone and an answer that does
+// not verify get one sentence, which says what to do.
+func TestRefusedPasskeysReadAlike(t *testing.T) {
+	t.Parallel()
+	f, _ := enrolledPasskeyFixture(t)
+	unknown := passkeySignIn(t, f, newSoftAuthenticator(t, testPasskeyRPID, testPasskeyOrigin), "10.9.1.1")
+	got := refusal(t, unknown)
+	if unknown.Code != http.StatusUnauthorized || got.Text == nil || got.Text.Code != string(i18n.RefusedPasskeyUnknown) {
+		t.Fatalf("an unknown passkey = %d %s", unknown.Code, unknown.Body)
+	}
+	noPrompt := post(t, f.mux, "/api/v1/auth/login/passkey/finish", "{}", "10.9.1.2", nil)
+	if again := refusal(t, noPrompt); noPrompt.Code != unknown.Code || again.Message != got.Message || again.Hint != got.Hint {
+		t.Errorf("a prompt that is gone = %s, want the answer to an unknown passkey %s", noPrompt.Body, unknown.Body)
 	}
 }

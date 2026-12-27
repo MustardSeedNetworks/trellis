@@ -1,4 +1,4 @@
-import { type ApiError, toApiError } from '@mustardseednetworks/auth-ui/errors';
+import { toApiError } from '@mustardseednetworks/auth-ui/errors';
 import type {
   PasskeyRecoveryAdapter,
   PasskeyRecoveryTestIds,
@@ -13,7 +13,14 @@ import type {
 import { localeFor } from '@mustardseednetworks/ui-shared/useLocale';
 import type { TFunction } from 'i18next';
 import i18n from '@/i18n';
-import { AuthError, fetchRecoveryStatus, login, loginTotp, recover } from '@/lib/auth';
+import {
+  AuthError,
+  fetchRecoveryStatus,
+  login,
+  loginTotp,
+  recover,
+  withNextStep,
+} from '@/lib/auth';
 import {
   beginPasskeyRecovery,
   beginPasskeySignIn,
@@ -30,7 +37,6 @@ import {
  */
 
 export type PagesT = TFunction<'pages'>;
-export type CommonT = TFunction<'common'>;
 
 /** Why the operator is at the sign-in form, when there is something to say. */
 export type SignInNotice = 'expired' | 'recovered';
@@ -75,32 +81,6 @@ export const recoveryTestIds: FileRecoveryTestIds = {
   signIn: 'recovery-sign-in',
 };
 
-/**
- * signInFailure words a sign-in the daemon could not complete in the
- * operator's language. The shared form shows wrong credentials and rate limits
- * in its own copy and any other failure as one sentence, so a fault carries
- * its next step and the request ID that finds its log line in that sentence.
- * The daemon's sentences are English; a failure is told apart by its code.
- */
-export function signInFailure(t: PagesT, tc: CommonT, error: unknown): ApiError {
-  const failure = toApiError(error);
-  const worded = (message: string): AuthError => new AuthError({ ...failure, message });
-  switch (failure.code) {
-    case 'network':
-      return worded(`${tc('actionError.network')} ${tc('actionError.networkHint')}`);
-    case 'invalid_input':
-      return worded(`${t('login.errors.badRequest')} ${t('login.errors.badRequestHint')}`);
-    case 'internal': {
-      const id = failure.requestId
-        ? ` ${t('login.errors.requestId', { id: failure.requestId })}`
-        : '';
-      return worded(`${t('login.errors.fault')} ${t('login.errors.faultHint')}${id}`);
-    }
-    default:
-      return failure;
-  }
-}
-
 /** rateLimitedCopy words a refused attempt, with the wait when the daemon gave one. */
 export function rateLimitedCopy(t: PagesT): (seconds: number | undefined) => string {
   return (seconds) =>
@@ -111,39 +91,29 @@ export function rateLimitedCopy(t: PagesT): (seconds: number | undefined) => str
 
 export function createSignInAdapter(
   t: PagesT,
-  tc: CommonT,
   notice: SignInNotice | undefined,
   passkeysHere: boolean,
 ): SignInAdapter {
-  const reword = async <T>(work: Promise<T>): Promise<T> => {
-    try {
-      return await work;
-    } catch (error) {
-      throw signInFailure(t, tc, error);
-    }
-  };
   return {
-    password: ({ username, password }, signal) => reword(login(username, password, signal)),
+    password: ({ username, password }, signal) => withNextStep(login(username, password, signal)),
     async totp({ challenge, code }, signal) {
       try {
-        await loginTotp(challenge, code, signal);
+        await withNextStep(loginTotp(challenge, code, signal));
       } catch (error) {
         // The daemon spends the challenge on any code, right or wrong: one
         // password buys one guess. A refused code is therefore answered as a
         // spent challenge (no field), which takes the form back to the
         // password rather than inviting a retry that cannot succeed.
         const { field: _field, ...refused } = toApiError(error);
-        throw refused.code === 'unauthenticated'
-          ? new AuthError(refused)
-          : signInFailure(t, tc, error);
+        throw refused.code === 'unauthenticated' ? new AuthError(refused) : error;
       }
     },
     ...(passkeysHere
       ? {
           passkey: {
-            begin: (signal: AbortSignal) => reword(beginPasskeySignIn(signal)),
+            begin: (signal: AbortSignal) => withNextStep(beginPasskeySignIn(signal)),
             finish: (credential: AuthenticationResponseJSON, signal: AbortSignal) =>
-              reword(finishPasskeySignIn(credential, signal)),
+              withNextStep(finishPasskeySignIn(credential, signal)),
           },
         }
       : {}),
@@ -172,10 +142,6 @@ export function createSignInAdapter(
   };
 }
 
-/**
- * createRecoveryAdapter wires the recovery form; onRecovered runs once a new
- * password is saved, so the sign-in form can say so.
- */
 function hostSteps(t: PagesT): FileRecoveryCopy['triggerStep'] {
   return {
     posix: t('auth.hostCommand.terminal'),
@@ -183,11 +149,40 @@ function hostSteps(t: PagesT): FileRecoveryCopy['triggerStep'] {
   };
 }
 
-export function createRecoveryAdapter(t: PagesT, onRecovered: () => void): FileRecoveryAdapter {
+export interface RecoveryAdapterOptions {
+  t: PagesT;
+  /** A new password is saved, so the sign-in form can say so. */
+  onRecovered: () => void;
+  /** Why the daemon made no token of the request, once it has said. */
+  noToken: string | undefined;
+  onNoToken: (why: string | undefined) => void;
+}
+
+/**
+ * createRecoveryAdapter wires the recovery form. The form has one sentence for a
+ * status it cannot read, and it is part of the copy, so what the daemon says
+ * comes back in as noToken.
+ */
+export function createRecoveryAdapter({
+  t,
+  onRecovered,
+  noToken,
+  onNoToken,
+}: RecoveryAdapterOptions): FileRecoveryAdapter {
   return {
-    status: (signal) => fetchRecoveryStatus(signal),
+    async status(signal) {
+      try {
+        return await fetchRecoveryStatus(signal);
+      } catch (error) {
+        const { code, message, hint = '' } = toApiError(error);
+        if (code !== 'aborted') {
+          onNoToken(code === 'unavailable' ? `${message} ${hint}`.trim() : undefined);
+        }
+        throw error;
+      }
+    },
     async complete(request, signal) {
-      await recover(request, signal);
+      await withNextStep(recover(request, signal));
       onRecovered();
     },
     copy: {
@@ -209,7 +204,7 @@ export function createRecoveryAdapter(t: PagesT, onRecovered: () => void): FileR
       signIn: t('recovery.signIn'),
       cancel: t('recovery.cancel'),
       usePasskey: t('recovery.usePasskey'),
-      statusFailed: t('recovery.statusFailed'),
+      statusFailed: noToken ?? t('recovery.statusFailed'),
       rateLimited: rateLimitedCopy(t),
     },
     testIds: recoveryTestIds,

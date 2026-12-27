@@ -87,13 +87,17 @@
     "message": "El plano del archivo de AirMapper no es una imagen PNG o JPEG, o está dañado.",
     "hint": "Exporte de nuevo el estudio desde AirMapper e importe el archivo nuevo."
   },
+  "already_set_up": {
+    "message": "Trellis ya está configurado.",
+    "hint": "Inicie sesión con la cuenta del operador."
+  },
   "already_walking": {
     "message": "El recorrido ya está en curso.",
     "hint": "No hace falta hacer nada: siga con el recorrido o páuselo antes."
   },
   "approvals_malformed": {
     "message": "No se puede leer el archivo de permisos de adaptadores {{path}}, así que ningún adaptador tiene permiso.",
-    "hint": "Corrija o elimine la línea que indica el registro del daemon: cada línea es el nombre de un adaptador, seguido opcionalmente de `monitor`."
+    "hint": "Corrija o elimine la línea que indica el registro del servicio: cada línea es el nombre de un adaptador, seguido opcionalmente de `monitor`."
   },
   "approvals_not_recorded": {
     "message": "Este Trellis no puede guardar permisos de adaptadores en {{path}}.",
@@ -110,6 +114,30 @@
   "archive_entry_too_large": {
     "message": "El archivo del estudio contiene un elemento demasiado grande para importarlo.",
     "hint": "Exporte el estudio de nuevo o divídalo en archivos más pequeños."
+  },
+  "authenticator_already_set_up": {
+    "message": "Ya hay una aplicación de autenticación configurada.",
+    "hint": "Quítela primero para configurar otra."
+  },
+  "authenticator_code_wrong": {
+    "message": "Ese código del autenticador no es correcto.",
+    "hint": "Introduzca el código que muestra ahora la aplicación de autenticación; cada código sirve una sola vez."
+  },
+  "authenticator_locked": {
+    "message": "Demasiados códigos o contraseñas incorrectos.",
+    "hint": "Espere unos minutos y vuelva a intentarlo."
+  },
+  "authenticator_not_set_up": {
+    "message": "No hay ninguna aplicación de autenticación configurada.",
+    "hint": "Recargue la página para ver el estado actual."
+  },
+  "authenticator_setup_code_wrong": {
+    "message": "Ese código del autenticador no es correcto.",
+    "hint": "Introduzca el código que muestra ahora la aplicación de autenticación para Trellis."
+  },
+  "authenticator_setup_missing": {
+    "message": "No hay ninguna configuración del autenticador en curso en esta sesión.",
+    "hint": "Empiece de nuevo la configuración del autenticador."
   },
   "calibration_distance_invalid": {
     "message": "La distancia debe ser mayor que cero metros.",
@@ -151,6 +179,34 @@
     "message": "El mapa combinado necesita un nombre.",
     "hint": "Escriba un nombre para el mapa y guárdelo."
   },
+  "confirmation_browser_only": {
+    "message": "Solo una sesión iniciada en la página web de Trellis puede confirmar esta acción con una contraseña.",
+    "hint": "Inicie sesión en Trellis en el navegador y realice la acción allí."
+  },
+  "credentials_refused": {
+    "message": "No se aceptó ese nombre de usuario con esa contraseña.",
+    "hint": "Compruebe el nombre de usuario y la contraseña. Tras {{attempts}} intentos fallidos, el inicio de sesión se detiene durante {{minutes}} minutos. Si ha perdido la contraseña, use «¿Olvidó su contraseña?»."
+  },
+  "csrf_refused": {
+    "message": "La solicitud no llevaba el token de seguridad de esta sesión.",
+    "hint": "Recargue la página y vuelva a intentarlo."
+  },
+  "data_folder_denied": {
+    "message": "La cuenta con la que se ejecuta Trellis no puede escribir en su directorio de datos.",
+    "hint": "En el equipo donde se ejecuta Trellis, dé a esa cuenta permiso de escritura en el directorio; el registro del servicio indica cuál es. Después, vuelva a intentarlo."
+  },
+  "data_folder_full": {
+    "message": "Trellis no puede escribir en su directorio de datos: el disco está lleno.",
+    "hint": "En el equipo donde se ejecuta Trellis, libere espacio en ese disco y vuelva a intentarlo."
+  },
+  "data_folder_read_only": {
+    "message": "Trellis no puede escribir en su directorio de datos: el disco es de solo lectura.",
+    "hint": "En el equipo donde se ejecuta Trellis, permita la escritura en ese disco y vuelva a intentarlo."
+  },
+  "data_folder_untrusted": {
+    "message": "Trellis no escribió en su directorio de datos: el directorio, o una carpeta dentro de él, es un enlace, pertenece a otra cuenta o puede modificarlo otra cuenta.",
+    "hint": "El registro del servicio, en el equipo donde se ejecuta Trellis, nombra la carpeta e indica el problema. Corríjalo y vuelva a intentarlo. Si vuelve a ver este mensaje, reinicie Trellis."
+  },
   "dead_zones_unsupported": {
     "message": "Esta capa no tiene análisis de zonas muertas.",
     "hint": "Elija la capa RSSI o SNR."
@@ -189,7 +245,7 @@
   },
   "internal_fault": {
     "message": "La acción falló por un error interno.",
-    "hint": "Inténtelo una vez más. Si vuelve a fallar, comuníquelo e indique el ID de solicitud; la causa está en el registro del daemon, en la línea con request_id={{request}}"
+    "hint": "Inténtelo una vez más. Si vuelve a fallar, comuníquelo e indique el ID de solicitud; la causa está en el registro del servicio, en la línea con request_id={{request}}"
   },
   "iperf3_missing_linux": {
     "message": "El equipo donde se ejecuta Trellis no tiene iperf3 instalado.",
@@ -267,6 +323,14 @@
     "message": "Este estudio no tiene configurado ningún servidor iperf3.",
     "hint": "Escriba la dirección del servidor iperf3 en «Destino de rendimiento», dentro del estudio."
   },
+  "not_set_up": {
+    "message": "Trellis aún no está configurado, así que no hay contraseña que recuperar.",
+    "hint": "Recargue la página y configure Trellis con el código de configuración."
+  },
+  "not_signed_in": {
+    "message": "No ha iniciado sesión o su sesión ha terminado.",
+    "hint": "Inicie sesión de nuevo y vuelva a intentarlo."
+  },
   "not_walking": {
     "message": "El recorrido no está en curso, así que no se pueden registrar mediciones.",
     "hint": "Inicie o reanude el recorrido y vuelva a intentarlo."
@@ -299,6 +363,70 @@
     "message": "La ubicación está en un sistema de archivos de solo lectura.",
     "hint": "Elija una ubicación en la que se pueda escribir, o vuelva a montar el sistema de archivos en modo de lectura y escritura."
   },
+  "passkey_missing": {
+    "message": "Esa llave de acceso no está en esta cuenta.",
+    "hint": "Recargue la página para ver la lista actual."
+  },
+  "passkey_name_invalid": {
+    "message": "Dé a la llave de acceso un nombre de 1 a {{max}} caracteres.",
+    "hint": "Use un nombre que reconozca, como el dispositivo en el que está."
+  },
+  "passkey_not_verified": {
+    "message": "No se pudo verificar la llave de acceso del navegador.",
+    "hint": "Empiece de nuevo y use la misma ventana del navegador."
+  },
+  "passkey_prompt_expired": {
+    "message": "Esta solicitud de llave de acceso ya no es válida o tardó demasiado.",
+    "hint": "Empiece de nuevo."
+  },
+  "passkey_prompts_busy": {
+    "message": "Hay demasiadas solicitudes de llave de acceso abiertas a la vez.",
+    "hint": "Espere un minuto y vuelva a intentarlo."
+  },
+  "passkey_unknown": {
+    "message": "Esa llave de acceso no sirve para iniciar sesión en este Trellis.",
+    "hint": "Elija la llave de acceso que agregó en Trellis o inicie sesión con su contraseña."
+  },
+  "passkeys_off": {
+    "message": "Las llaves de acceso están desactivadas en este Trellis.",
+    "hint": "Abra Trellis en la dirección que Trellis indica para las llaves de acceso, o inicie sesión con su contraseña."
+  },
+  "password_breached": {
+    "message": "Esa contraseña aparece en una filtración de datos conocida.",
+    "hint": "Elija una contraseña que no haya usado en ningún otro sitio."
+  },
+  "password_change_browser_only": {
+    "message": "Solo una sesión iniciada en la página web de Trellis puede cambiar la contraseña.",
+    "hint": "Inicie sesión en Trellis en el navegador y cámbiela allí."
+  },
+  "password_changed_elsewhere": {
+    "message": "Otra solicitud cambió la contraseña.",
+    "hint": "Inicie sesión de nuevo con la nueva contraseña."
+  },
+  "password_needed_again": {
+    "message": "Esta acción modifica el equipo donde se ejecuta Trellis, así que Trellis necesita de nuevo su contraseña.",
+    "hint": "Introduzca su contraseña para confirmar; la confirmación vale para una sola acción durante {{minutes}} minutos."
+  },
+  "password_too_long": {
+    "message": "Esa contraseña es demasiado larga.",
+    "hint": "Use una frase de contraseña más corta."
+  },
+  "password_too_short": {
+    "message": "Esa contraseña es demasiado corta.",
+    "hint": "Use al menos {{min}} caracteres."
+  },
+  "password_too_weak": {
+    "message": "Esa contraseña es demasiado fácil de adivinar.",
+    "hint": "Pruebe con una frase de contraseña más larga, de palabras sin relación entre sí."
+  },
+  "password_unchanged": {
+    "message": "La nueva contraseña es igual que la actual.",
+    "hint": "Elija una contraseña que no esté usando ahora."
+  },
+  "password_wrong": {
+    "message": "Esa contraseña no es correcta.",
+    "hint": "Vuelva a introducir su contraseña. Tras {{attempts}} contraseñas incorrectas seguidas, el inicio de sesión y la confirmación se detienen durante {{minutes}} minutos."
+  },
   "placement_missing": {
     "message": "El punto de acceso colocado no existe. Puede que se haya eliminado.",
     "hint": "Recargue la planta y vuelva a intentarlo."
@@ -329,7 +457,31 @@
   },
   "radio_failed": {
     "message": "El adaptador Wi-Fi no completó el barrido.",
-    "hint": "Compruebe que el Wi-Fi esté activado y vuelva a intentarlo. El error del adaptador está en el registro del daemon, en la línea con el ID de solicitud."
+    "hint": "Compruebe que el Wi-Fi esté activado y vuelva a intentarlo. El error del adaptador está en el registro del servicio, en la línea con el ID de solicitud."
+  },
+  "recovery_file_denied": {
+    "message": "La cuenta con la que se ejecuta Trellis no tiene acceso al archivo de recuperación o no puede escribir en su carpeta.",
+    "hint": "En el equipo donde se ejecuta Trellis, elimine el archivo de recuperación y vuelva a crearlo con el comando de esta página. Si vuelve a ver este mensaje, dé a esa cuenta permiso de escritura en la carpeta; el registro del servicio indica qué carpeta es."
+  },
+  "recovery_file_untrusted": {
+    "message": "Trellis no aceptó el archivo de recuperación: el archivo o su carpeta es un enlace, pertenece a otra cuenta o puede modificarlo otra cuenta.",
+    "hint": "En el equipo donde se ejecuta Trellis, elimine el archivo de recuperación y créelo de nuevo con el comando de esta página. Si no sirve, el registro del servicio indica qué corregir."
+  },
+  "recovery_grant_expired": {
+    "message": "La comprobación de la llave de acceso caducó antes de guardar la nueva contraseña.",
+    "hint": "Use de nuevo la llave de acceso y elija la nueva contraseña en un plazo de {{minutes}} minutos."
+  },
+  "recovery_passkey_refused": {
+    "message": "Esa llave de acceso no sirve para restablecer la contraseña de este Trellis.",
+    "hint": "Elija la llave de acceso que agregó en Trellis o use el archivo de recuperación en el equipo donde se ejecuta Trellis."
+  },
+  "recovery_token_refused": {
+    "message": "Ese token de recuperación no es válido.",
+    "hint": "Cree de nuevo el archivo de solicitud para obtener otro token y vuelva a intentarlo."
+  },
+  "recovery_unavailable": {
+    "message": "Trellis no pudo crear un token de recuperación.",
+    "hint": "El registro del servicio, en el equipo donde se ejecuta Trellis, indica el motivo. Corríjalo; esta página vuelve a intentarlo sola."
   },
   "request_too_large": {
     "message": "La solicitud es más grande de lo que acepta el daemon.",
@@ -354,6 +506,42 @@
   "scan_aborted": {
     "message": "La radio Wi-Fi interrumpió el barrido antes de terminarlo, así que no se registró nada.",
     "hint": "Repita la medición. Si sigue ocurriendo, cierre los demás programas que usen este adaptador para escanear o cambiar de punto de acceso."
+  },
+  "session_ended": {
+    "message": "Su sesión ha terminado.",
+    "hint": "Inicie sesión de nuevo."
+  },
+  "session_renewed_elsewhere": {
+    "message": "Otra pestaña acaba de renovar esta sesión.",
+    "hint": "Vuelva a intentarlo."
+  },
+  "setup_code_expired": {
+    "message": "Ese código de configuración ha caducado.",
+    "hint": "Hay un código nuevo en el mismo archivo. Cópielo y vuelva a intentarlo."
+  },
+  "setup_code_wrong": {
+    "message": "Ese código de configuración no coincide con el del archivo.",
+    "hint": "Copie el código del archivo que se indica en esta página y vuelva a intentarlo."
+  },
+  "setup_unavailable": {
+    "message": "La configuración no está disponible: el servicio no pudo escribir el código de configuración de un solo uso.",
+    "hint": "El registro del servicio indica el motivo. Corríjalo y vuelva a intentarlo; no hace falta reiniciar. También puede detener el servicio y configurar la instalación desde una terminal del equipo donde se ejecuta Trellis con `trellisd setup --generate-password`."
+  },
+  "setup_updates_unchosen": {
+    "message": "Elija si Trellis busca actualizaciones.",
+    "hint": "Elija «Activadas (recomendado)» o «Desactivadas» en la página de configuración y vuelva a intentarlo."
+  },
+  "sign_in_expired": {
+    "message": "Este inicio de sesión ya no es válido o tardó demasiado.",
+    "hint": "Inicie sesión de nuevo con su contraseña."
+  },
+  "sign_in_rate_limited": {
+    "message": "Demasiados intentos desde esta dirección.",
+    "hint": "Espere unos minutos y vuelva a intentarlo."
+  },
+  "sign_out_not_proven": {
+    "message": "El cierre de sesión no llevaba el token de seguridad de esta sesión.",
+    "hint": "Recargue la página y cierre sesión de nuevo."
   },
   "stale_edit": {
     "message": "Esto se cambió en otra ventana después de que usted lo abriera, así que su cambio no se guardó.",
@@ -389,7 +577,7 @@
   },
   "update_files_unreadable": {
     "message": "No se pudieron leer los ajustes o el estado de las actualizaciones.",
-    "hint": "El registro del daemon indica el archivo. Para reescribir update.json, elija un modo en Configuración > Actualizaciones o ejecute `trellisd update --mode check` como root."
+    "hint": "El registro del servicio indica el archivo. Para reescribir update.json, elija un modo en Configuración > Actualizaciones o ejecute `trellisd update --mode check` como root."
   },
   "update_installing": {
     "message": "Trellis está instalando una actualización, así que ahora no se puede iniciar un recorrido.",
@@ -422,6 +610,10 @@
   "updates_off": {
     "message": "Las actualizaciones están desactivadas.",
     "hint": "Elija «Buscar y avisar» o «Instalar automáticamente» en Configuración > Actualizaciones."
+  },
+  "username_unusable": {
+    "message": "Ese nombre de usuario no se puede usar.",
+    "hint": "Use de 1 a {{max}} caracteres, sin espacios."
   },
   "walk_without_readings": {
     "message": "«{{walk}}» no tiene mediciones.",

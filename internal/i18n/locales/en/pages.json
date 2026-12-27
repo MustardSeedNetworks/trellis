@@ -290,15 +290,10 @@
     "checking": "Checking your session…",
     "daemonFault": "The daemon answered with an error.",
     "errors": {
-      "badRequest": "The daemon could not read the sign-in request.",
-      "badRequestHint": "Reload the page, then try again.",
       "credentials": "That username and password do not match. Repeated failures lock sign-in for a while.",
-      "fault": "The daemon could not complete the sign-in.",
-      "faultHint": "Look in the daemon log for the line with the request ID shown here.",
       "rateLimited": "Too many sign-in attempts from this address.",
       "rateLimitedFor_one": "Too many attempts. Try again in {{count}} second.",
-      "rateLimitedFor_other": "Too many attempts. Try again in {{count}} seconds.",
-      "requestId": "Request ID: {{id}}."
+      "rateLimitedFor_other": "Too many attempts. Try again in {{count}} seconds."
     },
     "forgot": "Forgot your password?",
     "passkey": {

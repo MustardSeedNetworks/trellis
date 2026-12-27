@@ -15,6 +15,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 	"github.com/MustardSeedNetworks/roots/pkg/totp"
+
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // totpIssuer names Trellis in the operator's authenticator app.
@@ -23,25 +25,15 @@ const totpIssuer = "Trellis"
 var (
 	// errTOTPCode is a wrong authenticator code. At sign-in it is a 401 on
 	// field code, which auth-ui's SignIn tells apart from a spent challenge.
-	errTOTPCode = apierr.New(apierr.Unauthenticated,
-		"That authenticator code is not correct.",
-		"Enter the code your authenticator app shows now; each code works once.").WithField("code")
+	errTOTPCode = i18n.Refuse(apierr.Unauthenticated, i18n.RefusedAuthenticatorCodeWrong, nil).WithField("code")
 	// errTOTPConfirmCode is the same mistake while enrolling: the session is
 	// fine, so it is a 400 on the field, not a 401.
-	errTOTPConfirmCode = apierr.Invalid("code",
-		"That authenticator code is not correct.",
-		"Enter the code your authenticator app shows now for Trellis.")
-	errTOTPChallenge = apierr.New(apierr.Unauthenticated,
-		"This sign-in is no longer valid or took too long.", "Sign in again with your password.")
-	errTOTPNoEnrolment = apierr.New(apierr.Precondition,
-		"There is no authenticator setup in progress for this session.",
-		"Start the authenticator setup again.")
-	errTOTPEnrolled = apierr.New(apierr.Conflict,
-		"An authenticator app is already set up.", "Remove it first to set up a different one.")
-	errTOTPNotEnrolled = apierr.New(apierr.Precondition,
-		"No authenticator app is set up.", "Reload the page to see the current state.")
-	errTOTPLocked = apierr.New(apierr.RateLimited,
-		"Too many wrong codes or passwords.", "Wait a few minutes, then try again.")
+	errTOTPConfirmCode = i18n.Refuse(apierr.InvalidInput, i18n.RefusedAuthenticatorSetupCodeWrong, nil).WithField("code")
+	errTOTPChallenge   = i18n.Refuse(apierr.Unauthenticated, i18n.RefusedSignInExpired, nil)
+	errTOTPNoEnrolment = i18n.Refuse(apierr.Precondition, i18n.RefusedAuthenticatorSetupMissing, nil)
+	errTOTPEnrolled    = i18n.Refuse(apierr.Conflict, i18n.RefusedAuthenticatorAlreadySetUp, nil)
+	errTOTPNotEnrolled = i18n.Refuse(apierr.Precondition, i18n.RefusedAuthenticatorNotSetUp, nil)
+	errTOTPLocked      = i18n.Refuse(apierr.RateLimited, i18n.RefusedAuthenticatorLocked, nil)
 )
 
 // mfaChallenge answers a correct password when a second factor is enrolled:
@@ -100,7 +92,7 @@ func (g *Gate) codeRefusal(w http.ResponseWriter, r *http.Request, err error, wr
 	case errors.Is(err, totp.ErrNotEnrolled):
 		writeError(w, r, errTOTPNotEnrolled)
 	default:
-		writeError(w, r, g.fault(err, "The daemon could not check the authenticator code."))
+		writeError(w, r, fault(err, "the daemon could not check the authenticator code"))
 	}
 }
 
@@ -187,7 +179,7 @@ func (g *Gate) refuseEndedSession(w http.ResponseWriter, r *http.Request, client
 func (g *Gate) handleTOTPStatus(w http.ResponseWriter, r *http.Request) {
 	enabled, err := g.totpEnabled()
 	if err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
+		writeError(w, r, fault(err, "the daemon could not read its account store"))
 		return
 	}
 	apierr.WriteJSON(w, r, slog.Default(), http.StatusOK, totpStatus{Enabled: enabled})
@@ -210,7 +202,7 @@ func (g *Gate) handleTOTPBegin(w http.ResponseWriter, r *http.Request, claims se
 	case errors.Is(err, totp.ErrAlreadyEnrolled):
 		writeError(w, r, errTOTPEnrolled)
 	default:
-		writeError(w, r, g.fault(err, "The daemon could not start the authenticator setup."))
+		writeError(w, r, fault(err, "the daemon could not start the authenticator setup"))
 	}
 }
 
@@ -236,7 +228,7 @@ func (g *Gate) handleTOTPConfirm(w http.ResponseWriter, r *http.Request, claims 
 	case errors.Is(err, totp.ErrInvalidCode):
 		writeError(w, r, errTOTPConfirmCode)
 	default:
-		writeError(w, r, g.fault(err, "The daemon could not save the authenticator app."))
+		writeError(w, r, fault(err, "the daemon could not save the authenticator app"))
 	}
 }
 
@@ -263,7 +255,7 @@ func (g *Gate) handleTOTPRemove(w http.ResponseWriter, r *http.Request, claims s
 		g.refuseEndedSession(w, r, client, err)
 		return
 	case err != nil:
-		writeError(w, r, g.fault(err, "The daemon could not remove the authenticator app."))
+		writeError(w, r, fault(err, "the daemon could not remove the authenticator app"))
 		return
 	}
 	g.limiter.Reset(client)

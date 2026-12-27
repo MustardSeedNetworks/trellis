@@ -11,6 +11,8 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
+
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // Interceptor authenticates every RPC against the gate.
@@ -108,14 +110,11 @@ func Username(ctx context.Context) string {
 // this one with the old token, and reading the session gives it the new one.
 func refusal(err error) error {
 	if errors.Is(err, ErrCSRF) {
-		return apierr.Wrap(err, apierr.PermissionDenied,
-			"The request did not carry this session's security token.",
-			"Reload the page, then retry.").WithField(HeaderCSRFToken)
+		return i18n.Refuse(apierr.PermissionDenied, i18n.RefusedCSRFRefused, nil).
+			WithField(HeaderCSRFToken).WithCause(err)
 	}
 	if errors.Is(err, session.ErrUnavailable) {
 		return sessionRefusal(err)
 	}
-	return apierr.Wrap(err, apierr.Unauthenticated,
-		"You are not signed in, or your session has ended.",
-		"Sign in again, then retry.")
+	return i18n.Refuse(apierr.Unauthenticated, i18n.RefusedNotSignedIn, nil).WithCause(err)
 }

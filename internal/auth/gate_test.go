@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -26,6 +27,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/trellis/internal/auth"
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 func TestLoginIssuesASession(t *testing.T) {
@@ -127,6 +129,123 @@ func TestLoginLocksTheAccountAfterRepeatedFailures(t *testing.T) {
 	// header or word tells a guesser the account is locked, or that it exists.
 	assertSameRefusal(t, rec, firstWrong)
 	assertSameRefusal(t, rec, unknownName)
+}
+
+// A refused password reads the same whatever the account has set up and however
+// often it was tried, in status, headers, text code and values: only the
+// configured limits, never what is left of them.
+func TestRefusedPasswordsReadAlike(t *testing.T) {
+	t.Parallel()
+	withAuthenticator := newTOTPFixture(t)
+	withAuthenticator.enrol(t)
+	withPasskey, _ := enrolledPasskeyFixture(t)
+	unclaimed := newFixture(t)
+
+	var first *httptest.ResponseRecorder
+	for name, mux := range map[string]*http.ServeMux{
+		"password only":      newClaimedFixture(t).mux,
+		"authenticator app":  withAuthenticator.mux,
+		"passkey":            withPasskey.mux,
+		"not set up, so far": unclaimed.mux,
+	} {
+		client := 0
+		try := func(user, password string) {
+			t.Helper()
+			client++
+			rec, s := loginFrom(t, mux, user, password, fmt.Sprintf("10.8.0.%d", client))
+			if rec.Code != http.StatusUnauthorized || len(s.cookies) != 0 {
+				t.Errorf("%s, attempt %d as %s = %d %s", name, client, user, rec.Code, rec.Body)
+				return
+			}
+			if first == nil {
+				first = rec
+				text := refusal(t, rec).Text
+				if text == nil || text.Code != string(i18n.RefusedCredentialsRefused) || len(text.Values) != 2 ||
+					fmt.Sprint(text.Values["attempts"], text.Values["minutes"]) != "5 15" {
+					t.Errorf("text = %+v, want the code with the configured limits", text)
+				}
+			}
+			assertSameRefusal(t, first, rec)
+		}
+		try("nobody-here", "wrong")
+		// Past the lock, which the sixth attempt meets.
+		for range 7 {
+			try(testUsername, "wrong")
+		}
+		try("nobody-here", "wrong")
+		try(testUsername, testPassword)
+	}
+}
+
+// The budget of one address runs out alike for a wrong password, an unknown
+// account and a locked one, in the answer and in the wait it names.
+func TestRateLimitedSignInsReadAlike(t *testing.T) {
+	t.Parallel()
+	locked := newClaimedFixture(t).mux
+	for i := range 6 {
+		loginFrom(t, locked, testUsername, "wrong", fmt.Sprintf("10.8.1.%d", i))
+	}
+	var first *httptest.ResponseRecorder
+	for name, account := range map[string]struct {
+		user string
+		mux  *http.ServeMux
+	}{
+		"wrong password":  {testUsername, newClaimedFixture(t).mux},
+		"unknown account": {"nobody-here", newClaimedFixture(t).mux},
+		"locked account":  {testUsername, locked},
+	} {
+		for range auth.LoginAttemptLimit {
+			loginFrom(t, account.mux, account.user, "wrong", "10.8.2.1")
+		}
+		rec, _ := loginFrom(t, account.mux, account.user, "wrong", "10.8.2.1")
+		wait, err := strconv.Atoi(rec.Header().Get("Retry-After"))
+		if rec.Code != http.StatusTooManyRequests || err != nil || wait < 1 || wait > 180 {
+			t.Fatalf("%s over the limit = %d, Retry-After %q", name, rec.Code, rec.Header().Get("Retry-After"))
+		}
+		// An attempt comes back every three minutes: the wait is what is left of
+		// them since this address's first, so only the clock moves it.
+		body := strings.Replace(rec.Body.String(), fmt.Sprintf(`"retryAfter":%d`, wait), `"retryAfter":0`, 1)
+		rec.Body.Reset()
+		rec.Body.WriteString(body)
+		rec.Header().Set("Retry-After", "WAIT")
+		if first == nil {
+			first = rec
+		}
+		assertSameRefusal(t, first, rec)
+	}
+}
+
+// A recovery request that Trellis does not accept says so on the page, without
+// the path, and a corrected one makes a token without a restart.
+func TestRecoveryStatusSaysWhyThereIsNoToken(t *testing.T) {
+	t.Parallel()
+	f := newClaimedFixture(t)
+	trigger := recoveryStatus(t, f.mux).TriggerStep.File
+	target := filepath.Join(t.TempDir(), "elsewhere")
+	if err := os.WriteFile(target, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, trigger); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	rec := httptest.NewRecorder()
+	f.mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/recovery/status", nil))
+	got := refusal(t, rec)
+	if rec.Code != http.StatusServiceUnavailable || got.Text == nil || got.Text.Code != string(i18n.RefusedRecoveryFileUntrusted) {
+		t.Fatalf("recovery status with a link = %d %s", rec.Code, rec.Body)
+	}
+	if strings.Contains(rec.Body.String(), f.dataDir) {
+		t.Errorf("the answer names the data folder: %s", rec.Body)
+	}
+	if err := os.Remove(trigger); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(trigger, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !recoveryStatus(t, f.mux).Active {
+		t.Error("a corrected request made no token")
+	}
 }
 
 // A flood of invented usernames must not lock the operator out.

@@ -7,7 +7,9 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -249,5 +251,37 @@ func TestSetupCreatesNoAccountWhenTheCodeStays(t *testing.T) {
 	}
 	if exit, _, stderr := runSetup(t, "", "--generate-password"); exit != exitOK {
 		t.Fatalf("the second try = %d, stderr %q", exit, stderr)
+	}
+}
+
+// The setup page does not offer this command for a folder Trellis does not trust,
+// because it refuses such a folder too.
+func TestSetupRefusesAnUntrustedCodeFolder(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv(envDataDir, dataDir)
+	folder := auth.PathsFor(dataDir).Setup
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	openToEverybody(t, folder)
+	code, stdout, stderr := runSetup(t, "", "--generate-password")
+	if code != exitFailure || stdout != "" || !strings.Contains(stderr, "setup code") {
+		t.Errorf("setup = %d with %d bytes on stdout, stderr %q; want a refusal", code, len(stdout), stderr)
+	}
+}
+
+// openToEverybody lets every account on the computer change dir.
+func openToEverybody(t *testing.T, dir string) {
+	t.Helper()
+	if runtime.GOOS != "windows" {
+		setMode := func(mode os.FileMode) error { return os.Chmod(dir, mode) }
+		if err := setMode(0o777); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	const everyone = "*S-1-1-0:(F)"
+	if out, err := exec.CommandContext(t.Context(), "icacls", dir, "/grant", everyone).CombinedOutput(); err != nil {
+		t.Fatalf("icacls: %v: %s", err, out)
 	}
 }

@@ -1,17 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AuthError, currentCsrfToken } from '@/lib/auth';
+import i18n from '@/i18n';
+import { AuthError, currentCsrfToken, setup } from '@/lib/auth';
+import { createAccountAdapter } from './accountAdapter';
 import {
-  type CommonT,
   createRecoveryAdapter,
   createSignInAdapter,
   type PagesT,
   rateLimitedCopy,
-  signInFailure,
 } from './signInAdapter';
 
 const t = ((key: string, options?: Record<string, unknown>) =>
   options ? `${key} ${JSON.stringify(options)}` : key) as unknown as PagesT;
-const tc = ((key: string) => key) as unknown as CommonT;
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -20,34 +19,96 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
-describe('signInFailure', () => {
-  // The shared form shows any failure but credentials and rate limits as one
-  // sentence, so a fault brings its next step and request ID into it.
-  it('words a fault with its next step and request ID', () => {
-    const failure = signInFailure(
-      t,
-      tc,
-      new AuthError({ code: 'internal', message: 'boom', requestId: 'REQ1', status: 500 }),
-    );
-    expect(failure.message).toBe(
-      'login.errors.fault login.errors.faultHint login.errors.requestId {"id":"REQ1"}',
-    );
-    expect(failure.requestId).toBe('REQ1');
+const recoveryAdapter = (options: Partial<Parameters<typeof createRecoveryAdapter>[0]>) =>
+  createRecoveryAdapter({
+    t,
+    onRecovered: () => {},
+    noToken: undefined,
+    onNoToken: () => {},
+    ...options,
   });
 
-  it('words a daemon that did not answer as unreachable', () => {
-    expect(signInFailure(t, tc, new TypeError('Failed to fetch')).message).toBe(
-      'actionError.network actionError.networkHint',
-    );
+describe('what sign-in says of a failure', () => {
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await i18n.changeLanguage('en');
   });
 
-  // The form tells these apart by code and field; they pass through untouched.
+  const signInAnswered = (status: number, body: unknown) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(status, body)));
+    return createSignInAdapter(t, undefined, false).password(
+      { username: 'surveyor', password: 'pw' },
+      new AbortController().signal,
+    );
+  };
+
+  // The shared form shows one sentence, so a fault brings its next step and
+  // request ID into it.
+  it('words a fault with its next step and request ID, in the language of the page', async () => {
+    await i18n.changeLanguage('es');
+    const failure = await signInAnswered(500, {
+      code: 'internal',
+      message: 'Something went wrong on the server.',
+      hint: 'English.',
+      requestId: 'REQ1',
+      text: { code: 'internal_fault', values: { request: 'REQ1' } },
+    }).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code: 'internal', requestId: 'REQ1' });
+    const { message } = failure as AuthError;
+    expect(message).toContain(i18n.t('refusals:internal_fault.message'));
+    expect(message).toContain('request_id=REQ1');
+    expect(message).not.toContain('English');
+  });
+
+  it('words a daemon that did not answer as unreachable, with what to do', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    await expect(
+      createSignInAdapter(t, undefined, false).password(
+        { username: 'surveyor', password: 'pw' },
+        new AbortController().signal,
+      ),
+    ).rejects.toMatchObject({
+      code: 'network',
+      message: expect.stringContaining('Check that the service is running'),
+    });
+  });
+
+  it('names a daemon that did not answer in Spanish, on every form', async () => {
+    await i18n.changeLanguage('es');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    const { signal } = new AbortController();
+    const account = createAccountAdapter({ t, passkeysHere: true, onSessionEnded: () => {} });
+    const newPassword = 'a new password';
+    const asked = {
+      password: () =>
+        createSignInAdapter(t, undefined, false).password(
+          { username: 'surveyor', password: 'pw' },
+          signal,
+        ),
+      setup: () =>
+        setup({ code: 'c', username: 'surveyor', password: 'pw', updates: 'on' }, signal),
+      recovery: () =>
+        recoveryAdapter({}).complete({ token: 'token', password: newPassword }, signal),
+      change: () => account.changePassword({ currentPassword: 'pw', newPassword }, signal),
+      authenticator: () => account.totp?.enabled(signal),
+      passkeys: () => account.passkeys?.list(signal),
+    };
+    for (const [form, ask] of Object.entries(asked)) {
+      await expect(ask(), form).rejects.toMatchObject({
+        code: 'network',
+        message: expect.stringContaining('No se pudo contactar con el servidor.'),
+      });
+    }
+  });
+
+  // The form words these itself, by code: nothing is added to them.
   it.each([
-    { code: 'unauthenticated', field: 'code' },
-    { code: 'rate_limited', retryAfter: 30 },
-  ] as const)('passes $code through', (refusal) => {
-    const error = new AuthError({ message: 'from the daemon', ...refusal });
-    expect(signInFailure(t, tc, error)).toMatchObject(refusal);
+    { status: 401, code: 'unauthenticated' },
+    { status: 429, code: 'rate_limited' },
+  ])('adds nothing to $code', async ({ status, code }) => {
+    await expect(
+      signInAnswered(status, { code, message: 'From the daemon.', hint: 'Next.' }),
+    ).rejects.toMatchObject({ code, message: 'From the daemon.' });
   });
 });
 
@@ -61,22 +122,20 @@ describe('createSignInAdapter', () => {
       'fetch',
       vi.fn().mockResolvedValue(jsonResponse(200, { mfaRequired: true, mfaToken: 'mfa-1' })),
     );
-    const adapter = createSignInAdapter(t, tc, undefined, false);
+    const adapter = createSignInAdapter(t, undefined, false);
     await expect(
       adapter.password({ username: 'surveyor', password: 'pw' }, new AbortController().signal),
     ).resolves.toEqual({ status: 'totp-required', challenge: 'mfa-1' });
   });
 
   it('keeps each notice on the test ID it had', () => {
-    expect(createSignInAdapter(t, tc, undefined, false).testIds.notice).toBe('login-notice');
-    expect(createSignInAdapter(t, tc, 'expired', false).testIds.notice).toBe(
-      'login-session-expired',
-    );
-    expect(createSignInAdapter(t, tc, 'recovered', false).testIds.notice).toBe('login-recovered');
+    expect(createSignInAdapter(t, undefined, false).testIds.notice).toBe('login-notice');
+    expect(createSignInAdapter(t, 'expired', false).testIds.notice).toBe('login-session-expired');
+    expect(createSignInAdapter(t, 'recovered', false).testIds.notice).toBe('login-recovered');
   });
 
   it('offers no passkey sign-in away from the passkey origin', () => {
-    expect(createSignInAdapter(t, tc, undefined, false).passkey).toBeUndefined();
+    expect(createSignInAdapter(t, undefined, false).passkey).toBeUndefined();
   });
 
   it('signs in with a passkey on the passkey origin', async () => {
@@ -86,7 +145,7 @@ describe('createSignInAdapter', () => {
         : jsonResponse(200, { username: 'surveyor', csrfToken: 'tok-9' }),
     );
     vi.stubGlobal('fetch', send);
-    const passkey = createSignInAdapter(t, tc, undefined, true).passkey;
+    const passkey = createSignInAdapter(t, undefined, true).passkey;
     if (!passkey) throw new Error('no passkey sign-in on the passkey origin');
     const { signal } = new AbortController();
     await expect(passkey.begin(signal)).resolves.toMatchObject({ challenge: 'Y2hhbGxlbmdl' });
@@ -120,7 +179,7 @@ describe('createSignInAdapter totp', () => {
         }),
       ),
     );
-    const failure = await createSignInAdapter(t, tc, undefined, false)
+    const failure = await createSignInAdapter(t, undefined, false)
       .totp({ challenge: 'mfa-1', code: '000000' }, signal)
       .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(AuthError);
@@ -139,7 +198,7 @@ describe('createSignInAdapter totp', () => {
       ),
     );
     await expect(
-      createSignInAdapter(t, tc, undefined, false).totp({ challenge: 'mfa-1', code: '1' }, signal),
+      createSignInAdapter(t, undefined, false).totp({ challenge: 'mfa-1', code: '1' }, signal),
     ).rejects.toMatchObject({ code: 'rate_limited', retryAfter: 900 });
   });
 });
@@ -168,7 +227,7 @@ describe('createRecoveryAdapter', () => {
         )
         .mockResolvedValueOnce(new Response(null, { status: 204 })),
     );
-    const adapter = createRecoveryAdapter(t, recovered);
+    const adapter = recoveryAdapter({ onRecovered: recovered });
     const signal = new AbortController().signal;
     await expect(adapter.complete({ token: 'T', password: 'short' }, signal)).rejects.toMatchObject(
       {
@@ -182,8 +241,38 @@ describe('createRecoveryAdapter', () => {
 
   it('names when the token stops working', () => {
     const at = new Date('2026-12-21T12:15:00Z');
-    expect(createRecoveryAdapter(t, () => {}).copy.expires(at)).toBe(
+    expect(recoveryAdapter({}).copy.expires(at)).toBe(
       `recovery.expires {"time":"${at.toLocaleTimeString('en-US')}"}`,
+    );
+  });
+
+  it('passes on why a request made no token, and shows it in place of its own sentence', async () => {
+    const onNoToken = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse(503, {
+            code: 'unavailable',
+            message: 'English.',
+            hint: 'English.',
+            text: { code: 'data_folder_full' },
+          }),
+        )
+        .mockRejectedValueOnce(new TypeError('Failed to fetch')),
+    );
+    const signal = new AbortController().signal;
+    const adapter = recoveryAdapter({ onNoToken });
+    await expect(adapter.status(signal)).rejects.toBeInstanceOf(AuthError);
+    expect(onNoToken).toHaveBeenLastCalledWith(
+      `${i18n.t('refusals:data_folder_full.message')} ${i18n.t('refusals:data_folder_full.hint')}`,
+    );
+    await expect(adapter.status(signal)).rejects.toBeInstanceOf(AuthError);
+    expect(onNoToken).toHaveBeenLastCalledWith(undefined);
+    expect(adapter.copy.statusFailed).toBe('recovery.statusFailed');
+    expect(recoveryAdapter({ noToken: 'The disk is full.' }).copy.statusFailed).toBe(
+      'The disk is full.',
     );
   });
 });

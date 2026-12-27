@@ -67,4 +67,30 @@ describe('createAccountAdapter', () => {
       createAccountAdapter({ t, passkeysHere: false, onSessionEnded: () => {} }).signOut(signal),
     ).rejects.toMatchObject({ code: 'internal', message: 'signOutFailed.message' });
   });
+
+  // The shared screen shows the sentence alone, so the next step comes with it.
+  it('says what to do about a failure', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            code: 'precondition',
+            message: 'English.',
+            text: { code: 'authenticator_setup_missing' },
+          }),
+          { status: 422, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+    await expect(
+      createAccountAdapter({ t, passkeysHere: false, onSessionEnded: () => {} }).totp?.confirm(
+        '123456',
+        signal,
+      ),
+    ).rejects.toMatchObject({
+      message:
+        'There is no authenticator setup in progress for this session. Start the authenticator setup again.',
+    });
+  });
 });

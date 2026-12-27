@@ -298,12 +298,12 @@ func run(parent context.Context) error {
 	// Every RPC is authenticated and CSRF-checked, loopback included: there
 	// is no default credential and no unauthenticated mode (ADR-0012). An
 	// unclaimed daemon serves the setup surface and logs where its setup
-	// code is. A fault on the auth routes names the log that holds its cause.
+	// code is.
 	logFile, err := apppaths.LogFile()
 	if err != nil {
 		return err
 	}
-	gate, err := auth.NewGate(dataDir, store, trust, logFile)
+	gate, err := auth.NewGate(dataDir, store, trust)
 	if err != nil {
 		return err
 	}

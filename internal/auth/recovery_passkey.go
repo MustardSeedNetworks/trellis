@@ -14,6 +14,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/passkey"
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
+
+	"github.com/MustardSeedNetworks/trellis/internal/i18n"
 )
 
 // Passkey recovery (roots pkg/recovery) is "Forgot password" for an operator
@@ -40,12 +42,8 @@ var recoveryCeremony = passkey.CookieScope{
 }
 
 var (
-	errRecoveryPasskey = apierr.New(apierr.Unauthenticated,
-		"That passkey does not reset the password of this Trellis.",
-		"Choose the passkey you added in Trellis, or use the recovery file on this computer.")
-	errRecoveryGrant = apierr.New(apierr.Unauthenticated,
-		"The passkey check expired before the new password was saved.",
-		"Prove the passkey again, then choose the new password within five minutes.")
+	errRecoveryPasskey = i18n.Refuse(apierr.Unauthenticated, i18n.RefusedRecoveryPasskeyRefused, nil)
+	errRecoveryGrant   = i18n.Refuse(apierr.Unauthenticated, i18n.RefusedRecoveryGrantExpired, apierr.Values{"minutes": int(recovery.GrantTTL.Minutes())})
 )
 
 // grantCookie binds a grant to the browser that proved the passkey. It
@@ -70,7 +68,7 @@ func (g *Gate) handleRecoveryPasskeyBegin(w http.ResponseWriter, r *http.Request
 	}
 	options, ceremony, err := g.passkeys.service.BeginLogin()
 	if err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not start the passkey check."))
+		writeError(w, r, fault(err, "the daemon could not start the passkey check"))
 		return
 	}
 	cookie, err := g.passkeys.ceremonies.Begin(*ceremony, "", "", recoveryCeremony)
@@ -104,12 +102,12 @@ func (g *Gate) handleRecoveryPasskeyFinish(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err := g.store.UsePasskey(*credential, g.now()); err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not record the passkey check."))
+		writeError(w, r, fault(err, "the daemon could not record the passkey check"))
 		return
 	}
 	account, err := g.store.Account()
 	if err != nil {
-		writeError(w, r, g.fault(err, "The daemon could not read its account store."))
+		writeError(w, r, fault(err, "the daemon could not read its account store"))
 		return
 	}
 	browser := rand.Text()
@@ -154,7 +152,7 @@ func (g *Gate) handleRecoveryPasskeyComplete(w http.ResponseWriter, r *http.Requ
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
 		writeError(w, r, errRecoveryGrant.WithCause(err))
 	default:
-		writeError(w, r, g.choiceError(err))
+		writeError(w, r, choiceError(err))
 	}
 }
 

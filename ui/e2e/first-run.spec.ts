@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import {
   isRecoveryStatus,
   isSetupStatus,
@@ -68,6 +69,21 @@ test('claims a fresh daemon with the setup code, enrols an authenticator app, si
   await expect(page.getByTestId('setup-code-step')).toContainText(setupStep.command);
   await page.getByTestId('setup-code').fill(code);
   await page.getByTestId('setup-account-continue').click();
+
+  // A fault of the daemon's own, here a folder where the update choice goes: its answer
+  // reaches the page as the page's own words, with the ID of the log line.
+  const inTheWay = join(dirname(dirname(codePath)), 'update.json');
+  mkdirSync(inTheWay);
+  const failing = page.waitForResponse('**/api/v1/setup/complete');
+  await page.getByTestId('setup-submit').click();
+  const fault = await failing;
+  expect(fault.status()).toBe(500);
+  const { requestId, text } = await fault.json();
+  expect(text).toEqual({ code: 'internal_fault', values: { request: requestId } });
+  await expect(page.getByTestId('setup-error')).toContainText(`request_id=${requestId}`);
+  await expect(page.getByTestId('setup-error')).toContainText('internal fault');
+  rmdirSync(inTheWay);
+
   await page.getByTestId('setup-submit').click();
 
   // The claim signed the browser in. The authenticator app is set up with the
