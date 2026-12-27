@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -265,7 +266,8 @@ func run(parent context.Context) error {
 		Running:          version.Build().Version,
 		Checker:          checker,
 		InstallSupported: updatepolicy.InstallSupported(runtime.GOOS),
-		StartTrigger:     updatepolicy.StartTrigger,
+		Requests: update.NewRequests(dataDir, strings.TrimPrefix(version.Build().Version, "v"),
+			update.NewStarter(updatepolicy.Product(), slog.Default()), slog.Default()),
 	})
 	manager.SetRunHold(updates.HoldRun)
 

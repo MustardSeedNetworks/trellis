@@ -56,6 +56,11 @@ scan needs granted in the unit. Surveys live in `/var/lib/trellis`
 sudo apt install ./trellisd_<version>_amd64.deb    # or: sudo dnf install ./trellisd-<version>-1.x86_64.rpm
 ```
 
+Supported Linux systems: Ubuntu 24.04 LTS or later, Debian 13 or later, RHEL 10 and its
+rebuilds (Rocky, AlmaLinux), and the Fedora releases that Fedora still supports; x86_64 and
+ARM64. Older systems are neither tested nor supported, and the package does not check for
+them.
+
 The install prints the setup link, with its one-time code, to open in a browser
 on that computer; [first run](#first-run) explains the page. Run
 `sudo trellisd setup link` to print it again while Trellis is not set up.
@@ -63,6 +68,13 @@ on that computer; [first run](#first-run) explains the page. Run
 Installing a newer `.deb` or `.rpm` leaves the service as you set it: a running one runs
 the new version, and one you stopped, disabled or masked stays so. The update units you
 disabled stay disabled too. After you remove Trellis, the next install starts them all again.
+
+Automatic updates wait while the service is stopped or disabled. An update that you start
+with `sudo trellisd update` or in Settings starts a stopped service, and so does finishing
+one that was cut off. To keep the service down, use `sudo systemctl mask trellisd`.
+
+Installed into a system image, the service starts at the first boot. To keep it down there,
+use `systemctl mask trellisd` in the image: the first boot may enable a disabled unit again.
 
 Removing the package keeps the surveys in `/var/lib/trellis`. To delete them too:
 
@@ -137,6 +149,10 @@ msiexec /x trellisd-<version>-windows-amd64.msi                    # or Settings
 While an update is unfinished, uninstalling fails: run `trellisd update` as
 administrator first, or uninstall with `PURGE=1` to delete everything without
 finishing it.
+
+Automatic updates wait while the service is stopped or its startup type is Disabled. An
+update that you start with `trellisd update` or in Settings starts a stopped service, and
+refuses while the startup type is Disabled.
 
 The package is not signed yet, so SmartScreen warns about it: choose More info,
 then Run anyway, once you have checked it against the release's
@@ -321,10 +337,18 @@ directory holds up to five of the last lines that release logged (not on
 Windows). Backups and support bundles leave it out; do not send it to anyone who
 may not install updates.
 
-An update that lost power is finished, or undone, a few minutes after the host
-starts again, whatever the update mode is: a trigger of its own
-(`trellisd-update-boot.timer` on Linux) runs `trellisd update --settle`, which
-installs no other release and uses no network. Until then Trellis may not start,
+When Settings > Updates says that updates cannot be installed from the page, what
+starts the updater is missing, switched off or failed, so nothing would take the
+request. Trellis leaves none behind, and refuses to roll back the same way. If it is
+missing, install the newest package again. Otherwise the page shows the command for
+this computer, such as `sudo systemctl enable --now trellisd-update.path`.
+`sudo trellisd update` works either way.
+
+An update that was cut off is finished, or undone, whatever the update mode is: a
+trigger of its own runs `trellisd update --settle`, which installs no other
+release and uses no network. On Linux (`trellisd-update-boot.timer`) it runs two
+minutes after a boot, and every five minutes from then on; on Windows, a few
+minutes after the computer starts. Until then Trellis may not start,
 and says so in its log. To do it at once, run `sudo trellisd update`.
 
 On macOS, Trellis.app does not update itself: Settings > Updates still shows a

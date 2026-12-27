@@ -7,11 +7,7 @@
 // disagree about what they update.
 package updatepolicy
 
-import (
-	"context"
-
-	"github.com/MustardSeedNetworks/roots/pkg/update"
-)
+import "github.com/MustardSeedNetworks/roots/pkg/update"
 
 // WindowsUpdateTask is the scheduled task the MSI registers to run
 // `trellisd update --scheduled` as SYSTEM.
@@ -30,6 +26,7 @@ func Product() update.Product {
 		LaunchdLabel:   "net.mustardseed.trellis",
 		DarwinBinary:   "/Applications/Trellis.app/Contents/MacOS/trellisd",
 		WindowsService: "Trellis",
+		WindowsTask:    WindowsUpdateTask,
 		// Who may sign in, and which adapter Trellis may use, never goes back in
 		// time when an update is undone: an older copy could undo a changed
 		// password, or bring back a passkey or an approval that was taken away. The older release has to read the newer files. roots'
@@ -45,11 +42,6 @@ func Product() update.Product {
 		},
 	}
 }
-
-// StartTrigger starts the update a request asks for. Only Windows needs it:
-// trellisd-update.path starts it on Linux when the request file changes, and
-// macOS has no in-place update.
-func StartTrigger(ctx context.Context) error { return update.StartWindowsTask(ctx, WindowsUpdateTask) }
 
 // InstallSupported reports whether an install on goos can update itself in
 // place. macOS cannot yet: the newer release is downloaded instead.

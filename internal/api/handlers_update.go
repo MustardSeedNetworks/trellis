@@ -45,9 +45,8 @@ type UpdatesConfig struct {
 	// InstallSupported is false on macOS, where a newer release is
 	// downloaded rather than installed in place.
 	InstallSupported bool
-	// StartTrigger runs the update trigger after a request is written, where
-	// no file watch does (the Windows scheduled task).
-	StartTrigger func(context.Context) error
+	// Requests leaves requests for the updater.
+	Requests *update.Requests
 }
 
 // Updates is the daemon's half of the in-place update, and the holder of the
@@ -56,7 +55,7 @@ type Updates struct {
 	cfg   UpdatesConfig
 	guard *update.RunGuard
 
-	// mu serialises the read-modify-write of the settings and request files.
+	// mu serialises the read-modify-write of the settings file.
 	mu sync.Mutex
 
 	holdsMu sync.Mutex
@@ -99,7 +98,7 @@ func (u *Updates) HoldRun() (func(), error) {
 		last := u.holds == 0
 		u.holdsMu.Unlock()
 		if last {
-			u.reraiseRequest()
+			u.cfg.Requests.Raise(context.Background())
 		}
 	}), nil
 }
@@ -108,39 +107,6 @@ func (u *Updates) runActive() bool {
 	u.holdsMu.Lock()
 	defer u.holdsMu.Unlock()
 	return u.holds > 0
-}
-
-// reraiseRequest raises an install that waited for the last walk to end, so the
-// trigger that watches the file runs it now. The verb leaves it in place while a
-// walk holds the run lock. A rollback never waits: roots drops it and records
-// that as the last attempt.
-func (u *Updates) reraiseRequest() {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	waiting, raised, err := update.RaiseRequest(u.cfg.DataDir, u.cfg.Running)
-	switch {
-	case errors.Is(err, update.ErrRollbackRefused):
-		slog.Warn("a rollback was refused and does not wait", "event", "update.rollback_refused", "reason", err)
-		return
-	case err != nil:
-		slog.Warn("raise the waiting update request again", "event", "update.reraise_failed", "error", err)
-		return
-	case !raised:
-		return
-	}
-	slog.Info("the walk ended; the waiting update request runs now",
-		"event", "update.requested", "user", waiting.By, "action", string(waiting.Action))
-	u.startTrigger(context.Background())
-}
-
-func (u *Updates) startTrigger(ctx context.Context) {
-	if u.cfg.StartTrigger == nil {
-		return
-	}
-	if err := u.cfg.StartTrigger(ctx); err != nil {
-		slog.Warn("could not start the update task; it runs at its daily time",
-			"event", "update.trigger_failed", "error", err)
-	}
 }
 
 // GetUpdateStatus reports what Settings > Updates shows.
@@ -247,8 +213,8 @@ func (h *DaemonServiceHandler) RequestUpdateInstall(
 		return nil, errNoNewerRelease
 	}
 	user := auth.Username(ctx)
-	if err := u.saveRequest(ctx, update.Request{Action: update.ActionInstall, By: user}); err != nil {
-		return nil, err
+	if err := u.cfg.Requests.Ask(ctx, update.Request{Action: update.ActionInstall, By: user}); err != nil {
+		return nil, requestRefusal(err)
 	}
 	slog.Info("update requested",
 		"event", "update.requested", "user", user,
@@ -285,10 +251,10 @@ func (h *DaemonServiceHandler) RequestUpdateRollback(
 		return nil, errRollbackWalkActive
 	}
 	user := auth.Username(ctx)
-	if err = u.saveRequest(ctx, update.Request{
+	if err = u.cfg.Requests.Ask(ctx, update.Request{
 		Action: update.ActionRollback, By: user, Version: point.Version,
 	}); err != nil {
-		return nil, err
+		return nil, requestRefusal(err)
 	}
 	slog.Info("update rollback requested",
 		"event", "update.rollback_requested", "user", user,
@@ -300,24 +266,47 @@ func (h *DaemonServiceHandler) RequestUpdateRollback(
 	return &daemonv1.RequestUpdateRollbackResponse{Status: status}, nil
 }
 
-// saveRequest leaves req for the trigger, unless one waits already, which it
-// would replace.
-func (u *Updates) saveRequest(ctx context.Context, req update.Request) error {
-	req.Trigger, req.RequestedAt = update.TriggerRequest, time.Now().UTC()
-	u.mu.Lock()
-	_, waiting, err := update.PendingRequest(u.cfg.DataDir)
-	if err == nil && !waiting {
-		err = update.SaveRequest(u.cfg.DataDir, req)
-	}
-	u.mu.Unlock()
-	if err != nil {
-		return updateFileUnreadable(err)
-	}
-	if waiting {
+// requestRefusal words why an update request was not taken. The page shows
+// UpdateStatus.updater instead where it can; these are for who calls the API.
+func requestRefusal(err error) error {
+	switch {
+	case errors.Is(err, update.ErrRequestWaiting):
 		return errUpdateRequested
+	case errors.Is(err, update.ErrRequestKept):
+		return i18n.Refuse(apierr.Internal, i18n.RefusedUpdateRequestKept, nil).WithCause(err)
 	}
-	u.startTrigger(ctx)
-	return nil
+	down, ok := errors.AsType[*update.StarterError](err)
+	if !ok {
+		if e := osCause(err); e != nil {
+			return e
+		}
+		return i18n.Refuse(apierr.Internal, i18n.RefusedUpdateRequestUnsaved, nil).WithCause(err)
+	}
+	refusal := i18n.Refuse(apierr.Conflict, i18n.RefusedUpdaterFailed,
+		apierr.Values{"name": down.Name, "log": down.Log, "fix": down.Fix})
+	switch down.State {
+	case update.StarterMissing:
+		refusal = i18n.Refuse(apierr.Conflict, i18n.RefusedUpdaterMissing, apierr.Values{"name": down.Name})
+	case update.StarterOff:
+		refusal = i18n.Refuse(apierr.Conflict, i18n.RefusedUpdaterOff,
+			apierr.Values{"name": down.Name, "fix": down.Fix})
+	case update.StarterFailed:
+	}
+	return refusal.WithCause(err)
+}
+
+// updater is what the page shows while the updater would not take a request.
+func (u *Updates) updater(ctx context.Context, last update.Status) *daemonv1.UpdaterDown {
+	if !u.cfg.InstallSupported {
+		return nil
+	}
+	down := u.cfg.Requests.Down(ctx, last)
+	if down == nil {
+		return nil
+	}
+	return &daemonv1.UpdaterDown{
+		State: string(down.State), Name: down.Name, Fix: down.Fix, Log: down.Log, Shell: string(down.Shell),
+	}
 }
 
 // requireCallsOut refuses a check or an install while updates are off.
@@ -333,6 +322,10 @@ func (u *Updates) requireCallsOut() error {
 }
 
 func (u *Updates) status(ctx context.Context) (*daemonv1.UpdateStatus, error) {
+	// Only the daemon can say that nothing on the host took a rollback.
+	if err := u.cfg.Requests.DropExpiredRollback(ctx); err != nil {
+		return nil, updateFileUnreadable(err)
+	}
 	settings, err := update.LoadSettings(u.cfg.DataDir)
 	mode := ""
 	switch {
@@ -372,6 +365,7 @@ func (u *Updates) status(ctx context.Context) (*daemonv1.UpdateStatus, error) {
 	if err != nil {
 		return nil, updateFileUnreadable(err)
 	}
+	status.Updater = u.updater(ctx, attempt)
 	if attempted {
 		status.LastAttempt = &daemonv1.UpdateAttempt{
 			At: rfc3339(attempt.At), Outcome: string(attempt.Outcome),

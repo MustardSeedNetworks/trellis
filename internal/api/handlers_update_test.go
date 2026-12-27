@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -59,31 +61,49 @@ var newer = update.Availability{
 	Available: true, NotesURL: "https://github.com/MustardSeedNetworks/trellis/releases/tag/v1.1.0",
 }
 
+// fakeStarter is the updater's starter on the host. down is why it would not take
+// a request; asked and start, if set, are what happens on a question and on a request.
+type fakeStarter struct {
+	down    error
+	asked   func()
+	start   func() error
+	started int
+}
+
+func (f *fakeStarter) Check(context.Context) error {
+	if f.asked != nil {
+		f.asked()
+	}
+	return f.down
+}
+
+func (f *fakeStarter) Start(context.Context) error {
+	f.started++
+	if f.start == nil {
+		return nil
+	}
+	return f.start()
+}
+
 type updateFixture struct {
-	dir      string
-	checker  *fakeChecker
-	updates  *api.Updates
-	handler  *api.DaemonServiceHandler
-	triggers *int
+	dir     string
+	checker *fakeChecker
+	updates *api.Updates
+	handler *api.DaemonServiceHandler
+	starter *fakeStarter
 }
 
 func newUpdateFixture(t *testing.T, installSupported bool) updateFixture {
 	t.Helper()
 	dir := t.TempDir()
 	checker := &fakeChecker{}
-	triggers := new(int)
-	var mu sync.Mutex
+	starter := &fakeStarter{}
 	updates := api.NewUpdates(api.UpdatesConfig{
 		DataDir: dir, Running: "v1.0.0", Checker: checker, InstallSupported: installSupported,
-		StartTrigger: func(context.Context) error {
-			mu.Lock()
-			defer mu.Unlock()
-			*triggers++
-			return nil
-		},
+		Requests: update.NewRequests(dir, "1.0.0", starter, slog.New(slog.DiscardHandler)),
 	})
 	return updateFixture{
-		dir: dir, checker: checker, updates: updates, triggers: triggers,
+		dir: dir, checker: checker, updates: updates, starter: starter,
 		handler: api.NewDaemonServiceHandler(api.DaemonConfig{}, nil, updates),
 	}
 }
@@ -274,9 +294,9 @@ func TestRequestUpdateInstall(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !pending || resp.GetStatus().GetPendingAction() != "install" || *f.triggers != 1 {
+			if !pending || resp.GetStatus().GetPendingAction() != "install" || f.starter.started != 1 {
 				t.Fatalf("pending %v, status %q, triggers %d; want an install request and one trigger",
-					pending, resp.GetStatus().GetPendingAction(), *f.triggers)
+					pending, resp.GetStatus().GetPendingAction(), f.starter.started)
 			}
 		})
 	}
@@ -343,8 +363,8 @@ func TestRequestUpdateRollback(t *testing.T) {
 		_, err = f.handler.RequestUpdateRollback(t.Context(), rollbackTo("0.9.0"))
 		f.assertConflict(t, err, false)
 		end()
-		if *f.triggers != 0 {
-			t.Fatalf("%d triggers after the walk, want none", *f.triggers)
+		if f.starter.started != 0 {
+			t.Fatalf("%d triggers after the walk, want none", f.starter.started)
 		}
 	})
 	t.Run("macOS", func(t *testing.T) {
@@ -407,8 +427,8 @@ func TestAWaitingRequestIsNotReplaced(t *testing.T) {
 					t.Fatal(err)
 				}
 				f.assertConflict(t, askAgain(f), true)
-				if req, _, _ := update.PendingRequest(f.dir); string(req.Action) != first || *f.triggers != 1 {
-					t.Fatalf("waiting: %+v after %d triggers, want the %s after one", req, *f.triggers, first)
+				if req, _, _ := update.PendingRequest(f.dir); string(req.Action) != first || f.starter.started != 1 {
+					t.Fatalf("waiting: %+v after %d triggers, want the %s after one", req, f.starter.started, first)
 				}
 			})
 		}
@@ -435,8 +455,8 @@ func TestAWalkDropsAWaitingRollback(t *testing.T) {
 	}
 	st := resp.GetStatus()
 	if st.GetPendingAction() != "" || st.GetLastAttempt().GetOutcome() != string(update.OutcomeRollbackRefused) ||
-		st.GetLastAttempt().GetError() == "" || *f.triggers != 1 {
-		t.Fatalf("status after the walk = %v, %d triggers; want the refusal and its reason", st, *f.triggers)
+		st.GetLastAttempt().GetError() == "" || f.starter.started != 1 {
+		t.Fatalf("status after the walk = %v, %d triggers; want the refusal and its reason", st, f.starter.started)
 	}
 }
 
@@ -468,16 +488,16 @@ func TestRunHoldRaisesAWaitingRequestWhenTheLastWalkEnds(t *testing.T) {
 	}
 
 	first()
-	if *f.triggers != 1 {
-		t.Fatalf("a walk still holds the lock, yet the request was raised again (%d triggers)", *f.triggers)
+	if f.starter.started != 1 {
+		t.Fatalf("a walk still holds the lock, yet the request was raised again (%d triggers)", f.starter.started)
 	}
 	second()
 	second()
 	req, pending, err := update.PendingRequest(f.dir)
 	asked.RequestedAt = req.RequestedAt
-	if err != nil || !pending || req != asked || *f.triggers != 2 {
+	if err != nil || !pending || req != asked || f.starter.started != 2 {
 		t.Fatalf("after the last walk: request %+v pending %v (%v), %d triggers; want %+v raised once more",
-			req, pending, err, *f.triggers, asked)
+			req, pending, err, f.starter.started, asked)
 	}
 }
 
@@ -583,5 +603,151 @@ func TestGetUndoneUpdateLog(t *testing.T) {
 	f.plantUndone(t, "1.1.0", update.CauseStartSilent, time.Time{})
 	if want := []string{"opening the surveys", "<b>out of memory</b>"}; !slices.Equal(read(), want) {
 		t.Errorf("lines = %q, want %q", read(), want)
+	}
+}
+
+func (f updateFixture) status(t *testing.T) *daemonv1.UpdateStatus {
+	t.Helper()
+	resp, err := f.handler.GetUpdateStatus(t.Context(), &daemonv1.GetUpdateStatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.GetStatus()
+}
+
+func (f updateFixture) assertNoRequest(t *testing.T) {
+	t.Helper()
+	if req, waiting, err := update.PendingRequest(f.dir); err != nil || waiting {
+		t.Errorf("request waiting: %+v (%v), want none", req, err)
+	}
+}
+
+// eachRequest is an install and a rollback that an administrator can ask for.
+func eachRequest(t *testing.T, test func(t *testing.T, f updateFixture, ask func() error)) {
+	t.Helper()
+	t.Run("install", func(t *testing.T) {
+		t.Parallel()
+		f := newUpdateFixture(t, true)
+		f.checker.last, f.checker.checked = newer, true
+		test(t, f, func() error {
+			_, err := f.handler.RequestUpdateInstall(t.Context(), &daemonv1.RequestUpdateInstallRequest{})
+			return err
+		})
+	})
+	t.Run("rollback", func(t *testing.T) {
+		t.Parallel()
+		f := newUpdateFixture(t, true)
+		f.keepRollbackPoint(t)
+		test(t, f, func() error {
+			_, err := f.handler.RequestUpdateRollback(t.Context(), rollbackTo("0.9.0"))
+			return err
+		})
+	})
+}
+
+// A request the updater would not take is refused before it is saved, the answer
+// and the page say what helps, and it can be asked for again once that is done.
+func TestARequestNothingTakesIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, down := range []*update.StarterError{
+		{State: update.StarterMissing, Name: "trellisd-update.path"},
+		{State: update.StarterOff, Name: "trellisd-update.path", Fix: "sudo enable-it", Shell: "posix"},
+		{State: update.StarterFailed, Name: "trellisd-update.path", Fix: "sudo restart-it", Log: "sudo show-log", Shell: "posix"},
+	} {
+		t.Run(string(down.State), func(t *testing.T) {
+			t.Parallel()
+			eachRequest(t, func(t *testing.T, f updateFixture, ask func() error) {
+				f.starter.down = down
+				err := ask()
+				f.assertConflict(t, err, false)
+				said, _ := apierr.As(err)
+				if !strings.Contains(said.Message, "Nothing was changed.") || !strings.Contains(said.Message, down.Name) ||
+					!strings.Contains(said.Hint, down.Fix) || !strings.Contains(said.Hint, down.Log) || f.starter.started != 0 {
+					t.Errorf("said %q, hint %q, started %d times", said.Message, said.Hint, f.starter.started)
+				}
+				want := &daemonv1.UpdaterDown{
+					State: string(down.State), Name: down.Name, Fix: down.Fix, Log: down.Log, Shell: string(down.Shell),
+				}
+				if got := f.status(t).GetUpdater(); !proto.Equal(got, want) {
+					t.Errorf("updater = %v, want %v", got, want)
+				}
+
+				f.starter.down = nil
+				if got := f.status(t).GetUpdater(); got != nil {
+					t.Errorf("updater = %v once it is ready, want none", got)
+				}
+				if err = ask(); err != nil {
+					t.Errorf("asked again: %v", err)
+				}
+			})
+		})
+	}
+}
+
+// The answer must not say that nothing was changed while the request is still there.
+func TestARequestThatCannotBeWithdrawn(t *testing.T) {
+	t.Parallel()
+	eachRequest(t, func(t *testing.T, f updateFixture, ask func() error) {
+		f.starter.start = func() error {
+			if err := os.WriteFile(filepath.Join(f.dir, update.RequestName), []byte("{"), 0o600); err != nil {
+				t.Error(err)
+			}
+			return &update.StarterError{State: update.StarterFailed, Name: "Trellis Update"}
+		}
+		if said, ok := apierr.As(ask()); !ok || said.Code != apierr.Internal || !strings.Contains(said.Hint, "may still take it") {
+			t.Errorf("said %+v, want that the request is still there", said)
+		}
+	})
+}
+
+// macOS has no updater to ask for.
+func TestNoUpdaterIsAskedForWhereTrellisDoesNotUpdateItself(t *testing.T) {
+	t.Parallel()
+	f := newUpdateFixture(t, false)
+	f.starter.asked = func() { t.Error("the host was asked") }
+	if got := f.status(t).GetUpdater(); got != nil {
+		t.Errorf("updater = %v, want none", got)
+	}
+}
+
+// The updater was switched off while an install waited for a walk. The install must
+// not run by surprise once it is back; Settings says so.
+func TestAnInstallNothingTakesAfterAWalkIsWithdrawn(t *testing.T) {
+	t.Parallel()
+	f := newUpdateFixture(t, true)
+	end, err := f.updates.HoldRun()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.checker.last, f.checker.checked = newer, true
+	if _, err = f.handler.RequestUpdateInstall(t.Context(), &daemonv1.RequestUpdateInstallRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	f.starter.down = &update.StarterError{State: update.StarterOff, Name: "trellisd-update.path"}
+	end()
+	f.assertNoRequest(t)
+	attempt := f.status(t).GetLastAttempt()
+	if attempt.GetOutcome() != "failed" || !strings.Contains(attempt.GetError(), "trellisd-update.path") {
+		t.Errorf("last attempt = %v, want a failure that names the updater", attempt)
+	}
+}
+
+// The page says that nothing took a rollback, and it can be asked for again.
+func TestARollbackNothingTookExpires(t *testing.T) {
+	t.Parallel()
+	f := newUpdateFixture(t, true)
+	f.keepRollbackPoint(t)
+	if err := update.SaveRequest(f.dir, update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest, Version: "0.9.0",
+		RequestedAt: time.Now().Add(-time.Hour), By: "admin",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	st := f.status(t)
+	if st.GetPendingAction() != "" || st.GetLastAttempt().GetOutcome() != string(update.OutcomeRollbackRefused) {
+		t.Fatalf("status = %v, want no request and a refused rollback", st)
+	}
+	if _, err := f.handler.RequestUpdateRollback(t.Context(), rollbackTo("0.9.0")); err != nil {
+		t.Fatal(err)
 	}
 }

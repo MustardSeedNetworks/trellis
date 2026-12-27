@@ -117,6 +117,67 @@ describe('UpdateSettings', () => {
     expect(screen.queryByTestId('updates-install')).not.toBeInTheDocument();
   });
 
+  const down = {
+    missing: { state: 'missing', name: 'trellisd-update.path', fix: '', log: '', shell: '' },
+    off: {
+      state: 'off',
+      name: 'trellisd-update.path',
+      fix: 'sudo enable-it',
+      log: '',
+      shell: 'posix',
+    },
+    failed: {
+      state: 'failed',
+      name: 'Trellis Update',
+      fix: 'schtasks /Run',
+      log: 'schtasks /Query',
+      shell: 'powershell-admin',
+    },
+  } as const;
+  const rollback = { version: '0.9.0', replacedBy: '1.0.0', at: '2026-12-01T00:00:00Z' };
+
+  it.each([
+    ['missing', /is missing \(trellisd-update\.path\)\. Install the newest Trellis package again/],
+    ['off', /is switched off \(trellisd-update\.path\).*In a terminal.*sudo enable-it/],
+    ['failed', /To see why:.*administrator.*schtasks \/Query.*start it again:.*schtasks \/Run/],
+  ] as const)('says that the updater is %s, and what helps', async (which, text) => {
+    getUpdateStatus.mockResolvedValue({
+      status: status({ availability: newer, updater: down[which] }),
+    });
+    renderUpdates();
+
+    expect(await screen.findByTestId('updates-updater-down')).toHaveTextContent(text);
+    // It is asked anew at the next press, so nobody has to reload the page.
+    expect(screen.getByTestId('updates-install')).toBeEnabled();
+  });
+
+  it.each([
+    ['install', 'updates-install', requestUpdateInstall],
+    ['rollback', 'updates-rollback-open', requestUpdateRollback],
+  ] as const)('gives a refused %s one message, the notice', async (_, open, call) => {
+    const ready = { availability: newer, rollback };
+    getUpdateStatus
+      .mockResolvedValueOnce({ status: status(ready) })
+      .mockResolvedValue({ status: status({ ...ready, updater: down.off }) });
+    call.mockRejectedValue(new Error('The updater is switched off'));
+    grantStepUp();
+    renderUpdates();
+    await userEvent.click(await screen.findByTestId(open));
+    await confirmWith('right-password');
+
+    expect(await screen.findByTestId('updates-updater-down')).toBeVisible();
+    expect(screen.queryByTestId('updates-dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText('The updater is switched off')).not.toBeInTheDocument();
+  });
+
+  it('does not bother anyone who has nothing to install', async () => {
+    getUpdateStatus.mockResolvedValue({ status: status({ updater: down.off }) });
+    renderUpdates();
+
+    await screen.findByTestId('updates-mode');
+    expect(screen.queryByTestId('updates-updater-down')).not.toBeInTheDocument();
+  });
+
   it('changes the mode only after the password is confirmed', async () => {
     getUpdateStatus.mockResolvedValue({ status: status() });
     setUpdateMode.mockResolvedValue({ status: status({ mode: 'off' }) });

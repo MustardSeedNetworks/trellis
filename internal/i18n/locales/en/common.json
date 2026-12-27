@@ -316,6 +316,17 @@
       "logFailed": "Those log lines could not be loaded: {{reason}}"
     },
     "upToDate": "Trellis is up to date.",
+    "updater": {
+      "again": "Then start it again:",
+      "failed": "The part of Trellis that installs updates did not start ({{name}}). Nothing was changed.",
+      "log": "To see why:",
+      "missing": "The part of Trellis that installs updates is missing ({{name}}). Install the newest Trellis package again on the Trellis host.",
+      "off": "The part of Trellis that installs updates is switched off ({{name}}). Switch it on:",
+      "powershell": "In PowerShell run as administrator on the Trellis host, run:",
+      "retry": "Once that is solved, install the update or roll back here again.",
+      "terminal": "In a terminal on the Trellis host, run:",
+      "title": "Updates cannot be installed from this page at the moment"
+    },
     "waitingForWalk": "It runs when the walk in progress ends."
   },
   "values": {

@@ -1,0 +1,7 @@
+# What the package enables. At the first boot of a system image, systemd goes by the
+# presets, and Fedora's turn off every unit that no preset names. An upgrade does not
+# read this file.
+enable trellisd.service
+enable trellisd-update.timer
+enable trellisd-update.path
+enable trellisd-update-boot.timer

@@ -17,6 +17,7 @@ TRIGGER=trellisd-update.path
 BOOT=trellisd-update-boot.timer
 UNITS=("$SERVICE" "$TIMER" "$TRIGGER" "$BOOT")
 UNIT_DIR="$TEST_ROOT/usr/lib/systemd/system"
+PRESET="$REPO_ROOT/deploy/linux/80-trellisd.preset"
 
 # Copies the scripts with every path of the host moved under TEST_ROOT. One that is
 # left would act on this machine, so the test stops before it runs any.
@@ -45,7 +46,8 @@ printf 'Name:\tsh\nPPid:\t%s\n' "$parent" >"$proc/$1/status"
 EOF
 
 # systemd as far as the scripts use it. enabled/UNIT holds which unit file its links are
-# from, active/UNIT its state, and masked/UNIT says that it is masked.
+# from, active/UNIT its state, and masked/UNIT says that it is masked. ran/UNIT says that it
+# was active since the boot.
 cat >"$TEST_ROOT/bin/systemctl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -58,6 +60,9 @@ for word in "$@"; do
   case "$word" in
     --now) now=yes ;;
     --quiet) quiet=yes ;;
+    -p) property=yes ;;
+    ActiveEnterTimestampMonotonic) [ -n "${property:-}" ] ;;
+    --value) ;;
     -*) echo "the stand-in for systemctl does not know $word" >&2; exit 64 ;;
     *) units+=("$word") ;;
   esac
@@ -68,6 +73,7 @@ start() {
   [ -e "$TEST_ROOT/usr/lib/systemd/system/$1" ] || exit 5
   grep -qsx active "$state/active/$1" || echo "$1" >>"$state/starts"
   echo active >"$state/active/$1"
+  touch "$state/ran/$1"
 }
 [ "$verb" != daemon-reload ] || exit 0
 for unit in "${units[@]}"; do
@@ -76,6 +82,7 @@ for unit in "${units[@]}"; do
       if [ -e "$state/masked/$unit" ]; then say masked; exit 1; fi
       if [ -e "$state/enabled/$unit" ]; then say enabled; else say disabled; exit 1; fi
       ;;
+    show) if [ -e "$state/ran/$unit" ]; then echo 4692554589; else echo 0; fi ;;
     is-active)
       if [ ! -e "$state/active/$unit" ]; then say inactive; exit 3; fi
       say "$(cat "$state/active/$unit")"
@@ -94,9 +101,18 @@ for unit in "${units[@]}"; do
       ;;
     start) start "$unit" ;;
     stop) rm -f "${state:?}/active/${unit:?}" ;;
+    restart)
+      rm -f "${state:?}/active/${unit:?}"
+      start "$unit"
+      ;;
     *) echo "the stand-in for systemctl does not know $verb" >&2; exit 64 ;;
   esac
 done
+# Some versions remove the links and then fail where there is nothing to stop.
+if [ "$verb$now" = disableyes ] && [ ! -d "$TEST_ROOT/run/systemd/system" ]; then
+  echo "System has not been booted with systemd as init system (PID 1). Can't operate." >&2
+  exit 1
+fi
 EOF
 printf '#!/usr/bin/env bash\nexit 0\n' >"$TEST_ROOT/bin/true-stub"
 printf '#!/usr/bin/env bash\nexit 1\n' >"$TEST_ROOT/bin/firewall-cmd"
@@ -105,6 +121,15 @@ for command in capsh chown getent groupadd journalctl ldd setcap sleep useradd; 
   cp "$TEST_ROOT/bin/true-stub" "$TEST_ROOT/bin/$command"
 done
 chmod +x "$TEST_ROOT/bin/"*
+
+# Where the scripts find their commands. The second folder has all but systemctl, also of
+# this host's own.
+commands=$TEST_ROOT/bin:/usr/bin:/bin
+mkdir "$TEST_ROOT/without-systemctl"
+for command in /usr/bin/* /bin/* "$TEST_ROOT/bin/"*; do
+  ln -sf "$command" "$TEST_ROOT/without-systemctl/"
+done
+rm "$TEST_ROOT/without-systemctl/systemctl"
 
 # The files of the package; $1 is what its units hold.
 unpack() {
@@ -119,7 +144,7 @@ run() {
   local script="$TEST_ROOT/scripts/$1.sh"
   shift
   [ -e "$script" ] || return 0
-  PATH="$TEST_ROOT/bin:/usr/bin:/bin" "$script" "$@" >>"$TEST_ROOT/output" 2>&1
+  PATH="$commands" "$script" "$@" >>"$TEST_ROOT/output" 2>&1
 }
 # started_by NAME...: the processes above the package's scripts, from the first one on.
 started_by() {
@@ -147,6 +172,8 @@ rpm_again() { rpm_first; }
 rpm_upgrade() {
   run preinstall 2 && unpack new && run postinstall 2 && run preremove 1 && run posttrans
 }
+deb_remove() { run preremove remove && run postremove remove; }
+rpm_remove() { run preremove 0 && run postremove 0; }
 # Up to the first releases that leave an upgrade alone, every removal script did this.
 rpm_from_an_old_release() {
   run preinstall 2 && unpack new && run postinstall 2 &&
@@ -155,7 +182,7 @@ rpm_from_an_old_release() {
 
 empty() {
   rm -rf "${TEST_ROOT:?}"/{etc,output,proc,run,systemd,usr,var}
-  mkdir -p "$TEST_ROOT/run/systemd/system" "$TEST_ROOT/systemd/"{active,enabled,masked}
+  mkdir -p "$TEST_ROOT/run/systemd/system" "$TEST_ROOT/systemd/"{active,enabled,masked,ran}
   started_by bash sudo dpkg
 }
 # An install that runs, from a release with other units.
@@ -166,6 +193,7 @@ installed() {
   for unit in "${UNITS[@]}"; do
     echo old >"$TEST_ROOT/systemd/enabled/$unit"
     echo active >"$TEST_ROOT/systemd/active/$unit"
+    touch "$TEST_ROOT/systemd/ran/$unit"
   done
 }
 state() {
@@ -188,10 +216,11 @@ expect() {
   [ ! -e "$TEST_ROOT/systemd/active/$1" ] || active=$(cat "$TEST_ROOT/systemd/active/$1")
   [ "$enabled $active" = "$2 $3" ] || fail "$1 is $enabled and $active, want $2 and $3"
 }
+# expect_starts COUNT [UNIT]: of the service, if no unit is named.
 expect_starts() {
-  local starts
-  starts=$(grep -csx "$SERVICE" "$TEST_ROOT/systemd/starts" || true)
-  [ "${starts:-0}" = "$1" ] || fail "the service was started ${starts:-0} times, want $1"
+  local starts unit=${2:-$SERVICE}
+  starts=$(grep -csx "$unit" "$TEST_ROOT/systemd/starts" || true)
+  [ "${starts:-0}" = "$1" ] || fail "$unit was started ${starts:-0} times, want $1"
 }
 do_it() { "$1" || fail "a package script failed"; }
 
@@ -202,7 +231,11 @@ for way in deb rpm; do
   expect "$SERVICE" new active
   expect "$TIMER" new active
   expect "$TRIGGER" new inactive
-  expect "$BOOT" new inactive
+  expect "$BOOT" new active
+
+  name="$way: the preset names what a first install enables, and nothing else"
+  diff <(ls "$TEST_ROOT/systemd/enabled") <(grep -v '^#' "$PRESET" | sed 's/^enable //' | sort) >>"$TEST_ROOT/output" ||
+    fail "$PRESET differs"
 
   name="$way: installing again after a removal is a first install"
   empty
@@ -217,6 +250,63 @@ for way in deb rpm; do
   expect_starts 1
   expect "$TIMER" old active
   expect "$TRIGGER" new active
+  expect "$BOOT" old active
+  expect_starts 1 "$BOOT"
+
+  name="$way: a first install leaves a timer that is masked alone, without a word"
+  empty
+  touch "$TEST_ROOT/systemd/masked/$BOOT"
+  do_it "${way}_first"
+  expect "$BOOT" disabled inactive
+  expect_starts 0 "$BOOT"
+  ! grep -F "$BOOT" "$TEST_ROOT/output" >/dev/null || fail "the install speaks of the timer"
+
+  name="$way: a timer that was only stopped stays stopped"
+  installed
+  state "$BOOT" inactive
+  do_it "${way}_upgrade"
+  expect "$BOOT" old inactive
+
+  name="$way: a timer that was never started since the boot is started"
+  installed
+  state "$BOOT" inactive
+  rm "$TEST_ROOT/systemd/ran/$BOOT"
+  do_it "${way}_upgrade"
+  expect "$BOOT" old active
+
+  name="$way: an image that is being built has the units enabled and nothing started"
+  empty
+  rm -r "$TEST_ROOT/run/systemd"
+  do_it "${way}_first"
+  for unit in "${UNITS[@]}"; do expect "$unit" new inactive; done
+
+  name="$way: an upgrade in an image leaves what is disabled or masked"
+  installed
+  rm -r "$TEST_ROOT/run/systemd"
+  for unit in "${UNITS[@]}"; do state "$unit" inactive; done
+  disable "$TIMER"
+  disable "$SERVICE"
+  mask "$SERVICE"
+  do_it "${way}_upgrade"
+  expect "$SERVICE" disabled inactive
+  expect "$TIMER" disabled inactive
+  expect "$TRIGGER" new inactive
+  expect "$BOOT" old inactive
+
+  name="$way: removing the package from an image disables the units, without an error"
+  : >"$TEST_ROOT/output"
+  "${way}_remove" || fail "the removal failed"
+  ! grep -iE 'booted|error|warning' "$TEST_ROOT/output" >/dev/null || fail "the removal speaks of an error"
+  for unit in "${UNITS[@]}"; do expect "$unit" disabled inactive; done
+
+  name="$way: a system without systemctl gets the package all the same"
+  empty
+  rm -r "$TEST_ROOT/run/systemd"
+  commands=$TEST_ROOT/without-systemctl
+  do_it "${way}_first"
+  "${way}_remove" || fail "the removal failed"
+  commands=$TEST_ROOT/bin:/usr/bin:/bin
+  for unit in "${UNITS[@]}"; do expect "$unit" disabled inactive; done
 
   name="$way: a stopped service stays stopped"
   installed
@@ -306,7 +396,7 @@ for way in deb rpm; do
   do_it "${way}_upgrade"
   expect "$TIMER" new active
   expect "$TRIGGER" new inactive
-  expect "$BOOT" new inactive
+  expect "$BOOT" new active
 
   name="$way: an upgrade that was cut off is finished as the first one began"
   installed

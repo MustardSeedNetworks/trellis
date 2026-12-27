@@ -102,7 +102,7 @@ done
 iconutil -c icns "$ICONSET" -o "$BUNDLE/Contents/Resources/Trellis.icns"
 rm -rf "$ICONSET"
 
-if [ "$SIGN_IDENTITY" != "-" ] && ! security find-identity -v -p codesigning | grep -q "$SIGN_IDENTITY"; then
+if [ "$SIGN_IDENTITY" != "-" ] && ! grep -q "$SIGN_IDENTITY" <<<"$(security find-identity -v -p codesigning)"; then
     echo -e "${RED}No '$SIGN_IDENTITY' identity found in the keychain.${NC}"
     echo "An unsigned bundle cannot hold Location Services authorization, so every"
     echo "scan would omit network names. Set TRELLIS_SIGN_IDENTITY to override."

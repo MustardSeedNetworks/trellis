@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
 )
 
 // Interceptor authenticates every RPC against the gate.
@@ -110,6 +111,9 @@ func refusal(err error) error {
 		return apierr.Wrap(err, apierr.PermissionDenied,
 			"The request did not carry this session's security token.",
 			"Reload the page, then retry.").WithField(HeaderCSRFToken)
+	}
+	if errors.Is(err, session.ErrUnavailable) {
+		return sessionRefusal(err)
 	}
 	return apierr.Wrap(err, apierr.Unauthenticated,
 		"You are not signed in, or your session has ended.",

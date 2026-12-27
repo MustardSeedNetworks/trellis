@@ -174,15 +174,21 @@ func NewGate(dataDir string, store *credstore.Store, trust securedir.Options, lo
 	return g, nil
 }
 
-// accountEpoch is the session epoch for a name: the account's own, or 0 for
-// any other name or an unreadable store, which no token matches.
-func accountEpoch(store *credstore.Store) func(name string) uint64 {
-	return func(name string) uint64 {
+// accountEpoch is the session epoch for a name: the account's own, or 0, which
+// no token matches, for any other name or an unclaimed store. An error means
+// that the store could not be read, which says nothing about the account.
+func accountEpoch(store *credstore.Store) func(ctx context.Context, name string) (uint64, error) {
+	return func(_ context.Context, name string) (uint64, error) {
 		account, err := store.Account()
-		if err != nil || !sameUsername(name, account.Username) {
-			return 0
+		switch {
+		case errors.Is(err, credstore.ErrUnclaimed):
+			return 0, nil
+		case err != nil:
+			return 0, err
+		case !sameUsername(name, account.Username):
+			return 0, nil
 		}
-		return account.Epoch
+		return account.Epoch, nil
 	}
 }
 
@@ -246,6 +252,9 @@ func (g *Gate) Authenticate(h http.Header) (session.Claims, error) {
 		return session.Claims{}, ErrUnauthenticated
 	}
 	claims, err := g.sessions.Authenticate(access)
+	if errors.Is(err, session.ErrUnavailable) {
+		return session.Claims{}, err
+	}
 	if err != nil {
 		return session.Claims{}, ErrUnauthenticated
 	}
@@ -266,7 +275,7 @@ func (g *Gate) RequireSession(next http.Handler) http.Handler {
 			return
 		}
 		if _, err := g.sessions.Authenticate(access); err != nil {
-			writeError(w, r, errSessionEnded)
+			writeError(w, r, sessionRefusal(err))
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -528,7 +537,7 @@ func (g *Gate) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 	claims, err := g.sessions.Authenticate(tokens.Access)
 	if err != nil {
-		writeError(w, r, errSessionEnded.WithCause(err))
+		writeError(w, r, sessionRefusal(err))
 		return
 	}
 	g.answerSession(w, r, tokens, claims.Username, client)
@@ -549,6 +558,11 @@ func (g *Gate) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, ErrCSRF) {
 		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, clientAddr(r), "")
 		writeError(w, r, errLogoutForged)
+		return
+	}
+	// The security token was not checked either.
+	if errors.Is(err, session.ErrUnavailable) {
+		writeError(w, r, sessionRefusal(err))
 		return
 	}
 	g.sessions.Logout(w, r)

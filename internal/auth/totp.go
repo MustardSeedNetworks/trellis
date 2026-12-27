@@ -167,7 +167,9 @@ func (g *Gate) signedIn(h func(http.ResponseWriter, *http.Request, session.Claim
 func (g *Gate) sessionFor(w http.ResponseWriter, r *http.Request, client string) (session.Claims, bool) {
 	claims, err := g.Authenticate(r.Header)
 	if err != nil {
-		authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
+		if !errors.Is(err, session.ErrUnavailable) {
+			authlog.Forbidden(r.Context(), slog.Default(), r, authlog.ReasonCredentials, client, "")
+		}
 		writeError(w, r, refusal(err))
 		return session.Claims{}, false
 	}

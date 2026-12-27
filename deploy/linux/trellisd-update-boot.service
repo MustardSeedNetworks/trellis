@@ -1,8 +1,8 @@
-# Finishes an update or a rollback that a power failure cut off. Root, as
+# Finishes an update or a rollback that was cut off. Root, as
 # trellisd-update.service is. It needs no network, installs no release that was
 # not under way, and exits at once when there is nothing to finish.
 [Unit]
-Description=Trellis - finish an update that a power failure cut off
+Description=Trellis - finish an update that was cut off
 Documentation=https://github.com/MustardSeedNetworks/trellis#updating
 # Not while the disk that this data is on is missing.
 RequiresMountsFor=/var/lib/trellis
@@ -10,3 +10,7 @@ RequiresMountsFor=/var/lib/trellis
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/trellisd update --settle
+# It comes every five minutes. systemd's own lines about a run that did nothing stay out
+# of the journal, and SyslogLevel keeps what the program writes in it.
+LogLevelMax=notice
+SyslogLevel=notice
