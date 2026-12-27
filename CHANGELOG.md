@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.35.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.34.0...v0.35.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* **update:** start an update only if it can be undone, and take roots 0.80.0 ([#1544](https://github.com/MustardSeedNetworks/trellis/issues/1544))
+
+### Features
+
+* **api:** draw, store and list maps of several walks ([#1537](https://github.com/MustardSeedNetworks/trellis/issues/1537)) ([2c36425](https://github.com/MustardSeedNetworks/trellis/commit/2c36425d0575fdd1211d1840ea216380399ee05e))
+* **i18n:** word the adapter, update and system refusals in the page's language ([#1567](https://github.com/MustardSeedNetworks/trellis/issues/1567)) ([27fa5f3](https://github.com/MustardSeedNetworks/trellis/commit/27fa5f3261de76eaccef50fd57bc6cc9a76c9439))
+* **i18n:** word the engine's refusals in the page's language ([#1565](https://github.com/MustardSeedNetworks/trellis/issues/1565)) ([66acaf2](https://github.com/MustardSeedNetworks/trellis/commit/66acaf2985a625c2c74c5ce373edd2cd08060755))
+* **i18n:** word the import, floor plan and layer refusals in the page's language ([#1568](https://github.com/MustardSeedNetworks/trellis/issues/1568)) ([c5b6689](https://github.com/MustardSeedNetworks/trellis/commit/c5b6689dada16af30399e97383a07b74bb227c06))
+* **reports:** make a report about a combined map ([#1552](https://github.com/MustardSeedNetworks/trellis/issues/1552)) ([93555e3](https://github.com/MustardSeedNetworks/trellis/commit/93555e325440c0cc58758556b6301ebf46fac32d))
+* **reports:** write the survey report in the user's language ([#1551](https://github.com/MustardSeedNetworks/trellis/issues/1551)) ([10b7748](https://github.com/MustardSeedNetworks/trellis/commit/10b7748c96a90758d0b177376280cca491068725))
+* **service:** say why the service stopped ([#1573](https://github.com/MustardSeedNetworks/trellis/issues/1573)) ([3657133](https://github.com/MustardSeedNetworks/trellis/commit/3657133ce6bef8e36b3f19dea79d46985aa5ee07))
+* **survey:** scan a point again when a strong access point is missing ([#1564](https://github.com/MustardSeedNetworks/trellis/issues/1564)) ([4c48d39](https://github.com/MustardSeedNetworks/trellis/commit/4c48d39bccb1967ae6d6adcae97828155d7872fa))
+* **survey:** work out and store one map from several walks ([#1535](https://github.com/MustardSeedNetworks/trellis/issues/1535)) ([74897b1](https://github.com/MustardSeedNetworks/trellis/commit/74897b17054a9e0a073785403de49762ed378f87))
+* **ui:** combine several walks of a floor on the coverage page ([#1538](https://github.com/MustardSeedNetworks/trellis/issues/1538)) ([39082ae](https://github.com/MustardSeedNetworks/trellis/commit/39082ae77064425bcf086d8179ec2db990cc46fe))
+* **update:** finish cut-off updates every five minutes, with roots 0.81.0 ([#1569](https://github.com/MustardSeedNetworks/trellis/issues/1569)) ([23813a9](https://github.com/MustardSeedNetworks/trellis/commit/23813a9bb5f1666b2e21cdef816814e5070aec5f))
+* **update:** start an update only if it can be undone, and take roots 0.80.0 ([#1544](https://github.com/MustardSeedNetworks/trellis/issues/1544)) ([9be9aec](https://github.com/MustardSeedNetworks/trellis/commit/9be9aec1ec8140db15708dba58c0f6766748e139))
+
+
+### Bug Fixes
+
+* **api:** answer an unknown API address with 404 ([#1550](https://github.com/MustardSeedNetworks/trellis/issues/1550)) ([d2e02d9](https://github.com/MustardSeedNetworks/trellis/commit/d2e02d95466e9cc3df928534ddcf0cabb430e0c8))
+* **help:** describe commands without sudo, which Windows lacks ([#1549](https://github.com/MustardSeedNetworks/trellis/issues/1549)) ([c4be284](https://github.com/MustardSeedNetworks/trellis/commit/c4be2848fd233c94006654502b453410f40ea106))
+* make the commands follow the Windows service's settings ([#1554](https://github.com/MustardSeedNetworks/trellis/issues/1554)) ([3790e78](https://github.com/MustardSeedNetworks/trellis/commit/3790e782ed4ba06a10bcef441c2949bf7259daa0))
+* **packaging:** ship the license with the macOS app ([#1556](https://github.com/MustardSeedNetworks/trellis/issues/1556)) ([f467cc1](https://github.com/MustardSeedNetworks/trellis/commit/f467cc1883e57dc136d71ba99ed6da40b92ceed0))
+* **reports:** give no grade where no signal was measured ([#1551](https://github.com/MustardSeedNetworks/trellis/issues/1551)) ([10b7748](https://github.com/MustardSeedNetworks/trellis/commit/10b7748c96a90758d0b177376280cca491068725))
+* **reports:** print a dash for a band or a channel that is not known ([#1551](https://github.com/MustardSeedNetworks/trellis/issues/1551)) ([10b7748](https://github.com/MustardSeedNetworks/trellis/commit/10b7748c96a90758d0b177376280cca491068725))
+* **reports:** print names in the letters they are written in ([#1550](https://github.com/MustardSeedNetworks/trellis/issues/1550)) ([d2e02d9](https://github.com/MustardSeedNetworks/trellis/commit/d2e02d95466e9cc3df928534ddcf0cabb430e0c8))
+* **service:** name the link that stands in the place of a data folder ([#1557](https://github.com/MustardSeedNetworks/trellis/issues/1557)) ([aedde6c](https://github.com/MustardSeedNetworks/trellis/commit/aedde6ca324e01735b2573db00525dbf056276d5))
+* **survey:** count only points that measured a signal as coverage ([#1542](https://github.com/MustardSeedNetworks/trellis/issues/1542)) ([0a2aa8e](https://github.com/MustardSeedNetworks/trellis/commit/0a2aa8ecf2b6937cb5aef754ac982347113f0a8b))
+* **survey:** leave out networks that a scan gave no signal for, so older surveys can show fewer networks ([#1542](https://github.com/MustardSeedNetworks/trellis/issues/1542)) ([0a2aa8e](https://github.com/MustardSeedNetworks/trellis/commit/0a2aa8ecf2b6937cb5aef754ac982347113f0a8b))
+* **survey:** show where a chosen access point is not heard ([#1562](https://github.com/MustardSeedNetworks/trellis/issues/1562)) ([bca1626](https://github.com/MustardSeedNetworks/trellis/commit/bca1626da79cade984ca4f221cc2e5cf378c0bc3))
+* **ui:** keep the buttons of a combined map in place while it loads ([#1552](https://github.com/MustardSeedNetworks/trellis/issues/1552)) ([93555e3](https://github.com/MustardSeedNetworks/trellis/commit/93555e325440c0cc58758556b6301ebf46fac32d))
+* **ui:** keep the map in place when it is pointed at ([#1552](https://github.com/MustardSeedNetworks/trellis/issues/1552)) ([93555e3](https://github.com/MustardSeedNetworks/trellis/commit/93555e325440c0cc58758556b6301ebf46fac32d))
+* **ui:** say when the maps or the surveys cannot be loaded, and offer to try again ([#1552](https://github.com/MustardSeedNetworks/trellis/issues/1552)) ([93555e3](https://github.com/MustardSeedNetworks/trellis/commit/93555e325440c0cc58758556b6301ebf46fac32d))
+* **ui:** show the app switcher with the pointer resting in the rail ([#1577](https://github.com/MustardSeedNetworks/trellis/issues/1577)) ([a372cfc](https://github.com/MustardSeedNetworks/trellis/commit/a372cfc4938c17bc07800ea56d017ddb6d4b7aac))
+* **updates:** show an update that waits as waiting, with roots 0.82.0 ([#1575](https://github.com/MustardSeedNetworks/trellis/issues/1575)) ([90eab29](https://github.com/MustardSeedNetworks/trellis/commit/90eab293dd71a83bc7b8c1be4c1db645cb09f6fa))
+
+
+### Tests
+
+* **e2e:** press the control the sweep found, not its place in the list ([#1570](https://github.com/MustardSeedNetworks/trellis/issues/1570)) ([16f7087](https://github.com/MustardSeedNetworks/trellis/commit/16f7087e4de23cc648b241e420ce4944fa9172c9))
+
+
+### Continuous Integration
+
+* run the full suite every night and hold releases on a red one ([#1540](https://github.com/MustardSeedNetworks/trellis/issues/1540)) ([bcceda4](https://github.com/MustardSeedNetworks/trellis/commit/bcceda479b9b820043ec21488b03d7b3a38ee8df))
+
 ## [0.34.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.33.2...v0.34.0) (2026-12-26)
 
 
