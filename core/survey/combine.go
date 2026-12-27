@@ -262,9 +262,9 @@ func (c *CombinedFloor) layerOf(metric HeatmapType, bssid string) (*layer, error
 		if bssid != "" {
 			readings = apPoints(readings, bssid, bands)
 		}
-		values := len(extractSamples(readings, valueType))
-		measured = measured || values > 0
-		if values > 0 || len(unheardPlaces(readings, valueType)) > 0 {
+		values := extractSamples(readings, valueType)
+		measured = measured || measures(readings, values, valueType)
+		if len(values) > 0 || len(unheardPlaces(readings, valueType)) > 0 {
 			found.adapters = append(found.adapters, adapter)
 			found.index = append(found.index, i)
 			found.points = append(found.points, readings)

@@ -204,7 +204,7 @@ func analyzeCoverage(
 	}
 
 	samples := extractSamples(points, string(metric))
-	if len(samples) == 0 {
+	if !measures(points, samples, string(metric)) {
 		return nil, fmt.Errorf("%w: %s", ErrMetricUnmeasured, metric)
 	}
 

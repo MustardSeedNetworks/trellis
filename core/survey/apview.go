@@ -4,6 +4,7 @@ package survey
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
@@ -13,12 +14,12 @@ import (
 // hear bssid, holding only that AP's reading there, so the heatmap and the
 // dead-zone analysis answer about this AP instead of the strongest one.
 //
-// A scan that heard other access points on this one's band but not this one is
-// kept as unheard: it measured that the AP does not reach the place. A scan that
-// heard nothing on the band says nothing about it, since its radio may not have
-// listened there, and is left out. So are active and throughput points, which
-// measured the connection, not one AP's signal. One scan can miss an AP, so a
-// place counts as unheard only if no scan there heard it.
+// A scan that listened on this one's band and did not hear it is kept as unheard:
+// it measured that the AP does not reach the place. What says that it listened is
+// its proof, or, if none was recorded, another access point that it heard on the
+// band. Any other scan says nothing about the AP and is left out. So are active
+// and throughput points, which measured the connection, not one AP's signal. One
+// scan can miss an AP, so a place counts as unheard only if no scan there heard it.
 //
 // The view is a copy; the floor and its samples are not modified.
 func (f *Floor) ForBSSID(bssid string) (*Floor, error) {
@@ -54,12 +55,13 @@ func apPoints(points []*SamplePoint, bssid string, bands map[string]bool) []*Sam
 	type place struct{ x, y int }
 	heardAt := make(map[place]bool)
 	seen := make([]*SamplePoint, 0, len(points))
+	noise := noiseMeters(points)
 	for _, sp := range points {
 		ps := getPassiveSampleFromPoint(sp)
 		if ps == nil {
 			continue
 		}
-		only := onlyBSSID(ps, bssid, bands)
+		only := onlyBSSID(sp, ps, bssid, bands, noise)
 		if only == nil {
 			continue
 		}
@@ -80,8 +82,11 @@ func apPoints(points []*SamplePoint, bssid string, bands map[string]bool) []*Sam
 	return view
 }
 
-// onlyBSSID is what one scan says about an access point, nil if nothing.
-func onlyBSSID(ps *PassiveSample, bssid string, bands map[string]bool) *PassiveSample {
+// onlyBSSID is what the scan ps of the point sp says about an access point, nil if
+// nothing.
+func onlyBSSID(
+	sp *SamplePoint, ps *PassiveSample, bssid string, bands map[string]bool, meters map[wifi.Receiver]bool,
+) *PassiveSample {
 	var heard *wifi.ScannedNetwork
 	var listened, noise bool
 	for _, net := range ps.Networks {
@@ -94,6 +99,16 @@ func onlyBSSID(ps *PassiveSample, bssid string, bands map[string]bool) *PassiveS
 		}
 	}
 	if heard == nil {
+		if sp.Failed != nil { // entered by hand, which proves nothing
+			return nil
+		}
+		if sp.Proven != nil {
+			listened = false
+			for band := range bands {
+				listened = listened || sp.Proven.On(band)
+			}
+			noise = noise || measuresNoise(sp, meters)
+		}
 		if !listened {
 			return nil
 		}
@@ -111,6 +126,34 @@ type unheard struct {
 	noise bool
 }
 
+// noiseMeters are the receivers that measured noise at one of points. Only their
+// silence belongs to a map of the signal-to-noise ratio.
+func noiseMeters(points []*SamplePoint) map[wifi.Receiver]bool {
+	meters := map[wifi.Receiver]bool{}
+	for _, sp := range points {
+		if ps := getPassiveSampleFromPoint(sp); ps != nil && sp.Receiver != nil {
+			if slices.ContainsFunc(ps.Networks, func(n *wifi.ScannedNetwork) bool { return n.SNR > 0 }) {
+				meters[*sp.Receiver] = true
+			}
+		}
+	}
+	return meters
+}
+
+func measuresNoise(sp *SamplePoint, meters map[wifi.Receiver]bool) bool {
+	return sp.Receiver != nil && meters[*sp.Receiver]
+}
+
+// isSilent reports whether a scan proved that no network is received at sp. It
+// takes proof for 2.4 and 5 GHz: a radio that listens on one of them says nothing
+// about the other, and few networks are on 6 GHz alone. A point with Failed holds
+// what the operator says and no proof.
+func isSilent(sp *SamplePoint) bool {
+	ps := getPassiveSampleFromPoint(sp)
+	return ps != nil && ps.unheard == nil && len(ps.Networks) == 0 && sp.Failed == nil &&
+		sp.Proven.On("2.4 GHz") && sp.Proven.On("5 GHz")
+}
+
 func isUnheard(sp *SamplePoint) bool {
 	ps := getPassiveSampleFromPoint(sp)
 	return ps != nil && ps.unheard != nil
@@ -119,15 +162,34 @@ func isUnheard(sp *SamplePoint) bool {
 // unheardPlaces are the points that measured, for a map of valueType, that
 // nothing is received there. They have a place and no value.
 func unheardPlaces(points []*SamplePoint, valueType string) []SampleValue {
+	snr := valueType == string(HeatmapSNR)
+	if !snr && valueType != string(HeatmapRSSI) && valueType != HeatmapAliasSignal {
+		return nil
+	}
 	var places []SampleValue
+	meters := noiseMeters(points)
 	for _, sp := range points {
-		if !isUnheard(sp) {
+		noise := measuresNoise(sp, meters)
+		switch {
+		case isUnheard(sp):
+			noise = getPassiveSampleFromPoint(sp).unheard.noise
+		case !isSilent(sp):
 			continue
 		}
-		if valueType == string(HeatmapSNR) && !getPassiveSampleFromPoint(sp).unheard.noise {
-			continue
+		if noise || !snr {
+			places = append(places, placeOf(sp))
 		}
-		places = append(places, SampleValue{Point: Point2D{X: float64(sp.X), Y: float64(sp.Y)}})
 	}
 	return places
+}
+
+// measures reports whether points say anything of valueType: values, or proof that
+// nothing is received. That one access point was not heard is not enough: then
+// the points that heard it did not measure this.
+func measures(points []*SamplePoint, values []SampleValue, valueType string) bool {
+	return len(values) > 0 || slices.ContainsFunc(points, isSilent) && len(unheardPlaces(points, valueType)) > 0
+}
+
+func placeOf(sp *SamplePoint) SampleValue {
+	return SampleValue{Point: Point2D{X: float64(sp.X), Y: float64(sp.Y)}}
 }

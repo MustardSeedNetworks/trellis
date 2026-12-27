@@ -129,8 +129,9 @@ type HeatmapResult struct {
 	// chose the colour there, rather than inferring one from a pixel that has
 	// been blended with the floor plan underneath.
 	Grid [][]float64 `json:"grid"`
-	// Unheard is the colour of the cells where the access point was not heard,
-	// nil on a map without one. Grid has negative infinity there.
+	// Unheard is the colour of the cells where the access point, or on a map of
+	// all of them any network, was not heard; nil on a map without one. Grid has
+	// negative infinity there.
 	Unheard *color.RGBA `json:"unheard,omitempty"`
 	// CellSize is the block size in image pixels, which is what maps a
 	// position on the image onto a cell of Grid.
@@ -202,7 +203,7 @@ func GenerateFloorHeatmap(floor *Floor, config HeatmapConfig) (*HeatmapResult, e
 
 	valueType := mapHeatmapTypeToValueType(config.Type)
 	samples := ExtractSamplesFromFloor(floor, valueType)
-	if len(samples) == 0 && len(floor.Samples) > 0 {
+	if len(floor.Samples) > 0 && !measures(floor.Samples, samples, valueType) {
 		return nil, fmt.Errorf("%w: %s", ErrMetricUnmeasured, config.Type)
 	}
 	return renderHeatmap(samples, unheardPlaces(floor.Samples, valueType), floor.FloorPlan, width, height, config)
@@ -218,7 +219,7 @@ func renderHeatmap(
 	config HeatmapConfig,
 ) (*HeatmapResult, error) {
 	config = withHeatmapDefaults(config)
-	if len(samples) == 0 {
+	if len(samples)+len(unheard) == 0 {
 		return nil, fmt.Errorf("%w: %s", ErrNothingToDraw, config.Type)
 	}
 

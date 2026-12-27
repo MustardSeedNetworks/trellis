@@ -410,7 +410,12 @@ func (m *Manager) captureIfFresh(
 	if err != nil {
 		return fmt.Errorf("sweep for %s: %w", surveyID, err)
 	}
-	if sweep.Remembered || !capture.freshSweep(sweep.Networks) {
+	if sweep.Remembered {
+		return nil
+	}
+	// Two proven empty sweeps look alike and are two measurements: the operator
+	// may have walked on between them, and nothing says so before the next mark.
+	if !capture.freshSweep(sweep.Networks) && (len(sweep.Networks) > 0 || !sweep.Proven.OnAny()) {
 		return nil
 	}
 
