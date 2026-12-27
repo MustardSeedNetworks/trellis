@@ -287,7 +287,7 @@
     },
     "password": "Your password",
     "passwordHint": "This changes what runs on this computer, so confirm it with your password.",
-    "pendingInstall": "An install is waiting to run.",
+    "pendingInstall": "An install was requested. Trellis restarts when it is done.",
     "pendingRollback": "A rollback is waiting to run.",
     "rollback": "Roll back to {{version}}",
     "rollbackDuringWalk": "A rollback never waits for a walk. End the walk first.",
@@ -327,6 +327,7 @@
       "terminal": "In a terminal on the Trellis host, run:",
       "title": "Updates cannot be installed from this page at the moment"
     },
+    "waiting": "The change to {{to}} is waiting and goes on by itself. You don't need to do anything.",
     "waitingForWalk": "It runs when the walk in progress ends."
   },
   "values": {

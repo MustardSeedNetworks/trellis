@@ -1043,7 +1043,10 @@ type UpdateAttempt struct {
 	// also be "in_use": another copy of Trellis had the data, so nothing was changed.
 	Cause string `protobuf:"bytes,7,opt,name=cause,proto3" json:"cause,omitempty"`
 	// process is that other copy's process, 0 when it is not known.
-	Process       int64 `protobuf:"varint,8,opt,name=process,proto3" json:"process,omitempty"`
+	Process int64 `protobuf:"varint,8,opt,name=process,proto3" json:"process,omitempty"`
+	// waiting is true when it was cut off and goes on by itself, once other changes
+	// on the computer are done. cut_short is false meanwhile, and error is the reason.
+	Waiting       bool `protobuf:"varint,9,opt,name=waiting,proto3" json:"waiting,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1132,6 +1135,13 @@ func (x *UpdateAttempt) GetProcess() int64 {
 		return x.Process
 	}
 	return 0
+}
+
+func (x *UpdateAttempt) GetWaiting() bool {
+	if x != nil {
+		return x.Waiting
+	}
+	return false
 }
 
 // UpdateRollbackPoint is the update a rollback undoes.
@@ -2090,7 +2100,7 @@ const file_trellis_daemon_v1_daemon_proto_rawDesc = "" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12!\n" +
 	"\fpublished_at\x18\x03 \x01(\tR\vpublishedAt\x12\x1c\n" +
-	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"\xde\x01\n" +
+	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"\xf8\x01\n" +
 	"\rUpdateAttempt\x12\x0e\n" +
 	"\x02at\x18\x01 \x01(\tR\x02at\x12\x18\n" +
 	"\aoutcome\x18\x02 \x01(\tR\aoutcome\x12!\n" +
@@ -2100,7 +2110,8 @@ const file_trellis_daemon_v1_daemon_proto_rawDesc = "" +
 	"\x05error\x18\x05 \x01(\tR\x05error\x12\x1b\n" +
 	"\tcut_short\x18\x06 \x01(\bR\bcutShort\x12\x14\n" +
 	"\x05cause\x18\a \x01(\tR\x05cause\x12\x18\n" +
-	"\aprocess\x18\b \x01(\x03R\aprocess\"`\n" +
+	"\aprocess\x18\b \x01(\x03R\aprocess\x12\x18\n" +
+	"\awaiting\x18\t \x01(\bR\awaiting\"`\n" +
 	"\x13UpdateRollbackPoint\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1f\n" +
 	"\vreplaced_by\x18\x02 \x01(\tR\n" +

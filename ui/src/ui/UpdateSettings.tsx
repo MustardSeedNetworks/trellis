@@ -473,6 +473,11 @@ function Progress({ status }: { status: UpdateStatus }) {
           <p>{t('updates.cutShortDetail', { to: attempt.toVersion })}</p>
         </Alert>
       ) : null}
+      {attempt?.waiting ? (
+        <p className="text-sm text-text-muted" data-testid="updates-waiting">
+          {t('updates.waiting', { to: attempt.toVersion })}
+        </p>
+      ) : null}
       {attempt && !toldByUndone(status) ? (
         <p className="text-sm text-text-muted" data-testid="updates-last-attempt">
           {t('updates.lastAttempt', {

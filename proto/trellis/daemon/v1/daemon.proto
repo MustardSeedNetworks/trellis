@@ -279,6 +279,10 @@ message UpdateAttempt {
 
   // process is that other copy's process, 0 when it is not known.
   int64 process = 8;
+
+  // waiting is true when it was cut off and goes on by itself, once other changes
+  // on the computer are done. cut_short is false meanwhile, and error is the reason.
+  bool waiting = 9;
 }
 
 // UpdateRollbackPoint is the update a rollback undoes.

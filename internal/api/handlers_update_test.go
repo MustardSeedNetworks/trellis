@@ -524,6 +524,35 @@ func (f updateFixture) plantUndone(t *testing.T, release string, cause update.Ca
 	}
 }
 
+// An update that goes on by itself needs nobody, however old its record is.
+func TestAnUpdateThatWaitsIsNotCutShort(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		age               time.Duration
+		reason            string
+		cutShort, waiting bool
+	}{
+		"under way":             {age: time.Second},
+		"cut off":               {age: time.Hour, cutShort: true},
+		"waits":                 {age: time.Second, reason: "dpkg is running", waiting: true},
+		"has waited for a time": {age: time.Hour, reason: "dpkg is running", waiting: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newUpdateFixture(t, true)
+			if err := update.SaveStatus(f.dir, update.Status{
+				At: time.Now().Add(-tc.age), Outcome: update.OutcomeUnsettled, From: "1.0.0", To: "1.1.0", Error: tc.reason,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			got := f.status(t).GetLastAttempt()
+			if got.GetCutShort() != tc.cutShort || got.GetWaiting() != tc.waiting || got.GetError() != tc.reason {
+				t.Errorf("last attempt = %v, want cut short %v, waiting %v", got, tc.cutShort, tc.waiting)
+			}
+		})
+	}
+}
+
 func TestUpdateStatusShowsAnUndoneRelease(t *testing.T) {
 	t.Parallel()
 	ahead := time.Now().Add(48 * time.Hour).UTC().Truncate(time.Second)

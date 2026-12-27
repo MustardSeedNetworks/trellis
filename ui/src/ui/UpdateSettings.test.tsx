@@ -1,7 +1,9 @@
+import { create } from '@bufbuild/protobuf';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UpdateStatusSchema } from '@/gen/trellis/daemon/v1/daemon_pb';
 import { resetCsrfToken } from '@/lib/auth';
 import { PENDING_POLL_MS, RELEASES_URL, UpdateSettings } from './UpdateSettings';
 
@@ -230,7 +232,7 @@ describe('UpdateSettings', () => {
 
     expect(requestUpdateInstall).toHaveBeenCalledWith({}, STEP_UP);
     expect(await screen.findByTestId('updates-pending')).toHaveTextContent(
-      'An install is waiting to run. It runs when the walk in progress ends.',
+      'An install was requested. Trellis restarts when it is done. It runs when the walk in progress ends.',
     );
     expect(screen.getByTestId('updates-install')).toBeDisabled();
   });
@@ -338,6 +340,44 @@ describe('UpdateSettings', () => {
       'an update to 1.1.0 is under way',
     );
     expect(screen.queryByTestId('updates-cut-short')).toBeNull();
+  });
+
+  it('says that an update waits and needs nothing', async () => {
+    getUpdateStatus.mockResolvedValue({
+      status: status({
+        lastAttempt: {
+          at: '2026-12-02T03:10:00Z',
+          outcome: 'unsettled',
+          fromVersion: '1.0.0',
+          toVersion: '1.1.0',
+          error: 'dpkg is running',
+          waiting: true,
+        },
+      }),
+    });
+    renderUpdates();
+    expect(await screen.findByTestId('updates-waiting')).toHaveTextContent(
+      "The change to 1.1.0 is waiting and goes on by itself. You don't need to do anything.",
+    );
+    expect(screen.getByTestId('updates-last-attempt')).toHaveTextContent('dpkg is running');
+    expect(screen.queryByTestId('updates-cut-short')).toBeNull();
+  });
+
+  it('shows an attempt that failed before it knew the release', async () => {
+    getUpdateStatus.mockResolvedValue({
+      status: create(UpdateStatusSchema, {
+        mode: 'check',
+        installSupported: true,
+        lastAttempt: {
+          at: '2026-12-02T03:10:00Z',
+          outcome: 'failed',
+          cause: 'failed',
+          error: 'no route to host',
+        },
+      }),
+    });
+    renderUpdates();
+    expect(await screen.findByTestId('updates-last-attempt')).toHaveTextContent('no route to host');
   });
 
   it('does not offer automatic installs on macOS', async () => {
