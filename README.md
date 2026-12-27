@@ -142,7 +142,7 @@ and Administrators) ([ADR-0015](docs/adr/ADR-0015-fleet-service-model.md)):
 
 ```powershell
 msiexec /i trellisd-<version>-windows-amd64.msi /qn                # silent; add TRUSTCERT=0 or FIREWALL=0 to skip either
-trellisd service status                                            # also: start, stop
+trellisd service status                                            # says why it stopped; also: start, stop
 msiexec /x trellisd-<version>-windows-amd64.msi                    # or Settings > Apps; surveys are kept, PURGE=1 deletes them
 ```
 
