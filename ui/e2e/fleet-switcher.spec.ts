@@ -3,20 +3,21 @@ import { expect, test } from './fixtures';
 const SIBLINGS_ROUTE = '**/api/v1/fleet/siblings';
 
 test.describe('fleet app switcher', () => {
-  test('lists a running sibling and opens it on its own port', async ({ page }) => {
-    await page.route(SIBLINGS_ROUTE, (route) =>
-      route.fulfill({
+  // The browser has heard of no sibling yet, and the pointer rests on the pages of the
+  // expanded rail when the answer comes. Only a collapsed rail waits for it to leave them.
+  test('lists a sibling on the first load and opens it on its own port', async ({ page }) => {
+    const pointed = Promise.withResolvers<void>();
+    await page.route(SIBLINGS_ROUTE, async (route) => {
+      await pointed.promise;
+      await route.fulfill({
         json: {
           siblings: [{ product: 'stem', displayName: 'Stem', port: 8444, version: 'v1.0.0' }],
         },
-      }),
-    );
+      });
+    });
     await page.goto('/');
-    // The rail draws what an earlier page load heard, so that no button moves.
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('msn-fleet-siblings')))
-      .toContain('stem');
-    await page.reload();
+    await page.getByTestId('sidebar-desktop').hover();
+    pointed.resolve();
 
     await page.getByTestId('rail-apps').click();
     const stem = page.getByTestId('rail-apps-stem');
