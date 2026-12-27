@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/trellis/core/internal/linkliveoracle"
+	"github.com/MustardSeedNetworks/trellis/core/internal/linklivetest"
 	"github.com/MustardSeedNetworks/trellis/core/rf"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
@@ -45,8 +45,8 @@ func bandOf(mhz int) string {
 // surveyor-named AP, at the AP's position and carrying that radio's BSSID and
 // band. A placement in this product is one radio, so a three-radio AP is three
 // placements at one spot, which is also how Gate G1 scored them.
-func oracleFloor(s linkliveoracle.Survey) *survey.Floor {
-	named := map[string]linkliveoracle.Placement{}
+func oracleFloor(s linklivetest.Survey) *survey.Floor {
+	named := map[string]linklivetest.Placement{}
 	for _, p := range s.APLocations {
 		if p.SurveyorNamed() {
 			named[p.Label] = p
@@ -64,7 +64,7 @@ func oracleFloor(s linkliveoracle.Survey) *survey.Floor {
 			if o.Signal == nil || bandOf(mhz) == "" {
 				continue
 			}
-			bssid := linkliveoracle.NormalizeBSSID(o.BSSID)
+			bssid := linklivetest.NormalizeBSSID(o.BSSID)
 			sample.Networks = append(sample.Networks, &wifi.ScannedNetwork{BSSID: bssid, Signal: *o.Signal, Frequency: mhz})
 			if ap, ok := named[o.APName]; ok && !placed[bssid] {
 				placed[bssid] = true
@@ -83,11 +83,11 @@ func oracleFloor(s linkliveoracle.Survey) *survey.Floor {
 }
 
 func TestG1LinkLiveProductPath(t *testing.T) {
-	dir, ok := linkliveoracle.Dir()
+	dir, ok := linklivetest.Dir()
 	if !ok {
-		t.Skipf("set %s to the directory holding the decoded surveys", linkliveoracle.Env)
+		t.Skipf("set %s to the directory holding the decoded surveys", linklivetest.Env)
 	}
-	surveys, err := linkliveoracle.Load(dir)
+	surveys, err := linklivetest.Load(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
