@@ -96,7 +96,12 @@ interface CoverageState {
   loading: boolean;
   error: unknown;
   coverage:
-    | { coverageScore: number; deadZoneCount: number; recommendations: Recommendation[] }
+    | {
+        coverageScore: number;
+        deadZoneCount: number;
+        unprovenCount: number;
+        recommendations: Recommendation[];
+      }
     | undefined;
   sampleCount: number | undefined;
 }
@@ -172,10 +177,15 @@ export function describeCoverage(
     },
   ];
 
+  const unproven =
+    coverage.unprovenCount > 0
+      ? t('pages:coverage.unproven', { count: coverage.unprovenCount })
+      : undefined;
   if (coverage.deadZoneCount === 0) {
     return {
       state: 'ok',
       headline: t('pages:coverage.noDeadZones', { threshold, unit }),
+      body: unproven,
       figures,
       recommendations,
     };
@@ -183,8 +193,12 @@ export function describeCoverage(
   return {
     state: 'warn',
     headline: t('pages:coverage.deadZones', { count: coverage.deadZoneCount, threshold, unit }),
-    body:
+    body: [
       metric === 'snr' ? t('pages:coverage.deadZoneBodySnr') : t('pages:coverage.deadZoneBodyRssi'),
+      unproven,
+    ]
+      .filter(Boolean)
+      .join(' '),
     figures,
     recommendations,
   };

@@ -38,7 +38,12 @@ beforeEach(() => {
   listSurveys.mockResolvedValue({ surveys: [survey] });
   listFloors.mockResolvedValue({ floors: [] });
   getHeatmap.mockResolvedValue(heatmapReply);
-  getCoverage.mockResolvedValue({ coverageScore: 82.4, deadZoneCount: 2, recommendations: [] });
+  getCoverage.mockResolvedValue({
+    coverageScore: 82.4,
+    deadZoneCount: 2,
+    unprovenCount: 0,
+    recommendations: [],
+  });
   getFloorPlanImage.mockResolvedValue({ image: heatmapReply.png, width: 400, height: 300 });
   listAPPlacements.mockResolvedValue({ placements: [] });
 });

@@ -30,7 +30,7 @@ func printedHeatmapKey(t *testing.T, scale ColorScale, unit string) []string {
 	}
 	g := &ReportGenerator{pdf: pdf, words: words}
 	g.pdf.AddPage()
-	g.addHeatmapKey(scale, unit)
+	g.addHeatmapKey(scale, unit, nil)
 
 	var out bytes.Buffer
 	if err := g.pdf.Output(&out); err != nil {

@@ -471,6 +471,7 @@ func coverageReply(analysis *survey.DeadZoneAnalysis) *surveyv1.GetCoverageRespo
 		Recommendations: coverageAdvice(analysis.Recommendations),
 		Metric:          analysis.Metric,
 		Threshold:       int32(analysis.Threshold),
+		UnprovenCount:   int32(analysis.UnprovenCount),
 	}
 }
 

@@ -7,7 +7,7 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-function advice(metric: Metric) {
+function verdict(metric: Metric, unprovenCount = 0, deadZoneCount = 3) {
   return describeCoverage(
     {
       metric,
@@ -20,7 +20,8 @@ function advice(metric: Metric) {
       error: null,
       coverage: {
         coverageScore: 60,
-        deadZoneCount: 3,
+        deadZoneCount,
+        unprovenCount,
         recommendations: [
           { finding: 'poor', zones: 0, upTo: 0 },
           { finding: 'severeZones', zones: 1, upTo: -85 },
@@ -30,8 +31,10 @@ function advice(metric: Metric) {
       sampleCount: 40,
     },
     i18n.getFixedT(null, ['common', 'pages']),
-  ).recommendations;
+  );
 }
+
+const advice = (metric: Metric) => verdict(metric).recommendations;
 
 describe('the coverage advice', () => {
   it('names the zones and their readings', () => {
@@ -53,5 +56,14 @@ describe('the coverage advice', () => {
 
   it('speaks of noise for the noise margin', () => {
     expect(advice('snr')[0]).toMatch(/^Poor signal-to-noise/);
+  });
+
+  it('says which points are not counted, and why', () => {
+    expect(verdict('rssi', 2, 0).body).toMatch(/^At 2 points no network was heard/);
+    expect(verdict('rssi', 1).body).toMatch(
+      / At 1 point no network was heard, and it is not counted/,
+    );
+    expect(verdict('rssi').body).not.toMatch(/no network was heard/);
+    expect(verdict('rssi', 0, 0).body).toBeUndefined();
   });
 });

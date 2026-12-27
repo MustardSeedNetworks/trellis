@@ -5,6 +5,7 @@ package survey
 import (
 	"errors"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/trellis/core/wifi"
@@ -232,5 +233,56 @@ func TestAWalkStoresEveryProvenEmptySweep(t *testing.T) {
 		if points := storedPoints(t, m, id); len(points) != want {
 			t.Errorf("%d points after sweep %d, want %d", len(points), x+1, want)
 		}
+	}
+}
+
+func TestTheReportSaysWhereNothingIsReceived(t *testing.T) {
+	t.Parallel()
+	heard := func(x int) *SamplePoint { return takenWith(scanAt(x, -50, false, false, 0), bothBands) }
+	const (
+		row, average, key = "Points Where No Network Is Received", "Average Signal", "No network received"
+		nothing           = "No network received Coverage Map: no network is received at any of the 2 measured points"
+		notCounted        = "nothing proves that the adapter listened"
+		notJudged         = "Coverage could not be judged"
+	)
+	for name, tc := range map[string]struct {
+		points      []*SamplePoint
+		has, hasNot []string
+	}{
+		"heard everywhere": {points: []*SamplePoint{heard(50), heard(250)}, has: []string{average}, hasNot: []string{row, key, notCounted}},
+		"silent at one":    {points: []*SamplePoint{heard(50), nothingAt(250, bothBands)}, has: []string{average, row, key, "50%"}, hasNot: []string{notCounted}},
+		"silent everywhere": {
+			points: []*SamplePoint{nothingAt(50, bothBands), nothingAt(250, bothBands)},
+			has:    []string{row, key, nothing}, hasNot: []string{average, " 0 dBm", notCounted, notJudged},
+		},
+		"one is not proven": {points: []*SamplePoint{heard(50), nothingAt(250, nil)}, has: []string{average, notCounted}, hasNot: []string{row, key}},
+		"none is proven":    {points: []*SamplePoint{nothingAt(50, nil), nothingAt(250, nil)}, has: []string{notJudged, notCounted}, hasNot: []string{average, row, " 0 dBm"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := &Survey{ID: "s", Name: "s", Floors: []*Floor{{
+				ID: "f", Name: "f", FloorPlan: &FloorPlan{Width: 300, Height: 100}, Samples: tc.points,
+			}}}
+			options := DefaultReportOptions()
+			options.Language, options.IncludeRawData = "en", true
+			pdf, err := NewReportGenerator(s, options).Generate()
+			if err != nil {
+				t.Fatal(err)
+			}
+			text := strings.Join(strings.Fields(printed(t, pdf)), " ")
+			for _, want := range tc.has {
+				if !strings.Contains(text, want) {
+					t.Errorf("the report lacks %q", want)
+				}
+			}
+			for _, not := range tc.hasNot {
+				if strings.Contains(text, not) {
+					t.Errorf("the report has %q", not)
+				}
+			}
+			if t.Failed() {
+				t.Log(text)
+			}
+		})
 	}
 }

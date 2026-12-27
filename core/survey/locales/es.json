@@ -108,6 +108,8 @@
     "weak": "Puntos débiles"
   },
   "maps": {
+    "captionSilent_one": "{{map}}: no se recibe ninguna red en el único punto medido.",
+    "captionSilent_other": "{{map}}: no se recibe ninguna red en ninguno de los {{count}} puntos medidos.",
     "caption_one": "{{map}} en {{count}} punto medido, de {{min}} a {{max}} {{unit}}.",
     "caption_other": "{{map}} en {{count}} puntos medidos, de {{min}} a {{max}} {{unit}}.",
     "download": "Velocidad de descarga",
@@ -148,6 +150,12 @@
     "title": "Recomendaciones",
     "verify": "Compruebe la potencia y la asignación de canales después de los cambios",
     "wifi6": "Considere puntos de acceso Wi-Fi 6/6E para aumentar la capacidad"
+  },
+  "silent": {
+    "key": "No se recibe ninguna red",
+    "points": "Puntos donde no se recibe ninguna red",
+    "unproven_one": "En {{count}} punto no se oyó ninguna red, y ese punto no se cuenta: nada demuestra que el adaptador escuchara allí tanto en 2,4 GHz como en 5 GHz.",
+    "unproven_other": "En {{count}} puntos no se oyó ninguna red, y esos puntos no se cuentan: nada demuestra que el adaptador escuchara allí tanto en 2,4 GHz como en 5 GHz."
   },
   "status": {
     "completed": "completado",
