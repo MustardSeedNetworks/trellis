@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"golang.org/x/sys/windows"
+
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/trellis/core/survey"
@@ -64,6 +66,7 @@ func TestBackupHasTheKeyThatOnlyTheServiceReads(t *testing.T) {
 	if err = key.Close(); err != nil {
 		t.Fatal(err)
 	}
+	dropBackupPrivileges(t)
 	if _, err = os.ReadFile(filepath.Join(dataDir, certDirName, httpserver.DefaultKeyFileName)); err == nil {
 		t.Fatal("this account can read the key, so the test proves nothing")
 	}
@@ -72,5 +75,26 @@ func TestBackupHasTheKeyThatOnlyTheServiceReads(t *testing.T) {
 	if !bytes.Equal(got[keyName], content) || len(got[certName]) == 0 {
 		t.Errorf("the backup has %d bytes of the certificate and %d of the key, want both whole",
 			len(got[certName]), len(got[keyName]))
+	}
+}
+
+// dropBackupPrivileges turns off what an earlier backup in this process turned on,
+// with which it reads any file. A command starts without them.
+func dropBackupPrivileges(t *testing.T) {
+	t.Helper()
+	var token windows.Token
+	err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_ADJUST_PRIVILEGES|windows.TOKEN_QUERY, &token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = token.Close() }()
+	for _, name := range []string{"SeBackupPrivilege", "SeRestorePrivilege"} {
+		privileges := windows.Tokenprivileges{PrivilegeCount: 1}
+		if err = windows.LookupPrivilegeValue(nil, windows.StringToUTF16Ptr(name), &privileges.Privileges[0].Luid); err != nil {
+			t.Fatal(err)
+		}
+		if err = windows.AdjustTokenPrivileges(token, false, &privileges, 0, nil, nil); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
