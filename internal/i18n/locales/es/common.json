@@ -287,7 +287,7 @@
     },
     "password": "Su contraseña",
     "passwordHint": "Esto cambia lo que se ejecuta en este equipo, así que confírmelo con su contraseña.",
-    "pendingInstall": "Hay una instalación esperando para ejecutarse.",
+    "pendingInstall": "Se solicitó una instalación. Trellis se reiniciará cuando termine.",
     "pendingRollback": "Hay una reversión esperando para ejecutarse.",
     "rollback": "Volver a {{version}}",
     "rollbackDuringWalk": "Una vuelta a la versión anterior nunca espera a un recorrido. Termine primero el recorrido.",

@@ -232,7 +232,7 @@ describe('UpdateSettings', () => {
 
     expect(requestUpdateInstall).toHaveBeenCalledWith({}, STEP_UP);
     expect(await screen.findByTestId('updates-pending')).toHaveTextContent(
-      'An install is waiting to run. It runs when the walk in progress ends.',
+      'An install was requested. Trellis restarts when it is done. It runs when the walk in progress ends.',
     );
     expect(screen.getByTestId('updates-install')).toBeDisabled();
   });
