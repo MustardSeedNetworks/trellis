@@ -97,7 +97,7 @@
   },
   "approvals_malformed": {
     "message": "The adapter approvals file {{path}} cannot be read, so no adapter is approved.",
-    "hint": "Approve the adapter again in Settings. Trellis then keeps this file under another name and begins a new one. It may be from a later version of Trellis."
+    "hint": "The file may be from a later version of Trellis. Approve the adapter again in Settings: Trellis then keeps the old file under another name and begins a new one."
   },
   "approvals_not_recorded": {
     "message": "This Trellis cannot record adapter approvals in {{path}}.",
