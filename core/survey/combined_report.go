@@ -89,9 +89,10 @@ func (g *ReportGenerator) addCombinedSummary() {
 
 	g.pdf.Ln(pdfSpacingSmall)
 	g.pdf.SetFont("", pdfFontSizeSmall)
-	g.addMetricRow(g.words.Say("combined.pointsOnMap"), g.words.Int(stats.SignalSamples))
+	g.addMetricRow(g.words.Say("combined.pointsOnMap"), g.words.Int(stats.SignalSamples+stats.SilentSamples))
 	g.addMetricRow(g.words.Say("summary.weak"), g.words.Int(stats.WeakAreas))
 	g.addMetricRow(g.words.Say("summary.dead"), g.words.Int(stats.DeadZones))
+	g.addSilent(stats)
 	g.addSignalDistribution(stats)
 }
 
@@ -117,13 +118,14 @@ func (g *ReportGenerator) addCombinedAdapters() {
 		g.pdf.Ln(pdfSpacingTiny)
 		g.pdf.SetFont("", pdfFontSizeSmall)
 		g.addMetricRow(g.words.Say("combined.points"), g.words.Int(stats.TotalSamples))
-		if stats.SignalSamples == 0 {
+		if !stats.measured() {
 			g.addNoSignal()
+			g.addUnproven(stats)
 			continue
 		}
-		g.addMetricRow(g.words.Say("floor.average"), g.dbm(stats.AvgRSSI))
-		g.addMetricRow(g.words.Say("floor.range"), g.words.Say(
-			"floor.rangeValue", "min", g.words.Int(stats.MinRSSI), "max", g.words.Int(stats.MaxRSSI)))
+		g.addLevels(stats)
+		g.addSilent(stats)
+		g.addUnproven(stats)
 		g.addFloorAPTable(adapter.Points)
 	}
 }

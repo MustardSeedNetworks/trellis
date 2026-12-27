@@ -37,6 +37,9 @@ type DeadZoneAnalysis struct {
 	CoverageScore   float64          `json:"coverage_score"` // 0-100
 	Recommendations []Recommendation `json:"recommendations"`
 	Anomalies       []wifi.Anomaly   `json:"anomalies"` // Wi-Fi anomalies detected from the survey's passive AP observations
+	// UnprovenCount are the points where no network was heard and which are not
+	// counted, since nothing proves that the adapter listened on every band.
+	UnprovenCount int `json:"unproven_count,omitempty"`
 }
 
 // Coverage level thresholds in dBm.
@@ -227,6 +230,13 @@ func analyzeCoverage(
 		return nil, fmt.Errorf("analyze survey anomalies: %w", err)
 	}
 
+	unproven := 0
+	for _, point := range points {
+		if isUnproven(point) {
+			unproven++
+		}
+	}
+
 	return &DeadZoneAnalysis{
 		SurveyID:        surveyID,
 		Metric:          string(metric),
@@ -235,6 +245,7 @@ func analyzeCoverage(
 		CoverageScore:   coverageScore,
 		Recommendations: recommendations,
 		Anomalies:       anomalies,
+		UnprovenCount:   unproven,
 	}, nil
 }
 

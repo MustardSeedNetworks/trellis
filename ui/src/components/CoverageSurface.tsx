@@ -29,6 +29,8 @@ interface CoverageSurfaceProps {
   metric: Metric;
   metricLabel: string;
   unit: string;
+  /** What to say where nothing was heard. */
+  unheardLabel: string;
   /** The combined map in view when none of its walks can be drawn. */
   combinedMap: CombinedMap | undefined;
 }
@@ -45,6 +47,7 @@ export function CoverageSurface({
   metric,
   metricLabel,
   unit,
+  unheardLabel,
   combinedMap,
 }: CoverageSurfaceProps) {
   const { t } = useTranslation(['common', 'pages']);
@@ -113,6 +116,7 @@ export function CoverageSurface({
       cellSize={heatmap.cellSize}
       unit={unit}
       metric={metric}
+      unheardLabel={unheardLabel}
       sources={
         heatmap.combined && {
           owner: heatmap.combined.owner,

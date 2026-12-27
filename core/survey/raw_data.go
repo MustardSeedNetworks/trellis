@@ -77,6 +77,8 @@ func (g *ReportGenerator) addRawDataTable(allSamples []*SamplePoint) {
 			snr = snrCell(net.SNR)
 			ssid = net.SSID
 			channel = channelCell(net.Channel)
+		} else if isSilent(sample) {
+			ssid = g.words.Say("silent.key")
 		}
 
 		g.pdf.CellFormat(tableColIndexWidth, pdfSpacingMedium, strconv.Itoa(i+1), "1", 0, "C", false, 0, "")

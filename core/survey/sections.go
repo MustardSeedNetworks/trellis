@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image/color"
 	"log/slog"
 	"math"
 	"sort"
@@ -101,10 +102,11 @@ func (g *ReportGenerator) addExecutiveSummary() {
 	stats := calculateSurveyStats(allSamples)
 
 	g.pdf.Ln(pdfSpacingSmall)
-	if stats.SignalSamples == 0 {
+	if !stats.measured() {
 		g.pdf.SetFont("", pdfFontSizeSmall)
 		g.addMetricRow(g.words.Say("summary.points"), g.words.Int(stats.TotalSamples))
 		g.addNoSignal()
+		g.addUnproven(stats)
 		return
 	}
 
@@ -119,21 +121,16 @@ func (g *ReportGenerator) addExecutiveSummary() {
 	g.addHeading(g.words.Say("summary.metrics"), pdfFontSizeBody, pdfSpacingSection)
 
 	g.pdf.SetFont("", pdfFontSizeSmall)
-	metrics := []struct {
-		label string
-		value string
-	}{
-		{g.words.Say("summary.points"), g.words.Int(stats.TotalSamples)},
-		{g.words.Say("summary.average"), g.dbm(stats.AvgRSSI)},
-		{g.words.Say("summary.minimum"), g.dbm(stats.MinRSSI)},
-		{g.words.Say("summary.maximum"), g.dbm(stats.MaxRSSI)},
-		{g.words.Say("summary.weak"), g.words.Int(stats.WeakAreas)},
-		{g.words.Say("summary.dead"), g.words.Int(stats.DeadZones)},
+	g.addMetricRow(g.words.Say("summary.points"), g.words.Int(stats.TotalSamples))
+	if stats.SignalSamples > 0 {
+		g.addMetricRow(g.words.Say("summary.average"), g.dbm(stats.AvgRSSI))
+		g.addMetricRow(g.words.Say("summary.minimum"), g.dbm(stats.MinRSSI))
+		g.addMetricRow(g.words.Say("summary.maximum"), g.dbm(stats.MaxRSSI))
 	}
-
-	for _, m := range metrics {
-		g.addMetricRow(m.label, m.value)
-	}
+	g.addMetricRow(g.words.Say("summary.weak"), g.words.Int(stats.WeakAreas))
+	g.addMetricRow(g.words.Say("summary.dead"), g.words.Int(stats.DeadZones))
+	g.addSilent(stats)
+	g.addUnproven(stats)
 
 	g.addSignalDistribution(stats)
 }
@@ -236,11 +233,12 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 		stats := calculateFloorStats(measured)
 		g.addHeading(g.words.Say("floor.statistics"), pdfFontSizeNormal, pdfSpacingSmall)
 
-		if stats.SignalSamples == 0 {
-			g.addNoSignal()
-		} else {
+		if stats.measured() {
 			g.addFloorStats(stats)
+		} else {
+			g.addNoSignal()
 		}
+		g.addUnproven(stats)
 
 		// Channel usage summary
 		channels := channelUse(APInventory(measured))
@@ -286,20 +284,34 @@ func (g *ReportGenerator) addFloorSection(floor *Floor) {
 // addFloorStats prints how well a floor is covered.
 func (g *ReportGenerator) addFloorStats(stats SurveyStats) {
 	g.pdf.SetFont("", pdfFontSizeSmall)
-	floorMetrics := []struct {
-		label string
-		value string
-	}{
-		{g.words.Say("floor.score"), g.words.Percent(stats.CoverageScore, 0)},
-		{g.words.Say("floor.average"), g.dbm(stats.AvgRSSI)},
-		{g.words.Say("floor.range"), g.words.Say(
-			"floor.rangeValue", "min", g.words.Int(stats.MinRSSI), "max", g.words.Int(stats.MaxRSSI),
-		)},
-		{g.words.Say("floor.weak"), g.words.Int(stats.WeakAreas)},
-	}
+	g.addMetricRow(g.words.Say("floor.score"), g.words.Percent(stats.CoverageScore, 0))
+	g.addLevels(stats)
+	g.addMetricRow(g.words.Say("floor.weak"), g.words.Int(stats.WeakAreas))
+	g.addSilent(stats)
+}
 
-	for _, m := range floorMetrics {
-		g.addMetricRow(m.label, m.value)
+// addLevels prints the average signal and its range, if any signal was received.
+func (g *ReportGenerator) addLevels(stats SurveyStats) {
+	if stats.SignalSamples == 0 {
+		return
+	}
+	g.addMetricRow(g.words.Say("floor.average"), g.dbm(stats.AvgRSSI))
+	g.addMetricRow(g.words.Say("floor.range"), g.words.Say(
+		"floor.rangeValue", "min", g.words.Int(stats.MinRSSI), "max", g.words.Int(stats.MaxRSSI),
+	))
+}
+
+// addSilent prints at how many points nothing was received.
+func (g *ReportGenerator) addSilent(stats SurveyStats) {
+	if stats.SilentSamples > 0 {
+		g.addMetricRow(g.words.Say("silent.points"), g.words.Int(stats.SilentSamples))
+	}
+}
+
+// addUnproven says how many points without a network are not counted, and why.
+func (g *ReportGenerator) addUnproven(stats SurveyStats) {
+	if stats.UnprovenSamples > 0 {
+		g.addReason(g.words.Count("silent.unproven", stats.UnprovenSamples))
 	}
 }
 
@@ -451,10 +463,14 @@ func (g *ReportGenerator) addLayers(floor *Floor, draw func(HeatmapConfig) (*Hea
 			continue
 		}
 		title := g.words.Say(layer.title)
-		g.addFloorHeatmapPage(floor, title, layer.unit, result, g.words.Count(
-			"maps.caption", result.SampleCount, "map", title, "unit", layer.unit,
-			"min", g.words.Number(result.Stats.Min, 0), "max", g.words.Number(result.Stats.Max, 0),
-		))
+		caption := g.words.Count("maps.captionSilent", result.SampleCount, "map", title)
+		if result.Stats.Count > 0 {
+			caption = g.words.Count(
+				"maps.caption", result.SampleCount, "map", title, "unit", layer.unit,
+				"min", g.words.Number(result.Stats.Min, 0), "max", g.words.Number(result.Stats.Max, 0),
+			)
+		}
+		g.addFloorHeatmapPage(floor, title, layer.unit, result, caption)
 	}
 }
 
@@ -547,7 +563,7 @@ func (g *ReportGenerator) addFloorHeatmapPage(
 	)
 
 	g.pdf.Ln(pdfSpacingSmall)
-	g.addHeatmapKey(result.Scale, unit)
+	g.addHeatmapKey(result.Scale, unit, result.Unheard)
 	if g.combined != nil {
 		g.addHatchingKey()
 	}
@@ -567,7 +583,7 @@ func (g *ReportGenerator) addFloorHeatmapPage(
 //
 // The swatches are read from the result's own scale, not from a copy, so this
 // cannot drift from the pixels beside it.
-func (g *ReportGenerator) addHeatmapKey(scale ColorScale, unit string) {
+func (g *ReportGenerator) addHeatmapKey(scale ColorScale, unit string, silent *color.RGBA) {
 	const (
 		swatch = 4.0 // mm
 		gap    = 2.0
@@ -581,12 +597,20 @@ func (g *ReportGenerator) addHeatmapKey(scale ColorScale, unit string) {
 	x := left
 
 	labels := g.heatmapKeyLabels(scale.Stops)
-	for i, stop := range scale.Stops {
-		g.pdf.SetFillColor(int(stop.Color.R), int(stop.Color.G), int(stop.Color.B))
+	entry := func(of color.RGBA, text string, width float64) {
+		g.pdf.SetFillColor(int(of.R), int(of.G), int(of.B))
 		g.pdf.Rect(x, y, swatch, swatch, "F")
 		g.pdf.SetXY(x+swatch+gap, y-1)
-		g.pdf.CellFormat(label, swatch+2, labels[i]+" "+unit, "", 0, "L", false, 0, "")
-		x += swatch + gap + label
+		g.pdf.CellFormat(width, swatch+2, text, "", 0, "L", false, 0, "")
+		x += swatch + gap + width
+	}
+	for i, stop := range scale.Stops {
+		entry(stop.Color, labels[i]+" "+unit, label)
+	}
+	if silent != nil {
+		// On a line of its own: it is no level, and the stops fill theirs.
+		x, y = left, y+swatch+gap
+		entry(*silent, g.words.Say("silent.key"), 0)
 	}
 	g.pdf.SetXY(left, y+swatch+gap)
 }

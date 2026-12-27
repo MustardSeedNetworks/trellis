@@ -108,6 +108,8 @@
     "weak": "Weak Spots"
   },
   "maps": {
+    "captionSilent_one": "{{map}}: no network is received at the only measured point.",
+    "captionSilent_other": "{{map}}: no network is received at any of the {{count}} measured points.",
     "caption_one": "{{map}} across {{count}} measured point, {{min}} to {{max}} {{unit}}.",
     "caption_other": "{{map}} across {{count}} measured points, {{min}} to {{max}} {{unit}}.",
     "download": "Download Throughput",
@@ -148,6 +150,12 @@
     "title": "Recommendations",
     "verify": "Verify power levels and channel assignments after changes",
     "wifi6": "Consider Wi-Fi 6/6E access points for improved capacity"
+  },
+  "silent": {
+    "key": "No network received",
+    "points": "Points Where No Network Is Received",
+    "unproven_one": "At {{count}} point no network was heard, and it is not counted: nothing proves that the adapter listened on both 2.4 and 5 GHz there.",
+    "unproven_other": "At {{count}} points no network was heard, and they are not counted: nothing proves that the adapter listened on both 2.4 and 5 GHz there."
   },
   "status": {
     "completed": "completed",

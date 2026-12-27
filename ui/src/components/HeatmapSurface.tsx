@@ -28,6 +28,8 @@ export interface HeatmapSurfaceProps {
   /** "dBm" for rssi, "dB" for snr. */
   unit: string;
   metric: string;
+  /** What to say where `grid` has negative infinity: nothing was heard there. */
+  unheardLabel?: string;
   /** On a combined map, whose value each cell of `grid` is. */
   sources?: { owner: number[]; names: string[] } | undefined;
   /** Drawn over the image in its own pixels, so it follows the zoom. */
@@ -53,6 +55,7 @@ export function HeatmapSurface({
   cellSize,
   unit,
   metric,
+  unheardLabel = '',
   sources,
   overlay,
 }: HeatmapSurfaceProps) {
@@ -160,16 +163,13 @@ export function HeatmapSurface({
   const prompt = t('pages:coverage.readingPrompt');
   const describe = useCallback(
     (value: number, x: number, y: number, adapter: string | undefined) => {
-      const heard =
-        value === Number.NEGATIVE_INFINITY
-          ? t('pages:coverage.unheard')
-          : formatSignal(value, unit);
+      const heard = value === Number.NEGATIVE_INFINITY ? unheardLabel : formatSignal(value, unit);
       const text = t('pages:coverage.readingAt', { value: heard, x, y });
       return adapter === undefined
         ? text
         : t('pages:combined.readingFrom', { reading: text, adapter });
     },
-    [t, unit],
+    [t, unheardLabel, unit],
   );
   const readout = reading
     ? describe(

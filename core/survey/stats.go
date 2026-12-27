@@ -19,7 +19,10 @@ type SurveyStats struct {
 	SignalSamples int
 	// SilentSamples are those that proved that no network is received. They have
 	// no level and count as dead.
-	SilentSamples    int
+	SilentSamples int
+	// UnprovenSamples are those that heard no network without that proof. They
+	// count for nothing else.
+	UnprovenSamples  int
 	AvgRSSI          int
 	MinRSSI          int
 	MaxRSSI          int
@@ -66,9 +69,12 @@ func calculateSurveyStats(points []*SamplePoint) SurveyStats {
 	for _, sample := range samples {
 		signal, ok := signalAt(sample)
 		if !ok {
-			if isSilent(sample) {
+			switch {
+			case isSilent(sample):
 				stats.SilentSamples++
 				dead++
+			case isUnproven(sample):
+				stats.UnprovenSamples++
 			}
 			continue
 		}
@@ -93,7 +99,7 @@ func calculateSurveyStats(points []*SamplePoint) SurveyStats {
 			dead++
 		}
 	}
-	if stats.SignalSamples+stats.SilentSamples == 0 {
+	if !stats.measured() {
 		return stats
 	}
 
@@ -111,6 +117,9 @@ func calculateSurveyStats(points []*SamplePoint) SurveyStats {
 	stats.DeadZones = dead
 	return stats
 }
+
+// measured reports whether any sample says how good the coverage is.
+func (s SurveyStats) measured() bool { return s.SignalSamples+s.SilentSamples > 0 }
 
 // signalAt is the signal measured at a point, if one was: the one that the map
 // draws there.

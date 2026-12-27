@@ -192,6 +192,7 @@ export function CoveragePage() {
   const parts = heatmap?.combined ?? heardQuery.data?.combined;
   const unit = METRICS.find((m) => m.id === metric)?.unit ?? '';
   const metricLabel = metricName(metric, t);
+  const unheardLabel = bssid === '' ? t('pages:coverage.silent') : t('pages:coverage.unheard');
   const findings = describeCoverage(
     {
       metric,
@@ -418,12 +419,17 @@ export function CoveragePage() {
 
         {heatmap && !predicted ? (
           <span className="figure text-xs text-text-muted sm:ml-auto" data-testid="surface-meta">
-            {t('pages:coverage.surfaceMeta', {
-              metric: heatmap.metric,
-              count: heatmap.sampleCount,
-              min: formatSignal(heatmap.min, unit),
-              max: formatSignal(heatmap.max, unit),
-            })}
+            {heatmap.unheardColor !== '' && !heatmap.grid.some(Number.isFinite)
+              ? t('pages:coverage.surfaceMetaSilent', {
+                  metric: heatmap.metric,
+                  count: heatmap.sampleCount,
+                })
+              : t('pages:coverage.surfaceMeta', {
+                  metric: heatmap.metric,
+                  count: heatmap.sampleCount,
+                  min: formatSignal(heatmap.min, unit),
+                  max: formatSignal(heatmap.max, unit),
+                })}
           </span>
         ) : null}
       </Card>
@@ -455,6 +461,7 @@ export function CoveragePage() {
                 metric={metric}
                 metricLabel={metricLabel}
                 unit={unit}
+                unheardLabel={unheardLabel}
                 combinedMap={combined && unwalked ? openMap : undefined}
               />
               {/* Pinned to the foot of the surface card, so the one thing that
@@ -468,6 +475,7 @@ export function CoveragePage() {
                     stops={heatmap.legend}
                     unit={unit}
                     unheardColor={heatmap.unheardColor}
+                    unheardLabel={unheardLabel}
                   />
                 </div>
               ) : null}

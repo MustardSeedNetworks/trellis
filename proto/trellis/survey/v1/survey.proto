@@ -447,8 +447,10 @@ message GetHeatmapResponse {
   repeated APCalibration calibrations = 14;
   // Set for a combined map: whose readings it is made of.
   CombinedMapParts combined = 15;
-  // The colour of the cells where the requested BSSID was not heard, hex sRGB,
-  // "#rrggbb"; `grid` holds negative infinity there. Empty if there are none.
+  // The colour of the cells where the requested BSSID, or without one any
+  // network, was not heard, hex sRGB, "#rrggbb"; `grid` holds negative infinity
+  // there. Empty if there are none. If no cell has a value, `min` and `max` are 0
+  // and mean nothing.
   string unheard_color = 16;
 }
 
@@ -688,6 +690,9 @@ message GetCoverageResponse {
   // sent neither can still label the figures with the right unit.
   string metric = 4;
   int32 threshold = 5;
+  // Points where no network was heard and which are not counted, because nothing
+  // proves that the adapter listened on both 2.4 and 5 GHz.
+  int32 unproven_count = 6;
 }
 
 message GenerateReportRequest {

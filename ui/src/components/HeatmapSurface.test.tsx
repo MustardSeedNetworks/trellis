@@ -26,6 +26,7 @@ function renderSurface(overrides: Partial<Parameters<typeof HeatmapSurface>[0]> 
       cellSize={100}
       unit="dBm"
       metric="rssi"
+      unheardLabel="Not heard"
       {...overrides}
     />,
   );

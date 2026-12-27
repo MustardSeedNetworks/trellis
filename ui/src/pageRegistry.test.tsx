@@ -33,6 +33,7 @@ vi.mock('@/lib/client', () => ({
     getCoverage: vi.fn().mockResolvedValue({
       coverageScore: 0,
       deadZoneCount: 0,
+      unprovenCount: 0,
       recommendations: [],
     }),
   },

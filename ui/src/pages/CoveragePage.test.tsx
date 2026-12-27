@@ -47,7 +47,12 @@ beforeEach(() => {
   listSurveys.mockResolvedValue({ surveys: [survey] });
   listFloors.mockResolvedValue({ floors: [] });
   getHeatmap.mockResolvedValue(heatmapReply);
-  getCoverage.mockResolvedValue({ coverageScore: 82.4, deadZoneCount: 2, recommendations: [] });
+  getCoverage.mockResolvedValue({
+    coverageScore: 82.4,
+    deadZoneCount: 2,
+    unprovenCount: 0,
+    recommendations: [],
+  });
   getFloorPlanImage.mockResolvedValue({ image: heatmapReply.png, width: 400, height: 300 });
   listAPPlacements.mockResolvedValue({ placements: [] });
   listCombinedMaps.mockReset();
@@ -73,6 +78,23 @@ describe('CoveragePage', () => {
     /* The service sends a percentage; rendering 82.4 as 8240% was the bug. */
     expect(screen.getByText('82%')).toBeInTheDocument();
     expect(screen.getByTestId('coverage-findings')).toHaveAttribute('data-state', 'warn');
+  });
+
+  it('says that no network is received instead of a level', async () => {
+    getHeatmap.mockResolvedValue({
+      ...heatmapReply,
+      min: 0,
+      max: 0,
+      sampleCount: 2,
+      grid: [-Infinity, -Infinity, -Infinity, -Infinity],
+      unheardColor: '#4b5057',
+    });
+    renderPage();
+    expect(await screen.findByTestId('surface-meta')).toHaveTextContent(
+      'rssi · 2 samples · no network received',
+    );
+    expect(screen.getByTestId('legend-unheard')).toHaveTextContent('No network received');
+    expect(screen.queryByText(/\b0\.0 dBm/)).not.toBeInTheDocument();
   });
 
   it('says which failure happened rather than showing an empty floor', async () => {

@@ -154,6 +154,13 @@ func isSilent(sp *SamplePoint) bool {
 		sp.Proven.On("2.4 GHz") && sp.Proven.On("5 GHz")
 }
 
+// isUnproven reports whether a scan heard no network at sp and does not prove that
+// none is received. Such a point is not counted.
+func isUnproven(sp *SamplePoint) bool {
+	ps := getPassiveSampleFromPoint(sp)
+	return ps != nil && ps.unheard == nil && len(ps.Networks) == 0 && sp.Failed == nil && !isSilent(sp)
+}
+
 func isUnheard(sp *SamplePoint) bool {
 	ps := getPassiveSampleFromPoint(sp)
 	return ps != nil && ps.unheard != nil
