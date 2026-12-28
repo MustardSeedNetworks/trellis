@@ -1,0 +1,1017 @@
+diff --git a/README.md b/README.md
+index 55e1a721..e63b3255 100644
+--- a/README.md
++++ b/README.md
+@@ -179,7 +179,10 @@ environment is readable by every local user. A
+ routable `TRELLIS_ADDR` is refused at install: a fresh service is unclaimed,
+ and an unclaimed daemon binds loopback only. It will not start if its data
+ directory is not owned by
+-SYSTEM or Administrators, grants write access to anyone else, or is a junction.
++SYSTEM or Administrators, or grants write access to anyone else. A link in its
++place, or in the place of `%ProgramData%\Trellis`, is followed when only SYSTEM and
++Administrators own it and can change it; if the service refuses one, the reason has
++the commands.
+ The data directory is `%ProgramData%\Trellis\data` for the service and every
+ `trellisd` command alike, with no environment needed. Only a terminal opened as
+ administrator may use it; in any other `trellisd` stops and says so. A command
+@@ -298,7 +301,8 @@ The last option lets the bind wait for the disk: without the disk Trellis does n
+ instead of starting on an empty directory. `nofail`, here and in the disk's own line,
+ lets the rest of the system start without it. Once the disk is back, run
+ `sudo systemctl start trellisd`. A symbolic link in
+-place of the directory is not supported.
++place of the directory is followed only if it is root's and no other account can change
++a directory on the way.
+
+ An update also needs free space in `/var/lib`, for up to three copies of
+ the data: check `sudo du -sh /var/lib/trellis` against `df -h /var/lib`. A
+diff --git a/cmd/trellisd/account_linux.go b/cmd/trellisd/account_linux.go
+index f83f0368..e2e19a4a 100644
+--- a/cmd/trellisd/account_linux.go
++++ b/cmd/trellisd/account_linux.go
+@@ -12,6 +12,7 @@ import (
+ 	"syscall"
+
+ 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
++	"github.com/MustardSeedNetworks/roots/pkg/update"
+ 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
+ 	"github.com/MustardSeedNetworks/trellis/internal/auth"
+ )
+@@ -19,13 +20,29 @@ import (
+ // serviceUser is the account trellisd.service runs as.
+ const serviceUser = "trellis"
+
++// isServiceData reports whether dataDir is the service's data directory: the
++// package's, or the folder that an administrator's link in its place leads to.
++// [dataDirPath] has refused any other link in dataDir's place.
++func isServiceData(dataDir string) bool { return isDataOf(apppaths.ServiceDataDir, dataDir) }
++
++// isDataOf compares the folders themselves, since one has many names.
++func isDataOf(serviceDir, dataDir string) bool {
++	folder, err := update.RealDataDir(serviceDir)
++	if err != nil {
++		return false
++	}
++	service, serviceErr := os.Stat(folder)
++	data, dataErr := os.Stat(dataDir)
++	return serviceErr == nil && dataErr == nil && os.SameFile(service, data)
++}
++
+ // becomeServiceAccount makes a root process that works on the service's data
+ // directory continue as the trellis account, so what it writes there is the
+ // service's: the credential store trusts only files its own account owns, and
+ // a root-owned one would stop the service from starting. Anything else, and a
+ // process that is not root, is left as it is.
+ func becomeServiceAccount(dataDir string) error {
+-	if os.Geteuid() != 0 || dataDir != apppaths.ServiceDataDir {
++	if os.Geteuid() != 0 || !isServiceData(dataDir) {
+ 		return nil
+ 	}
+ 	account, err := user.Lookup(serviceUser)
+@@ -62,7 +79,7 @@ func becomeServiceAccount(dataDir string) error {
+ // root never trusts a directory another account controls to write into.
+ func readerTrust(dataDir string) (securedir.Options, error) {
+ 	trust, err := auth.Trust()
+-	if err != nil || os.Geteuid() != 0 || dataDir != apppaths.ServiceDataDir {
++	if err != nil || os.Geteuid() != 0 || !isServiceData(dataDir) {
+ 		return trust, err
+ 	}
+ 	account, err := user.Lookup(serviceUser)
+diff --git a/cmd/trellisd/account_linux_test.go b/cmd/trellisd/account_linux_test.go
+new file mode 100644
+index 00000000..149abbeb
+--- /dev/null
++++ b/cmd/trellisd/account_linux_test.go
+@@ -0,0 +1,38 @@
++// SPDX-License-Identifier: BUSL-1.1
++
++package main
++
++import (
++	"errors"
++	"os"
++	"path/filepath"
++	"testing"
++)
++
++// A command of root's goes on as the service account in the service's folder, whichever
++// name the folder is given by.
++func TestTheServicesFolderByAnyName(t *testing.T) {
++	base := t.TempDir()
++	folder, other := filepath.Join(base, "moved"), filepath.Join(base, "other")
++	if err := errors.Join(os.Mkdir(folder, 0o700), os.Mkdir(other, 0o700)); err != nil {
++		t.Fatal(err)
++	}
++	for name, want := range map[string]bool{folder: true, folder + "/": true, other: false, filepath.Join(base, "none"): false} {
++		if got := isDataOf(folder, name); got != want {
++			t.Errorf("isDataOf(%s) = %t, want %t", name, got, want)
++		}
++	}
++	if os.Geteuid() != 0 {
++		return
++	}
++	link := filepath.Join(base, "data")
++	if err := os.Symlink(folder, link); err != nil {
++		t.Fatal(err)
++	}
++	for _, name := range []string{link, link + "/", folder} {
++		t.Setenv(envDataDir, name)
++		if dir, _, err := dataDirPath(); err != nil || !isDataOf(link, dir) {
++			t.Errorf("dataDirPath of %s = %q, %v; want the service's folder behind root's link", name, dir, err)
++		}
++	}
++}
+diff --git a/cmd/trellisd/backup.go b/cmd/trellisd/backup.go
+index 49874d9b..68d14aa8 100644
+--- a/cmd/trellisd/backup.go
++++ b/cmd/trellisd/backup.go
+@@ -247,7 +247,7 @@ func writeBackup(ctx context.Context, output string) (dataDir, archive string, e
+ // backupState writes the state under dataDir into w. Entries come in lexical
+ // order and carry no time or owner, so unchanged state archives identically.
+ func backupState(ctx context.Context, dataDir string, w io.Writer, lim supportbundle.Limits) error {
+-	root, err := openDataDir(dataDir)
++	root, err := update.OpenDataDir(dataDir)
+ 	if err != nil {
+ 		return err
+ 	}
+@@ -336,7 +336,7 @@ func checkLive(root *os.Root, names []string) error {
+ 	}
+ 	if err = check.run(root, trust); err != nil {
+ 		return fmt.Errorf("%w. If a later version of Trellis wrote it, back up with that version. If it is damaged, "+
+-			"move it out of %s, start and stop Trellis, which goes on without it, and back up again", err, root.Name())
++			"move it out of %s, start and stop Trellis, which goes on without it, and back up again", err, filepath.Clean(root.Name()))
+ 	}
+ 	return nil
+ }
+@@ -521,7 +521,7 @@ func refuseSideFiles(database string) error {
+ // r and describes each file it restored or removed. Every member is staged
+ // before any live file changes, and the change is undone if a step fails.
+ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportbundle.Limits) (changes []string, err error) {
+-	root, err := openDataDir(dataDir)
++	root, err := update.OpenDataDir(dataDir)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -541,7 +541,12 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	var swap supportbundle.Swap
++	// With the lock held: a restore that was cut off here has been ended. dataDir is the
++	// folder itself, since dataDirPath has followed an administrator's link.
++	swap, err := supportbundle.NewReplacement(dataDir)
++	if err != nil {
++		return nil, err
++	}
+ 	defer swap.Abort()
+ 	var restored []string
+ 	var check stateCheck
+@@ -556,7 +561,7 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
+ 		}
+ 		restored = append(restored, entry.Name)
+ 		if entry.Name == survey.DatabaseName {
+-			return stageSurveys(ctx, root, &swap, entry.Name, entry.Body)
++			return stageSurveys(ctx, root, swap, entry.Name, entry.Body)
+ 		}
+ 		content := entry.Body
+ 		if checked(entry.Name) {
+@@ -576,7 +581,7 @@ func restoreState(ctx context.Context, r io.Reader, dataDir string, lim supportb
+ 	surveysOnly := isDatabase(body)
+ 	if surveysOnly {
+ 		restored = []string{survey.DatabaseName}
+-		err = stageSurveys(ctx, root, &swap, survey.DatabaseName, body)
++		err = stageSurveys(ctx, root, swap, survey.DatabaseName, body)
+ 	} else {
+ 		err = supportbundle.Read(body, lim, stage)
+ 		if err == nil {
+@@ -707,7 +712,7 @@ func checkManifest(entry supportbundle.Entry) error {
+ // stageSurveys stages the survey database in body once SQLite has read it as
+ // one this build can open. It is written to a hidden file first because the
+ // swap does not say where it stages.
+-func stageSurveys(ctx context.Context, root *os.Root, swap *supportbundle.Swap, name string, body io.Reader) error {
++func stageSurveys(ctx context.Context, root *os.Root, swap *supportbundle.Replacement, name string, body io.Reader) error {
+ 	scratch := restoreScratch + rand.Text()
+ 	defer func() { _ = root.Remove(scratch) }()
+ 	file, err := root.OpenFile(scratch, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+@@ -727,37 +732,6 @@ func stageSurveys(ctx context.Context, root *os.Root, swap *supportbundle.Swap,
+ 	return swap.Write(root, name, file, restoredMode(name))
+ }
+
+-// openDataDir opens the data directory as an [os.Root] without following a
+-// link at its own name: the root is opened on the parent and the base name is
+-// checked with Lstat. It never creates the directory, as the instance lock
+-// would: naming one the daemon does not use is a mistake to report.
+-func openDataDir(dataDir string) (*os.Root, error) {
+-	absolute, err := filepath.Abs(dataDir)
+-	if err != nil {
+-		return nil, fmt.Errorf("resolve %s: %w", dataDir, err)
+-	}
+-	parent, err := os.OpenRoot(filepath.Dir(absolute))
+-	if err != nil {
+-		return nil, fmt.Errorf("open the parent of %s: %w", dataDir, err)
+-	}
+-	defer func() { _ = parent.Close() }()
+-
+-	info, err := parent.Lstat(filepath.Base(absolute))
+-	switch {
+-	case err != nil:
+-		return nil, fmt.Errorf("data directory %s: %w", dataDir, err)
+-	case info.Mode()&fs.ModeSymlink != 0:
+-		return nil, fmt.Errorf("data directory %s is a symbolic link; name the directory itself", dataDir)
+-	case !info.IsDir():
+-		return nil, fmt.Errorf("data directory %s is not a directory", dataDir)
+-	}
+-	root, err := parent.OpenRoot(filepath.Base(absolute))
+-	if err != nil {
+-		return nil, fmt.Errorf("open data directory: %w", err)
+-	}
+-	return root, nil
+-}
+-
+ // refuseUnsettled is updatepolicy.RefuseUnsettled under the service's trust.
+ func refuseUnsettled(dataDir string) error {
+ 	trust, err := readerTrust(dataDir)
+diff --git a/cmd/trellisd/datadir_windows.go b/cmd/trellisd/datadir_windows.go
+index 0f3c669e..27ff5b56 100644
+--- a/cmd/trellisd/datadir_windows.go
++++ b/cmd/trellisd/datadir_windows.go
+@@ -9,7 +9,6 @@ import (
+ 	"fmt"
+ 	"io/fs"
+ 	"os"
+-	"path/filepath"
+
+ 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+ 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+@@ -48,8 +47,8 @@ func prepareDefaultDataDir(dir string) error {
+ // SYSTEM and Administrators, then verifies dataDir under trust.
+ func prepareDirs(dir, logDir string, trust securedir.Options) error {
+ 	for _, path := range []string{dir, logDir} {
+-		if err := ensureMissing(path); err != nil {
+-			return err
++		if err := ensureMissing(path, trust); err != nil {
++			return fmt.Errorf("create %s: %w", path, refusedDataDir(err))
+ 		}
+ 	}
+ 	if _, err := verifyDataDir(dir, trust); err != nil {
+@@ -58,53 +57,19 @@ func prepareDirs(dir, logDir string, trust securedir.Options) error {
+ 	return nil
+ }
+
+-// ensureMissing creates path for SYSTEM and Administrators when it does not
+-// exist, and leaves an existing one untouched.
+-func ensureMissing(path string) error {
+-	_, err := os.Lstat(path)
+-	if errors.Is(err, fs.ErrNotExist) {
+-		err = securedir.Ensure(path, serviceTrust)
+-	}
+-	if advice := linkAdvice(err, path); advice != "" {
+-		return fmt.Errorf("create %s: %w; %s", path, err, advice)
++// ensureMissing creates dir for SYSTEM and Administrators when it does not exist, but
++// only where nobody outside trust can replace a directory above it or a link on the
++// way. An existing one is left untouched, for whoever uses it to judge.
++func ensureMissing(dir string, trust securedir.Options) error {
++	if _, err := os.Lstat(dir); !errors.Is(err, fs.ErrNotExist) {
++		return err
+ 	}
++	canonical, err := securedir.Canonical(dir, trust)
+ 	if err != nil {
+-		return fmt.Errorf("create %s: %w", path, err)
++		return err
+ 	}
+-	return nil
+-}
+-
+-// linkAdvice is the fix when err refuses dir because the folder of Trellis above it
+-// is a link: somebody moved the data to another disk. It is empty for any other err.
+-// It does not vouch for where the link leads: a link in %ProgramData% inherits
+-// rights with which every user can turn it elsewhere.
+-//
+-// The copy needs /B: only SYSTEM may read the certificate's key, and any other copy
+-// leaves it out. Without the access lists of the source, the files take the folder's.
+-func linkAdvice(err error, dir string) string {
+-	folder := filepath.Dir(dir)
+-	if !errors.Is(err, securedir.ErrReparsePoint) || !isLink(folder) {
+-		return ""
+-	}
+-	return fmt.Sprintf("%s is a link, and Trellis needs a real folder there. "+
+-		"As Administrator, remove the link with `cmd /c rmdir \"%s\"`, which leaves what it leads to alone, "+
+-		"and repair Trellis with its installer, which makes the folder anew. "+
+-		"If Windows asks for a restart then, it can wait. "+
+-		"If you moved the data yourself, run `trellisd service stop`, copy it back with "+
+-		"`robocopy \"<where you put it>\" \"%s\" /E /B /R:1 /W:1`, "+
+-		"and run `trellisd service start`. Copy nothing from a place you do not know",
+-		folder, folder, folder)
+-}
+-
+-// isLink reports whether path itself is a symbolic link, a junction or another
+-// reparse point.
+-func isLink(path string) bool {
+-	name, err := windows.UTF16PtrFromString(path)
+-	if err != nil {
+-		return false
+-	}
+-	attributes, err := windows.GetFileAttributes(name)
+-	return err == nil && attributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0
++	// Not trust: whom it adds may own what is there, and gets no access to what is new.
++	return securedir.Ensure(canonical, serviceTrust)
+ }
+
+ // verifyDataDir fails closed on the data directory and returns its canonical
+diff --git a/cmd/trellisd/leftovers.go b/cmd/trellisd/leftovers.go
+index 8d999019..48719c79 100644
+--- a/cmd/trellisd/leftovers.go
++++ b/cmd/trellisd/leftovers.go
+@@ -6,9 +6,9 @@ import (
+ 	"errors"
+ 	"io/fs"
+ 	"log/slog"
+-	"os"
+ 	"regexp"
+
++	"github.com/MustardSeedNetworks/roots/pkg/update"
+ 	"github.com/MustardSeedNetworks/trellis/core/survey"
+ )
+
+@@ -43,7 +43,7 @@ func removeLeftovers(dataDir string) {
+ }
+
+ func clearScratch(dataDir string) (removed []string, err error) {
+-	root, err := os.OpenRoot(dataDir)
++	root, err := update.OpenDataDir(dataDir)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+diff --git a/cmd/trellisd/leftovers_test.go b/cmd/trellisd/leftovers_test.go
+index a74843ac..61925130 100644
+--- a/cmd/trellisd/leftovers_test.go
++++ b/cmd/trellisd/leftovers_test.go
+@@ -103,9 +103,8 @@ func TestALinkNamedLikeALeftoverStays(t *testing.T) {
+ 	}
+ }
+
+-// A start accepts a link that root made as the data directory. The clean-up
+-// works through it, and does without a directory it cannot open.
+-func TestLeftoversBehindALinkedDataDirectory(t *testing.T) {
++// The clean-up does without a directory it cannot open, and follows no link of a user's.
++func TestNoLeftoversOutsideTheDataDirectory(t *testing.T) {
+ 	dataDir := t.TempDir()
+ 	left := checkScratch + rand.Text()
+ 	writeFile(t, dataDir, left+"/auth/credential.key", "key")
+@@ -114,8 +113,8 @@ func TestLeftoversBehindALinkedDataDirectory(t *testing.T) {
+ 		t.Fatal(err)
+ 	}
+ 	removeLeftovers(link)
+-	if _, err := os.Lstat(filepath.Join(dataDir, left)); !os.IsNotExist(err) {
+-		t.Errorf("%s was left: %v", left, err)
++	if _, err := os.Lstat(filepath.Join(dataDir, left)); err != nil {
++		t.Errorf("%s was removed: %v", left, err)
+ 	}
+ 	removeLeftovers(filepath.Join(dataDir, "absent"))
+ }
+diff --git a/cmd/trellisd/logfile_windows.go b/cmd/trellisd/logfile_windows.go
+index 1dd8a070..7bbd8339 100644
+--- a/cmd/trellisd/logfile_windows.go
++++ b/cmd/trellisd/logfile_windows.go
+@@ -5,10 +5,7 @@
+ package main
+
+ import (
+-	"errors"
+ 	"fmt"
+-	"io/fs"
+-	"os"
+
+ 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+ 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
+@@ -40,7 +37,7 @@ func openServiceLog() (func() error, error) {
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	if err = ensureLogDir(dir, serviceTrust); err != nil {
++	if err = ensureMissing(dir, serviceTrust); err != nil {
+ 		return nil, fmt.Errorf("log directory %s: %w", dir, refusedLogDir(err, dir))
+ 	}
+ 	closeLog, err := installLogger()
+@@ -50,28 +47,13 @@ func openServiceLog() (func() error, error) {
+ 	return closeLog, nil
+ }
+
+-// refusedLogDir names the fix for a log directory that the service does not trust:
+-// the folder of Trellis above it, when that is a link, and else dir itself.
++// refusedLogDir names the fix for a log directory that the service does not trust.
+ func refusedLogDir(err error, dir string) error {
+-	if advice := linkAdvice(err, dir); advice != "" {
+-		return fmt.Errorf("%w; %s", err, advice)
++	if advice := securedir.RepairAdvice(err); advice != "" {
++		return fmt.Errorf("%w\n%s", err, advice)
+ 	}
+ 	if untrustedPath(err) {
+ 		return fmt.Errorf("%w; inspect %s and remove it, then start the service, which makes a new one", err, dir)
+ 	}
+ 	return err
+ }
+-
+-// ensureLogDir creates dir when it does not exist, but only where nobody
+-// outside trust can replace a directory above it. An existing one is left as it
+-// is, for openLogFile to judge.
+-func ensureLogDir(dir string, trust securedir.Options) error {
+-	if _, err := os.Lstat(dir); !errors.Is(err, fs.ErrNotExist) {
+-		return err
+-	}
+-	canonical, err := securedir.Canonical(dir, trust)
+-	if err != nil {
+-		return err
+-	}
+-	return securedir.Ensure(canonical, trust)
+-}
+diff --git a/cmd/trellisd/logfile_windows_test.go b/cmd/trellisd/logfile_windows_test.go
+index 0743ccbe..b134999d 100644
+--- a/cmd/trellisd/logfile_windows_test.go
++++ b/cmd/trellisd/logfile_windows_test.go
+@@ -78,7 +78,7 @@ func TestTheServicesRotatedLogsPassTheUpdatesCheck(t *testing.T) {
+ 	root := filepath.Join(filepath.Dir(filepath.Dir(logDir)), "trellis-test-"+rand.Text()) // under ProgramData
+ 	t.Cleanup(func() { _ = os.RemoveAll(root) })
+ 	dir := filepath.Join(root, "logs")
+-	if err = ensureLogDir(dir, serviceTrust); err != nil {
++	if err = ensureMissing(dir, serviceTrust); err != nil {
+ 		t.Fatal(err)
+ 	}
+ 	logger, err := openLogFile(filepath.Join(dir, "trellisd.log"))
+@@ -159,29 +159,112 @@ func junction(t *testing.T, folder, target string) {
+ }
+
+ // An administrator moved the folder of Trellis to another disk and left a link. The
+-// service opens no log behind it, and `setup reset` makes no folder there.
+-func TestALinkInPlaceOfTheDataFolder(t *testing.T) {
+-	t.Parallel()
+-	trust := currentUserTrust(t)
+-	root := filepath.Join(t.TempDir(), "Trellis")
+-	junction(t, root, t.TempDir())
+-	data, logs := filepath.Join(root, "data"), filepath.Join(root, "logs")
+-
+-	setupErr := prepareDirs(data, logs, trust)
+-	if err := ensureLogDir(logs, trust); err != nil {
++// commands in the refusal are all it takes: then `setup reset` makes the folders
++// behind the link, and the service starts there with its log.
++func TestALinkInPlaceOfTheFolderOfTrellis(t *testing.T) {
++	if !windows.GetCurrentProcessToken().IsElevated() {
++		t.Skip("needs an elevated token")
++	}
++	if err := securedir.OwnFilesAsAdministrators(); err != nil { // as main does
+ 		t.Fatal(err)
+ 	}
+-	_, logErr := logsetup.RotatingFile(filepath.Join(logs, "trellisd.log"), logsetup.Rotation{Trust: &trust})
+-	for name, err := range map[string]error{"setup reset": setupErr, "the log": refusedLogDir(logErr, logs)} {
++	moved := protectedDir(t)
++	link := filepath.Join(filepath.Dir(moved), "trellis-link-"+rand.Text())
++	userLink(t, link, moved)
++	data, logs := filepath.Join(link, "data"), filepath.Join(link, "logs")
++
++	setupErr := prepareDirs(data, logs, serviceTrust)
++	_, logErr := openLogFile(filepath.Join(logs, "trellisd.log"))
++	_, startErr := verifyDataDir(data, serviceTrust)
++	var commands string
++	for name, err := range map[string]error{"setup reset": setupErr, "the log": refusedLogDir(logErr, logs), "the service": startErr} {
+ 		if !errors.Is(err, securedir.ErrReparsePoint) {
+-			t.Errorf("%s: %v, want ErrReparsePoint", name, err)
+-			continue
++			t.Fatalf("%s: %v, want ErrReparsePoint", name, err)
+ 		}
+-		if text := err.Error(); !strings.Contains(text, root+" is a link") ||
+-			!strings.Contains(text, `rmdir "`+root+`"`) || strings.Contains(text, "inspect") {
+-			t.Errorf("%s: %q does not name the link and its repair", name, text)
++		commands = linkCommands(err)
++		if commands == "" || strings.Contains(err.Error(), "setup reset") {
++			t.Errorf("%s: %q does not have the commands for the link", name, err)
+ 		}
+ 	}
++	runCommands(t, commands)
++
++	if err := prepareDirs(data, logs, serviceTrust); err != nil {
++		t.Fatalf("prepareDirs: %v", err)
++	}
++	if got, verifyErr := verifyDataDir(data, serviceTrust); verifyErr != nil || !strings.EqualFold(got, filepath.Join(moved, "data")) {
++		t.Errorf("verifyDataDir = %q, %v; want the folder behind the link", got, verifyErr)
++	}
++	log, err := openLogFile(filepath.Join(logs, "trellisd.log"))
++	if err != nil {
++		t.Fatalf("openLogFile: %v", err)
++	}
++	_ = log.Close()
++	if _, err = os.Stat(filepath.Join(moved, "logs", "trellisd.log")); err != nil {
++		t.Error(err)
++	}
++}
++
++// The service starts behind such a link in the place of the data folder alone too, so the
++// commands for it help.
++func TestALinkInPlaceOfTheDataFolder(t *testing.T) {
++	if !windows.GetCurrentProcessToken().IsElevated() {
++		t.Skip("needs an elevated token")
++	}
++	if err := securedir.OwnFilesAsAdministrators(); err != nil { // as main does
++		t.Fatal(err)
++	}
++	moved, folder := protectedDir(t), protectedDir(t)
++	data := filepath.Join(folder, "data")
++	userLink(t, data, moved)
++	t.Setenv(envDataDir, data)
++
++	_, _, err := dataDirPath()
++	if !errors.Is(err, securedir.ErrReparsePoint) {
++		t.Fatalf("dataDirPath: %v, want ErrReparsePoint", err)
++	}
++	commands := linkCommands(err)
++	if commands == "" {
++		t.Fatalf("%q does not have the commands for the link", err)
++	}
++	runCommands(t, commands)
++
++	if got, _, pathErr := dataDirPath(); pathErr != nil || !strings.EqualFold(got, moved) {
++		t.Errorf("dataDirPath = %q, %v; want the folder behind the link", got, pathErr)
++	}
++	if got, verifyErr := verifyDataDir(data, serviceTrust); verifyErr != nil || !strings.EqualFold(got, moved) {
++		t.Errorf("verifyDataDir = %q, %v; want the folder behind the link", got, verifyErr)
++	}
++}
++
++// userLink is a link that the current user can change too.
++func userLink(t *testing.T, link, target string) {
++	t.Helper()
++	junction(t, link, target)
++	t.Cleanup(func() { _ = os.Remove(link) })
++	user := currentUserTrust(t).ExtraTrustedSIDs[0]
++	if out, err := exec.CommandContext(t.Context(), "icacls", link, "/grant", "*"+user+":F", "/L").CombinedOutput(); err != nil {
++		t.Fatalf("icacls: %v: %s", err, out)
++	}
++}
++
++// linkCommands are the commands in err's advice.
++func linkCommands(err error) string {
++	var commands strings.Builder
++	for line := range strings.Lines(err.Error()) {
++		if strings.HasPrefix(line, "icacls ") {
++			commands.WriteString(strings.TrimRight(line, "\r\n") + "\n")
++		}
++	}
++	return commands.String()
++}
++
++func runCommands(t *testing.T, commands string) {
++	t.Helper()
++	shell := exec.CommandContext(t.Context(), "powershell", "-NoProfile", "-NonInteractive", "-Command", "-")
++	shell.Stdin = strings.NewReader(commands)
++	if out, err := shell.CombinedOutput(); err != nil {
++		t.Fatalf("%v: %s", err, out)
++	}
+ }
+
+ func TestALinkInPlaceOfTheLogFolder(t *testing.T) {
+@@ -202,7 +285,7 @@ func TestALinkInPlaceOfTheLogFolder(t *testing.T) {
+ 	}
+ }
+
+-func TestEnsureLogDir(t *testing.T) {
++func TestEnsureMissing(t *testing.T) {
+ 	t.Parallel()
+ 	trust := currentUserTrust(t)
+ 	newRoot := func(t *testing.T) string {
+@@ -218,8 +301,8 @@ func TestEnsureLogDir(t *testing.T) {
+ 	t.Run("a missing one is made private", func(t *testing.T) {
+ 		t.Parallel()
+ 		dir := filepath.Join(newRoot(t), "logs")
+-		if err := ensureLogDir(dir, trust); err != nil {
+-			t.Fatalf("ensureLogDir() = %v", err)
++		if err := ensureMissing(dir, trust); err != nil {
++			t.Fatalf("ensureMissing() = %v", err)
+ 		}
+ 		if err := securedir.Verify(dir, trust); err != nil {
+ 			t.Errorf("Verify() = %v", err)
+@@ -231,8 +314,8 @@ func TestEnsureLogDir(t *testing.T) {
+ 		root := newRoot(t)
+ 		setDACL(t, root, "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;"+trust.ExtraTrustedSIDs[0]+")(A;OICI;FA;;;BU)")
+ 		dir := filepath.Join(root, "logs")
+-		if err := ensureLogDir(dir, trust); !errors.Is(err, securedir.ErrUnsafeAccess) {
+-			t.Errorf("ensureLogDir() = %v, want ErrUnsafeAccess", err)
++		if err := ensureMissing(dir, trust); !errors.Is(err, securedir.ErrUnsafeAccess) {
++			t.Errorf("ensureMissing() = %v, want ErrUnsafeAccess", err)
+ 		}
+ 		if _, err := os.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
+ 			t.Errorf("the directory was made (%v)", err)
+diff --git a/cmd/trellisd/logging.go b/cmd/trellisd/logging.go
+index 588673ca..864e0e54 100644
+--- a/cmd/trellisd/logging.go
++++ b/cmd/trellisd/logging.go
+@@ -5,8 +5,10 @@ package main
+ import (
+ 	"log/slog"
+ 	"os"
++	"path/filepath"
+
+ 	"github.com/MustardSeedNetworks/roots/pkg/logsetup"
++	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+ 	"gopkg.in/natefinch/lumberjack.v2"
+
+ 	"github.com/MustardSeedNetworks/trellis/internal/apppaths"
+@@ -56,6 +58,14 @@ func openLogFile(path string) (*lumberjack.Logger, error) {
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	if trust != nil {
++		// The administrator may have moved the directory and left a link.
++		dir, linkErr := securedir.Canonical(filepath.Dir(path), *trust)
++		if linkErr != nil {
++			return nil, linkErr
++		}
++		path = filepath.Join(dir, filepath.Base(path))
++	}
+ 	return logsetup.RotatingFile(path, logsetup.Rotation{
+ 		MaxSizeMB:  logMaxSizeMB,
+ 		MaxBackups: logMaxBackups,
+diff --git a/cmd/trellisd/main.go b/cmd/trellisd/main.go
+index 44956c3c..fbf9597c 100644
+--- a/cmd/trellisd/main.go
++++ b/cmd/trellisd/main.go
+@@ -504,10 +504,19 @@ func packagedService() hostservice.Service {
+ // dataDirPath is the directory resolveDataDir settles on, and whether it is
+ // the platform default, without touching anything: a verb that only reads,
+ // like support-bundle, must not create the service's directory.
++//
++// Behind an administrator's link it is the folder that the link leads to: an update
++// exchanges that folder and must not exchange the link. Any other link is refused.
+ func dataDirPath() (dir string, isDefault bool, err error) {
+-	if dir := os.Getenv(envDataDir); dir != "" {
+-		return dir, false, nil
++	if dir = os.Getenv(envDataDir); dir == "" {
++		if dir, err = apppaths.DataDir(); err != nil {
++			return "", false, err
++		}
++		isDefault = true
+ 	}
+-	dir, err = apppaths.DataDir()
+-	return dir, err == nil, err
++	folder, err := update.RealDataDir(dir)
++	if advice := securedir.RepairAdvice(err); advice != "" {
++		err = fmt.Errorf("%w\n%s", err, advice)
++	}
++	return folder, isDefault, err
+ }
+diff --git a/cmd/trellisd/restore_cut_test.go b/cmd/trellisd/restore_cut_test.go
+new file mode 100644
+index 00000000..bfbd2941
+--- /dev/null
++++ b/cmd/trellisd/restore_cut_test.go
+@@ -0,0 +1,142 @@
++// SPDX-License-Identifier: BUSL-1.1
++
++package main
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"io/fs"
++	"maps"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
++)
++
++// goneInRestore is how many files the restore has to take away, each with a rename:
++// enough of them to be killed between two.
++const goneInRestore = 3000
++
++func goneName(i int) string { return fmt.Sprintf("%s/gone-%04d.pem", certDirName, i) }
++
++// cutOffRestore kills the real `trellisd restore` between two renames. It returns the
++// data directory, and the restored files of the state before and after the restore.
++func cutOffRestore(t *testing.T, bin string) (dataDir string, before, after map[string]string) {
++	t.Helper()
++	backedUp := t.TempDir()
++	seedState(t, backedUp)
++	archive := filepath.Join(t.TempDir(), "backup.tar.gz")
++	if err := os.WriteFile(archive, backupOf(t, backedUp), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	after = restoredState(t, backedUp)
++	for range 20 {
++		dataDir = t.TempDir()
++		seedState(t, dataDir)
++		for i := range goneInRestore {
++			writeFile(t, dataDir, goneName(i), "old")
++		}
++		before = restoredState(t, dataDir)
++		if killInRestore(t, bin, dataDir, archive) {
++			return dataDir, before, after
++		}
++	}
++	t.Fatal("the restore was never cut off between two renames")
++	return "", nil, nil
++}
++
++// killInRestore reports whether the restore was cut off between two renames.
++func killInRestore(t *testing.T, bin, dataDir, archive string) bool {
++	t.Helper()
++	there := func(i int) bool {
++		_, err := os.Lstat(filepath.Join(dataDir, filepath.FromSlash(goneName(i))))
++		return err == nil
++	}
++	restore := exec.CommandContext(t.Context(), bin, "restore", archive)
++	restore.Env = daemonEnv(dataDir)
++	if err := restore.Start(); err != nil {
++		t.Fatal(err)
++	}
++	ended := make(chan error, 1)
++	go func() { ended <- restore.Wait() }()
++	for there(0) {
++		select {
++		case err := <-ended:
++			t.Logf("the restore ended first: %v", err)
++			return false
++		default:
++		}
++	}
++	_ = restore.Process.Kill()
++	t.Logf("the restore ended: %v", <-ended)
++	return !there(0) && there(goneInRestore-1) && errors.Is(supportbundle.Unfinished(dataDir), supportbundle.ErrUnfinished)
++}
++
++// restoredState is what a restore replaces in dataDir, without the surveys, which a
++// start opens.
++func restoredState(t *testing.T, dataDir string) map[string]string {
++	t.Helper()
++	state := tree(t, dataDir)
++	maps.DeleteFunc(state, func(name, _ string) bool {
++		return !strings.HasPrefix(name, "auth/") && !strings.HasPrefix(name, certDirName+"/")
++	})
++	return state
++}
++
++func TestAStartFinishesARestoreThatWasCutOff(t *testing.T) {
++	bin := buildDaemon(t)
++	dataDir, before, after := cutOffRestore(t, bin)
++	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
++	defer cancel()
++	daemon := exec.CommandContext(ctx, bin)
++	daemon.Env = daemonEnv(dataDir)
++	output, err := daemon.StdoutPipe()
++	if err != nil {
++		t.Fatal(err)
++	}
++	daemon.Stderr = daemon.Stdout
++	if err = daemon.Start(); err != nil {
++		t.Fatal(err)
++	}
++	waitForListeningPort(t, output)
++	_ = daemon.Process.Kill()
++	_ = daemon.Wait()
++
++	if got := restoredState(t, dataDir); !maps.Equal(got, before) && !maps.Equal(got, after) {
++		t.Errorf("%d files after the start, neither the %d before the restore nor the %d of the backup",
++			len(got), len(before), len(after))
++	}
++	if err = fs.WalkDir(os.DirFS(dataDir), ".", func(name string, entry fs.DirEntry, walkErr error) error {
++		if supportbundle.SideFile(entry.Name()) || strings.HasPrefix(entry.Name(), ".restore-") {
++			t.Errorf("%s was left", name)
++		}
++		return walkErr
++	}); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func TestAStartThatCannotFinishTheRestoreChangesNothing(t *testing.T) {
++	bin := buildDaemon(t)
++	dataDir, _, _ := cutOffRestore(t, bin)
++	records, err := filepath.Glob(filepath.Join(dataDir, ".restore-*"))
++	if err != nil || len(records) != 1 {
++		t.Fatalf("records = %v, %v; want one", records, err)
++	}
++	if err = os.WriteFile(records[0], []byte("not a record"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	was := tree(t, dataDir)
++	out, code := runDaemon(t, dataDir, bin)
++	if code != exitFailure || !strings.Contains(out, supportbundle.ErrUnfinished.Error()) {
++		t.Errorf("exit code %d; want the unfinished restore named:\n%s", code, out)
++	}
++	if !maps.Equal(tree(t, dataDir), was) {
++		t.Error("the start changed the data")
++	}
++}
+diff --git a/cmd/trellisd/update.go b/cmd/trellisd/update.go
+index 01b5d190..3468269d 100644
+--- a/cmd/trellisd/update.go
++++ b/cmd/trellisd/update.go
+@@ -203,8 +203,14 @@ func updateDataDir() (dir string, blocked, err error) {
+ 			return "", nil, err
+ 		}
+ 	}
+-	dir, err = filepath.Abs(dir)
+-	return dir, blocked, err
++	if dir, err = filepath.Abs(dir); err != nil {
++		return "", nil, err
++	}
++	// A link that is refused goes on to roots, which says so after its own checks.
++	if folder, linkErr := update.RealDataDir(dir); linkErr == nil {
++		dir = folder
++	}
++	return dir, blocked, nil
+ }
+
+ func describeUpdateSettings(settings update.Settings) string {
+diff --git a/deploy/linux/postremove.sh b/deploy/linux/postremove.sh
+index 628e41e3..5a4d89cb 100755
+--- a/deploy/linux/postremove.sh
++++ b/deploy/linux/postremove.sh
+@@ -9,6 +9,9 @@ fi
+ # them and the trellis account (ADR-0015). rpm has no purge, so an rpm
+ # removal always keeps them.
+ if [ "$1" = purge ]; then
++    if [ -L /var/lib/trellis ]; then # only the link goes
++        echo "The surveys are kept in $(readlink -f /var/lib/trellis), where the link in place of /var/lib/trellis led."
++    fi
+     rm -rf /var/lib/trellis
+     # What the updater keeps beside the data, copies of it included: only its exact
+     # names, only root's own and no links, and nothing that is, or has in it, another
+diff --git a/internal/auth/logging_test.go b/internal/auth/logging_test.go
+index 812c6b55..c0f9d565 100644
+--- a/internal/auth/logging_test.go
++++ b/internal/auth/logging_test.go
+@@ -129,6 +129,7 @@ func TestRecoveryCauseIsLoggedOnce(t *testing.T) {
+ 		return errors.Join(os.WriteFile(trigger, nil, 0o600), setMode(trigger, 0o500))
+ 	}
+ 	allow := func(trigger string) error { return errors.Join(setMode(trigger, 0o700), os.Remove(trigger)) }
++	allowWrite := allow
+ 	if runtime.GOOS == "windows" {
+ 		// An entry that denies everyone (S-1-1-0) stops an administrator too.
+ 		icacls := func(args ...string) error {
+@@ -148,17 +149,21 @@ func TestRecoveryCauseIsLoggedOnce(t *testing.T) {
+ 			return errors.Join(icacls(filepath.Dir(trigger), "/remove:d", "*S-1-1-0"),
+ 				icacls(trigger, "/remove:d", "*S-1-1-0"), os.Remove(trigger))
+ 		}
++		allowWrite = func(trigger string) error { return icacls(filepath.Dir(trigger), "/remove:d", "*S-1-1-0") }
+ 	}
+ 	for _, tt := range []struct {
+ 		name  string
+ 		code  i18n.Refusal
+ 		block func(trigger string) error
+ 		clear func(trigger string) error
++		// taken says that the request was removed all the same: it is answered with a
++		// token as soon as one can be written.
++		taken bool
+ 	}{
+-		{"a folder for a request", i18n.RefusedRecoveryFileUntrusted, func(trigger string) error { return os.Mkdir(trigger, 0o700) }, os.Remove},
+-		{"a link for a request", i18n.RefusedRecoveryFileUntrusted, func(trigger string) error { return os.Symlink(t.TempDir(), trigger) }, os.Remove},
+-		{"no read access", i18n.RefusedRecoveryFileDenied, noRead, allow},
+-		{"no write access", i18n.RefusedRecoveryFileDenied, noWrite, allow},
++		{"a folder for a request", i18n.RefusedRecoveryFileUntrusted, func(trigger string) error { return os.Mkdir(trigger, 0o700) }, os.Remove, false},
++		{"a link for a request", i18n.RefusedRecoveryFileUntrusted, func(trigger string) error { return os.Symlink(t.TempDir(), trigger) }, os.Remove, false},
++		{"no read access", i18n.RefusedRecoveryFileDenied, noRead, allow, false},
++		{"no write access", i18n.RefusedRecoveryFileDenied, noWrite, allowWrite, runtime.GOOS == "windows"},
+ 	} {
+ 		t.Run(tt.name, func(t *testing.T) {
+ 			if tt.code == i18n.RefusedRecoveryFileDenied && os.Geteuid() == 0 {
+@@ -188,7 +193,12 @@ func TestRecoveryCauseIsLoggedOnce(t *testing.T) {
+ 				if n := strings.Count(logs.String(), "action failed"); n != want {
+ 					t.Errorf("%d lines after the cause came %d times:\n%s", n, want, logs)
+ 				}
+-				recoveryStatus(t, f.mux)
++				if status := recoveryStatus(t, f.mux); status.Active != tt.taken {
++					t.Errorf("afterwards the recovery status is %+v, want a token: %v", status, tt.taken)
++				}
++				if tt.taken {
++					return // the token is out, so another request is not looked at
++				}
+ 			}
+ 		})
+ 	}
+diff --git a/internal/capture/capture_linux.go b/internal/capture/capture_linux.go
+index 9e1d8cc3..a4e44638 100644
+--- a/internal/capture/capture_linux.go
++++ b/internal/capture/capture_linux.go
+@@ -88,8 +88,12 @@ func (s nl80211Scanner) Scan(ctx context.Context) (wifi.Sweep, error) {
+ 	}
+
+ 	started := time.Now()
+-	if err := client.TriggerScan(ctx, iface.Index); err != nil {
+-		return wifi.Sweep{}, scanError(iface.Name, err)
++	var proven *wifi.ProvenBands
++	if _, err = client.TriggerScan(ctx, iface.Index); err != nil {
++		if err = scanError(iface.Name, err); err != nil {
++			return wifi.Sweep{}, err
++		}
++		proven = wifi.ProvenOn() // another program's scan
+ 	}
+
+ 	bsses, err := client.ScanResults(ctx, iface.Index)
+@@ -106,7 +110,7 @@ func (s nl80211Scanner) Scan(ctx context.Context) (wifi.Sweep, error) {
+ 			networks = append(networks, network)
+ 		}
+ 	}
+-	return wifi.Sweep{Networks: networks, Receiver: receiverOf(iface.Name, ModeScan)}, nil
++	return wifi.Sweep{Networks: networks, Receiver: receiverOf(iface.Name, ModeScan), Proven: proven}, nil
+ }
+
+ // heardBefore reports whether the kernel keeps bss from before a scan that started
+@@ -122,8 +126,13 @@ func heardBefore(bss nl80211.BSS, elapsed time.Duration) bool {
+ // table still holds whatever the radio saw before stopping, mixed with entries
+ // from earlier scans, and recording that as this point's reading is the stale
+ // cache this backend refuses to fall back to.
++//
++// Another program's scan is no failure: what it heard was heard here and now. It may
++// have covered few channels, so it does not show that an access point is gone.
+ func scanError(ifName string, err error) error {
+ 	switch {
++	case errors.Is(err, nl80211.ErrOtherScan):
++		return nil
+ 	case errors.Is(err, os.ErrPermission):
+ 		return fmt.Errorf("%w: triggering a scan on %s needs CAP_NET_ADMIN: %w", ErrPermission, ifName, err)
+ 	case errors.Is(err, nl80211.ErrScanAborted):
+diff --git a/internal/capture/capture_linux_test.go b/internal/capture/capture_linux_test.go
+index a2b24595..0c2526af 100644
+--- a/internal/capture/capture_linux_test.go
++++ b/internal/capture/capture_linux_test.go
+@@ -171,6 +171,9 @@ func TestScanError(t *testing.T) {
+ 			}
+ 		})
+ 	}
++	if err := scanError("wlp2s0", nl80211.ErrOtherScan); err != nil {
++		t.Errorf("scanError = %v for another program's scan, want its results read", err)
++	}
+ }
+
+ // The kernel's list also has what earlier scans found, at other places.
+diff --git a/internal/i18n/locales/en/refusals.json b/internal/i18n/locales/en/refusals.json
+index 0b26baff..c1392517 100644
+--- a/internal/i18n/locales/en/refusals.json
++++ b/internal/i18n/locales/en/refusals.json
+@@ -9,7 +9,7 @@
+   },
+   "account_unreadable": {
+     "message": "The daemon could not read its account store just now.",
+-    "hint": "Try again in a moment. If this goes on, restart Trellis."
++    "hint": "Try again in a moment. If this goes on, look in Trellis's log: it has the cause and what to do."
+   },
+   "action_unsupported": {
+     "message": "This daemon does not support that action.",
+diff --git a/internal/i18n/locales/es/refusals.json b/internal/i18n/locales/es/refusals.json
+index 131fdd7f..96659615 100644
+--- a/internal/i18n/locales/es/refusals.json
++++ b/internal/i18n/locales/es/refusals.json
+@@ -9,7 +9,7 @@
+   },
+   "account_unreadable": {
+     "message": "El daemon no pudo leer su almacén de cuentas en este momento.",
+-    "hint": "Inténtelo de nuevo en un momento. Si el problema continúa, reinicie Trellis."
++    "hint": "Inténtelo de nuevo en un momento. Si el problema continúa, consulte el registro de Trellis: allí están la causa y qué hacer."
+   },
+   "action_unsupported": {
+     "message": "Este daemon no admite esa acción.",
+diff --git a/scripts/test-linux-package-service.sh b/scripts/test-linux-package-service.sh
+index d151bfde..9969a5c7 100755
+--- a/scripts/test-linux-package-service.sh
++++ b/scripts/test-linux-package-service.sh
+@@ -117,7 +117,7 @@ EOF
+ printf '#!/usr/bin/env bash\nexit 0\n' >"$TEST_ROOT/bin/true-stub"
+ printf '#!/usr/bin/env bash\nexit 1\n' >"$TEST_ROOT/bin/firewall-cmd"
+ cp "$TEST_ROOT/bin/firewall-cmd" "$TEST_ROOT/bin/ufw"
+-for command in capsh chown getent groupadd journalctl ldd setcap sleep useradd; do
++for command in capsh chown getent groupadd groupdel journalctl ldd setcap sleep useradd userdel; do
+   cp "$TEST_ROOT/bin/true-stub" "$TEST_ROOT/bin/$command"
+ done
+ chmod +x "$TEST_ROOT/bin/"*
+@@ -181,7 +181,7 @@ rpm_from_an_old_release() {
+ }
+
+ empty() {
+-  rm -rf "${TEST_ROOT:?}"/{etc,output,proc,run,systemd,usr,var}
++  rm -rf "${TEST_ROOT:?}"/{etc,output,proc,run,srv,systemd,usr,var}
+   mkdir -p "$TEST_ROOT/run/systemd/system" "$TEST_ROOT/systemd/"{active,enabled,masked,ran}
+   started_by bash sudo dpkg
+ }
+@@ -419,6 +419,19 @@ state "$SERVICE" inactive
+ do_it deb_upgrade
+ expect "$SERVICE" old inactive
+
++name="deb: a purge deletes the data, or names where a link led"
++installed
++run postremove purge || fail "the package script failed"
++[ ! -e "$TEST_ROOT/var/lib/trellis" ] || fail "the data are left"
++installed
++mkdir -p "$TEST_ROOT/srv"
++mv "$TEST_ROOT/var/lib/trellis" "$TEST_ROOT/srv/surveys"
++ln -s "$TEST_ROOT/srv/surveys" "$TEST_ROOT/var/lib/trellis"
++run postremove purge || fail "the package script failed"
++[ ! -L "$TEST_ROOT/var/lib/trellis" ] || fail "the link is left"
++[ -d "$TEST_ROOT/srv/surveys" ] || fail "the data behind the link are gone"
++grep -q "kept in .*/srv/surveys," "$TEST_ROOT/output" || fail "it does not say where the data are"
++
+ name="deb: an upgrade that is finished after a restart goes by how the units are"
+ installed
+ state "$SERVICE" inactive

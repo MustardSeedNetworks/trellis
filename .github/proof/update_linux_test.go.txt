@@ -1,0 +1,74 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/release"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
+)
+
+// localRelease offers the packages in a folder as releases.
+type localRelease struct{ dir, tag string }
+
+func (l localRelease) Latest(context.Context) (string, error) { return l.tag, nil }
+
+func (localRelease) Open(context.Context, string, string) (io.ReadCloser, error) {
+	return nil, errors.New("not used")
+}
+
+func (l localRelease) Fetch(_ context.Context, _ release.Source, _, asset, dir string) (string, error) {
+	data, err := os.ReadFile(filepath.Join(l.dir, asset))
+	if err != nil {
+		return "", err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	return filepath.Join(dir, asset), root.WriteFile(asset, data, 0o600)
+}
+
+func (localRelease) Verify(string, string, string) error { return nil }
+
+func TestProofUpdate(t *testing.T) {
+	var out bytes.Buffer
+	cli, err := newUpdateCLI(&out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("works on %s, blocked: %v", cli.DataDir, cli.Blocked)
+	cli.Running = os.Getenv("PROOF_RUNNING")
+	cli.Extend = func(_ context.Context, u *update.Updater) func() error {
+		offered := localRelease{dir: os.Getenv("PROOF_PACKAGES"), tag: "v99.0.0"}
+		u.Source, u.Verifier = offered, offered
+		return nil
+	}
+	var args update.Args
+	if os.Getenv("PROOF_STEP") == "rollback" {
+		point, found, pointErr := update.LoadRollbackPoint(cli.DataDir, cli.Running)
+		if pointErr != nil || !found {
+			t.Fatalf("no rollback point: %+v, %t, %v", point, found, pointErr)
+		}
+		err = update.SaveRequest(cli.DataDir, update.Request{
+			Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: time.Now().UTC(),
+			By: "proof", Version: point.Version,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		args.Scheduled = true
+	}
+	err = cli.Run(t.Context(), args)
+	t.Logf("%+v: %v\n%s", args, err, out.String())
+	if err != nil {
+		t.Error(err)
+	}
+}

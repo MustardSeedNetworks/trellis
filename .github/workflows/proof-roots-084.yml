@@ -1,0 +1,79 @@
+name: Proof roots 0.84
+on:
+  push:
+    branches: [proof/roots-084]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@4489f0a63b82383e7eafde66f1b9f098e8945dd6 # v3.0.0
+      - name: The change, on roots main with the open changes
+        run: |
+          git apply --index .github/proof/change.patch
+          git clone -q https://github.com/MustardSeedNetworks/roots ../roots
+          git -C ../roots fetch -q origin proof/link-owner
+          git -C ../roots checkout -q f9e938d9
+          printf '%s\nuse .\nuse ../roots\n' "$(grep '^go ' go.mod)" >go.work
+      - if: runner.os == 'Linux'
+        run: |
+          mkdir /tmp/in
+          CGO_ENABLED=0 go build -o /tmp/in/trellisd ./cmd/trellisd
+          cp deploy/linux/trellisd*.service deploy/linux/trellisd*.path deploy/linux/trellisd*.timer /tmp/in/
+          sudo bash .github/proof/linked-folder.sh
+      - if: always()
+        run: go test -count=1 -json ./cmd/trellisd ./internal/auth ./internal/capture > result.json || true
+      - if: always() && runner.os == 'Linux'
+        run: go test -exec sudo -count=1 -json -run 'TestTheServicesFolder' ./cmd/trellisd >> result.json || true
+      - if: always()
+        run: |
+          jq -r 'select(.Action=="fail" or .Action=="skip" or (.Action=="pass" and ((.Test // "") | test("CutOff|CannotFinish|Link|Leftover|LoggedOnce|ServicesFolder|InPlaceOf|EnsureMissing|PrepareDirs|ScanError"))) or (.Test==null and .Action=="pass")) | "\(.Action) \(.Package) \(.Test // "")"' result.json
+          jq -rs '(map(select(.Action=="fail")|[.Package,.Test])|unique) as $f | .[] | select(.Action=="build-output" or (.Action=="output" and ([.Package,.Test]|IN($f[])))) | .Output | rtrimstr("\n")' result.json | tail -n 200
+          jq -es 'any(.Action=="fail" or .Action=="build-fail")|not' result.json
+
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@4489f0a63b82383e7eafde66f1b9f098e8945dd6 # v3.0.0
+      - name: The change, on roots main with the open changes
+        run: |
+          git apply --index .github/proof/change.patch
+          git clone -q https://github.com/MustardSeedNetworks/roots ../roots
+          git -C ../roots fetch -q origin proof/link-owner
+          git -C ../roots checkout -q f9e938d9
+          printf '%s\nuse .\nuse ../roots\n' "$(grep '^go ' go.mod)" >go.work
+      - name: Two packages of this build, and the test as a package
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir /tmp/pkg /tmp/bin
+          (cd /tmp && GOWORK=off GOBIN=/tmp/bin go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2)
+          pkg=github.com/MustardSeedNetworks/trellis/internal/version
+          for v in 98.0.0 99.0.0; do
+            go build -trimpath -buildvcs=false -ldflags "-X $pkg.Version=$v -X $pkg.UIBuildHash=proof" -o "/tmp/bin/trellisd-$v" ./cmd/trellisd
+            python3 .github/proof/packages.py "$v" "/tmp/bin/trellisd-$v" >"/tmp/pkg/$v.yaml"
+            /tmp/bin/nfpm package -f "/tmp/pkg/$v.yaml" -p deb -t "/tmp/pkg/trellisd_${v}_amd64.deb"
+          done
+          cp .github/proof/update_linux_test.go.txt cmd/trellisd/proof_linux_test.go
+          mkdir -p /tmp/tool/DEBIAN /tmp/tool/opt/proof
+          go test -c -o /tmp/tool/opt/proof/trellisd.test ./cmd/trellisd
+          printf 'Package: proof-tool\nVersion: 1\nArchitecture: amd64\nMaintainer: proof\nDescription: a test\n' >/tmp/tool/DEBIAN/control
+          dpkg-deb --root-owner-group -b /tmp/tool /tmp/pkg/proof-tool.deb
+      - run: sudo bash .github/proof/linked-update.sh
