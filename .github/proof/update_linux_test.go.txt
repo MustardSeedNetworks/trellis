@@ -49,7 +49,7 @@ func TestProofUpdate(t *testing.T) {
 	cli.Extend = func(_ context.Context, u *update.Updater) func() error {
 		offered := localRelease{dir: os.Getenv("PROOF_PACKAGES"), tag: "v99.0.0"}
 		u.Source, u.Verifier = offered, offered
-		return nil
+		return func() error { return nil }
 	}
 	var args update.Args
 	if os.Getenv("PROOF_STEP") == "rollback" {

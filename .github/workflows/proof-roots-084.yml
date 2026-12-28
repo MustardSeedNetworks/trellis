@@ -26,7 +26,7 @@ jobs:
           git apply --index .github/proof/change.patch
           git clone -q https://github.com/MustardSeedNetworks/roots ../roots
           git -C ../roots fetch -q origin proof/link-owner
-          git -C ../roots checkout -q f9e938d9
+          git -C ../roots checkout -q e37ab373
           printf '%s\nuse .\nuse ../roots\n' "$(grep '^go ' go.mod)" >go.work
       - if: runner.os == 'Linux'
         run: |
@@ -57,7 +57,7 @@ jobs:
           git apply --index .github/proof/change.patch
           git clone -q https://github.com/MustardSeedNetworks/roots ../roots
           git -C ../roots fetch -q origin proof/link-owner
-          git -C ../roots checkout -q f9e938d9
+          git -C ../roots checkout -q e37ab373
           printf '%s\nuse .\nuse ../roots\n' "$(grep '^go ' go.mod)" >go.work
       - name: Two packages of this build, and the test as a package
         env:

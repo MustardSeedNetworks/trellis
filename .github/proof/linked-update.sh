@@ -18,20 +18,20 @@ link() { [ -L /var/lib/trellis ] && [ "$(readlink /var/lib/trellis)" = /srv/surv
 kept() { sha256sum /srv/surveys/auth /srv/surveys/auth/* /srv/surveys/marker.txt 2>/dev/null; }
 beside() { find /srv /var/lib -maxdepth 1 -iname '*trellis*' -printf '%p %u %m %y\n' | sort; }
 
-say install; dpkg -i /tmp/pkg/trellisd_98.0.0_amd64.deb; dpkg -i /tmp/pkg/proof-tool.deb; up || exit 1
+say install; dpkg -i /tmp/pkg/trellisd_98.0.0_amd64.deb >/root/dpkg 2>&1 || exit 1; dpkg -i /tmp/pkg/proof-tool.deb; up || exit 1
 systemctl stop trellisd trellisd-update.path trellisd-update.timer trellisd-update-boot.timer
-mv /var/lib/trellis /srv/surveys; ln -s /srv/surveys /var/lib/trellis
+beside; mv /var/lib/trellis /srv/surveys; ln -s /srv/surveys /var/lib/trellis
 trellisd setup --username surveyor --updates off --generate-password >/root/pw 2>/root/err; check "setup" [ $? = 0 ]
 echo before | sudo -u trellis tee /srv/surveys/marker.txt >/dev/null
 systemctl start trellisd; up || exit 1
-kept >/root/before; wc -l </root/before; ls -la /srv/surveys
+kept >/root/before; wc -l </root/before; ls -la /srv/surveys; beside
 
 say update
 PROOF_STEP=install PROOF_RUNNING=98.0.0 PROOF_PACKAGES=/tmp/pkg /opt/proof/trellisd.test -test.v -test.run '^TestProofUpdate$'; check "the update" [ $? = 0 ]
 up; check "99.0.0 runs" runs 99.0.0; check "the link is as before" link; check "all files are the service's" others
 kept | diff /root/before - ; check "accounts and data are as before" [ $? = 0 ]
 beside; trellisd update --unfinished; check "nothing is unfinished" [ $? = 0 ]
-trellisd backup -o /root/after.tgz; check "a backup with the new release" [ $? = 0 ]
+systemctl stop trellisd; trellisd backup -o /root/after.tgz; check "a backup with the new release" [ $? = 0 ]
 systemctl start trellisd; up
 
 say rollback
