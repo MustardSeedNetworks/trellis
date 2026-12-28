@@ -1,0 +1,47 @@
+# Go tests that skip themselves in some job, and the job that runs them. CI checks it:
+# a skip that is not here is red, and so is a test here that its job does not run.
+# "none:" is for a test that no job runs, with the reason.
+
+# They use macOS's own trust store and installer.
+./cmd/trellisd TestTrustRecordedTrustsBeforeItRemoves macos
+./cmd/trellisd TestTrustedBySystem macos
+./cmd/trellisd TestUninstallRecorded macos
+# It needs root.
+./cmd/trellisd TestReceivePairRefusesRoot macos
+
+# It asks the system for the updater of an installed Trellis, so only a job says that
+# there is none. scripts/test-windows-msi.ps1 asks again once Trellis is installed.
+./internal/updatepolicy TestTheUpdaterOnThisHost windows
+# It installs, updates and removes real packages.
+./internal/updatepolicy TestUpdateReplacesTheInstalledPackage windows-installer
+
+# Surveys of real sites, and a vendor's own decode of them. This repository is public.
+./core/rf TestG1AirMapperCorpusCarriesAPPlacements none: the surveys are not public
+./core/rf TestG1LinkLivePathLoss none: the surveys are not public
+./core/rf TestG1PathLossAgainstAirMapperFloors none: the surveys are not public
+./core/rf TestG1PathLossAgainstMeasuredFloors none: the surveys are not public
+./core/survey TestAnalysisRunsOnAnImportedSurvey none: the surveys are not public
+./core/survey TestG1LinkLiveProductPath none: the surveys are not public
+./core/survey TestImportAirMapperLandsMeasurementsInTheStore none: the surveys are not public
+./core/survey TestParseAirMagnetReadsTheAPPlacements none: the surveys are not public
+./core/survey TestParseAirMagnetReadsTheVendorCorpus none: the surveys are not public
+./core/survey TestParseSurveyResultAgainstRealCaptures none: the surveys are not public
+
+./internal/capture TestLiveMonitorRecoversStaleInterface none: no runner has a Wi-Fi adapter
+./internal/capture TestLiveMonitorSweep none: no runner has a Wi-Fi adapter
+./internal/capture TestLiveScan none: no runner has a Wi-Fi adapter
+./internal/capture TestLiveScanCadence none: no runner has a Wi-Fi adapter
+./internal/capture TestLiveScanUnprivileged none: no runner has a Wi-Fi adapter
+
+# From here on: tests that skip themselves on Windows. A folder there has no mode bits.
+./cmd/trellisd TestInstallCARefusesADirectoryOthersCanWriteTo backend
+./internal/auth TestSetupCodeFileIsPrivate backend
+# Only the service writes a log file there, and logfile_windows_test.go covers it.
+./cmd/trellisd TestOpenLogFileCreatesOwnerOnlyFileAndRotates backend
+# The Windows jobs run as an administrator.
+./cmd/trellisd TestInstallCAPrintsTheAdminCommandWithThePath backend
+./cmd/trellisd TestUpdateCommand/unprivileged_install backend
+./cmd/trellisd TestUpdateCommand/unprivileged_mode_change backend
+# Its last part wants a folder that only the system and administrators can write to.
+# Nobody has given it one on Windows yet.
+./cmd/trellisd TestEarlierHostNameAdvice backend

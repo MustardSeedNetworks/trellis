@@ -237,13 +237,18 @@ jobs:
   # is the race caller: this test command is the coverage run, and the two
   # cannot share one `go test` once they are different workflows.
   #
-  # macOS builds and vets the tree, race-tests internal/capture, asks macOS
-  # whether it trusts Trellis's certificate, checks that cgo stays in
+  # Every job that a test may skip itself in hands its results to the shared
+  # check: scripts/skipped-tests.txt names the job that runs such a test. A plain
+  # sh forgets an exit code before a pipe, so the line after || tells the check
+  # of a go test that was ended without a word.
+  #
+  # macOS builds and vets the tree, race-tests internal/capture and the
+  # application around the daemon, asks macOS whether it trusts Trellis's certificate, checks that cgo stays in
   # internal/capture, and builds again with CGO_ENABLED=0. The runner trusts
   # a certificate of its own first: macOS asks for a password before the last
   # trusted one is removed, and nobody could answer. Windows tests every
-  # package, names each test it skipped (scripts/windows-skips.txt), and
-  # race-tests the capture backend and the daemon against the real ABI.
+  # package and race-tests the capture backend and the daemon against the real
+  # ABI.
   # Both stay off pull_request (skip-native-on-pull-request defaults true).
   # The merge queue still runs them, because changes forces every filter true
   # there. CGO_ENABLED=1 on Windows: `go test -race` refuses cgo off, and the
@@ -263,6 +268,8 @@ jobs:
       actions: read
     uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@4489f0a63b82383e7eafde66f1b9f098e8945dd6 # v3.0.0
     with:
+      # The label full-ci brings macOS and Windows to a pull request as well.
+      skip-native-on-pull-request: ${{ !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
       windows-on-pull-request: ${{ fromJSON(needs.changes.outputs.filters).windows_go == 'true' }}
       setup-node: true
       ui-install: true
@@ -275,18 +282,24 @@ jobs:
       timeout-minutes: 20
       build-command: go build ./...
       darwin-test-command: |
-        go test -race ./internal/capture/...
+        failed='{"Action":"fail","Package":"go test"}'
         openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out "$RUNNER_TEMP/stand-in.pem" -days 1 -subj "/CN=CI stand-in"
         sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$RUNNER_TEMP/stand-in.pem"
-        TRELLIS_TEST_TRUST_STORE=1 go test -race -run 'TestTrustedBySystem|TestTrustRecordedTrustsBeforeItRemoves|TestUninstallRecorded' ./cmd/trellisd
-        go test -race -run 'Test(AnOlderTrellis|TheCopyBefore|AnUpgrade|NoRoomForTheCopy|ACopyOf|AReleaseOf|ALongStep|TheCheckOf|APieceFile)' ./core/survey
-        go test -race -run 'Test(GoingBack|RestoreRefuses)' ./cmd/trellisd
+        {
+          go test -json -race ./internal/capture/... ./internal/macapp || echo "$failed"
+          TRELLIS_TEST_TRUST_STORE=1 go test -json -race -run 'TestTrustedBySystem|TestTrustRecordedTrustsBeforeItRemoves|TestUninstallRecorded' ./cmd/trellisd || echo "$failed"
+          go test -json -race -run 'Test(AnOlderTrellis|TheCopyBefore|AnUpgrade|NoRoomForTheCopy|ACopyOf|AReleaseOf|ALongStep|TheCheckOf|APieceFile)' ./core/survey || echo "$failed"
+          go test -json -race -run 'Test(GoingBack|RestoreRefuses)' ./cmd/trellisd || echo "$failed"
+          go test -json -exec sudo -run '^TestReceivePairRefusesRoot$' ./cmd/trellisd || echo "$failed"
+        } | ./scripts/shared-check.sh skipped-tests -- --job macos
         ./scripts/test-macos-untrust.sh
         python3 scripts/check-cgo-confinement.py
         CGO_ENABLED=0 go build ./...
       windows-test-command: |
-        set -o pipefail
-        go test -count=1 -json ./... | ./scripts/windows-tests.sh
+        {
+          TRELLIS_TEST_UPDATER=missing go test -count=1 -json ./... || echo '{"Action":"fail","Package":"go test"}'
+        } | ./scripts/shared-check.sh skipped-tests -- --job windows
+        ./scripts/windows-leftovers.sh
         go test -race ./internal/capture/... ./cmd/trellisd/... ./internal/apppaths/...
       extra-command: |
         go mod tidy -diff
@@ -294,7 +307,9 @@ jobs:
         make check-generated
         "$(go env GOPATH)/bin/buf" lint
       test-command: |
-        go test -covermode=atomic -coverprofile=coverage.out ./...
+        {
+          go test -json -covermode=atomic -coverprofile=coverage.out ./... || echo '{"Action":"fail","Package":"go test"}'
+        } | ./scripts/shared-check.sh skipped-tests -- --job backend
         sed -i '\|^github.com/MustardSeedNetworks/trellis/gen/|d' coverage.out
       coverage-command: |
         COVERAGE=$(go tool cover -func=coverage.out | grep total: | awk '{print $3}' | sed 's/%//')
@@ -731,7 +746,11 @@ jobs:
           path: internal/api/ui/
 
       - name: Run every Windows-tagged test
-        run: go test -count=1 -v ./internal/capture/... ./internal/scanhelper/... ./cmd/trellisd/... ./internal/apppaths/...
+        shell: bash # with pipefail
+        run: |
+          {
+            go test -count=1 -json ./internal/capture/... ./internal/scanhelper/... ./cmd/trellisd/... ./internal/apppaths/...
+          } | ./scripts/shared-check.sh skipped-tests -- --job windows-package
 
       - name: Lint the installer test
         shell: pwsh
@@ -805,6 +824,7 @@ jobs:
           go build -trimpath -buildvcs=false -ldflags "-s -w -X github.com/MustardSeedNetworks/trellis/internal/version.Version=99.0.0" \
             -o dist/newer/trellisd.exe ./cmd/trellisd
           go test -c -o dist/updatepolicy.test.exe ./internal/updatepolicy
+          cp "$(cygpath -u "$(go tool -n test2json)")" dist/test2json.exe
 
       - name: Build the MSI to update to
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi@4489f0a63b82383e7eafde66f1b9f098e8945dd6 # v3.0.0
@@ -840,6 +860,7 @@ jobs:
             dist/*.msi
             dist/trellis-scanhelper.exe
             dist/updatepolicy.test.exe
+            dist/test2json.exe
           if-no-files-found: error
           retention-days: 1
 
@@ -895,12 +916,15 @@ jobs:
         if: matrix.part == 'install'
         # Not pwsh: Windows PowerShell started from it inherits its module path
         # and then finds no Get-Package, which the test uninstalls with.
-        shell: bash
-        working-directory: internal/updatepolicy
+        shell: bash # with pipefail
         run: |
-          TRELLIS_TEST_MSI_OLDER="$(cygpath -aw ../../dist/trellisd-older.msi)" \
-          TRELLIS_TEST_MSI_NEWER="$(cygpath -aw ../../dist/trellisd-newer.msi)" \
-            ../../dist/updatepolicy.test.exe -test.v
+          {
+            cd internal/updatepolicy
+            TRELLIS_TEST_MSI_OLDER="$(cygpath -aw ../../dist/trellisd-older.msi)" \
+            TRELLIS_TEST_MSI_NEWER="$(cygpath -aw ../../dist/trellisd-newer.msi)" \
+              ../../dist/test2json.exe -p github.com/MustardSeedNetworks/trellis/internal/updatepolicy \
+              ../../dist/updatepolicy.test.exe -test.v=test2json
+          } | ./scripts/shared-check.sh skipped-tests -- --job windows-installer
 
       - name: Show the service log on failure
         if: failure()
