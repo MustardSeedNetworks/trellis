@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-package linkliveoracle_test
+package linklivetest_test
 
 import (
 	"bytes"
@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/MustardSeedNetworks/trellis/core/internal/linkliveoracle"
+	"github.com/MustardSeedNetworks/trellis/core/internal/linklivetest"
 )
 
 func TestSurveyorNamed(t *testing.T) {
@@ -21,7 +21,7 @@ func TestSurveyorNamed(t *testing.T) {
 		"RuckusWi:58b633-0000d9": false,
 		"":                       false,
 	} {
-		if got := (linkliveoracle.Placement{Label: label}).SurveyorNamed(); got != want {
+		if got := (linklivetest.Placement{Label: label}).SurveyorNamed(); got != want {
 			t.Errorf("SurveyorNamed(%q) = %v, want %v", label, got, want)
 		}
 	}
@@ -33,7 +33,7 @@ func TestNormalizeBSSID(t *testing.T) {
 		"AA:BB:CC:00:00:01":      "aabbcc000001",
 		"7649820000d0":           "7649820000d0",
 	} {
-		if got := linkliveoracle.NormalizeBSSID(in); got != want {
+		if got := linklivetest.NormalizeBSSID(in); got != want {
 			t.Errorf("NormalizeBSSID(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -51,7 +51,7 @@ func TestCarrierMHz(t *testing.T) {
 		{"5 GHz", `""`, 0},
 		{"Bluetooth", "2", 0},
 	} {
-		o := linkliveoracle.Observed{Band: tc.band, Channel: json.RawMessage(tc.channel)}
+		o := linklivetest.Observed{Band: tc.band, Channel: json.RawMessage(tc.channel)}
 		if got := o.CarrierMHz(); got != tc.want {
 			t.Errorf("CarrierMHz(%s, %s) = %d, want %d", tc.band, tc.channel, got, tc.want)
 		}
@@ -85,7 +85,7 @@ func TestLoadReadsFetchedSurveysOnly(t *testing.T) {
 		"apLocations":[{"x":5,"y":6,"label":"AP1"}]}`), true)
 	write("b2.json.gz", []byte(`[{"x":3,"y":4,"aps":[]}]`), true)
 
-	surveys, err := linkliveoracle.Load(dir)
+	surveys, err := linklivetest.Load(dir)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -109,22 +109,22 @@ func TestLoadRefusesADirectoryWithNothingFetched(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "heatmap.json"), []byte(`[{"_id":"x"}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := linkliveoracle.Load(dir); err == nil {
+	if _, err := linklivetest.Load(dir); err == nil {
 		t.Error("Load found surveys in a directory with none fetched")
 	}
 }
 
 func TestDir(t *testing.T) {
-	t.Setenv(linkliveoracle.Env, "")
-	if _, ok := linkliveoracle.Dir(); ok {
+	t.Setenv(linklivetest.Env, "")
+	if _, ok := linklivetest.Dir(); ok {
 		t.Error("Dir reported a directory with the variable unset")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Skip(err)
 	}
-	t.Setenv(linkliveoracle.Env, "~/oracle")
-	if got, _ := linkliveoracle.Dir(); got != filepath.Join(home, "oracle") {
+	t.Setenv(linklivetest.Env, "~/oracle")
+	if got, _ := linklivetest.Dir(); got != filepath.Join(home, "oracle") {
 		t.Errorf("Dir = %q, want ~ expanded", got)
 	}
 }

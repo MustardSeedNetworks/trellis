@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-// Package linkliveoracle reads a local directory of the owner's own surveys as
+// Package linklivetest reads a local directory of the owner's own surveys as
 // Link-Live decoded them: heatmap.json states each survey's
 // scale and plan size, and each processed record carries the walk, what was
 // heard at every position and where the operator placed the APs, all in the
 // floor plan's own pixel space. The data is the vendor's and is never
 // committed, so only tests import this package, and only when
 // TRELLIS_LL_ORACLE names the directory (docs/12-CROSS-PRODUCT-ORACLE.md).
-package linkliveoracle
+package linklivetest
 
 import (
 	"bytes"

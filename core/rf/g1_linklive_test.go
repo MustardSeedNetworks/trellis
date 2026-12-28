@@ -22,7 +22,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/trellis/core/internal/linkliveoracle"
+	"github.com/MustardSeedNetworks/trellis/core/internal/linklivetest"
 	"github.com/MustardSeedNetworks/trellis/core/rf"
 )
 
@@ -32,11 +32,11 @@ import (
 var assumedTxPowersDBm = []float64{10, 15, 20, 23}
 
 func TestG1LinkLivePathLoss(t *testing.T) {
-	dir, ok := linkliveoracle.Dir()
+	dir, ok := linklivetest.Dir()
 	if !ok {
-		t.Skipf("set %s to the directory holding the decoded surveys", linkliveoracle.Env)
+		t.Skipf("set %s to the directory holding the decoded surveys", linklivetest.Env)
 	}
-	surveys, err := linkliveoracle.Load(dir)
+	surveys, err := linklivetest.Load(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestG1LinkLivePathLoss(t *testing.T) {
 
 		// Score only the APs the surveyor placed; each radio is scored on its
 		// own.
-		placements := map[string]linkliveoracle.Placement{}
+		placements := map[string]linklivetest.Placement{}
 		for _, p := range s.APLocations {
 			if p.SurveyorNamed() {
 				placements[p.Label] = p
@@ -66,7 +66,7 @@ func TestG1LinkLivePathLoss(t *testing.T) {
 				if !ok || o.Signal == nil {
 					continue
 				}
-				key := o.APName + " " + linkliveoracle.NormalizeBSSID(o.BSSID)
+				key := o.APName + " " + linklivetest.NormalizeBSSID(o.BSSID)
 				samples[key] = append(samples[key], rf.Sample{
 					DistanceM: math.Hypot(pt.X-ap.X, pt.Y-ap.Y) * metresPerPixel,
 					RSSIDBm:   float64(*o.Signal),
