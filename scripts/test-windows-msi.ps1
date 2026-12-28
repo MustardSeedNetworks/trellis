@@ -454,7 +454,11 @@ $Pending = @((Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Cont
 $Pending | ForEach-Object { Write-Host "pending: $_" }
 Assert-That (@($Pending | Where-Object { $_ -like "*$InstallDir*" }).Count -eq 0) "nothing waits for a restart in $InstallDir"
 $Keep.Stop = $true
-$Keeper | Receive-Job -Wait -AutoRemoveJob
+# In steps: with -AutoRemoveJob, Receive-Job once could not remove a job that had just ended.
+$Keeper | Wait-Job | Receive-Job
+$KeeperState = $Keeper.State
+Remove-Job $Keeper
+Assert-That ($KeeperState -eq "Completed") "what kept starting trellisd ended well ($KeeperState)"
 Assert-TwoAce $DataRoot
 Assert-TwoAce $DataDir
 Assert-That (Test-Path -LiteralPath $RunDir) "with the scan helper's folder"
