@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.36.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.35.0...v0.36.0) (2026-12-28)
+
+
+### Features
+
+* **i18n:** say what a failed point or walk met in the page's language ([#1595](https://github.com/MustardSeedNetworks/trellis/issues/1595)) ([b951f46](https://github.com/MustardSeedNetworks/trellis/commit/b951f466c14fd1a123568d57b3d8deaef643aa53))
+* **i18n:** word the sign-in and recovery refusals in the page's language ([#1578](https://github.com/MustardSeedNetworks/trellis/issues/1578)) ([a771170](https://github.com/MustardSeedNetworks/trellis/commit/a7711705de896124c273f4fac3e41fc158dcbbfd))
+* **survey:** count a proven silent place as dead ([#1588](https://github.com/MustardSeedNetworks/trellis/issues/1588)) ([3f93c51](https://github.com/MustardSeedNetworks/trellis/commit/3f93c512567523ac5004289a31ecf1c19d5581bb))
+* **survey:** keep on which bands a scan proves silence ([#1585](https://github.com/MustardSeedNetworks/trellis/issues/1585)) ([0846c8c](https://github.com/MustardSeedNetworks/trellis/commit/0846c8cb68db3407b92548e80a6b0165cd15f405))
+* **survey:** say in page and report where nothing is received ([#1589](https://github.com/MustardSeedNetworks/trellis/issues/1589)) ([b1ebb44](https://github.com/MustardSeedNetworks/trellis/commit/b1ebb44ac8ea06125f58073f85176ecf2c1ac80c))
+
+
+### Bug Fixes
+
+* **capture:** count only what a Windows scan heard ([#1583](https://github.com/MustardSeedNetworks/trellis/issues/1583)) ([79e92da](https://github.com/MustardSeedNetworks/trellis/commit/79e92da1cd4b7c7b7397d850e429097b13d3f241))
+* **data:** refuse data of a later version and leave it as it is ([#1581](https://github.com/MustardSeedNetworks/trellis/issues/1581)) ([c4ac622](https://github.com/MustardSeedNetworks/trellis/commit/c4ac62215546130070e83bc46b2eaf1caf4c7475))
+* **survey:** keep the times of an imported walk ([#1594](https://github.com/MustardSeedNetworks/trellis/issues/1594)) ([fa27780](https://github.com/MustardSeedNetworks/trellis/commit/fa27780f7e54b03a356f611b39b07442ac68d923))
+* **survey:** show the floor plan of an imported survey ([#1592](https://github.com/MustardSeedNetworks/trellis/issues/1592)) ([512f27c](https://github.com/MustardSeedNetworks/trellis/commit/512f27c512bb32a4020263c343b77d6f967e0d7c))
+* **survey:** take no networks from the place before on a Mac ([#1587](https://github.com/MustardSeedNetworks/trellis/issues/1587)) ([0ff9fd1](https://github.com/MustardSeedNetworks/trellis/commit/0ff9fd1c9ce25c0ab4c04f6bb2ea6abaaef4f58d))
+
+
+### Tests
+
+* notice a Go test that skips itself in every job ([#1597](https://github.com/MustardSeedNetworks/trellis/issues/1597)) ([73abb6d](https://github.com/MustardSeedNetworks/trellis/commit/73abb6d9220028b1707e0809ad1767cb9b46bc00))
+
 ## [0.35.0](https://github.com/MustardSeedNetworks/trellis/compare/v0.34.0...v0.35.0) (2026-12-27)
 
 
