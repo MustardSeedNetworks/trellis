@@ -49,7 +49,7 @@
     "react-router": "8.5.4"
   },
   "overrides": {
-    "glob": "14.0.9"
+    "glob": "15.0.14"
   },
   "devDependencies": {
     "@babel/core": "7.29.19",
